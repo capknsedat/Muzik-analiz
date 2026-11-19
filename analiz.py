@@ -299,7 +299,12 @@ def make_report(an):
         L.append(f"SES: {sv['lufs']} LUFS (entegre, yaklaşık)  |  tepe {sv['tepe_db']} dBFS  |  crest {sv['crest_db']} dB"
                  + ("  (sıkıştırılmış, yoğun master)" if sv["crest_db"] < 8 else ""))
     t = an["tur"]["adaylar"]
-    L.append("TÜR (tahmin): " + " / ".join(f"{c['tur']} ({c['neden']})" for c in t))
+    ai = (an.get("derin") or {}).get("turler")
+    if ai:  # AudioSet tür olasılıkları varsa onlar (kural tabanlı tahmin yedekte)
+        L.append("TÜR (AI): " + " / ".join(f"{x} ({p:.2f})" for x, p in ai[:3])
+                 + "   |  kural tahmini: " + t[0]["tur"])
+    else:
+        L.append("TÜR (tahmin): " + " / ".join(f"{c['tur']} ({c['neden']})" for c in t))
     L.append("")
     L.append("YAPI")
     L.append(f"{'bölüm':<14}{'tekrar':<7}{'ölçü':<10}{'zaman':<20}{'enerji':<8}{'sev':<4}{'döngü':<8}"
