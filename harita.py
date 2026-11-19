@@ -201,17 +201,16 @@ def build_rows(an, curves=None, bar_chroma=None):
                                      ("other", "Synth / Lead", "#f4a261", -14)):
             if key in curves:
                 v = curves[key][:len(t)]
-                spans = [(a, b, 0.75, col, "") for a, b in presence_spans(t[:len(v)], v, mix[:len(v)], rel, 1.0)]
-                hits = [e[0] for e in an["olaylar"] if (key == "bass" and e[1] == "bas")
-                        or (key == "other" and e[1] == "synth")]
-                rows.append(("Enstrüman", title, col, spans, hits))
+                spans = [(a, b, 0.8, col, "") for a, b in presence_spans(t[:len(v)], v, mix[:len(v)], rel, 1.0)]
+                rows.append(("Enstrüman", title, col, spans, []))
     for c, title, col in DRUM_ROWS:
         hits = [e[0] for e in an["olaylar"] if e[1] == c]
         if not hits:
             continue
         idx = [i for i, b in enumerate(bars) if b[c] > 0]
-        spans = [(starts[a], ends[b], 0.3, col, "") for a, b in runs(idx)]
-        rows.append(("Davul", title, col, spans, hits))
+        # TCHelper gibi: çalındığı aralık tek blok (her vuruşu çizgi çizmek barkod gibi görünüyordu)
+        spans = [(starts[a], ends[b], 0.8, col, f"{b - a + 1} ölçü") for a, b in runs(idx)]
+        rows.append(("Davul", title, col, spans, []))
     fx_rows = {}
     for tr in an["gecisler"]:
         fx_rows.setdefault(tr["tur"], []).append(tr)
