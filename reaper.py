@@ -63,7 +63,7 @@ def yaz(data, path):
     if mp3 and os.path.exists(mp3):
         name = os.path.basename(mp3)
         dst = os.path.join(out_dir, name)
-        if os.path.abspath(mp3) != os.path.abspath(dst):
+        if os.path.realpath(mp3) != os.path.realpath(dst):
             shutil.copy(mp3, dst)
         kan = [k for k in data.get("kanallar") or [] if os.path.exists(os.path.join(out_dir, k["dosya"]))]
         # Kanallar varsa orijinal susturulmuş gelir: kanalların toplamı şarkının kendisi, S ile tek kanal dinlenir
