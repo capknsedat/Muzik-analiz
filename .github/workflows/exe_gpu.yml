@@ -1,0 +1,74 @@
+name: Windows exe (NVIDIA GPU)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-gpu:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Bağımlılıklar
+        shell: bash
+        run: |
+          python -m pip install -U pip setuptools wheel cython numpy
+          pip install torch --index-url https://download.pytorch.org/whl/cu124
+          pip install -r requirements.txt pyinstaller
+          pip install --no-build-isolation git+https://github.com/CPJKU/madmom.git
+          pip install --no-deps basic-pitch==0.4.0
+
+      - name: Model ağırlıkları
+        shell: bash
+        run: |
+          curl -L --fail -o model/scnet_checkpoint_musdb18.ckpt https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.6/scnet_checkpoint_musdb18.ckpt
+          curl -L --fail -o model/model_drumsep.th https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.5/model_drumsep.th
+          # derin analiz: HTDemucs 6 stem (MIT), UVR Karaoke 2 (MIT), All-In-One (MIT)
+          curl -L --fail -o model/htdemucs_6s.th https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th
+          curl -L --fail -o model/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
+          curl -L --fail -o model/mn10_as_mAP_471.pt https://github.com/fschmid56/EfficientAT/releases/download/v0.0.1/mn10_as_mAP_471.pt
+          mkdir -p model/allinone
+          for f in harmonix-fold0-0vra4ys2 harmonix-fold1-3ozjhtsj harmonix-fold2-gmgo0nsy harmonix-fold3-i92b7m8p harmonix-fold4-1bql5qo0 harmonix-fold5-x4z5zeef harmonix-fold6-x7t226rq harmonix-fold7-qwwskhg6; do
+            curl -L --fail -o model/allinone/$f.pth https://huggingface.co/taejunkim/allinone/resolve/main/$f.pth
+          done
+
+      - name: Exe derle
+        run: pyinstaller --noconfirm MuzikAnaliz.spec
+
+      - name: Exe testi (40 sn klip)
+        shell: bash
+        run: |
+          ./dist/MuzikAnaliz/MuzikAnaliz.exe --analiz ornek/klip40.mp3 --cikti test_cikti
+          ls test_cikti
+          test -f test_cikti/seritler.json
+          test -f test_cikti/klip40.rpp
+          test -f test_cikti/klip40_rapor.pdf
+          grep -A3 "DERİN ANALİZ" test_cikti/rapor.txt || true
+          if grep -q "atlandı:" test_cikti/rapor.txt; then echo "derin analiz adımı atlandı"; exit 1; fi
+
+      - name: Paketle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/MuzikAnaliz/sonuclar | Out-Null
+          Copy-Item KURULUM_EXE.txt dist/MuzikAnaliz/OKU_BENI.txt
+          # GitHub release dosya sınırı 2 GB: 7-Zip ile 1,9 GB'lık parçalar (.7z.001, .7z.002 ...)
+          7z a -t7z -mx=5 -v1900m MuzikAnaliz_GPU_windows.7z dist/MuzikAnaliz
+
+      - name: Release (yalnız depo sahibi görür; depo private)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="gpu-$(date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          gh release create "$TAG" MuzikAnaliz_GPU_windows.7z.* --title "MuzikAnaliz GPU $TAG" --notes "NVIDIA ekran kartlı sürüm (CUDA 12.4). Tüm parçaları indirip .7z.001 dosyasını 7-Zip ile açın. 53 kanal modeli ilk analizde indirilir (1,4 GB). Otomatik derleme: ${GITHUB_SHA::7}"

@@ -9,3 +9,4 @@ model/*.th
 model/*.onnx
 model/allinone/
 model/*.pt
+model/mvsep_mega*

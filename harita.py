@@ -210,6 +210,12 @@ def build_rows(an, curves=None, bar_chroma=None, vurus=False):
         else:
             inst = (("vocals", "Vokal", "#80ed99", -14), ("bass", "Bas", "#9d4edd", -16),
                     ("other", "Synth / Lead", "#f4a261", -14))
+        m53 = [k for k in curves if k.startswith("m53_")]
+        if m53:  # 53 stem (GPU): gitar / piyano / synth yerine ayrı ayrı gerçek kanallar
+            import coklu
+            inst = tuple(x for x in inst if x[0] not in ("guitar", "piano", "other6")) + tuple(
+                ("m53_" + k, ad, renk, -18) for k, (ad, renk) in coklu.SECILEN.items()
+                if "m53_" + k in curves and k not in ("lead-vocal", "back-vocal"))
         for key, title, col, rel in inst:
             if key not in curves:
                 continue

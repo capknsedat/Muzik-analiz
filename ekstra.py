@@ -68,8 +68,9 @@ def alti_stem(y2, log=print):
     m.eval()
     log("ayırma 3: gitar / piyano (HTDemucs 6 stem)")
     with torch.no_grad():
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
         out = apply_model(m, torch.tensor(y2, dtype=torch.float32)[None], shifts=0, overlap=0.25,
-                          progress=False)[0].numpy()
+                          progress=False, device=dev)[0].cpu().numpy()
     src = list(m.sources)
     return {"guitar": out[src.index("guitar")], "piano": out[src.index("piano")],
             "other6": out[src.index("other")]}
@@ -131,7 +132,8 @@ def bolumler_aio(stems4, log=print):
         sf.write(src, np.clip((stems4["bass"] + stems4["drums"] + stems4["other"] + stems4["vocals"]).T, -1, 1),
                  SR, subtype="PCM_16")
         r = allin1_infer.analyze(src, skip_separation=True, demix_dir=os.path.join(td, "dm"),
-                                 spec_dir=os.path.join(td, "sp"), device="cpu", multiprocess=False)
+                                 spec_dir=os.path.join(td, "sp"), multiprocess=False,
+                                 device="cuda" if sys.modules["torch"].cuda.is_available() else "cpu")
     return {"bpm": r.bpm, "beats": [float(x) for x in r.beats], "downbeats": [float(x) for x in r.downbeats],
             "segments": [{"start": float(s.start), "end": float(s.end), "label": s.label} for s in r.segments]}
 
@@ -210,6 +212,14 @@ def calistir(path, stems2, cache_dir, log=print):
             y2 = np.stack([y2, y2])
         full.update(alti_stem(y2, log))
 
+    def _53():
+        import coklu
+        import librosa
+        y2, _ = librosa.load(path, sr=SR, mono=False)
+        if y2.ndim == 1:
+            y2 = np.stack([y2, y2])
+        full.update({"m53_" + k: v for k, v in coklu.ayir(y2, log).items()})
+
     def _kara():
         full.update(karaoke(stems2["vocals"], log))
 
@@ -218,7 +228,8 @@ def calistir(path, stems2, cache_dir, log=print):
 
     def _nota():
         log("notalar (Basic Pitch)")
-        for ad in ("lead", "bass", "guitar", "piano", "other6"):
+        for ad in ("lead", "bass", "guitar", "piano", "other6", "m53_synth", "m53_strings", "m53_brass",
+                   "m53_keys", "m53_electric-guitar"):
             x = full.get(ad, stems2.get(ad))
             if x is None:
                 continue
@@ -228,6 +239,9 @@ def calistir(path, stems2, cache_dir, log=print):
             res["notalar"][ad] = notalar(x, log)
 
     adim("6 stem", _6s)
+    import coklu
+    if coklu.kullanilabilir():
+        adim("53 stem", _53)
     adim("karaoke", _kara)
     adim("bölümler", _aio)
     adim("notalar", _nota)
@@ -295,14 +309,20 @@ def kanallari_yaz(stems, outdir, log=print, fps=50):
     stems: {ad: (2, n) ya da (n,)}. Dönüş: [{id, ad, renk, dosya, tepe: [fps'de 0-1]}]"""
     import soundfile as sf
     from concurrent.futures import ThreadPoolExecutor
+    import coklu
     have = set(stems)
     skip = set()
+    kanallar = list(KANALLAR)
+    m53 = [k for k in stems if k.startswith("m53_")]
+    if m53:  # 53 stem varsa 6 stem'in kaba gitar / piyano / synth'i yerine onlar
+        skip |= {"guitar", "piano", "other6", "m53_lead-vocal", "m53_back-vocal"}
+        kanallar += [("m53_" + k, ad, renk) for k, (ad, renk) in coklu.SECILEN.items()]
     if "lead" in have:
         skip.add("vocals")
     if "other6" in have:
         skip.add("other")
     sec = []
-    for k, ad, renk in KANALLAR:
+    for k, ad, renk in kanallar:
         if k not in have or k in skip:
             continue
         x = np.asarray(stems[k], np.float32)
@@ -322,7 +342,7 @@ def kanallari_yaz(stems, outdir, log=print, fps=50):
         hop = SR // fps
         n = len(m) // hop
         v = m[:n * hop].reshape(n, hop).max(1)
-        return {"id": k, "ad": ad, "renk": renk, "dosya": "kanallar/" + k + ".mp3", "fps": fps,
+        return {"id": k, "ad": ad, "renk": renk, "dosya": "kanallar/" + k + ".mp3", "fps": fps,  # noqa
                 "tepe": [round(float(a), 2) for a in np.sqrt(np.clip(v, 0, 1))]}  # karekök: sessiz yerler de görünsün
 
     with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 2)) as ex:

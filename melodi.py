@@ -99,7 +99,10 @@ def riffler(notes, bars, ad, esik=0.6, min_tekrar=3, min_nota=3):
 
 def hepsi(notalar, bars):
     adlar = {"lead": "Vokal melodi", "bass": "Bas riff", "guitar": "Gitar riff", "piano": "Piyano riff",
-             "other6": "Synth riff", "other": "Synth riff"}
+             "other6": "Synth riff", "other": "Synth riff", "m53_synth": "Synth riff", "m53_strings": "Strings melodi",
+             "m53_brass": "Brass melodi", "m53_keys": "Klavye riff", "m53_electric-guitar": "Gitar riff"}
+    if any(k.startswith("m53_") for k in notalar):  # 53 stem varsa kaba 6 stem notaları atlanır
+        notalar = {k: v for k, v in notalar.items() if k not in ("other6", "guitar", "piano")}
     res = []
     for k, ns in notalar.items():
         res += riffler(ns, bars, adlar.get(k, k))

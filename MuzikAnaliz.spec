@@ -17,7 +17,7 @@ for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collectio
 # vendor/msst çalışırken sys.path'e eklenerek import ediliyor; PyInstaller'ın görmesi için modül olarak da topla
 hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht"]
 hidden += ["analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
-           "isik", "kural", "cikti", "harita", "oneri", "ayristir", "ekstra", "enstruman", "melodi", "yaml", "tqdm", "tqdm.auto"]
+           "isik", "kural", "cikti", "harita", "oneri", "ayristir", "ekstra", "enstruman", "melodi", "coklu", "yaml", "tqdm", "tqdm.auto"]
 # vendor/aio (All-In-One + madmom_infer + demucs_infer): çalışırken sys.path'e eklenir
 for pkg in ("allin1_infer", "madmom_infer", "demucs_infer", "eat_mn"):
     hidden += collect_submodules(pkg)
