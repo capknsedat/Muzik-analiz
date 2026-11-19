@@ -1,0 +1,24 @@
+{
+ "esikler": [
+  {
+   "kick": 0.15,
+   "snare": 0.4,
+   "clap": 0.1,
+   "hat": 0.5,
+   "openhat": 0.65,
+   "shaker": 0.35,
+   "cymbal": 0.4,
+   "tom": 0.45
+  },
+  {
+   "kick": 0.3,
+   "snare": 0.3,
+   "clap": 0.55,
+   "hat": 0.35,
+   "openhat": 0.55,
+   "shaker": 0.55,
+   "cymbal": 0.3,
+   "tom": 0.5
+  }
+ ]
+}

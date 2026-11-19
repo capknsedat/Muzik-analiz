@@ -1,0 +1,276 @@
+"""Müzik analizi + ışık planı (tek komut).
+
+Kullanım:
+    python3 analiz.py parca.mp3 [--cikti klasor] [--ma3-seq 101] [--ma3-tc 101] [--ma3-exec 1.201]
+
+Adımlar:
+  1. Tempo, vuruş, ölçü başı (madmom + kesin ızgara)
+  2. Ton (key) ve Camelot kodu
+  3. Enstrüman ayırma: davul / bas / vokal / diğer, davul -> kick / snare / zil / tom
+  4. Her vuruş: kick, snare, clap, hat, openhat, shaker, cymbal (crash/zil), tom + bas ve synth notaları
+  5. Ölçü tablosu, bölümler (intro, build-up, drop, breakdown, nakarat...), tekrarlar
+  6. Ritim döngüleri (kaç ölçüde bir tekrar ediyor), fill'ler, desenler
+  7. Riser, impact, boşluk, snare roll
+  8. Tür/tarz tahmini
+  9. Işık planı: cue listesi, bölüm sequence'ları, vuruşa kilitli timecode olayları
+Çıktılar klasörde: rapor.txt, sonuc.json, cue_listesi.csv, timecode_olaylari.csv,
+isik_plani.json, vuruslar.mid, etiketler_*.txt (Audacity), kontrol.wav, grafik.png, harita.png,
+grandma3/ (timecode + kurulum macrosu + KURULUM.txt)
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+try:  # torch, essentia / madmom'dan ÖNCE yüklenmeli; sonradan yüklenince bazı kurulumlarda MKL
+    import torch  # noqa: F401  "Cannot load libtorch_cpu.so" diyerek süreci çökertiyor
+except ImportError:
+    pass
+
+import numpy as np
+import librosa
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import ritim  # noqa: E402
+import ton  # noqa: E402
+import vurus  # noqa: E402
+import yapi  # noqa: E402
+import stil  # noqa: E402
+import isik  # noqa: E402
+import cikti  # noqa: E402
+import harita  # noqa: E402
+import ma3  # noqa: E402
+
+SR = 44100
+
+
+def fmt(t):
+    return f"{int(t // 60)}:{t % 60:05.2f}"
+
+
+def mix_curves(y):
+    """Miks için 100 fps eğriler: toplam, alçak (<150 Hz), tiz (>4 kHz), parlaklık."""
+    S = np.abs(librosa.stft(y, n_fft=2048, hop_length=vurus.HOP))
+    f = librosa.fft_frequencies(sr=SR, n_fft=2048)
+    P = S ** 2
+    db = lambda v: librosa.power_to_db(v + 1e-12, ref=1.0)  # noqa: E731
+    cent = librosa.feature.spectral_centroid(S=S, sr=SR)[0]
+    return {"mix_db": db(P.sum(0)), "low_db": db(P[f < 150].sum(0)), "high_db": db(P[f > 4000].sum(0)),
+            "centroid": cent}
+
+
+def ritim_grid(r):
+    """Zaman -> (vuruş, 16'lık) konumu; vurus.detect_all snare/clap desenini bu konumlara göre tamamlar."""
+    def grid(t):
+        try:
+            _, beat, sub, dev_ms = ritim.grid_position(t, r)
+        except Exception:
+            return None
+        return (beat, sub) if abs(dev_ms) <= 40 else None
+    return grid
+
+
+def analyze(path, outdir, log=print, ma3_opts=None):
+    t_start = time.time()
+    os.makedirs(outdir, exist_ok=True)
+    log("ses yükleniyor")
+    y2, _ = librosa.load(path, sr=SR, mono=False)
+    if y2.ndim == 1:
+        y2 = np.stack([y2, y2])
+    y = y2.mean(0)
+    dur = len(y) / SR
+
+    log("tempo ve ölçü başları")
+    r = ritim.track(y, SR)
+    log("ton (key)")
+    key = ton.detect_key(y, SR)
+
+    curves = mix_curves(y)
+    import ayristir
+    stems2 = ayristir.separate_cached(path, os.path.join(outdir, ".onbellek"), log=log)
+    stems = {k: v.mean(0) for k, v in stems2.items()}
+    log("vuruşlar ve notalar")
+    events, stem_curves = vurus.detect_all(stems, y, grid=ritim_grid(r))
+    harm = stems["other"] + stems["bass"]
+
+    n = len(curves["mix_db"])
+    tt = np.arange(n) / vurus.FPS
+    env = {k: (tt, v) for k, v in curves.items() if k != "centroid"}
+    for k, v in stem_curves.items():
+        if k in ("drums", "bass", "vocals", "other"):
+            m = min(n, len(v))
+            env[f"{k}_db"] = (tt[:m], v[:m])
+
+    log("ölçüler, bölümler, döngüler")
+    bars = yapi.bar_table(r, events, env, dur)
+    levels, _ = yapi.energy_levels(bars)
+    for b, lv in zip(bars, levels):
+        b["enerji_seviye"] = lv
+    bounds, nov, off = yapi.segment_v2(bars)
+    sections = [{"start_bar": bounds[j], "end_bar": bounds[j + 1]} for j in range(len(bounds) - 1)]
+    sections = yapi.label(sections, bars)
+    sections = yapi.section_energy(sections, levels)
+    sections = yapi.relabel_v2(sections, bars)
+    sections = yapi.repetition_letters(sections, bars)
+    sections = yapi.loops(sections, bars)
+    tr_curves = {"high_db": (tt, curves["high_db"]), "mix_db": (tt, curves["mix_db"]),
+                 "centroid": (tt, curves["centroid"])}
+    trans = yapi.transitions(r, bars, sections, tr_curves, events, roll=yapi.roll_bars(bars, sections))
+    sc = {k: v for k, v in stem_curves.items() if k in ("vocals", "bass", "other")}
+    mixc = stem_curves.get("mix", curves["mix_db"])
+    araliklar = yapi.ranges(r, bars, sections, trans, levels, stem_t=tt, stem_curves=sc, mix_db=mixc)
+
+    an = {
+        "dosya": os.path.basename(path), "mp3_yol": os.path.abspath(path), "sure": round(dur, 2),
+        "ritim": {"bpm": r["bpm"], "sabit_tempo": r["sabit_tempo"], "izgara_uyumu": r["izgara_uyumu"],
+                  "olcu_basina_vurus": r["beats_per_bar"],
+                  "olcu_suresi": round(r["beats_per_bar"] * 60 / r["bpm"], 3),
+                  "vuruslar": [round(float(b), 3) for b in r["beats"]],
+                  "olcu_baslari": [b["start"] for b in bars]},
+        "ton": key, "olculer": bars, "bolumler": sections, "gecisler": trans, "olaylar": events,
+        "enerji": levels, "fraz_fazi": int(off), "araliklar": araliklar,
+        "dj_cue": yapi.dj_cues(sections, bars),
+    }
+    an["tur"] = stil.guess(an)
+    log("ışık planı")
+    an["isik"] = isik.build_plan(an)
+
+    log("çıktılar yazılıyor")
+    isik.write_outputs(an["isik"], outdir)
+    cikti.write_midi(an, os.path.join(outdir, "vuruslar.mid"))
+    cikti.write_labels(an, outdir)
+    cikti.write_check_audio(an, y, SR, os.path.join(outdir, "kontrol.wav"))
+    cikti.plot(an, os.path.join(outdir, "grafik.png"))
+    log("görsel harita")
+    C = librosa.feature.chroma_stft(y=harm, sr=SR, hop_length=4410)
+    ct = np.arange(C.shape[1]) / 10.0
+    bar_chroma = [C[:, (ct >= b["start"]) & (ct < b["end"])].mean(1) if ((ct >= b["start"]) & (ct < b["end"])).any()
+                  else np.zeros(12) for b in bars]
+    hc = {"t": tt, "mix": stem_curves.get("mix", curves["mix_db"])}
+    for k2 in ("vocals", "bass", "other"):
+        if k2 in stem_curves:
+            hc[k2] = stem_curves[k2]
+    harita.draw(an, y, SR, os.path.join(outdir, "harita.png"), curves=hc, bar_chroma=bar_chroma)
+    log("grandMA3 dosyaları")
+    rows = harita.build_rows(an, hc, bar_chroma)
+    import oneri
+    oneri.yaz(oneri.oneriler(an, rows), os.path.join(outdir, "efekt_onerileri.txt"))
+    import serit
+    import reaper
+    sd = serit.from_analysis(an)
+    mo = ma3_opts or {}
+    sd["ma3"].update({k: mo[k] for k in ("seq_base", "tc_no") if mo.get(k)})
+    serit.kaydet(sd, os.path.join(outdir, "seritler.json"))
+    log("Reaper projesi")
+    reaper.yaz(sd, os.path.join(outdir, os.path.splitext(an["dosya"])[0] + ".rpp"))
+    an["ma3"] = ma3.write_spec(serit.ma3_spec(sd, exec_spec=mo.get("exec_spec")), outdir)
+    report = make_report(an)
+    open(os.path.join(outdir, "rapor.txt"), "w").write(report + "\n")
+    js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3")}
+    js["olculer"] = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != "pattern"}
+                     for b in bars]
+    js["olaylar"] = [{"t": round(t, 3), "sinif": c, "guc": round(s, 2), "kaynak": src} for t, c, s, src in events]
+    json.dump(js, open(os.path.join(outdir, "sonuc.json"), "w"), ensure_ascii=False, indent=1,
+              default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+    log(f"bitti ({time.time() - t_start:.0f} sn)")
+    return an, report
+
+
+def make_report(an):
+    r = an["ritim"]
+    k = an["ton"]
+    L = []
+    L.append(f"PARÇA: {an['dosya']}  ({fmt(an['sure'])})")
+    L.append(f"BPM: {r['bpm']}  ({'sabit tempo' if r['sabit_tempo'] else 'değişken tempo, ortalama'})  |  "
+             f"{r['olcu_basina_vurus']}/4  |  1 ölçü = {r['olcu_suresi']} sn  |  {len(an['olculer'])} ölçü")
+    L.append(f"TON: {k['key']} {k['scale']} ({k['ad']}), Camelot {k['camelot']}  güven {k['guven']:.2f}"
+             + (f"  | yakın adaylar: {', '.join(k['alternatifler'])}" if k["alternatifler"] else ""))
+    t = an["tur"]["adaylar"]
+    L.append("TÜR (tahmin): " + " / ".join(f"{c['tur']} ({c['neden']})" for c in t))
+    L.append("")
+    L.append("YAPI")
+    L.append(f"{'bölüm':<14}{'tekrar':<7}{'ölçü':<10}{'zaman':<20}{'enerji':<8}{'sev':<4}{'döngü':<8}"
+             f"{'kick':>5}{'snr':>5}{'clap':>5}{'hat':>5}{'shk':>5}  bas vokal")
+    for s in an["bolumler"]:
+        L.append(f"{s['ad']:<14}{s.get('tekrar',''):<7}{s['ilk_olcu']:>3}-{s['son_olcu']:<6}"
+                 f"{fmt(s['start'])}-{fmt(s['end']):<10}{s['energy']:<8.2f}{s.get('enerji_seviye', 0):<4}"
+                 f"{(str(s['dongu_olcu'])+' ölçü') if s.get('dongu_olcu') else '-':<8}"
+                 f"{s['kick']:>5.1f}{s['snare']:>5.1f}{s['clap']:>5.1f}{s['hat']:>5.1f}{s['shaker']:>5.1f}  "
+                 f"{'var' if s['has_bass'] else 'yok':<4}{'var' if s['has_vocal'] else 'yok'}"
+                 + ("  NAKARAT" if s.get("nakarat") else ""))
+    if an.get("enerji"):
+        L.append("")
+        L.append("ENERJİ (ölçü başına 1-10)")
+        lv = an["enerji"]
+        for i in range(0, len(lv), 32):
+            L.append(f"  {an['olculer'][i]['bar']:>4}: " + " ".join(
+                "".join(str(min(x, 9)) if x < 10 else "X" for x in lv[j:j + 8]) for j in range(i, min(i + 32, len(lv)), 8)))
+    L.append("")
+    L.append("GEÇİŞLER")
+    for tr in an["gecisler"]:
+        L.append(f"  {tr['tur']:<11}{fmt(tr['baslangic'])} - {fmt(tr['bitis'])}  ({tr['guc_db']})")
+    if not an["gecisler"]:
+        L.append("  (yok)")
+    L.append("")
+    L.append("RİTİM DESENLERİ (16'lık; x vuruş, o kısık vuruş)")
+    for s in an["bolumler"]:
+        if not s.get("desen"):
+            continue
+        bits = [f"döngü {s['dongu_olcu']} ölçü" if s.get("dongu_olcu") else "sabit döngü yok"]
+        if s.get("fill_olculeri"):
+            bits.append(f"fill ölçüleri: {s['fill_olculeri']}")
+        L.append(f"  {s['ad']} ({', '.join(bits)})")
+        for line in s["desen"]:
+            L.append("    " + line)
+    if an.get("araliklar"):
+        L.append("")
+        L.append("ARALIKLAR (başlangıç - bitiş, süre)")
+        for x in an["araliklar"]:
+            if x["tur"] in ("fraz", "bolum"):
+                continue
+            L.append(f"  {x['tur']:<11}{fmt(x['baslangic'])} - {fmt(x['bitis'])}  ({x['sure']:.2f} sn)  {x['ad']}")
+    if an.get("dj_cue"):
+        L.append("")
+        L.append("DJ CUE NOKTALARI: " + ", ".join(f"{c['no']}) {fmt(c['zaman'])} {c['ad']}" for c in an["dj_cue"]))
+    cnt = {}
+    for _, c, _, _ in an["olaylar"]:
+        cnt[c] = cnt.get(c, 0) + 1
+    L.append("")
+    L.append("TESPİT EDİLEN OLAYLAR: " + ", ".join(f"{c} {n}" for c, n in sorted(cnt.items(), key=lambda kv: -kv[1])))
+    p = an["isik"]
+    L.append("")
+    L.append(f"IŞIK PLANI: {len(p['cue_listesi'])} cue, {len(p['timecode_olaylari'])} vuruşa kilitli timecode olayı")
+    for c in p["cue_listesi"]:
+        L.append(f"  Cue {c['cue']:<4}{c['tc']}  {c['sequence']:<10}{c['ad']}"
+                 + (f"  (fade {c['fade']} sn)" if c["fade"] else "") + (f"  - {c['not']}" if c["not"] else ""))
+    m = an.get("ma3")
+    if m:
+        L.append("")
+        L.append(f"GRANDMA3: {len(m['timecodes'])} timecode ({', '.join(str(t['no']) + ' ' + t['ad'] for t in m['timecodes'])}) + "
+                 f"{len(m['sequenceler'])} sequence (grandma3/KURULUM.txt)")
+        for sq in m["sequenceler"]:
+            L.append(f"  Sequence {sq['no']:<5}{sq['ad']:<26}{len(sq['cues']):>2} cue {len(sq['olaylar']):>5} olay")
+    return "\n".join(L)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Müzik analizi + ışık planı")
+    ap.add_argument("dosya")
+    ap.add_argument("--cikti", default=None)
+    ap.add_argument("--ma3-seq", type=int, default=101, help="grandMA3: ilk sequence numarası (varsayılan 101)")
+    ap.add_argument("--ma3-tc", type=int, default=101, help="grandMA3: timecode havuz numarası (varsayılan 101)")
+    ap.add_argument("--ma3-exec", default=None, help="grandMA3: sayfa.executor, ör. 1.201 (verilmezse atama yapılmaz)")
+    a = ap.parse_args()
+    out = a.cikti or os.path.splitext(a.dosya)[0] + "_analiz"
+    ex = None
+    if a.ma3_exec:
+        pg, e = a.ma3_exec.split(".")
+        ex = (int(pg), int(e))
+    _, rep = analyze(a.dosya, out, log=lambda s: print("•", s, flush=True),
+                     ma3_opts={"seq_base": a.ma3_seq, "tc_no": a.ma3_tc, "exec_spec": ex})
+    print()
+    print(rep)
+    print(f"\nÇıktılar: {out}/")

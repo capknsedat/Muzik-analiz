@@ -1,0 +1,10 @@
+MuzikAnaliz - Windows
+
+1. Bu klasörü istediğin yere çıkar (ör. Belgeler\MuzikAnaliz). Kurulum gerekmez.
+2. MuzikAnaliz.exe'ye çift tıkla. Siyah bir pencere açılır (kapatma, program orada çalışıyor)
+   ve tarayıcıda http://localhost:8765 sayfası açılır.
+3. MP3'ü sayfaya sürükle. 4 dakikalık şarkı işlemcide 5-8 dakika sürer.
+4. Bitince: Reaper projesi (.rpp), PDF rapor, şerit düzenleyici ve grandMA3 paketi.
+   Sonuçlar bu klasördeki "sonuclar" içinde durur.
+
+Windows "bilinmeyen yayıncı" uyarısı verirse: "Ek bilgi" > "Yine de çalıştır".

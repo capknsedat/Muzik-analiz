@@ -1,0 +1,25 @@
+# Bu sürümlerle burada (Linux, Python 3.11) çalışıyor. Windows / macOS'ta denenmedi.
+numpy
+scipy
+librosa==0.11.0
+soundfile
+matplotlib
+mido
+scikit-learn
+joblib
+# enstrüman ayırma
+torch
+einops
+omegaconf
+ml_collections
+pyyaml
+tqdm
+demucs==4.0.0
+diffq
+# tempo ve ölçü başı (derlenir; KURULUM.md'deki komutla kurun)
+cython
+# madmom @ git+https://github.com/CPJKU/madmom.git
+# ton tespiti için isteğe bağlı (Windows'ta yok; yoksa librosa yedeği kullanılır)
+# essentia
+# yalnız egitim/ klasöründeki ölçüm betikleri için
+# mir_eval

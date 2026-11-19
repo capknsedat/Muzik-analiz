@@ -1,0 +1,431 @@
+"""MP3'ü sayfaya bırak, analiz + görsel harita + grandMA3 dosyaları çıksın (yerel, tek sayfa).
+
+Kullanım:
+    python3 uygulama.py [--port 8765] [--tarayici-yok]
+
+Tarayıcıda http://localhost:8765 açılır. Yalnızca bu bilgisayardan erişilir (127.0.0.1).
+Sonuçlar bu klasördeki sonuclar/ altına yazılır; her yükleme kendi klasörüne gider.
+Aynı anda tek analiz çalışır (ağır iş), diğerleri sırada bekler.
+"""
+import argparse
+import json
+import mimetypes
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import traceback
+import unicodedata
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+# exe olarak çalışırken sonuçlar exe'nin yanındaki sonuclar/ klasörüne yazılır
+OUT_ROOT = os.path.join(os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else HERE, "sonuclar")
+MAX_BYTES = 300 * 1024 * 1024
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+RUN_LOCK = threading.Lock()  # tek analiz birden
+
+
+def slug(name):
+    base = os.path.splitext(os.path.basename(name))[0]
+    base = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", base).strip("_")[:40] or "parca"
+
+
+def ozet(an):
+    r, k = an["ritim"], an["ton"]
+    return {
+        "dosya": an["dosya"], "sure": an["sure"], "bpm": r["bpm"], "sabit": bool(r["sabit_tempo"]),
+        "olcu": len(an["olculer"]), "ton": f"{k['ad']} ({k['camelot']})", "ton_guven": round(float(k["guven"]), 2),
+        "tur": [c["tur"] for c in an["tur"]["adaylar"]],
+        "bolumler": [{"ad": s["ad"], "label": s["label"], "olcu": f"{s['ilk_olcu']}-{s['son_olcu']}",
+                      "baslangic": s["start"], "bitis": s["end"], "nakarat": bool(s.get("nakarat"))}
+                     for s in an["bolumler"]],
+        "cue": len(an["isik"]["cue_listesi"]),
+        "sequenceler": [{"no": q["no"], "ad": q["ad"], "olay": len(q["olaylar"])} for q in an["ma3"]["sequenceler"]],
+    }
+
+
+def run_job(job, path, outdir, opts):
+    job["durum"] = "sirada"
+    with RUN_LOCK:
+        job["durum"] = "calisiyor"
+        job["basladi"] = time.time()
+        try:
+            import analiz
+            an, report = analiz.analyze(path, outdir, log=lambda s: job["log"].append(s), ma3_opts=opts)
+            g = os.path.join(outdir, "grandma3")
+            shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", g)
+            try:
+                import pdf_rapor
+                job["log"].append("PDF rapor")
+                pdf_rapor.yaz(outdir)
+            except Exception:
+                job["log"].append("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
+            job["ozet"] = ozet(an)
+            job["rapor"] = report
+            job["durum"] = "bitti"
+        except Exception:
+            job["durum"] = "hata"
+            job["hata"] = traceback.format_exc()[-1500:]
+        job["bitti"] = time.time()
+
+
+def new_job(name, data, opts):
+    jid = f"{int(time.time())}_{slug(name)}"
+    outdir = os.path.join(OUT_ROOT, jid)
+    os.makedirs(outdir, exist_ok=True)
+    ext = os.path.splitext(name)[1].lower()
+    ext = ext if re.fullmatch(r"\.[a-z0-9]{2,5}", ext) else ".mp3"
+    path = os.path.join(outdir, slug(name) + ext)
+    with open(path, "wb") as f:
+        f.write(data)
+    job = {"id": jid, "slug": slug(name), "ad": name, "durum": "sirada", "log": [], "outdir": outdir,
+           "olusturuldu": time.time()}
+    with JOBS_LOCK:
+        JOBS[jid] = job
+    threading.Thread(target=run_job, args=(job, path, outdir, opts), daemon=True).start()
+    return job
+
+
+def find_job(jid):
+    """Bellekte yoksa (uygulama yeniden başlatıldıysa) sonuclar/ klasöründen bul."""
+    job = JOBS.get(jid)
+    if job:
+        return job
+    if not re.fullmatch(r"[A-Za-z0-9_\-]+", jid or ""):
+        return None
+    outdir = os.path.join(OUT_ROOT, jid)
+    if os.path.isfile(os.path.join(outdir, "seritler.json")):
+        job = {"id": jid, "ad": jid, "slug": jid.split("_", 1)[-1], "outdir": outdir, "durum": "bitti", "log": []}
+        return job
+    return None
+
+
+def peaks(outdir, data):
+    """Düzenleyicideki dalga için saniyede 100 tepe değeri (önbellekli)."""
+    fp = os.path.join(outdir, ".onbellek", "tepeler.json")
+    if os.path.isfile(fp):
+        return json.load(open(fp))
+    import numpy as np
+    import librosa
+    y, sr = librosa.load(data["mp3"], sr=22050, mono=True)
+    hop = sr // 100
+    n = len(y) // hop
+    v = np.abs(y[: n * hop]).reshape(n, hop).max(1)
+    v = v / (v.max() + 1e-9)
+    out = {"fps": 100, "v": [round(float(x), 3) for x in v]}
+    os.makedirs(os.path.dirname(fp), exist_ok=True)
+    json.dump(out, open(fp, "w"))
+    return out
+
+
+def regenerate(job):
+    """seritler.json'dan grandMA3 klasörü, zip ve Reaper projesi yeniden üretilir."""
+    import ma3
+    import reaper
+    import serit
+    outdir = job["outdir"]
+    data = serit.yukle(os.path.join(outdir, "seritler.json"))
+    spec = serit.ma3_spec(data)
+    ma3.write_spec(spec, outdir)
+    shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", os.path.join(outdir, "grandma3"))
+    reaper.yaz(data, os.path.join(outdir, os.path.splitext(os.path.basename(data["mp3"] or job["slug"]))[0] + ".rpp"))
+    try:
+        import pdf_rapor
+        pdf_rapor.yaz(outdir)
+    except ImportError:
+        pass
+    n_ev = sum(len(s["olaylar"]) for s in spec["sequenceler"])
+    return f"{len(spec['sequenceler'])} sequence, {n_ev} timecode olayı"
+
+
+def job_json(job):
+    d = {k: job[k] for k in ("id", "ad", "durum", "log") if k in job}
+    now = time.time()
+    if "basladi" in job:
+        d["gecen"] = round((job.get("bitti") or now) - job["basladi"])
+    if job["durum"] == "bitti":
+        d["ozet"], d["rapor"] = job["ozet"], job["rapor"]
+        d["dosyalar"] = sorted(f for f in os.listdir(job["outdir"])
+                               if os.path.isfile(os.path.join(job["outdir"], f)) and not f.startswith("."))
+    if job["durum"] == "hata":
+        d["hata"] = job["hata"]
+    return d
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "MuzikAnaliz"
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        parts = [unquote(p) for p in u.path.strip("/").split("/")]
+        if u.path == "/":
+            return self.send(200, PAGE, "text/html; charset=utf-8")
+        if len(parts) == 2 and parts[0] == "durum":
+            job = JOBS.get(parts[1])
+            if not job:
+                return self.send(404, '{"hata":"yok"}')
+            return self.send(200, json.dumps(job_json(job), ensure_ascii=False,
+                                             default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+        if len(parts) == 2 and parts[0] == "duzenle":
+            return self.send(200, open(os.path.join(HERE, "duzenleyici.html"), encoding="utf-8").read(),
+                             "text/html; charset=utf-8")
+        if len(parts) == 3 and parts[:2] == ["api", "serit"]:
+            job = find_job(parts[2])
+            fp = os.path.join(job["outdir"], "seritler.json") if job else ""
+            if not job or not os.path.isfile(fp):
+                return self.send(404, '{"hata":"yok"}')
+            import serit
+            data = serit.yukle(fp)
+            ses = "/dosya/" + job["id"] + "/" + os.path.basename(data.get("mp3") or "")
+            return self.send(200, json.dumps({"data": data, "peaks": peaks(job["outdir"], data), "ses": ses},
+                                             ensure_ascii=False))
+        if len(parts) == 2 and parts[0] == "api" and parts[1] == "liste":
+            out = []
+            if os.path.isdir(OUT_ROOT):
+                for d in sorted(os.listdir(OUT_ROOT), reverse=True):
+                    if os.path.isfile(os.path.join(OUT_ROOT, d, "seritler.json")):
+                        out.append({"id": d, "ad": d.split("_", 1)[-1]})
+            return self.send(200, json.dumps(out[:50], ensure_ascii=False))
+        if len(parts) == 3 and parts[0] == "dosya":
+            job = find_job(parts[1])
+            name = os.path.basename(parts[2])
+            fp = os.path.join(job["outdir"], name) if job else ""
+            if not job or name.startswith(".") or not os.path.isfile(fp):
+                return self.send(404, "yok", "text/plain")
+            ctype = mimetypes.guess_type(fp)[0] or "application/octet-stream"
+            if name.endswith((".txt", ".csv", ".json")):
+                ctype = "text/plain; charset=utf-8"
+            with open(fp, "rb") as f:
+                data = f.read()
+            if ctype.startswith("audio/"):
+                rng = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+                if rng:  # tarayıcının ses çubuğunda ileri-geri atlaması için
+                    a = int(rng.group(1) or 0)
+                    b = int(rng.group(2)) if rng.group(2) else len(data) - 1
+                    return self.send(206, data[a:b + 1], ctype, {"Content-Range": f"bytes {a}-{b}/{len(data)}",
+                                                                 "Accept-Ranges": "bytes"})
+                return self.send(200, data, ctype, {"Accept-Ranges": "bytes"})
+            disp = "inline" if name.endswith((".png", ".txt", ".pdf")) else f'attachment; filename="{name}"'
+            return self.send(200, data, ctype, {"Content-Disposition": disp})
+        self.send(404, "yok", "text/plain")
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        parts = [unquote(p) for p in u.path.strip("/").split("/")]
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper"):
+            return self.api_post(parts[1], parts[2])
+        if u.path != "/yukle":
+            return self.send(404, "yok", "text/plain")
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_BYTES:
+            return self.send(400, json.dumps({"hata": f"dosya boş ya da {MAX_BYTES // 2**20} MB'tan büyük"}))
+        data = self.rfile.read(n)
+        try:
+            opts = {"seq_base": int(q.get("seq") or 101), "tc_no": int(q.get("tc") or 101), "exec_spec": None}
+            ex = (q.get("exec") or "").strip()
+            if ex:
+                pg, e = ex.split(".")
+                opts["exec_spec"] = (int(pg), int(e))
+        except ValueError:
+            return self.send(400, json.dumps({"hata": "grandMA3 numaraları sayı olmalı (executor: sayfa.numara, ör. 1.201)"}))
+        job = new_job(q.get("ad") or "parca.mp3", data, opts)
+        self.send(200, json.dumps({"id": job["id"]}))
+
+
+    def api_post(self, kind, jid):
+        import serit
+        job = find_job(jid)
+        if not job:
+            return self.send(404, '{"hata":"analiz bulunamadı"}')
+        fp = os.path.join(job["outdir"], "seritler.json")
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if 0 < n <= 50 * 2**20 else b""
+        try:
+            if kind == "serit":
+                data = json.loads(body.decode("utf-8"))
+                old = serit.yukle(fp)
+                for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari"):  # bunlar düzenleyiciden değişmez
+                    data[k] = old.get(k)
+                serit.kaydet(data, fp)
+                return self.send(200, json.dumps({"data": serit.yukle(fp)}, ensure_ascii=False))
+            if kind == "reaper":
+                import reaper
+                import tempfile
+                with tempfile.NamedTemporaryFile("wb", suffix=".rpp", delete=False) as tf:
+                    tf.write(body)
+                data = reaper.oku(tf.name, serit.yukle(fp))
+                os.unlink(tf.name)
+                if not data["seritler"]:
+                    return self.send(400, json.dumps({"hata": "projede şerit track'i yok (adı 'KICK [flash]' gibi olmalı)"}))
+                serit.kaydet(data, fp)
+                n_ev = sum(len(x["olaylar"]) for x in data["seritler"])
+                return self.send(200, json.dumps({"data": data, "ozet": f"{len(data['seritler'])} şerit, {n_ev} olay"},
+                                                 ensure_ascii=False))
+            if kind == "yaz":
+                oz = regenerate(job)
+                files = sorted(f for f in os.listdir(job["outdir"])
+                               if os.path.isfile(os.path.join(job["outdir"], f)) and not f.startswith(".")
+                               and f.endswith((".zip", ".rpp", ".pdf", ".json", ".png", ".txt")))
+                return self.send(200, json.dumps({"ozet": oz, "dosyalar": files}, ensure_ascii=False))
+        except Exception as e:
+            return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+
+
+PAGE = r"""<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Müzik → grandMA3</title>
+<style>
+:root{--bg:#1b1d21;--panel:#24272d;--line:#33373f;--tx:#e8eaed;--mut:#9aa0a8;--acc:#4cc9f0;--ok:#90be6d;--err:#f94144}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:dark}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 20px}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:38px 16px;text-align:center;background:var(--panel);cursor:pointer;transition:.15s}
+#drop.over,#drop:hover{border-color:var(--acc);background:#262b33}
+#drop b{font-size:17px}#drop span{color:var(--mut);display:block;margin-top:6px}
+details{margin:12px 0;color:var(--mut)}summary{cursor:pointer}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}
+label{display:block;font-size:13px;color:var(--mut)}
+input[type=text]{width:100%;margin-top:4px;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}
+#prog{display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:16px}
+#prog .now{font-weight:600}#prog .t{color:var(--mut);float:right}
+#prog ul{margin:8px 0 0;padding-left:18px;color:var(--mut);font-size:13px;max-height:140px;overflow:auto}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:30%;background:var(--acc);animation:mv 1.3s infinite ease-in-out}
+@keyframes mv{0%{margin-left:-30%}100%{margin-left:100%}}
+#err{display:none;margin-top:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--err);color:#ffb3b5;white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace}
+#res{display:none;margin-top:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:14px}.chip b{color:var(--acc)}
+#map{width:100%;border-radius:10px;border:1px solid var(--line);display:block;cursor:zoom-in}
+.dl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.dl a{background:var(--panel);border:1px solid var(--line);color:var(--tx);text-decoration:none;padding:8px 14px;border-radius:9px;font-size:14px}
+.dl a:hover{border-color:var(--acc)}.dl a.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 16px}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+h2{font-size:16px;margin:22px 0 4px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.45}
+.note{color:var(--mut);font-size:13px}
+@media(max-width:600px){main{padding:16px 12px 48px}}
+</style></head><body><main>
+<h1>Müzik → grandMA3</h1>
+<p class="sub">MP3'ü bırak: tempo, ton, yapı, her vuruş ve döngüler çıkarılır; grandMA3 için timecode ve sequence dosyaları hazırlanır.</p>
+<div id="drop"><b>MP3'ü buraya sürükle</b><span>ya da tıklayıp seç (mp3, wav, flac, m4a, ogg)</span>
+<input id="file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg" hidden></div>
+<details><summary>grandMA3 numaraları (isteğe bağlı)</summary><div class="opts">
+<label>İlk sequence numarası<input type="text" id="o_seq" value="101"></label>
+<label>Timecode numarası<input type="text" id="o_tc" value="101"></label>
+<label>Executor (sayfa.numara, boş = atama yok)<input type="text" id="o_ex" placeholder="1.201"></label></div></details>
+<div id="prog"><span class="t" id="t"></span><div class="now" id="now">Başlıyor…</div><div class="bar"><i></i></div><ul id="steps"></ul></div>
+<div id="err"></div>
+<div id="res">
+<div class="chips" id="chips"></div>
+<a id="mapl" target="_blank"><img id="map" alt="Analiz haritası"></a>
+<div class="dl" id="dl"></div>
+<h2>Bölümler</h2><table id="secs"></table>
+<h2>grandMA3 sequence'ları</h2><table id="seqs"></table>
+<p class="note">Bu dosyalar henüz gerçek konsolda denenmedi: önce grandMA3 onPC'de, boş bir show'da deneyin. Adımlar pakette KURULUM.txt içinde.</p>
+<details><summary>Tam rapor</summary><pre id="rep"></pre></details>
+</div></main>
+<script>
+const $=s=>document.querySelector(s);
+const COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const drop=$('#drop'),inp=$('#file');
+drop.onclick=()=>inp.click();
+inp.onchange=()=>inp.files[0]&&go(inp.files[0]);
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];f&&go(f)});
+let timer=null;
+async function go(f){
+  $('#res').style.display='none';$('#err').style.display='none';$('#prog').style.display='block';
+  $('#now').textContent='Yükleniyor: '+f.name;$('#steps').innerHTML='';$('#t').textContent='';
+  const q=new URLSearchParams({ad:f.name,seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value});
+  let r,j;
+  try{r=await fetch('/yukle?'+q,{method:'POST',body:f});j=await r.json()}catch(e){return fail('Sunucuya ulaşılamadı: '+e)}
+  if(!r.ok)return fail(j.hata||'yükleme hatası');
+  poll(j.id);
+}
+function fail(m){$('#prog').style.display='none';const e=$('#err');e.textContent=m;e.style.display='block'}
+function poll(id){
+  clearTimeout(timer);
+  fetch('/durum/'+id).then(r=>r.json()).then(d=>{
+    const L=d.log||[];
+    $('#now').textContent=d.durum==='sirada'?'Sırada, önceki analiz bitince başlar…':(L[L.length-1]||'Başlıyor…');
+    $('#steps').innerHTML=L.slice(0,-1).map(x=>'<li>'+x.replace(/</g,'&lt;')+'</li>').join('');
+    $('#steps').scrollTop=1e6;
+    if(d.gecen!=null)$('#t').textContent=fmt(d.gecen);
+    if(d.durum==='bitti')return show(d);
+    if(d.durum==='hata')return fail(d.hata);
+    timer=setTimeout(()=>poll(id),1500);
+  }).catch(()=>{timer=setTimeout(()=>poll(id),3000)});
+}
+function show(d){
+  const o=d.ozet,base='/dosya/'+d.id+'/';
+  $('#prog').style.display='none';$('#res').style.display='block';
+  $('#chips').innerHTML=[['BPM',o.bpm+(o.sabit?'':' (ortalama)')],['Ton',o.ton+(o.ton_guven<0.3?' · emin değil':'')],['Süre',fmt(o.sure)],['Ölçü',o.olcu],['Tür',o.tur.join(' / ')]]
+    .map(([k,v])=>`<span class="chip">${k} <b>${v}</b></span>`).join('');
+  $('#map').src=base+'harita.png';$('#mapl').href=base+'harita.png';
+  const zip=d.dosyalar.find(f=>f.endsWith('_grandma3.zip'));
+  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita (PNG)','sonuc.json':'Tüm sonuç (JSON)'};
+  const rpp=d.dosyalar.find(f=>f.endsWith('.rpp')),pdf=d.dosyalar.find(f=>f.endsWith('.pdf'));
+  $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.rpp)</a>`:'')+
+    `<a href="/duzenle/${d.id}" target="_blank">Şeritleri düzenle (cue, flash, temp)</a>`+
+    (pdf?`<a href="${base+pdf}" target="_blank">Analiz raporu (PDF)</a>`:'')+
+    (zip?`<a href="${base+zip}">grandMA3 paketi (.zip, sonra)</a>`:'')+
+    Object.keys(names).filter(n=>d.dosyalar.includes(n)).map(n=>`<a href="${base+n}">${names[n]}</a>`).join('');
+  $('#secs').innerHTML='<tr><th>Bölüm</th><th>Ölçü</th><th>Zaman</th></tr>'+o.bolumler.map(s=>
+    `<tr><td><span class="dot" style="background:${COL[s.label]||'#888'}"></span>${s.ad}${s.nakarat?' · nakarat':''}</td><td>${s.olcu}</td><td>${fmt(s.baslangic)} – ${fmt(s.bitis)}</td></tr>`).join('');
+  $('#seqs').innerHTML='<tr><th>No</th><th>Ad</th><th>Olay</th></tr>'+o.sequenceler.map(s=>`<tr><td>${s.no}</td><td>${s.ad}</td><td>${s.olay}</td></tr>`).join('');
+  $('#rep').textContent=d.rapor;
+  window.scrollTo({top:$('#res').offsetTop-10,behavior:'smooth'});
+}
+</script></body></html>
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser(description="MP3 bırak, analiz + grandMA3 dosyaları")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--tarayici-yok", action="store_true", help="tarayıcıyı kendiliğinden açma")
+    a = ap.parse_args()
+    os.makedirs(OUT_ROOT, exist_ok=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    url = f"http://localhost:{a.port}"
+    print(f"Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
+    if not a.tarayici_yok:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nkapatıldı")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,26 @@
+{
+ "kick": {
+  "delta": 0.18,
+  "floor_db": -55,
+  "rel_db": -12,
+  "lag": -0.0
+ },
+ "snare": {
+  "delta": 0.08,
+  "floor_db": -25,
+  "rel_db": -40,
+  "lag": -0.002
+ },
+ "cymbals": {
+  "delta": 0.18,
+  "floor_db": -35,
+  "rel_db": -40,
+  "lag": -0.01
+ },
+ "toms": {
+  "delta": 0.18,
+  "floor_db": -55,
+  "rel_db": -12,
+  "lag": -0.0
+ }
+}

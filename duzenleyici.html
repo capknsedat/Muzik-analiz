@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Şerit düzenleyici</title>
+<style>
+:root{--bg:#1b1d21;--panel:#24272d;--line:#33373f;--tx:#e8eaed;--mut:#9aa0a8;--acc:#4cc9f0;--err:#f94144;--ok:#90be6d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:dark;user-select:none}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0 10px 0 0;white-space:nowrap}
+button,select,.btn{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font:inherit;cursor:pointer;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--acc)}button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-weight:600}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+#tm{font:600 15px ui-monospace,monospace;min-width:150px}
+.mut{color:var(--mut)}
+#wrap{display:flex;position:relative}
+#labels{width:150px;flex:none;border-right:1px solid var(--line);background:var(--panel)}
+#labels div.l{display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);font-size:12.5px;overflow:hidden;white-space:nowrap}
+#labels div.l input{margin:0}
+#labels .sw{width:10px;height:10px;border-radius:3px;flex:none}
+#labels .ty{color:var(--mut);font-size:11px;margin-left:auto}
+#scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
+#spacer{position:relative}
+canvas{position:absolute;top:0;left:0;display:block}
+#insp{position:fixed;right:14px;bottom:14px;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:none;z-index:6;box-shadow:0 6px 24px #0008}
+#insp h3{margin:0 0 8px;font-size:14px}
+#insp label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
+#insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
+#insp .row{display:flex;gap:8px}#insp .row>label{flex:1}
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;display:none;z-index:7}
+#help{padding:8px 14px;color:var(--mut);font-size:12.5px;border-bottom:1px solid var(--line)}
+#files{padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px}
+#files a{color:var(--acc)}
+</style></head><body>
+<header>
+  <h1 id="title">Şerit düzenleyici</h1>
+  <button id="play" title="Boşluk tuşu">▶ Çal</button>
+  <span id="tm">0:00.000</span>
+  <span class="sep"></span>
+  <label class="mut">Yakınlık <input id="zoom" type="range" min="10" max="400" value="60" style="vertical-align:middle;width:110px"></label>
+  <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option></select></label>
+  <span class="sep"></span>
+  <button id="undo" title="Ctrl+Z">Geri al</button>
+  <button id="save">Kaydet</button>
+  <button id="gen" class="main">grandMA3 + Reaper dosyalarını üret</button>
+  <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
+</header>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: olay ekle · Delete: sil · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok</div>
+<div id="wrap"><div id="labels"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
+<div id="files"></div>
+<div id="insp"><h3 id="i_t">Olay</h3>
+  <label>Ad<input id="i_ad"></label>
+  <div class="row"><label>Başlangıç (sn)<input id="i_bas"></label><label id="i_bitl">Bitiş (sn)<input id="i_bit"></label></div>
+  <div class="row"><label id="i_fadel">Fade (sn)<input id="i_fade"></label><label>Cue<input id="i_cue" disabled></label></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button id="i_del">Sil</button><button id="i_close">Kapat</button></div>
+</div>
+<div id="msg"></div>
+<audio id="au" preload="auto"></audio>
+<script>
+const JID=location.pathname.split('/').filter(Boolean).pop();
+const $=s=>document.querySelector(s);
+const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
+const H={ruler:22,sec:26,wave:56,en:26,lane:30};
+let D=null,peaks=null,pps=60,sel=null,drag=null,undo=[],dirty=false;
+const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
+const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
+const msg=(s,ms=2500)=>{const m=$('#msg');m.textContent=s;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
+const lanesTop=()=>H.ruler+H.sec+H.wave+H.en;
+function snapshot(){undo.push(JSON.stringify(D.seritler));if(undo.length>80)undo.shift();dirty=true}
+function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
+  if(n===16){return D.olcu_baslari}
+  for(let i=0;i<b.length;i++){const p=(b[i+1]??b[i]+(b[i]-b[i-1]))-b[i];for(let k=0;k<n;k++)out.push(b[i]+p*k/n)}return out}
+let G=null;
+function snapT(t,ev){if(ev&&ev.altKey||!G)return t;let lo=0,hi=G.length-1;while(hi-lo>1){const m=(lo+hi)>>1;G[m]<t?lo=m:hi=m}
+  const c=Math.abs(G[lo]-t)<Math.abs(G[hi]-t)?G[lo]:G[hi];return Math.abs(c-t)*pps<12?c:t}
+async function load(){
+  const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
+  const j=await r.json();D=j.data;peaks=j.peaks;au.src=j.ses;
+  $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
+  labels();resize();
+}
+function labels(){
+  const L=$('#labels');L.innerHTML='';
+  const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
+  for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
+  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP'};
+  D.seritler.forEach((s,i)=>{const d=document.createElement('div');d.className='l';d.style.height=H.lane+'px';d.title=s.aciklama||'';
+    d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
+    d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};L.appendChild(d)});
+}
+function resize(){
+  const h=lanesTop()+D.seritler.length*H.lane+2;
+  sp.style.width=Math.ceil(D.sure*pps+40)+'px';sp.style.height=h+'px';
+  const w=sc.clientWidth,dpr=window.devicePixelRatio||1;
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);draw();
+}
+const X=t=>(t*pps)-sc.scrollLeft, T=x=>(x+sc.scrollLeft)/pps;
+function draw(){
+  if(!D)return;cv.style.left=sc.scrollLeft+'px';
+  const w=sc.clientWidth,h=parseFloat(cv.style.height);ctx.clearRect(0,0,w,h);
+  const t0=T(0),t1=T(w);
+  // ölçü çizgileri + numara
+  ctx.font='11px system-ui';ctx.textBaseline='middle';
+  D.olcu_baslari.forEach((b,i)=>{if(b<t0-5||b>t1)return;const x=X(b);const big=i%8===0;
+    if(pps*(D.olcu_baslari[1]-D.olcu_baslari[0])<14&&!big&&i%4)return;
+    ctx.fillStyle=big?'#4a505a':'#30343b';ctx.fillRect(x,H.ruler,1,h-H.ruler);
+    ctx.fillStyle='#9aa0a8';ctx.fillText(String(i+(D.bolumler[0]?.ilk_olcu??1)),x+3,H.ruler/2)});
+  // bölümler
+  let y=H.ruler;
+  for(const s of D.bolumler){const a=X(s.bas),b=X(s.bit);if(b<0||a>w)continue;ctx.fillStyle=SEC_COL[s.etiket]||'#888';
+    ctx.fillRect(a,y+2,b-a-1,H.sec-4);ctx.fillStyle='#111';ctx.save();ctx.beginPath();ctx.rect(a,y,b-a,H.sec);ctx.clip();
+    ctx.fillText(s.ad+'  E'+s.enerji,a+5,y+H.sec/2);ctx.restore()}
+  y+=H.sec;
+  // dalga
+  if(peaks){const n=peaks.v.length,fps=peaks.fps||100,mid=y+H.wave/2;ctx.fillStyle='#5c6b7a';
+    for(let x=0;x<w;x++){const i0=Math.floor(T(x)*fps),i1=Math.max(i0+1,Math.floor(T(x+1)*fps));let m=0;
+      for(let i=i0;i<i1&&i<n;i++)if(i>=0&&peaks.v[i]>m)m=peaks.v[i];const hh=m*H.wave/2;ctx.fillRect(x,mid-hh,1,hh*2||1)}}
+  y+=H.wave;
+  // enerji
+  if(D.enerji&&D.enerji.length){ctx.strokeStyle='#f9c74f';ctx.lineWidth=1.5;ctx.beginPath();
+    D.enerji.forEach((e,i)=>{const b=D.olcu_baslari[i];if(b===undefined)return;const x=X(b),yy=y+H.en-2-(e-1)/9*(H.en-4);i?ctx.lineTo(x,yy):ctx.moveTo(x,yy);
+      const nb=D.olcu_baslari[i+1]??D.sure;ctx.lineTo(X(nb),yy)});ctx.stroke()}
+  y+=H.en;
+  // şeritler
+  D.seritler.forEach((s,li)=>{const ly=y+li*H.lane;ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
+    ctx.fillStyle='#33373f';ctx.fillRect(0,ly+H.lane-1,w,1);
+    const off=s.acik===false;
+    for(const e of s.olaylar){if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;
+      ctx.globalAlpha=off?.3:1;
+      if(s.tur==='go'||s.tur==='gop'){ctx.fillStyle=s.renk;ctx.fillRect(a-1,ly+3,3,H.lane-7);
+        if(s.tur==='go'){ctx.beginPath();ctx.moveTo(a,ly+3);ctx.lineTo(a+9,ly+3);ctx.lineTo(a,ly+12);ctx.fill();
+          if(pps>25){const nx=s.olaylar[s.olaylar.indexOf(e)+1];const lim=nx?X(nx.bas)-a-14:w;
+            if(lim>20){ctx.save();ctx.beginPath();ctx.rect(a,ly,lim+10,H.lane);ctx.clip();ctx.fillStyle='#e8eaed';ctx.fillText((e.cue?e.cue+' ':'')+(e.ad||''),a+11,ly+H.lane/2+2);ctx.restore()}}}}
+      else{const b=X(e.bit),ww=Math.max(2,b-a);ctx.fillStyle=s.renk;ctx.globalAlpha=(off?.3:1)*(.45+.55*Math.min(1,e.guc??1));
+        ctx.fillRect(a,ly+4,ww,H.lane-9);ctx.globalAlpha=off?.3:1;
+        if(ww>40&&e.ad){ctx.fillStyle='#111';ctx.save();ctx.beginPath();ctx.rect(a,ly,ww,H.lane);ctx.clip();ctx.fillText(e.ad,a+4,ly+H.lane/2-1);ctx.restore()}}
+      if(isSel){ctx.strokeStyle='#fff';ctx.lineWidth=2;const b=s.tur==='go'||s.tur==='gop'?a+4:X(e.bit);ctx.strokeRect(a-2,ly+2,Math.max(6,b-a+4),H.lane-5)}
+      ctx.globalAlpha=1}});
+  // oynatma çizgisi
+  const px=X(au.currentTime||0);ctx.fillStyle='#4cc9f0';ctx.fillRect(px,0,2,h);
+}
+function hit(x,y){
+  const ly=y-lanesTop();if(ly<0)return null;const li=Math.floor(ly/H.lane);const s=D.seritler[li];if(!s)return null;
+  const t=T(x),tol=5/pps;let best=null;
+  for(const e of s.olaylar){
+    if(s.tur==='go'||s.tur==='gop'){if(Math.abs(e.bas-t)<=tol+3/pps)best={s,e,li,part:'move'}}
+    else if(t>=e.bas-tol&&t<=e.bit+tol){let part='move';const ew=(e.bit-e.bas)*pps;
+      if(ew>10){if(Math.abs(t-e.bas)*pps<6)part='l';else if(Math.abs(t-e.bit)*pps<6)part='r'}best={s,e,li,part}}}
+  return best||{s,e:null,li};
+}
+cv.addEventListener('mousedown',ev=>{
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  if(y<H.ruler+H.sec+H.wave){au.currentTime=Math.max(0,T(x));draw();return}
+  const h=hit(x,y);if(!h||!h.e){sel=null;insp();draw();return}
+  sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
+  drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false};draw();
+});
+window.addEventListener('mousemove',ev=>{
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(y<H.ruler+H.sec+H.wave?'pointer':'default')}return}
+  const e=sel.e,dt=(x-drag.x0)/pps;if(Math.abs(x-drag.x0)>2)drag.moved=true;if(!drag.moved)return;
+  if(drag.part==='move'){const nb=snapT(Math.max(0,drag.bas+dt),ev);const len=drag.bit-drag.bas;e.bas=+nb.toFixed(3);e.bit=+(nb+len).toFixed(3)}
+  else if(drag.part==='l'){e.bas=+Math.min(snapT(drag.bas+dt,ev),e.bit-0.02).toFixed(3)}
+  else{e.bit=+Math.max(snapT(drag.bit+dt,ev),e.bas+0.02).toFixed(3)}
+  insp();draw();
+});
+window.addEventListener('mouseup',()=>{if(drag){if(!drag.moved)undo.pop();else sel.s.olaylar.sort((a,b)=>a.bas-b.bas);drag=null;draw()}});
+cv.addEventListener('dblclick',ev=>{
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;const h=hit(x,y);if(!h||h.e)return;
+  snapshot();const t=+snapT(T(x),ev).toFixed(3);const per=60/D.bpm;
+  const len=h.s.tur==='flash'?per/4:(h.s.tur==='temp'?per*4:0);
+  const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:h.s.tur==='go'?'yeni cue':h.s.ad.toLowerCase(),cue:1,fade:0,guc:1};
+  h.s.acik=true;h.s.olaylar.push(e);h.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();sel={s:h.s,e};insp();labels();draw();
+});
+cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect(),x=ev.clientX-r.left;
+  const t=T(x);pps=Math.min(400,Math.max(10,pps*(ev.deltaY<0?1.15:1/1.15)));$('#zoom').value=pps;resize();sc.scrollLeft=t*pps-x;draw()},{passive:false});
+sc.addEventListener('scroll',draw);window.addEventListener('resize',()=>D&&resize());
+$('#zoom').oninput=e=>{const c=T(sc.clientWidth/2);pps=+e.target.value;resize();sc.scrollLeft=c*pps-sc.clientWidth/2;draw()};
+$('#snap').onchange=()=>{G=grid()};
+function renumber(){for(const s of D.seritler)if(s.tur==='go')s.olaylar.forEach((e,i)=>e.cue=i+1)}
+function del(){if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
+function insp(){const p=$('#insp');if(!sel){p.style.display='none';return}const {s,e}=sel;p.style.display='block';
+  $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',temp:'Temp (bas/bırak)'}[s.tur]);
+  const pt=s.tur==='go'||s.tur==='gop';$('#i_bitl').style.display=pt?'none':'';$('#i_fadel').style.display=s.tur==='go'?'':'none';
+  for(const k of ['ad','bas','bit','fade','cue'])if(document.activeElement!==$('#i_'+k))$('#i_'+k).value=k==='ad'?(e.ad||''):(e[k]??'')}
+for(const k of ['ad','bas','bit','fade'])$('#i_'+k).addEventListener('change',ev=>{if(!sel)return;snapshot();const e=sel.e,v=ev.target.value;
+  if(k==='ad')e.ad=v;else if(!isNaN(parseFloat(v)))e[k]=+parseFloat(v).toFixed(3);
+  if(e.bit<e.bas)e.bit=e.bas;sel.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();insp();draw()});
+$('#i_del').onclick=del;$('#i_close').onclick=()=>{sel=null;insp();draw()};
+window.addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;
+  if(ev.code==='Space'){ev.preventDefault();toggle()}
+  else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
+  else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}
+  else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});
+function doUndo(){const u=undo.pop();if(!u)return;D.seritler=JSON.parse(u);sel=null;insp();labels();draw()}
+$('#undo').onclick=doUndo;
+function toggle(){au.paused?au.play():au.pause()}
+$('#play').onclick=toggle;
+au.onplay=()=>{$('#play').textContent='❚❚ Durdur';tick()};au.onpause=()=>{$('#play').textContent='▶ Çal';draw()};
+function tick(){$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
+au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
+async function save(){const r=await fetch('/api/serit/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
+  const j=await r.json();if(!r.ok){msg('Kaydedilemedi: '+(j.hata||r.status),5000);return false}D=j.data;dirty=false;labels();draw();msg('Kaydedildi');return true}
+$('#save').onclick=save;
+$('#gen').onclick=async()=>{if(!await save())return;msg('Dosyalar üretiliyor…',10000);const r=await fetch('/api/yaz/'+JID,{method:'POST'});const j=await r.json();
+  if(!r.ok){msg('Hata: '+(j.hata||r.status),8000);return}msg('Hazır: '+j.ozet,6000);files(j.dosyalar)};
+function files(list){$('#files').innerHTML=list.map(f=>`<a href="/dosya/${JID}/${encodeURIComponent(f)}">${f}</a>`).join('')}
+$('#rpp').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(dirty&&!confirm('Kaydedilmemiş değişiklikler Reaper dosyasıyla değişecek. Devam?'))return;
+  const r=await fetch('/api/reaper/'+JID,{method:'POST',body:f});const j=await r.json();e.target.value='';
+  if(!r.ok){msg('Okunamadı: '+(j.hata||r.status),6000);return}snapshot();D=j.data;sel=null;insp();labels();resize();msg('Reaper projesinden alındı: '+j.ozet,5000)};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+load();
+</script></body></html>

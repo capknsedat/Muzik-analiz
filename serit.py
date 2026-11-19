@@ -1,0 +1,232 @@
+"""Şeritler: analizden düzenlenebilir ışık zaman çizelgesi (TCHelper / Reaper mantığı).
+
+Her şerit = bir sequence = timecode'da bir track. Her olayın türü şeridin türünden gelir:
+  go     nokta olay  -> Goto Cue N        (ana cue listesi: bölüm ve fraz başları)
+  flash  aralık      -> başında Flash bas, sonunda bırak   (vuruş flaşı, impact, blackout, strobe)
+  temp   aralık      -> başında Temp bas, sonunda bırak    (vokal, bas, build, breakdown)
+  gop    nokta olay  -> Go+ (chase adımı)                  (hat, lead)
+
+Dosya: seritler.json (tek doğru kaynak). Düzenleyici, Reaper dışa/içe aktarımı ve grandMA3
+yazıcısı hep bu dosyayı okur/yazar. Analiz yeniden çalışınca kullanıcının düzenlemesi silinmesin
+diye ayrı dosya: seritler.json varsa analiz onu ezmez (bkz. olustur(..., ustune_yaz=False)).
+"""
+import json
+import os
+import uuid
+
+import isik
+
+SURUM = 1
+
+# ad, tür, renk, açıklama. Sıra = düzenleyicide ve timecode'da yukarıdan aşağı sıra.
+SERITLER = [
+    ("ANA", "go", "#e9c46a", "bölüm ve 8 ölçülük fraz başları (Goto cue)"),
+    ("BUILD", "temp", "#f8961e", "build-up / drop'a geri sayım boyunca"),
+    ("BREAKDOWN", "temp", "#f9c74f", "breakdown boyunca"),
+    ("BLACKOUT", "flash", "#adb5bd", "drop öncesi boşluk"),
+    ("IMPACT", "flash", "#ef233c", "bölüm başı vuruşu, crash"),
+    ("STROBE", "flash", "#ff7b00", "snare roll"),
+    ("KICK", "flash", "#d62828", "kick vuruşları (açık bölümlerde)"),
+    ("SNARE", "flash", "#3a86ff", "snare / clap vuruşları"),
+    ("VOKAL", "temp", "#52b788", "vokal varken"),
+    ("BAS", "temp", "#7b2cbf", "bas varken"),
+    ("LEAD", "temp", "#4cc9f0", "lead / synth varken"),
+    ("HAT", "gop", "#8d99ae", "hi-hat ile chase adımı"),
+]
+TUR_ACIKLAMA = {"go": "Goto (nokta)", "flash": "Flash (bas/bırak aralığı)", "temp": "Temp (bas/bırak aralığı)",
+                "gop": "Go+ (nokta, chase)"}
+
+
+def _id():
+    return uuid.uuid4().hex[:10]
+
+
+def olay(bas, bit=None, ad="", cue=1, fade=0.0, guc=1.0):
+    bas = round(float(bas), 3)
+    bit = round(float(bit if bit is not None else bas), 3)
+    return {"id": _id(), "bas": bas, "bit": max(bas, bit), "ad": ad, "cue": int(cue), "fade": round(float(fade), 2),
+            "guc": round(float(guc), 2)}
+
+
+def _section_of(secs, t):
+    for s in secs:
+        if s["start"] - 0.03 <= t < s["end"] - 0.03:
+            return s
+    return secs[-1] if t >= secs[-1]["start"] else secs[0]
+
+
+def _active(secs, t, layer):
+    look = isik.LOOK.get(_section_of(secs, t)["label"], "GROOVE")
+    return layer in isik.ACTIVE.get(look, set())
+
+
+def from_analysis(an):
+    """Analiz sonucundan (analiz.analyze içindeki an) şeritleri üretir."""
+    r = an["ritim"]
+    beats = r["vuruslar"]
+    period = 60.0 / r["bpm"]
+    secs = an["bolumler"]
+    rng = an.get("araliklar", [])
+    lanes = {ad: [] for ad, *_ in SERITLER}
+
+    # ANA: isik.build_plan'ın birleştirilmiş cue listesi (bölüm, fraz, özel cue'lar)
+    for c in an["isik"]["cue_listesi"]:
+        lanes["ANA"].append(olay(c["zaman"], ad=c["ad"], cue=c["cue"], fade=c["fade"]))
+
+    def from_rng(lane, tur, ad=None):
+        for x in rng:
+            if x["tur"] == tur:
+                lanes[lane].append(olay(x["baslangic"], x["bitis"], ad or x["ad"], guc=x.get("guc", 1)))
+
+    # BUILD: geri sayım varsa o (build + riser + roll birleşimi), yoksa build
+    if any(x["tur"] == "geri_sayim" for x in rng):
+        from_rng("BUILD", "geri_sayim")
+    else:
+        from_rng("BUILD", "build")
+    from_rng("BREAKDOWN", "breakdown")
+    from_rng("BLACKOUT", "bosluk", "boşluk")
+    from_rng("IMPACT", "impact", "impact")
+    from_rng("STROBE", "snare_roll", "roll")
+    from_rng("VOKAL", "vokal")
+    from_rng("BAS", "bas")
+    from_rng("LEAD", "lead")
+
+    # Vuruşlar: süre = 1/16 nota (bir sonraki vuruşa taşmadan)
+    sixteenth = period / 4
+    for t, c, st, _src in an["olaylar"]:
+        if c == "kick" and _active(secs, t, "KICK_PULSE"):
+            lanes["KICK"].append(olay(t, t + sixteenth, "kick", guc=st))
+        elif c in ("snare", "clap") and _active(secs, t, "SNARE_HIT"):
+            lanes["SNARE"].append(olay(t, t + sixteenth, c, guc=st))
+        elif c == "cymbal" and _active(secs, t, "CRASH_FLASH"):
+            lanes["IMPACT"].append(olay(t, t + period, "crash", guc=st))
+        elif c in ("hat", "shaker") and st >= isik.MIN_STRENGTH["HAT_SPARKLE"] and _active(secs, t, "HAT_SPARKLE"):
+            lanes["HAT"].append(olay(t, ad=c, guc=st))
+    for ad in ("KICK", "SNARE", "HAT", "IMPACT"):
+        lanes[ad] = _thin(lanes[ad], 0.06)
+
+    data = {
+        "surum": SURUM, "parca": os.path.splitext(an["dosya"])[0], "mp3": an.get("mp3_yol"),
+        "sure": an["sure"], "bpm": r["bpm"], "olcu_basina_vurus": r["olcu_basina_vurus"],
+        "vuruslar": beats, "olcu_baslari": r["olcu_baslari"],
+        "bolumler": [{"ad": s["ad"], "etiket": s["label"], "bas": round(s["start"], 3), "bit": round(s["end"], 3),
+                      "enerji": s.get("enerji_seviye", 5), "ilk_olcu": s["ilk_olcu"]} for s in secs],
+        "enerji": an.get("enerji", []),
+        "seritler": [],
+        "ma3": {"seq_base": 101, "tc_no": 101, "bitis": "off"},
+    }
+    for ad, tur, renk, acik in SERITLER:
+        ev = sorted(lanes[ad], key=lambda e: e["bas"])
+        if tur in ("go", "gop"):
+            for e in ev:
+                e["bit"] = e["bas"]
+        data["seritler"].append({"id": _id(), "ad": ad, "tur": tur, "renk": renk, "aciklama": acik,
+                                 "acik": bool(ev) or ad in ("ANA",), "olaylar": ev})
+    return data
+
+
+def _thin(ev, gap):
+    out = []
+    for e in sorted(ev, key=lambda e: e["bas"]):
+        if out and e["bas"] - out[-1]["bas"] < gap:
+            continue
+        if out and out[-1]["bit"] > e["bas"]:
+            out[-1]["bit"] = e["bas"]  # aynı şeritte aralıklar üst üste binmesin
+        out.append(e)
+    return out
+
+
+def normalize(data):
+    """Düzenleyiciden ya da Reaper'dan gelen veriyi temizler: sıralar, üst üste binmeyi keser,
+    go/gop'ta bit=bas yapar, ANA cue numaralarını sıraya göre yeniden verir."""
+    for L in data["seritler"]:
+        ev = []
+        for e in L["olaylar"]:
+            e.setdefault("id", _id())
+            e["bas"] = round(max(0.0, float(e["bas"])), 3)
+            e["bit"] = round(max(e["bas"], float(e.get("bit", e["bas"]))), 3)
+            e.setdefault("ad", "")
+            e.setdefault("cue", 1)
+            e.setdefault("fade", 0.0)
+            e.setdefault("guc", 1.0)
+            if L["tur"] in ("go", "gop"):
+                e["bit"] = e["bas"]
+            elif e["bit"] - e["bas"] < 0.02:
+                e["bit"] = round(e["bas"] + 0.05, 3)
+            ev.append(e)
+        ev.sort(key=lambda e: e["bas"])
+        if L["tur"] in ("flash", "temp"):
+            for a, b in zip(ev, ev[1:]):
+                if a["bit"] > b["bas"]:
+                    a["bit"] = b["bas"]
+        if L["tur"] == "go":
+            for i, e in enumerate(ev, 1):
+                e["cue"] = i
+        L["olaylar"] = ev
+    return data
+
+
+def kaydet(data, path):
+    normalize(data)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def yukle(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    # Klasör taşındıysa mp3'ü seritler.json'un yanında ara
+    mp3 = data.get("mp3") or ""
+    if not os.path.exists(mp3):
+        yan = os.path.join(os.path.dirname(os.path.abspath(path)), os.path.basename(mp3))
+        if os.path.exists(yan):
+            data["mp3"] = yan
+    return data
+
+
+# ------------------------------------------------------------------ grandMA3 tarifi
+def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
+    """ma3.py yazıcılarının beklediği tarif. Olay türleri:
+    ("goto", t, cue, ad), ("go+", t, None, None), ("flash", t, 1, ad, "On"|"Off"), ("temp", ...)"""
+    import ma3
+    cfg = data.get("ma3", {})
+    seq_base = seq_base or cfg.get("seq_base", 101)
+    tc_no = tc_no or cfg.get("tc_no", 101)
+    song = ma3.clean(data["parca"], 20) or "Parca"
+    seqs = []
+    no = seq_base
+    for L in data["seritler"]:
+        if not L.get("acik", True) or not L["olaylar"]:
+            continue
+        name = ma3.clean(f"{song} {L['ad']}", 30)
+        if L["tur"] == "go":
+            cues, ev, seen = [], [], set()
+            for e in L["olaylar"]:
+                lab = ma3.clean(e["ad"], 48) or f"Cue {e['cue']}"
+                if lab in seen:
+                    lab = ma3.clean(f"{lab} {e['cue']}", 48)
+                seen.add(lab)
+                cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0)})
+                ev.append(("goto", e["bas"], e["cue"], lab))
+            tur = "ana"
+        elif L["tur"] == "gop":
+            cues = [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, ma3.STEP_CUES + 1)]
+            ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
+            tur = "adim"
+        else:
+            tok = "Flash" if L["tur"] == "flash" else "Temp"
+            cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
+            ev = []
+            for e in L["olaylar"]:
+                ev.append((L["tur"], e["bas"], 1, cues[0]["ad"], "On"))
+                ev.append((L["tur"], e["bit"], 1, cues[0]["ad"], "Off"))
+            tur = L["tur"]
+        seqs.append({"no": no, "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
+                     "renk": L.get("renk", ""), "satir": L["ad"]})
+        no += 1
+    tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
+            "gruplar": [("Seritler", list(range(len(seqs))))]}]
+    return {"parca": song, "mp3_yol": data.get("mp3"), "tc_no": tc_no, "tc_ad": f"{song} TC", "sure": data["sure"],
+            "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off")}

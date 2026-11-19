@@ -1,0 +1,152 @@
+"""Şeritleri Reaper projesine (.RPP) yazar ve Reaper'da düzenlenmiş projeyi geri okur.
+
+Proje düzeni (TCHelper ekranındaki gibi):
+  1. track  : şarkının kendisi (mp3)
+  2.+ track : her şerit bir track, adı "ANA [go]", "KICK [flash]" ... (köşeli parantezdeki tür geri okumada kullanılır)
+  item'lar  : go / gop olayları kısa item (yalnız başlangıcı önemli), flash / temp olayları aralık kadar uzun item
+  region'lar: bölümler (intro 1, drop 1 ...); tempo şarkının BPM'i, ızgara ölçü başına oturur.
+Item adı = olay adı; ANA şeridinde fade varsa adın sonuna " [f2.0]" eklenir.
+Reaper'da item taşıyıp uzatıp silip ekleyebilirsin; dosyayı kaydedip uygulamada "Reaper'dan al" deyince
+şeritler güncellenir.
+"""
+import os
+import re
+import shutil
+
+import serit
+
+TUR_RE = re.compile(r"^(.*?)\s*\[(go|gop|flash|temp)\]\s*$")
+FADE_RE = re.compile(r"\s*\[f([0-9.]+)\]\s*$")
+
+
+def _col(hexcol):
+    """#rrggbb -> Reaper'ın RPP içindeki renk sayısı (Windows biçimi: 0x01BBGGRR)."""
+    h = hexcol.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return r | (g << 8) | (b << 16) | 0x1000000
+
+
+def _q(s):
+    s = str(s).replace('"', "'").replace("\n", " ")
+    return f'"{s}"'
+
+
+def yaz(data, path):
+    """data: seritler.json içeriği. mp3 projenin yanına kopyalanır (Reaper göreli yolla bulur)."""
+    out_dir = os.path.dirname(os.path.abspath(path))
+    period = 60.0 / data["bpm"]
+    L = ['<REAPER_PROJECT 0.1 "7.0/muzik-analiz" 0']
+    # İlk ölçü başı 0 değilse ızgara kaysın diye proje başında tempo işareti ölçü başına konur
+    first_bar = data["olcu_baslari"][0] if data.get("olcu_baslari") else 0.0
+    L.append(f"  TEMPO {data['bpm']} {data.get('olcu_basina_vurus', 4)} 4")
+    L.append("  <TEMPOENVEX")
+    L.append("    ACT 0 -1")
+    bpb = int(data.get("olcu_basina_vurus", 4))
+    fb = first_bar % (period * bpb)
+    L.append(f"    PT 0.000000 {data['bpm']} 1")
+    if fb > 0.001:  # ölçü işaretli tempo noktası: Reaper'ın ölçü çizgisi şarkının "1"ine oturur
+        L.append(f"    PT {fb:.6f} {data['bpm']} 1 {(4 << 16) + bpb}")
+    L.append("  >")
+    for i, s in enumerate(data.get("bolumler", []), 1):
+        L.append(f"  MARKER {i} {s['bas']:.6f} {_q(s['ad'] + ' (E' + str(s.get('enerji', '')) + ')')} 1 0 1")
+        L.append(f"  MARKER {i} {s['bit']:.6f} \"\" 1")
+    mp3 = data.get("mp3")
+    if mp3 and os.path.exists(mp3):
+        name = os.path.basename(mp3)
+        dst = os.path.join(out_dir, name)
+        if os.path.abspath(mp3) != os.path.abspath(dst):
+            shutil.copy(mp3, dst)
+        L += ["  <TRACK", f"    NAME {_q('MUZIK')}", "    <ITEM", "      POSITION 0", f"      LENGTH {data['sure']:.6f}",
+              f"      NAME {_q(name)}", "      <SOURCE MP3", f"        FILE {_q(name)}", "      >", "    >", "  >"]
+    for lane in data["seritler"]:
+        col = _col(lane.get("renk") or "#888888")
+        L += ["  <TRACK", f"    NAME {_q(lane['ad'] + ' [' + lane['tur'] + ']')}", f"    PEAKCOL {col}"]
+        if not lane.get("acik", True):
+            L.append("    MUTESOLO 1 0 0")
+        for e in lane["olaylar"]:
+            if lane["tur"] in ("go", "gop"):
+                ln = max(0.05, period / 4)
+            else:
+                ln = max(0.02, e["bit"] - e["bas"])
+            nm = e.get("ad", "")
+            if lane["tur"] == "go" and e.get("fade"):
+                nm = f"{nm} [f{e['fade']:g}]"
+            L += ["    <ITEM", f"      POSITION {e['bas']:.6f}", f"      LENGTH {ln:.6f}", f"      NAME {_q(nm)}",
+                  f"      COLOR {col} B", f"      IGUID {{{e['id']}}}", "    >"]
+        L.append("  >")
+    L.append(">")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(L) + "\n")
+    return path
+
+
+def _tokens(line):
+    return re.findall(r'"[^"]*"|\S+', line)
+
+
+def oku(path, data):
+    """Reaper projesindeki şerit track'lerini okuyup data['seritler']'i günceller (diğer alanlar korunur).
+    Track adında [tür] yoksa ve adı bilinen bir şeritse onun türü kullanılır; bilinmeyen track atlanır."""
+    known = {ad: (tur, renk, acik) for ad, tur, renk, acik in serit.SERITLER}
+    old = {L["ad"]: L for L in data["seritler"]}
+    lanes, cur, item, depth = [], None, None, 0
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            line = raw.strip()
+            if line.startswith("<"):
+                depth += 1
+                tag = line[1:].split()[0]
+                if tag == "TRACK":
+                    cur = {"ad": None, "tur": None, "olaylar": [], "acik": True}
+                elif tag == "ITEM" and cur is not None:
+                    item = {}
+                continue
+            if line == ">":
+                depth -= 1
+                if item is not None and depth == 2:
+                    if "POSITION" in item:
+                        cur["olaylar"].append(item)
+                    item = None
+                elif cur is not None and depth == 1:
+                    if cur["tur"]:
+                        lanes.append(cur)
+                    cur = None
+                continue
+            tk = _tokens(line)
+            if not tk:
+                continue
+            if item is not None and depth == 3:
+                if tk[0] in ("POSITION", "LENGTH"):
+                    item[tk[0]] = float(tk[1])
+                elif tk[0] == "NAME":
+                    item["NAME"] = " ".join(tk[1:]).strip('"')
+            elif cur is not None and depth == 2:
+                if tk[0] == "NAME":
+                    nm = " ".join(tk[1:]).strip('"')
+                    m = TUR_RE.match(nm)
+                    if m:
+                        cur["ad"], cur["tur"] = m.group(1).strip(), m.group(2)
+                    elif nm in known:
+                        cur["ad"], cur["tur"] = nm, known[nm][0]
+                elif tk[0] == "MUTESOLO":
+                    cur["acik"] = tk[1] == "0"
+    new = []
+    for c in lanes:
+        prev = old.get(c["ad"], {})
+        ev = []
+        for it in sorted(c["olaylar"], key=lambda x: x["POSITION"]):
+            nm = it.get("NAME", "")
+            fade = 0.0
+            m = FADE_RE.search(nm)
+            if m:
+                fade = float(m.group(1))
+                nm = FADE_RE.sub("", nm)
+            bas = it["POSITION"]
+            bit = bas if c["tur"] in ("go", "gop") else bas + it.get("LENGTH", 0.0)
+            ev.append(serit.olay(bas, bit, nm, fade=fade))
+        k = known.get(c["ad"], (c["tur"], "#888888", ""))
+        new.append({"id": prev.get("id") or serit._id(), "ad": c["ad"], "tur": c["tur"],
+                    "renk": prev.get("renk") or k[1], "aciklama": prev.get("aciklama") or k[2],
+                    "acik": c["acik"], "olaylar": ev})
+    data["seritler"] = new
+    return serit.normalize(data)
