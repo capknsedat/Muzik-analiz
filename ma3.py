@@ -213,6 +213,9 @@ def timecode_xml(spec, tcinfo=None):
                             status = "Off"
                     ev = ET.SubElement(sub, "CmdEvent", Name=tok, Time=f"{t:.3f}")
                     token, extra = tok, {}
+                elif kind == "off":
+                    ev = ET.SubElement(sub, "CmdEvent", Name="Off", Time=f"{t:.3f}")
+                    token, extra = "Off", {}
                 elif kind == "goto":
                     ev = ET.SubElement(sub, "CmdEvent", Name="Goto", Time=f"{t:.3f}", CueDestination=cue_ad)
                     token, extra = "Goto", {"ValCueDestination": f"{obj}.{cue_no * 1000}"}
@@ -584,6 +587,8 @@ def _ev_lua(s, bitis):
     for kind, t, cue_no, cue_ad, *durum in s["olaylar"]:
         if kind == "goto":
             out.append('{%.3f,"Goto",%d}' % (t, cue_no))
+        elif kind == "off":
+            out.append('{%.3f,"Off",1}' % t)
         elif kind in ("flash", "temp"):
             tok = "Flash" if kind == "flash" else "Temp"
             if durum and durum[0] == "Off":

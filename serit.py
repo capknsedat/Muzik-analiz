@@ -31,6 +31,21 @@ def bolum_at(data, t):
     return ""
 
 
+def _bolum_bilgi(data, t):
+    """(etiket numarasız, bağıl enerji 0..1)"""
+    import re
+    bs = data.get("bolumler", [])
+    mx = max([b.get("enerji", 0) for b in bs] + [1])
+    for b in bs:
+        if b["bas"] - 0.05 <= t < b["bit"]:
+            return re.sub(r"\s*\d+$", "", b["etiket"]) or "GENEL", b.get("enerji", mx) / mx
+    return "GENEL", 1.0
+
+
+def _yuzde(r):
+    return int(max(30, min(100, round(r * 10) * 10)))
+
+
 def bolum_rengi(data, t):
     return BOLUM_RENK.get(bolum_at(data, t), "")
 
@@ -47,8 +62,18 @@ SERITLER = [
     ("VOKAL", "temp", "#52b788", "vokal varken"),
     ("BAS", "temp", "#7b2cbf", "bas varken"),
     ("LEAD", "temp", "#4cc9f0", "lead / synth varken"),
-    ("HAT", "gop", "#8d99ae", "hi-hat ile chase adımı"),
+    ("HAT LOOP", "temp", "#8d99ae", "hi-hat çaldığı sürece döngü: cue'ya BPM'e bağlı phaser/chase koy"),
+    ("HAT", "gop", "#6c757d", "her hi-hat vuruşu Go+ (varsayılan kapalı; HAT LOOP yerine istersen aç)"),
 ]
+KAPALI = {"HAT"}  # MA3'e varsayılan olarak yazılmayan şeritler (düzenleyicide kutuyu işaretleyince açılır)
+# Bu temp şeritlerinde aralık boyunca birden çok cue: başta 1, ortada 2, son çeyrekte 3 (Goto ile, Off ile biter)
+COK_CUE = {"BUILD": ["BUILD 1 başlangıç", "BUILD 2 yükseliş", "BUILD 3 son"]}
+# Vuruş şeritleri bölüme göre ayrı cue: KICK INTRO, KICK VERSE, KICK DROP... (her vuruş o bölümün cue'suna Goto + Off).
+# Böylece 300 vuruş aynı cue'yu çakmaz; DROP 1 ve DROP 2 aynı cue'yu paylaşır (aynı karakter tekrar gelir).
+BOLUM_CUE = {"KICK", "SNARE"}
+# Bölüme göre cue'lu döngü (temp): aralık bölüm sınırlarında bölünür, her parça o bölümün cue'suna Goto, sonda Off.
+BOLUM_TEMP = {"HAT LOOP"}
+SAKIN = 0.45  # enerjisi şarkının en yükseğinin bu oranından az olan bölümde döngü/vuruş ışığı dinlenir (yazılmaz)
 TUR_ACIKLAMA = {"go": "Goto (nokta)", "flash": "Flash (bas/bırak aralığı)", "temp": "Temp (bas/bırak aralığı)",
                 "gop": "Go+ (nokta, chase)"}
 
@@ -158,6 +183,18 @@ def from_analysis(an):
             lanes["IMPACT"].append(olay(t, t + period, "crash", guc=st))
         elif c in ("hat", "shaker") and st >= isik.MIN_STRENGTH["HAT_SPARKLE"] and _active(secs, t, "HAT_SPARKLE"):
             lanes["HAT"].append(olay(t, ad=c, guc=st))
+    # HAT LOOP: hat'in çaldığı ölçü aralıkları tek parça (1 ölçüden kısa boşluklar birleşir)
+    hats = sorted(t for t, c, st, _src in an["olaylar"] if c in ("hat", "openhat", "shaker"))
+    if hats:
+        a0 = prev = hats[0]
+        for t in hats[1:] + [None]:
+            if t is None or t - prev > bar_len * 1.05:
+                if prev - a0 >= bar_len * 2:  # en az 2 ölçü süren hat döngüsü
+                    lanes["HAT LOOP"].append(olay(a0, prev + period / 2, "hat loop"))
+                if t is not None:
+                    a0 = t
+            if t is not None:
+                prev = t
     if not V.get("vokalde_on_isik", True):
         lanes["VOKAL"] = []
     for ad in ("KICK", "SNARE", "HAT", "IMPACT", "BLACKOUT", "STROBE"):
@@ -179,7 +216,7 @@ def from_analysis(an):
             for e in ev:
                 e["bit"] = e["bas"]
         data["seritler"].append({"id": _id(), "ad": ad, "tur": tur, "renk": renk, "aciklama": acik,
-                                 "acik": bool(ev) or ad in ("ANA",), "olaylar": ev})
+                                 "acik": (bool(ev) or ad in ("ANA",)) and ad not in KAPALI, "olaylar": ev})
     return data
 
 
@@ -279,6 +316,62 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
             cues = [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, ma3.STEP_CUES + 1)]
             ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
+        elif L["tur"] == "temp" and L["ad"] in COK_CUE:
+            # Birden çok cue'lu temp: Goto 1 (başta), Goto 2 (ortada), Goto 3 (son çeyrek), Off (sonda).
+            # Temp tuşunun "basılıyken" davranışına güvenmek yerine numarayla gidilir: hangi cue'da olacağı kesin.
+            names = COK_CUE[L["ad"]]
+            cues = [{"no": i + 1, "ad": ma3.clean(n, 30), "fade": 0.0} for i, n in enumerate(names)]
+            ev = []
+            beats = data.get("olcu_baslari") or []
+            def snap(t):
+                return min(beats, key=lambda b: abs(b - t)) if beats else t
+            for e in L["olaylar"]:
+                d = e["bit"] - e["bas"]
+                ts = [e["bas"]] + ([snap(e["bas"] + d * 0.5), snap(e["bas"] + d * 0.75)] if d > 4 else [])
+                for k, t in enumerate(ts):
+                    if k == 0 or ts[k - 1] < t < e["bit"] - 0.1:
+                        ev.append(("goto", t, k + 1, cues[k]["ad"]))
+                ev.append(("off", e["bit"], 1, cues[0]["ad"]))
+            tur = "temp"
+        elif L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP:
+            # Bölüm başına cue (adında önerilen yoğunluk): sakin bölümde hafif, doruğa (drop) tam güç saklanır.
+            cues, ev, nos = [], [], {}
+            sinir = sorted({b["bas"] for b in data.get("bolumler", [])})
+
+            def cue_no(t):
+                b, r = _bolum_bilgi(data, t + 0.1)
+                if r < SAKIN:
+                    return 1, r
+                if b not in nos:
+                    nos[b] = len(nos) + 1
+                    cues.append({"no": nos[b], "ad": ma3.clean(f"{L['ad']} {b} {_yuzde(r)}", 30), "fade": 0.0,
+                                 "renk": bolum_rengi(data, t), "bolum": b})
+                return nos[b], r
+
+            for e in L["olaylar"]:
+                if L["ad"] in BOLUM_CUE:
+                    k, r = cue_no(e["bas"])
+                    if r < SAKIN:
+                        continue
+                    ev.append(("goto", e["bas"], k, cues[k - 1]["ad"]))
+                    ev.append(("off", e["bit"], k, cues[k - 1]["ad"]))
+                    continue
+                parca = [e["bas"]] + [x for x in sinir if e["bas"] + 0.5 < x < e["bit"] - 0.5] + [e["bit"]]
+                acik = False
+                for a, b in zip(parca, parca[1:]):
+                    k, r = cue_no(a)
+                    if r < SAKIN:
+                        if acik:
+                            ev.append(("off", a, k, cues[k - 1]["ad"]))
+                            acik = False
+                        continue
+                    ev.append(("goto", a, k, cues[k - 1]["ad"]))
+                    acik = True
+                if acik:
+                    ev.append(("off", e["bit"], 1, cues[0]["ad"]))
+            if not ev:
+                continue
+            tur = L["tur"]
         else:
             tok = "Flash" if L["tur"] == "flash" else "Temp"
             cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
