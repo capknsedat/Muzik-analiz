@@ -271,7 +271,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                     lab = ma3.clean(f"{lab} {e['cue']}", 48)
                 seen.add(lab)
                 cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0),
-                             "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
+                             "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"]),
+                             "look": e.get("look")})
                 ev.append(("goto", e["bas"], e["cue"], lab))
             tur = "ana"
         elif L["tur"] == "gop":
@@ -291,5 +292,5 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
         no += 1
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
-    return {"parca": song, "mp3_yol": data.get("mp3"), "tc_no": tc_no, "tc_ad": f"{song} TC", "sure": data["sure"],
+    return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "tc_ad": f"{song} TC", "sure": data["sure"],
             "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off")}

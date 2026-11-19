@@ -424,6 +424,8 @@ local function varOlanlar(seq0)
   return liste
 end
 
+{efekt}
+
 local function main(displayHandle)
   local secenek = {{
     title = BASLIK,
@@ -438,6 +440,7 @@ local function main(displayHandle)
       {{name = "Executor sayfası (boş = atama yok)", value = "{sayfa}", whiteFilter = "0123456789"}},
       {{name = "İlk executor no", value = "{ex0}", whiteFilter = "0123456789"}},
     }},
+    states = {{ {{name = "Cue'ları gruplarımla efektli doldur", state = true}} }},
   }}
   local cevap = MessageBox(secenek)
   if cevap == nil or cevap.result ~= 1 then
@@ -530,6 +533,13 @@ local function main(displayHandle)
   if tcOk then
     for k = 1, #SARKI.timecodeler do renkleTC(tc + k - 1) end
   end
+  local efektNotu = ""
+  local doldur = true
+  if cevap.states and cevap.states["Cue'ları gruplarımla efektli doldur"] == false then doldur = false end
+  if doldur then
+    local okE, m = pcall(cueDoldur, seq0)
+    efektNotu = okE and m or ("Efekt doldurmada hata: " .. tostring(m))
+  end
 
   local ozet = SARKI.ad .. ": sequence " .. seq0 .. "-" .. (seq0 + #SARKI.seqler - 1) ..
                (tcOk and (", timecode " .. tc .. "-" .. (tc + #SARKI.timecodeler - 1)) or ", timecode ALINAMADI") .. "\n"
@@ -539,7 +549,8 @@ local function main(displayHandle)
   if #ayar > 0 then
     ozet = ozet .. "\n\n" .. #ayar .. " isteğe bağlı ayar uygulanamadı (fade/follow/executor); sistem penceresinde ayrıntı var."
   end
-  if #hatalar == 0 and #ayar == 0 then ozet = ozet .. "\nHer şey tamam. Cue'lar boş: görünümleri kendiniz kaydedin." end
+  if efektNotu ~= "" then ozet = ozet .. "\n\n" .. efektNotu end
+  if #hatalar == 0 and #ayar == 0 and efektNotu == "" then ozet = ozet .. "\nHer şey tamam." end
   MessageBox({{title = BASLIK, message = ozet, commands = {{ {{value = 1, name = "Tamam"}} }}}})
 end
 
@@ -547,25 +558,36 @@ return main
 """
 
 
+EFEKT_LUA = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "efekt_lua.lua"), encoding="utf-8").read()
+
+
+def _look_lua(L):
+    if not L:
+        return ""
+    ef = ", ".join("%s = %s" % (k, lua_str(v)) for k, v in (L.get("efektler") or {}).items())
+    return ", look = {yog = %d, renk = %s, hiz = %s, ef = {%s}}" % (int(L.get("yogunluk", 80)), lua_str(L.get("renk", "beyaz")),
+                                                                 float(L.get("hiz", 1.0)), ef)
+
+
 def plugin_files(spec, tc_files, slug):
     """Plugin için (xml_metni, lua_metni). Numaralar konsolda kutuda değiştirilebilir."""
     seqler = []
     for s in spec["sequenceler"]:
-        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, renk = %s, bolum = %s}"
+        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, renk = %s, bolum = %s%s}"
                          % (c["no"], lua_str(c["ad"]), c["fade"] or 0, lua_str(c.get("renk", "")),
-                            lua_str(c.get("bolum", "")))
+                            lua_str(c.get("bolum", "")), _look_lua(c.get("look")))
                          for c in s["cues"])
         seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, cues = {%s}}"
                       % (lua_str(s["ad"]), lua_str(s.get("satir") or s["ad"]), lua_str(s["tur"]),
                          lua_str(s.get("renk", "")), cues))
     tcs = ", ".join("{dosya = %s, ad = %s}" % (lua_str(f), lua_str(t["ad"])) for t, f in zip(spec["timecodes"], tc_files))
-    sarki = ("{\n  ad = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  seqler = {\n%s\n  }\n}"
-             % (lua_str(spec["parca"]), lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,
+    sarki = ("{\n  ad = %s, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  seqler = {\n%s\n  }\n}"
+             % (lua_str(spec["parca"]), spec.get("bpm") or 120, lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,
                 sum(len(s["cues"]) for s in spec["sequenceler"]), ",\n".join(seqler)))
     sayfa, ex0 = spec["exec"] if spec["exec"] else ("", 1)
     lua = LUA_TEMPLATE.format(
         baslik=f"Muzik Isik {spec['parca']}", baslik_lua=lua_str(f"Müzik Işık: {spec['parca']}"), sarki=sarki,
-        seq0=spec["sequenceler"][0]["no"], tc=spec["tc_no"], sayfa=sayfa, ex0=ex0)
+        seq0=spec["sequenceler"][0]["no"], tc=spec["tc_no"], sayfa=sayfa, ex0=ex0, efekt=EFEKT_LUA)
     name = f"MuzikIsik_{slug}"
     root = ET.Element("GMA3", DataVersion=PLUGIN_DATA_VERSION)
     up = ET.SubElement(root, "UserPlugin", Name=name, Guid=guid(), Author="muzik-analiz", Version="0.0.0.1",
