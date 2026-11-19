@@ -16,6 +16,14 @@ pyyaml
 tqdm
 demucs==4.0.0
 diffq
+# derin analiz (ekstra.py): 6 stem + koro ayırma + AI bölümler + notalar
+onnxruntime
+hydra-core
+huggingface_hub
+pretty_midi
+mir_eval
+resampy
+# basic-pitch ayrıca --no-deps ile kurulur (yoksa tensorflow çekiyor): pip install --no-deps basic-pitch==0.4.0
 # tempo ve ölçü başı (derlenir; KURULUM.md'deki komutla kurun)
 cython
 # madmom @ git+https://github.com/CPJKU/madmom.git

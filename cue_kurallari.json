@@ -1,0 +1,128 @@
+{
+ "aciklama": "Bölüm -> ışık kararı. hiz: BPM çarpanı. yogunluk: 0-100. Rampa için [başlangıç, bitiş].",
+ "bolumler": {
+  "intro": {
+   "yogunluk": 40,
+   "renk": "soguk",
+   "hiz": 0.25,
+   "fade": 2.0,
+   "efektler": {
+    "wash": "yavas_dalga",
+    "mover": "yavas_tilt"
+   }
+  },
+  "verse": {
+   "yogunluk": 60,
+   "renk": "ana",
+   "hiz": 0.5,
+   "fade": 1.0,
+   "efektler": {
+    "wash": "dalga",
+    "mover": "sekiz"
+   }
+  },
+  "groove": {
+   "yogunluk": 65,
+   "renk": "ana",
+   "hiz": 0.5,
+   "fade": 1.0,
+   "efektler": {
+    "wash": "dalga",
+    "mover": "sekiz",
+    "spot": "nabiz"
+   }
+  },
+  "build-up": {
+   "yogunluk": [
+    50,
+    100
+   ],
+   "renk": "beyaz_artan",
+   "hiz": [
+    0.5,
+    2.0
+   ],
+   "fade": 0.0,
+   "efektler": {
+    "wash": "chase",
+    "mover": "fan_daralan",
+    "strobe": "hizlanan"
+   }
+  },
+  "drop": {
+   "yogunluk": 100,
+   "renk": "kontrast",
+   "hiz": 1.0,
+   "fade": 0.0,
+   "efektler": {
+    "wash": "chase",
+    "spot": "flas_vurus",
+    "mover": "hizli_fan",
+    "pixel": "iki_renk"
+   }
+  },
+  "nakarat": {
+   "yogunluk": 95,
+   "renk": "kontrast",
+   "hiz": 1.0,
+   "fade": 0.0,
+   "efektler": {
+    "wash": "iki_renk",
+    "mover": "genis_daire",
+    "spot": "nabiz"
+   }
+  },
+  "breakdown": {
+   "yogunluk": 35,
+   "renk": "sicak",
+   "hiz": 0.25,
+   "fade": 3.0,
+   "efektler": {
+    "mover": "yavas_daire",
+    "wash": "yavas_dalga"
+   }
+  },
+  "outro": {
+   "yogunluk": 30,
+   "renk": "soguk",
+   "hiz": 0.25,
+   "fade": 4.0,
+   "efektler": {
+    "wash": "yavas_dalga"
+   }
+  }
+ },
+ "paletler": {
+  "soguk": [
+   "mavi",
+   "camgobegi",
+   "mor"
+  ],
+  "ana": [
+   "kirmizi",
+   "turuncu",
+   "magenta"
+  ],
+  "sicak": [
+   "amber",
+   "turuncu",
+   "kirmizi"
+  ],
+  "kontrast": [
+   "beyaz+kirmizi",
+   "beyaz+mavi",
+   "magenta+camgobegi"
+  ],
+  "beyaz_artan": [
+   "beyaz"
+  ]
+ },
+ "vurgular": {
+  "drop_oncesi_karartma_vurus": 1,
+  "drop_impact_vurus": 1,
+  "build_sonu_strobe_olcu": 2,
+  "fraz_degisiminde_renk_kaydir": true,
+  "enerjiye_gore_yogunluk": true,
+  "vokalde_on_isik": true
+ }
+}

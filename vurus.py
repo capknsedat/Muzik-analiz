@@ -51,6 +51,11 @@ def frame_db(Mdb):
     return librosa.power_to_db(librosa.db_to_power(Mdb).sum(0), ref=1.0)
 
 
+def egri(x):
+    """Stem enerji eğrisi (dB, FPS kare/sn), detect_all eğrileriyle aynı ölçek."""
+    return frame_db(spec_db(x)[1])
+
+
 MEL_F = librosa.mel_frequencies(n_mels=66, fmin=25, fmax=18000)[1:-1]
 # Her stem'in onset'i sadece kendi frekans bölgesinden hesaplanır (sızıntıya karşı)
 BANDS = {"kick": (25, 300), "snare": (120, 10000), "toms": (60, 1500), "cymbals": (2500, 18000),
@@ -345,6 +350,7 @@ def detect_all(stems, mix_mono, log=print, grid=None):
     K = kapi()
     events = []
     curves = {name: d["e"] for name, d in D.items()}
+    curves["mix"] = mix_e  # stem eğrileriyle aynı ölçekte miks (stem / miks oranı için)
     bass_on = D["bass"]["pk"] / FPS if "bass" in D else np.zeros(0)
     bass_e = D["bass"]["e"] if "bass" in D else None
     x_hp = highpass(stems["cymbals"]) if "cymbals" in D else None

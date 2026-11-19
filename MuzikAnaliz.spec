@@ -1,10 +1,13 @@
 # PyInstaller tarifi: pyinstaller MuzikAnaliz.spec  ->  dist/MuzikAnaliz/MuzikAnaliz.exe
+import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules
+sys.path.insert(0, "vendor/aio")
 
 datas, binaries, hidden = [], [], []
 for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collections", "einops", "soundfile",
             "matplotlib", "mido", "openunmix", "lazy_loader", "audioread", "scipy", "numba", "llvmlite",
-            "soxr", "pooch", "diffq", "julius", "dora", "treetable"):
+            "soxr", "pooch", "diffq", "julius", "dora", "treetable",
+            "onnxruntime", "hydra", "antlr4", "huggingface_hub", "basic_pitch", "pretty_midi", "mir_eval", "resampy"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h
@@ -13,10 +16,13 @@ for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collectio
 # vendor/msst çalışırken sys.path'e eklenerek import ediliyor; PyInstaller'ın görmesi için modül olarak da topla
 hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht"]
 hidden += ["analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
-           "isik", "kural", "cikti", "harita", "oneri", "ayristir", "yaml", "tqdm", "tqdm.auto"]
+           "isik", "kural", "cikti", "harita", "oneri", "ayristir", "ekstra", "yaml", "tqdm", "tqdm.auto"]
+# vendor/aio (All-In-One + madmom_infer + demucs_infer): çalışırken sys.path'e eklenir
+for pkg in ("allin1_infer", "madmom_infer", "demucs_infer"):
+    hidden += collect_submodules(pkg)
 datas += [("duzenleyici.html", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", "."), ("tc_lua.lua", ".")]
 
-a = Analysis(["MuzikAnaliz.py"], pathex=[".", "vendor/msst"], binaries=binaries, datas=datas,
+a = Analysis(["MuzikAnaliz.py"], pathex=[".", "vendor/msst", "vendor/aio"], binaries=binaries, datas=datas,
              hiddenimports=hidden, excludes=["tkinter", "PyQt5", "PySide6", "IPython", "torchaudio"],
              noarchive=False)
 pyz = PYZ(a.pure)

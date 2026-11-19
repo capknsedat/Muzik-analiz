@@ -130,6 +130,10 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     import ayristir
     stems2 = ayristir.separate_cached(path, os.path.join(outdir, ".onbellek"), log=log)
     stems = {k: v.mean(0) for k, v in stems2.items()}
+    ek = None
+    if os.environ.get("MUZIK_DERIN", "1") != "0" and (ma3_opts or {}).get("derin", True):
+        import ekstra
+        ek = ekstra.calistir(path, stems2, os.path.join(outdir, ".onbellek"), log=log)
     log("vuruşlar ve notalar")
     events, stem_curves = vurus.detect_all(stems, y, grid=ritim_grid(r))
     harm = stems["other"] + stems["bass"]
@@ -141,6 +145,16 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         if k in ("drums", "bass", "vocals", "other"):
             m = min(n, len(v))
             env[f"{k}_db"] = (tt[:m], v[:m])
+    if "mix" in stem_curves:
+        m = min(n, len(stem_curves["mix"]))
+        env["smix_db"] = (tt[:m], stem_curves["mix"][:m])
+    ek_curves = {}
+    if ek:
+        for k, v in ek["stems"].items():
+            c = vurus.egri(v)
+            m = min(n, len(c))
+            ek_curves[k] = c[:m]
+            env[f"{k}_db"] = (tt[:m], c[:m])
 
     log("ölçüler, bölümler, döngüler")
     bars = yapi.bar_table(r, events, env, dur)
@@ -156,11 +170,20 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     for b, lv in zip(bars, levels):
         b["enerji_seviye"] = lv
     bounds, nov, off = yapi.segment_v2(bars)
+    bar_lab = None
+    if ek and ek.get("aio"):  # All-In-One sınırları (intro / verse / chorus) varsa onlar kullanılır
+        bounds, bar_lab = ekstra.bolum_sinirlari(ek["aio"], bars)
     sections = [{"start_bar": bounds[j], "end_bar": bounds[j + 1]} for j in range(len(bounds) - 1)]
+    if bar_lab:
+        for sc_ in sections:
+            ls = bar_lab[sc_["start_bar"]:sc_["end_bar"]]
+            sc_["aio_k"] = max(set(ls), key=ls.count) if ls else ""
     sections = yapi.label(sections, bars)
     sections = yapi.section_energy(sections, levels)
     sections = yapi.relabel_v2(sections, bars)
     sections = yapi.pop_labels(sections, bars)
+    if bar_lab:
+        sections = ekstra.etiketle(sections, bar_lab)
     sections = yapi.repetition_letters(sections, bars)
     sections = yapi.loops(sections, bars)
     tr_curves = {"high_db": (tt, curves["high_db"]), "mix_db": (tt, curves["mix_db"]),
@@ -182,6 +205,9 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         "dj_cue": yapi.dj_cues(sections, bars),
         "ses": loudness(y2, SR),
     }
+    if ek:
+        an["derin"] = {"aio": ek.get("aio"), "hatalar": ek["hatalar"], "sureler": ek.get("sureler", {}),
+                       "notalar": ek["notalar"], "stemler": sorted(ek["stems"])}
     an["tur"] = stil.guess(an)
     log("ışık planı")
     an["isik"] = isik.build_plan(an)
@@ -201,6 +227,12 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     for k2 in ("vocals", "bass", "other"):
         if k2 in stem_curves:
             hc[k2] = stem_curves[k2]
+    hc.update(ek_curves)
+    if ek and ek["notalar"]:
+        try:
+            ekstra.nota_midi(ek["notalar"], r["bpm"], os.path.join(outdir, "notalar.mid"))
+        except Exception as e:
+            log(f"nota MIDI yazılamadı: {e}")
     harita.draw(an, y, SR, os.path.join(outdir, "harita.png"), curves=hc, bar_chroma=bar_chroma)
     harita.draw(an, y, SR, os.path.join(outdir, "harita_vurus.png"), curves=hc, bar_chroma=bar_chroma, vurus=True)
     log("grandMA3 dosyaları")
@@ -210,6 +242,15 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     import serit
     import reaper
     sd = serit.from_analysis(an)
+    if os.environ.get("MUZIK_KANAL", "1") != "0":
+        import ekstra
+        kan = dict(stems2)
+        if ek:
+            kan.update(ek.get("stems2") or ek["stems"])
+        try:
+            sd["kanallar"] = ekstra.kanallari_yaz(kan, outdir, log=log)
+        except Exception as e:
+            log(f"kanallar yazılamadı: {e}")
     mo = ma3_opts or {}
     sd["ma3"].update({k: mo[k] for k in ("seq_base", "tc_no") if mo.get(k)})
     serit.kaydet(sd, os.path.join(outdir, "seritler.json"))
@@ -218,7 +259,10 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     an["ma3"] = ma3.write_spec(serit.ma3_spec(sd, exec_spec=mo.get("exec_spec")), outdir)
     report = make_report(an)
     open(os.path.join(outdir, "rapor.txt"), "w", encoding="utf-8").write(report + "\n")
-    js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3")}
+    js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3", "derin")}
+    if "derin" in an:
+        js["derin"] = {k: v for k, v in an["derin"].items() if k != "notalar"}
+        js["derin"]["nota_sayisi"] = {k: len(v) for k, v in an["derin"]["notalar"].items()}
     js["olculer"] = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k not in ("pattern", "chroma")}
                      for b in bars]
     js["olaylar"] = [{"t": round(t, 3), "sinif": c, "guc": round(s, 2), "kaynak": src} for t, c, s, src in events]
@@ -253,7 +297,20 @@ def make_report(an):
                  f"{(str(s['dongu_olcu'])+' ölçü') if s.get('dongu_olcu') else '-':<8}"
                  f"{s['kick']:>5.1f}{s['snare']:>5.1f}{s['clap']:>5.1f}{s['hat']:>5.1f}{s['shaker']:>5.1f}  "
                  f"{'var' if s['has_bass'] else 'yok':<4}{'var' if s['has_vocal'] else 'yok'}"
+                 + (f"  koro" if s.get("koro", -99) > -30 else "")
+                 + (f"  [AI: {s['aio']}]" if s.get("aio") else "")
                  + ("  NAKARAT" if s.get("nakarat") else ""))
+    d = an.get("derin")
+    if d:
+        L.append("")
+        L.append("DERİN ANALİZ: " + ", ".join(f"{k} {v} sn" for k, v in d.get("sureler", {}).items())
+                 + "  |  ek stem: " + (", ".join(d["stemler"]) or "-")
+                 + "  |  nota: " + (", ".join(f"{k} {len(v)}" for k, v in d["notalar"].items()) or "-"))
+        if d.get("aio"):
+            L.append("  AI bölümler: " + "  ".join(f"{fmt(x['start'])} {x['label']}" for x in d["aio"]["segments"]
+                                                   if x["label"] not in ("start", "end")))
+        for h in d.get("hatalar", []):
+            L.append("  atlandı: " + h)
     if an.get("enerji"):
         L.append("")
         L.append("ENERJİ (ölçü başına 1-10)")

@@ -6,3 +6,5 @@ sonuclar/
 model/*.ckpt
 model/*.th
 *.zip
+model/*.onnx
+model/allinone/

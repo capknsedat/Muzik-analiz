@@ -132,8 +132,13 @@ def _stats(s, bars, ref):
     s["bass_level"] = g("bass_db") - ref["bass_hi"] if "bass_db" in sb[0] else g("low_db") - ref["low_hi"]
     s["has_bass"] = s["bass_level"] > -12
     # Vokal: stem'in miks içindeki payı (ayırma sızıntısı düşük seviyede kalır)
-    s["vocal_level"] = g("vocals_db") - g("mix_db") if "vocals_db" in sb[0] else -99
-    s["has_vocal"] = s["vocal_level"] > -12
+    # (smix_db: stem eğrileriyle aynı ölçekteki miks; mix_db başka ölçekte olduğundan vokal hep "yok" çıkıyordu)
+    mref = "smix_db" if "smix_db" in sb[0] else "mix_db"
+    s["vocal_level"] = g("vocals_db") - g(mref) if "vocals_db" in sb[0] else -99
+    if "lead_db" in sb[0]:
+        s["lead_vokal"] = round(g("lead_db") - g(mref), 1)
+        s["koro"] = round(g("koro_db") - g(mref), 1) if "koro_db" in sb[0] else -99
+    s["has_vocal"] = s["vocal_level"] > -18
     s["lead_level"] = g("other_db") - ref["other_hi"] if "other_db" in sb[0] else g("high_db") - ref["high_hi"]
     s["roll"] = float(np.max([b["snare"] + b["clap"] for b in sb])) >= 8
     x = np.arange(len(sb))
@@ -187,10 +192,12 @@ def label(sections, bars):
     # Aynı etiketli ardışık bölümleri birleştir
     merged = []
     for s in sections:
-        if merged and merged[-1]["label"] == s["label"]:
+        # (AI bölüm etiketi farklıysa, ör. bridge -> inst -> chorus, birleştirme)
+        if merged and merged[-1]["label"] == s["label"] and merged[-1].get("aio_k") == s.get("aio_k"):
             merged[-1]["end_bar"] = s["end_bar"]
         else:
-            merged.append({"start_bar": s["start_bar"], "end_bar": s["end_bar"], "label": s["label"]})
+            merged.append({"start_bar": s["start_bar"], "end_bar": s["end_bar"], "label": s["label"],
+                           "aio_k": s.get("aio_k")})
     labels = [m["label"] for m in merged]
     merged = [_stats(m, bars, ref) for m in merged]
     for m, lab in zip(merged, labels):

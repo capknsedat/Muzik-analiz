@@ -47,17 +47,36 @@ def yaz(data, path):
     if fb > 0.001:  # ölçü işaretli tempo noktası: Reaper'ın ölçü çizgisi şarkının "1"ine oturur
         L.append(f"    PT {fb:.6f} {data['bpm']} 1 {(4 << 16) + bpb}")
     L.append("  >")
-    for i, s in enumerate(data.get("bolumler", []), 1):
-        L.append(f"  MARKER {i} {s['bas']:.6f} {_q(s['ad'] + ' (E' + str(s.get('enerji', '')) + ')')} 1 0 1")
+    # Region: her bölüm (intro 1, verse 1, nakarat 2 ...), bölüm rengiyle; tekrar eden bölümler aynı renk + numara
+    bols = data.get("bolumler", [])
+    for i, s in enumerate(bols, 1):
+        rc = _col(serit.BOLUM_RENK.get(s.get("etiket", ""), "#888888"))
+        L.append(f"  MARKER {i} {s['bas']:.6f} {_q(s['ad'] + ' (E' + str(s.get('enerji', '')) + ')')} 1 {rc} 1")
         L.append(f"  MARKER {i} {s['bit']:.6f} \"\" 1")
+    # Marker: ANA şeridindeki her Goto cue (cue no + ad), ölçü başına oturmuş; MA3'teki cue'larla birebir
+    ana = next((l for l in data["seritler"] if l["ad"] == "ANA"), None)
+    if ana:
+        mc = _col(ana.get("renk") or "#e9c46a")
+        for j, e in enumerate(ana["olaylar"], len(bols) + 1):
+            L.append(f"  MARKER {j} {e['bas']:.6f} {_q('Q' + str(e.get('cue', '')) + ' ' + e.get('ad', ''))} 0 {mc} 1")
     mp3 = data.get("mp3")
     if mp3 and os.path.exists(mp3):
         name = os.path.basename(mp3)
         dst = os.path.join(out_dir, name)
         if os.path.abspath(mp3) != os.path.abspath(dst):
             shutil.copy(mp3, dst)
-        L += ["  <TRACK", f"    NAME {_q('MUZIK')}", "    <ITEM", "      POSITION 0", f"      LENGTH {data['sure']:.6f}",
+        kan = [k for k in data.get("kanallar") or [] if os.path.exists(os.path.join(out_dir, k["dosya"]))]
+        # Kanallar varsa orijinal susturulmuş gelir: kanalların toplamı şarkının kendisi, S ile tek kanal dinlenir
+        L += ["  <TRACK", f"    NAME {_q('MUZIK')}"] + (["    MUTESOLO 1 0 0"] if kan else []) + [
+              "    <ITEM", "      POSITION 0", f"      LENGTH {data['sure']:.6f}",
               f"      NAME {_q(name)}", "      <SOURCE MP3", f"        FILE {_q(name)}", "      >", "    >", "  >"]
+        if kan:
+            L += ["  <TRACK", f"    NAME {_q('KANALLAR')}", "    ISBUS 1 1", f"    PEAKCOL {_col('#5c6b7a')}", "  >"]
+            for i, k in enumerate(kan):
+                L += ["  <TRACK", f"    NAME {_q(k['ad'])}", f"    PEAKCOL {_col(k['renk'])}",
+                      f"    ISBUS {'2 -1' if i == len(kan) - 1 else '0 0'}",
+                      "    <ITEM", "      POSITION 0", f"      LENGTH {data['sure']:.6f}", f"      NAME {_q(k['ad'])}",
+                      f"      COLOR {_col(k['renk'])} B", "      <SOURCE MP3", f"        FILE {_q(k['dosya'])}", "      >", "    >", "  >"]
     for lane in data["seritler"]:
         col = _col(lane.get("renk") or "#888888")
         L += ["  <TRACK", f"    NAME {_q(lane['ad'] + ' [' + lane['tur'] + ']')}", f"    PEAKCOL {col}"]

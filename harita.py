@@ -200,15 +200,30 @@ def build_rows(an, curves=None, bar_chroma=None, vurus=False):
     if curves:
         t = curves["t"]
         mix = curves["mix"]
-        for key, title, col, rel in (("vocals", "Vokal", "#80ed99", -14), ("bass", "Bas", "#9d4edd", -16),
-                                     ("other", "Synth / Lead", "#f4a261", -14)):
-            if key in curves:
-                v = curves[key][:len(t)]
-                spans = [(a, b, 0.3 if vurus else 0.8, col, "")
-                         for a, b in presence_spans(t[:len(v)], v, mix[:len(v)], rel, 1.0)]
-                hits = [e[0] for e in an["olaylar"] if (key == "bass" and e[1] == "bas")
-                        or (key == "other" and e[1] == "synth")] if vurus else []
-                rows.append(("Enstrüman", title, col, spans, hits))
+        notes = (an.get("derin") or {}).get("notalar", {})
+        if "lead" in curves:  # derin analiz: ana vokal / koro, gitar, piyano, synth ayrı
+            inst = (("lead", "Ana vokal", "#80ed99", -14), ("koro", "Koro / arka vokal", "#c7f9cc", -20),
+                    ("bass", "Bas", "#9d4edd", -16), ("guitar", "Gitar", "#e76f51", -16),
+                    ("piano", "Piyano", "#90e0ef", -16), ("other6", "Synth / Lead / Pad", "#f4a261", -14))
+        else:
+            inst = (("vocals", "Vokal", "#80ed99", -14), ("bass", "Bas", "#9d4edd", -16),
+                    ("other", "Synth / Lead", "#f4a261", -14))
+        for key, title, col, rel in inst:
+            if key not in curves:
+                continue
+            v = curves[key][:len(t)]
+            spans = [(a, b, 0.3 if vurus else 0.8, col, "")
+                     for a, b in presence_spans(t[:len(v)], v, mix[:len(v)], rel, 1.0)]
+            if not spans:
+                continue
+            hits = []
+            if vurus:
+                if key in notes:  # Basic Pitch nota başları (yalnız stem'in duyulduğu yerlerde)
+                    hits = [a for a, b, n, g in notes[key] if g > 0.3 and any(s0 <= a <= s1 for s0, s1, *_ in spans)]
+                else:
+                    hits = [e[0] for e in an["olaylar"] if (key == "bass" and e[1] == "bas")
+                            or (key in ("other", "other6") and e[1] == "synth")]
+            rows.append(("Enstrüman", title, col, spans, hits))
     for c, title, col in DRUM_ROWS:
         hits = [e[0] for e in an["olaylar"] if e[1] == c]
         if not hits:

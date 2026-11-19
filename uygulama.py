@@ -209,10 +209,11 @@ class Handler(BaseHTTPRequestHandler):
                     if os.path.isfile(os.path.join(OUT_ROOT, d, "seritler.json")):
                         out.append({"id": d, "ad": d.split("_", 1)[-1]})
             return self.send(200, json.dumps(out[:50], ensure_ascii=False))
-        if len(parts) == 3 and parts[0] == "dosya":
+        if parts[0] == "dosya" and (len(parts) == 3 or (len(parts) == 4 and parts[2] == "kanallar")):
             job = find_job(parts[1])
-            name = os.path.basename(parts[2])
-            fp = os.path.join(job["outdir"], name) if job else ""
+            name = os.path.basename(parts[-1])
+            sub = "kanallar" if len(parts) == 4 else ""  # ayrılmış kanallar (düzenleyicide solo / mute)
+            fp = os.path.join(job["outdir"], sub, name) if job else ""
             if not job or name.startswith(".") or not os.path.isfile(fp):
                 return self.send(404, "yok", "text/plain")
             ctype = mimetypes.guess_type(fp)[0] or "application/octet-stream"
@@ -245,7 +246,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, json.dumps({"hata": f"dosya boş ya da {MAX_BYTES // 2**20} MB'tan büyük"}))
         data = self.rfile.read(n)
         try:
-            opts = {"seq_base": int(q.get("seq") or 101), "tc_no": int(q.get("tc") or 101), "exec_spec": None}
+            opts = {"seq_base": int(q.get("seq") or 101), "tc_no": int(q.get("tc") or 101), "exec_spec": None,
+                    "derin": q.get("derin", "1") != "0"}
             ex = (q.get("exec") or "").strip()
             if ex:
                 pg, e = ex.split(".")
@@ -340,7 +342,8 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padd
 <details><summary>grandMA3 numaraları (isteğe bağlı)</summary><div class="opts">
 <label>İlk sequence numarası<input type="text" id="o_seq" value="101"></label>
 <label>Timecode numarası<input type="text" id="o_tc" value="101"></label>
-<label>Executor (sayfa.numara, boş = atama yok)<input type="text" id="o_ex" placeholder="1.201"></label></div></details>
+<label>Executor (sayfa.numara, boş = atama yok)<input type="text" id="o_ex" placeholder="1.201"></label>
+<label><input type="checkbox" id="o_derin" checked> Derin analiz: gitar / piyano / koro ayrı, AI bölümler, notalar (+4-6 dk)</label></div></details>
 <div id="prog"><span class="t" id="t"></span><div class="now" id="now">Başlıyor…</div><div class="bar"><i></i></div><ul id="steps"></ul></div>
 <div id="err"></div>
 <div id="res">
@@ -366,7 +369,7 @@ let timer=null;
 async function go(f){
   $('#res').style.display='none';$('#err').style.display='none';$('#prog').style.display='block';
   $('#now').textContent='Yükleniyor: '+f.name;$('#steps').innerHTML='';$('#t').textContent='';
-  const q=new URLSearchParams({ad:f.name,seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value});
+  const q=new URLSearchParams({ad:f.name,seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value,derin:$('#o_derin').checked?'1':'0'});
   let r,j;
   try{r=await fetch('/yukle?'+q,{method:'POST',body:f});j=await r.json()}catch(e){return fail('Sunucuya ulaşılamadı: '+e)}
   if(!r.ok)return fail(j.hata||'yükleme hatası');
@@ -393,7 +396,7 @@ function show(d){
     .map(([k,v])=>`<span class="chip">${k} <b>${v}</b></span>`).join('');
   $('#map').src=base+'harita.png';$('#mapl').href=base+'harita.png';
   const zip=d.dosyalar.find(f=>f.endsWith('_grandma3.zip'));
-  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','sonuc.json':'Tüm sonuç (JSON)'};
+  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','notalar.mid':'Notalar: vokal, bas, gitar, piyano, synth (MIDI)','sonuc.json':'Tüm sonuç (JSON)'};
   const rpp=d.dosyalar.find(f=>f.endsWith('.rpp')),pdf=d.dosyalar.find(f=>f.endsWith('.pdf'));
   $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.rpp)</a>`:'')+
     `<a href="/duzenle/${d.id}" target="_blank">Şeritleri düzenle (cue, flash, temp)</a>`+
