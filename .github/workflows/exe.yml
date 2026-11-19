@@ -37,6 +37,7 @@ jobs:
           # derin analiz: HTDemucs 6 stem (MIT), UVR Karaoke 2 (MIT), All-In-One (MIT)
           curl -L --fail -o model/htdemucs_6s.th https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th
           curl -L --fail -o model/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
+          curl -L --fail -o model/mn10_as_mAP_471.pt https://github.com/fschmid56/EfficientAT/releases/download/v0.0.1/mn10_as_mAP_471.pt
           mkdir -p model/allinone
           for f in harmonix-fold0-0vra4ys2 harmonix-fold1-3ozjhtsj harmonix-fold2-gmgo0nsy harmonix-fold3-i92b7m8p harmonix-fold4-1bql5qo0 harmonix-fold5-x4z5zeef harmonix-fold6-x7t226rq harmonix-fold7-qwwskhg6; do
             curl -L --fail -o model/allinone/$f.pth https://huggingface.co/taejunkim/allinone/resolve/main/$f.pth

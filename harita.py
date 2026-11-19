@@ -21,6 +21,8 @@ DRUM_ROWS = [("kick", "Kick", "#d62828"), ("snare", "Snare", "#1d4e89"), ("clap"
              ("cymbal", "Crash/Zil", "#9d4edd"), ("tom", "Tom/Perc", "#6a4c93")]
 SEC_COL = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "nakarat": "#e5383b", "breakdown": "#f9c74f",
            "build-up": "#f8961e", "drop": "#f94144", "outro": "#9db4c0"}
+RIFF_COL = {"Vokal melodi": "#80ed99", "Bas riff": "#9d4edd", "Gitar riff": "#e76f51", "Piyano riff": "#90e0ef",
+            "Synth riff": "#f4a261"}
 LOOP_COLS = ["#277da1", "#4d908e", "#577590", "#43aa8b", "#f3722c", "#bc4749", "#6d597a", "#b56576",
              "#355070", "#2a9d8f"]
 FX_COL = {"riser": "#00b4d8", "impact": "#ef233c", "bosluk": "#e9ecef", "snare_roll": "#ff7b00",
@@ -171,7 +173,7 @@ def presence_spans(t, v, mix, rel_db, min_len, gap=0.25):
     return [s for s in merged if s[1] - s[0] >= min_len]
 
 
-GROUP_COL = {"Yapı": "#adb5bd", "Döngüler": "#4cc9f0", "Enstrüman": "#80ed99", "Davul": "#ff6b6b",
+GROUP_COL = {"Yapı": "#adb5bd", "Döngüler": "#4cc9f0", "Enstrüman": "#80ed99", "Tanınan": "#e9c46a", "Riff / melodi": "#c77dff", "Davul": "#ff6b6b",
              "Efekt": "#ffd166", "Işık": "#f8f9fa"}
 
 
@@ -224,6 +226,28 @@ def build_rows(an, curves=None, bar_chroma=None, vurus=False):
                     hits = [e[0] for e in an["olaylar"] if (key == "bass" and e[1] == "bas")
                             or (key in ("other", "other6") and e[1] == "synth")]
             rows.append(("Enstrüman", title, col, spans, hits))
+    d = an.get("derin") or {}
+    tags = {}
+    for kanal, lst in (d.get("enstrumanlar") or {}).items():  # aynı enstrüman birkaç kanalda çıkabilir
+        if kanal in ("lead", "koro", "vocals"):
+            continue
+        for x in lst:
+            o = np.array(x["olcu"])
+            tags[x["ad"]] = (x["renk"], np.maximum(tags[x["ad"]][1], o) if x["ad"] in tags else o)
+    from enstruman import ESIK
+    for ad, (col, o) in tags.items():
+        idx = [i for i, v in enumerate(o) if v > ESIK]
+        spans = [(starts[a], ends[b], 0.8, col, f"{b - a + 1} ölçü" if b > a else "") for a, b in runs(idx)]
+        if spans:
+            rows.append(("Tanınan", ad, col, spans, []))
+    say = {}
+    for r in d.get("riffler") or []:
+        say[r["ad"]] = say.get(r["ad"], 0) + 1
+        if say[r["ad"]] > 2:  # kanal başına en çok tekrar eden 2 riff (harita okunur kalsın)
+            continue
+        col = RIFF_COL.get(r["ad"], "#adb5bd")
+        spans = [(starts[a], ends[min(b, len(ends) - 1)], 0.85, col, r["harf"]) for a, b in r["araliklar"]]
+        rows.append(("Riff / melodi", f"{r['ad']} {r['harf']} ({r['uzunluk']}ö x{r['tekrar']})", col, spans, []))
     for c, title, col in DRUM_ROWS:
         hits = [e[0] for e in an["olaylar"] if e[1] == c]
         if not hits:
@@ -283,7 +307,7 @@ def draw(an, y, sr, path, curves=None, bar_chroma=None, vurus=False):
     r, k = an["ritim"], an["ton"]
     fig.text(0.01, 1 - 0.35 / H, f"{an['dosya']}", fontsize=13, color=TXT, weight="bold", va="center")
     fig.text(left, 1 - 0.35 / H, f"♩ = {r['bpm']}   |   {r['olcu_basina_vurus']}/4   |   {k['key']} {k['scale']} "
-             f"({k['camelot']})   |   {an['tur']['adaylar'][0]['tur']}   |   {len(bars)} ölçü",
+             f"({k['camelot']})   |   {((an.get('derin') or {}).get('turler') or [[an['tur']['adaylar'][0]['tur']]])[0][0]}   |   {len(bars)} ölçü",
              fontsize=11, color="#4cc9f0", va="center")
     for s in an["bolumler"]:
         ax_s.axvline(s["start"], color="w", lw=0.8, alpha=0.6)

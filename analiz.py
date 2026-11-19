@@ -208,6 +208,19 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     if ek:
         an["derin"] = {"aio": ek.get("aio"), "hatalar": ek["hatalar"], "sureler": ek.get("sureler", {}),
                        "notalar": ek["notalar"], "stemler": sorted(ek["stems"])}
+        try:  # kanal başına enstrüman tanıma (AudioSet) + tür
+            import enstruman
+            log("enstrüman tanıma (AudioSet)")
+            an["derin"]["enstrumanlar"] = enstruman.tani(ek["stems"], bars, log=log)
+            an["derin"]["turler"] = enstruman.turler(y, SR)
+        except Exception as e:
+            ek["hatalar"].append(f"enstrüman tanıma: {type(e).__name__}: {e}")
+            log(f"enstrüman tanıma atlandı: {e}")
+        try:  # notalardan riff / melodi tekrarları
+            import melodi
+            an["derin"]["riffler"] = melodi.hepsi(ek["notalar"], bars)
+        except Exception as e:
+            ek["hatalar"].append(f"riff: {type(e).__name__}: {e}")
     an["tur"] = stil.guess(an)
     log("ışık planı")
     an["isik"] = isik.build_plan(an)
@@ -309,6 +322,14 @@ def make_report(an):
         if d.get("aio"):
             L.append("  AI bölümler: " + "  ".join(f"{fmt(x['start'])} {x['label']}" for x in d["aio"]["segments"]
                                                    if x["label"] not in ("start", "end")))
+        if d.get("turler"):
+            L.append("  TÜR (AI): " + ", ".join(f"{t} {p:.2f}" for t, p in d["turler"]))
+        for k, v in (d.get("enstrumanlar") or {}).items():
+            if v:
+                L.append(f"  {k} kanalında: " + ", ".join(x["ad"] for x in v))
+        for r in d.get("riffler") or []:
+            L.append(f"  {r['ad']} {r['harf']}: {r['uzunluk']} ölçü x {r['tekrar']}  ({r['notalar']})  ölçü "
+                     + ", ".join(str(an["olculer"][a]["bar"]) for a, _ in r["araliklar"][:10]))
         for h in d.get("hatalar", []):
             L.append("  atlandı: " + h)
     if an.get("enerji"):

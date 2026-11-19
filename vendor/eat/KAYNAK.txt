@@ -1,0 +1,4 @@
+https://github.com/fschmid56/EfficientAT (MIT) — models/mn klasörü eat_mn olarak alındı.
+Değişiklikler: torchvision ConvNormActivation yerine convnorm.py (aynı katman düzeni), göreli importlar,
+get_model içindeki print(m) kapatıldı. Ön işleme (mel) enstruman.py içinde torchaudio'suz yeniden yazıldı.
+Ağırlık: mn10_as_mAP_471.pt (GitHub release v0.0.1), model/ altına iner.
