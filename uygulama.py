@@ -113,7 +113,7 @@ def peaks(outdir, data):
     """Düzenleyicideki dalga için saniyede 100 tepe değeri (önbellekli)."""
     fp = os.path.join(outdir, ".onbellek", "tepeler.json")
     if os.path.isfile(fp):
-        return json.load(open(fp))
+        return json.load(open(fp, encoding="utf-8"))
     import numpy as np
     import librosa
     y, sr = librosa.load(data["mp3"], sr=22050, mono=True)
@@ -123,7 +123,7 @@ def peaks(outdir, data):
     v = v / (v.max() + 1e-9)
     out = {"fps": 100, "v": [round(float(x), 3) for x in v]}
     os.makedirs(os.path.dirname(fp), exist_ok=True)
-    json.dump(out, open(fp, "w"))
+    json.dump(out, open(fp, "w", encoding="utf-8"))
     return out
 
 

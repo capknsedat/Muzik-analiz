@@ -249,6 +249,13 @@ def macro_lines(spec, tc_files):
         if s["tur"] == "flas":
             L.append(f'Set Sequence {s["no"]} Cue 2 Property "TrigType" "Follow"')
         L.append(f'Set Sequence {s["no"]} Property "WrapAround" "Yes"')
+    for i, s in enumerate(spec["sequenceler"], 1):
+        if len(s.get("renk") or "") == 7:
+            an = 900 + i
+            r, g, b = (int(s["renk"][k:k + 2], 16) for k in (1, 3, 5))
+            L.append(f'Store Appearance {an} "{s["ad"]}" /o /nc')
+            L.append(f'Set Appearance {an} Property "BackR" {r} "BackG" {g} "BackB" {b} "BackAlpha" 255')
+            L.append(f"Assign Appearance {an} At Sequence {s['no']}")
     if spec["exec"]:
         page, ex = spec["exec"]
         for i, s in enumerate(spec["sequenceler"]):
@@ -291,8 +298,58 @@ local BASLIK = {baslik_lua}
 local SARKI = {sarki}
 
 -- Komut listesi: zorunlu olanlar kurulumun kendisi, isteğe bağlılar ayarlar (hata verirse kurulum yine tamamdır).
+local function tamam(sonuc)
+  if sonuc == nil then return true end
+  local t = string.lower(tostring(sonuc))
+  return t == "ok" or t == ""
+end
+
+local APP0 = 900
+
+local function rgb(hex)
+  return tonumber(hex:sub(2, 3), 16), tonumber(hex:sub(4, 5), 16), tonumber(hex:sub(6, 7), 16)
+end
+
+local function gorunumKomutlari(an, hex, ad)
+  local r, g, b = rgb(hex)
+  return {{
+    string.format('Store Appearance %d "%s" /o /nc', an, ad),
+    string.format('Set Appearance %d Property "BackR" %d "BackG" %d "BackB" %d "BackAlpha" 255', an, r, g, b),
+    string.format('Set Appearance %d Property "Color" "%.3f,%.3f,%.3f,1"', an, r / 255, g / 255, b / 255),
+  }}
+end
+
+-- Timecode içindeki track'leri adlarına göre bulup şerit rengini verir (PDF'teki şerit renkleriyle aynı).
+-- MA3 track'in rengini hedef sequence'ın görünümünden de alır; bu, track nesnesine ayrıca atamayı dener.
+local function renkleTC(no)
+  local renk = {{}}
+  for i, s in ipairs(SARKI.seqler) do
+    if s.renk and #s.renk == 7 then renk[s.satir or s.ad] = APP0 + i end
+  end
+  local okt, tcObj = pcall(function() return DataPool().Timecodes[no] end)
+  if not okt or tcObj == nil then return 0 end
+  local say = 0
+  for _, grp in ipairs(tcObj:Children()) do
+    local okc, izler = pcall(function() return grp:Children() end)
+    if okc and izler then
+      for _, trk in ipairs(izler) do
+        local an = renk[trk.name]
+        if an then
+          local r = Cmd(string.format("Assign Appearance %d At %s", an, trk:ToAddr()))
+          if not tamam(r) then
+            pcall(function() trk:Set("Appearance", ShowData().Appearances[an]) end)
+          end
+          say = say + 1
+        end
+      end
+    end
+  end
+  return say
+end
+
 local function komutlar(seq0, tc, sayfa, ex0)
   local z, o = {{}}, {{}}
+  local bolumApp, bolumSay = {{}}, 0
   z[#z + 1] = "ClearAll"
   for i, s in ipairs(SARKI.seqler) do
     local n = seq0 + i - 1
@@ -316,14 +373,24 @@ local function komutlar(seq0, tc, sayfa, ex0)
       end
       o[#o + 1] = string.format('Set Sequence %d Property "WrapAround" "Yes"', n)
     end
+    -- renk: her şerit kendi rengiyle (PDF ve Reaper'daki renk). Appearance havuzunda 900+ kullanılır.
     if s.renk and #s.renk == 7 then
-      local r, g, b = tonumber(s.renk:sub(2, 3), 16), tonumber(s.renk:sub(4, 5), 16), tonumber(s.renk:sub(6, 7), 16)
-      local an = 100 + i
-      o[#o + 1] = string.format('Store Appearance %d "%s"', an, s.ad)
-      o[#o + 1] = string.format('Set Appearance %d Property "BackR" %d', an, r)
-      o[#o + 1] = string.format('Set Appearance %d Property "BackG" %d', an, g)
-      o[#o + 1] = string.format('Set Appearance %d Property "BackB" %d', an, b)
-      o[#o + 1] = string.format('Set Sequence %d Property "Appearance" %d', n, an)
+      local an = APP0 + i
+      for _, k in ipairs(gorunumKomutlari(an, s.renk, s.ad)) do o[#o + 1] = k end
+      o[#o + 1] = string.format("Assign Appearance %d At Sequence %d", an, n)
+    end
+    -- ANA cue'ları bölüm rengiyle (intro, build, drop ... PDF'teki bölüm şeridiyle aynı)
+    for _, c in ipairs(s.cues) do
+      if c.renk and #c.renk == 7 then
+        local an = bolumApp[c.renk]
+        if an == nil then
+          bolumSay = bolumSay + 1
+          an = APP0 + 50 + bolumSay
+          bolumApp[c.renk] = an
+          for _, k in ipairs(gorunumKomutlari(an, c.renk, "Bolum " .. (c.bolum or ""))) do o[#o + 1] = k end
+        end
+        o[#o + 1] = string.format("Assign Appearance %d At Sequence %d Cue %d", an, n, c.no)
+      end
     end
     if sayfa and s.tur ~= "harita" then
       o[#o + 1] = string.format("Assign Sequence %d At Page %d.%d", n, sayfa, ex0 + i - 1)
@@ -332,11 +399,6 @@ local function komutlar(seq0, tc, sayfa, ex0)
   return z, o
 end
 
-local function tamam(sonuc)
-  if sonuc == nil then return true end
-  local t = string.lower(tostring(sonuc))
-  return t == "ok" or t == ""
-end
 
 local function calistir(liste, hatalar)
   local ok = 0
@@ -465,6 +527,9 @@ local function main(displayHandle)
 
   local ayar = {{}}
   calistir(o, ayar)
+  if tcOk then
+    for k = 1, #SARKI.timecodeler do renkleTC(tc + k - 1) end
+  end
 
   local ozet = SARKI.ad .. ": sequence " .. seq0 .. "-" .. (seq0 + #SARKI.seqler - 1) ..
                (tcOk and (", timecode " .. tc .. "-" .. (tc + #SARKI.timecodeler - 1)) or ", timecode ALINAMADI") .. "\n"
@@ -486,10 +551,13 @@ def plugin_files(spec, tc_files, slug):
     """Plugin için (xml_metni, lua_metni). Numaralar konsolda kutuda değiştirilebilir."""
     seqler = []
     for s in spec["sequenceler"]:
-        cues = ", ".join("{no = %d, ad = %s, fade = %.2f}" % (c["no"], lua_str(c["ad"]), c["fade"] or 0)
+        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, renk = %s, bolum = %s}"
+                         % (c["no"], lua_str(c["ad"]), c["fade"] or 0, lua_str(c.get("renk", "")),
+                            lua_str(c.get("bolum", "")))
                          for c in s["cues"])
-        seqler.append("    {ad = %s, tur = %s, renk = %s, cues = {%s}}"
-                      % (lua_str(s["ad"]), lua_str(s["tur"]), lua_str(s.get("renk", "")), cues))
+        seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, cues = {%s}}"
+                      % (lua_str(s["ad"]), lua_str(s.get("satir") or s["ad"]), lua_str(s["tur"]),
+                         lua_str(s.get("renk", "")), cues))
     tcs = ", ".join("{dosya = %s, ad = %s}" % (lua_str(f), lua_str(t["ad"])) for t, f in zip(spec["timecodes"], tc_files))
     sarki = ("{\n  ad = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  seqler = {\n%s\n  }\n}"
              % (lua_str(spec["parca"]), lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,

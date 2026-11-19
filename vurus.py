@@ -36,7 +36,7 @@ DEFAULT = {  # delta (tepe belirginliği), floor_db (stem içi taban), rel_db (m
 def params():
     p = {k: dict(v) for k, v in DEFAULT.items()}
     if os.path.exists(PARAM_PATH):
-        for k, v in json.load(open(PARAM_PATH)).items():
+        for k, v in json.load(open(PARAM_PATH, encoding="utf-8")).items():
             p.setdefault(k, {}).update(v)
     return p
 

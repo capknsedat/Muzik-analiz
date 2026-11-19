@@ -15,8 +15,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 
-SEC_COL = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "nakarat": "#e5383b", "breakdown": "#f9c74f",
-           "build-up": "#f8961e", "drop": "#f94144", "outro": "#9db4c0"}
+import serit  # noqa: E402
+
+SEC_COL = serit.BOLUM_RENK
 A4 = (11.69, 8.27)
 BG, TX, MUT, LINE = "#ffffff", "#1b1d21", "#6b7280", "#d1d5db"
 TUR = {"go": "GO", "gop": "GO+", "flash": "FLASH", "temp": "TEMP"}
@@ -38,7 +39,8 @@ def _summary(pdf, d, sj):
     r, k = sj.get("ritim", {}), sj.get("ton", {})
     tur = " / ".join(c["tur"] for c in sj.get("tur", {}).get("adaylar", [])[:2])
     fig = _page(pdf, d["parca"], f"{fmt(d['sure'])}  ·  {d['bpm']} BPM  ·  {k.get('ad', '')} ({k.get('camelot', '')})"
-                f"  ·  {len(d['olcu_baslari'])} ölçü  ·  {tur}")
+                f"  ·  {len(d['olcu_baslari'])} ölçü  ·  {tur}"
+                + (f"  ·  {sj['ses']['lufs']} LUFS, crest {sj['ses']['crest_db']} dB" if sj.get("ses") else ""))
     # bölüm şeridi + enerji
     ax = fig.add_axes([0.04, 0.62, 0.92, 0.25])
     dur = d["sure"]

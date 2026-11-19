@@ -159,15 +159,15 @@ def build_plan(an):
 
 def write_outputs(plan, outdir):
     import os
-    with open(os.path.join(outdir, "cue_listesi.csv"), "w", newline="") as f:
+    with open(os.path.join(outdir, "cue_listesi.csv"), "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["cue", "timecode", "saniye", "ad", "sequence", "tur", "fade_sn", "not"])
         for c in plan["cue_listesi"]:
             w.writerow([c["cue"], c["tc"], c["zaman"], c["ad"], c["sequence"], c["tur"], c["fade"], c["not"]])
-    with open(os.path.join(outdir, "timecode_olaylari.csv"), "w", newline="") as f:
+    with open(os.path.join(outdir, "timecode_olaylari.csv"), "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["timecode", "saniye", "katman", "kaynak", "guc", "bolum"])
         for e in plan["timecode_olaylari"]:
             w.writerow([e["tc"], e["zaman"], e["katman"], e["kaynak"], e["guc"], e["bolum"]])
-    with open(os.path.join(outdir, "isik_plani.json"), "w") as f:
+    with open(os.path.join(outdir, "isik_plani.json"), "w", encoding="utf-8") as f:
         json.dump(plan, f, ensure_ascii=False, indent=1)

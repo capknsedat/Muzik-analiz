@@ -19,6 +19,22 @@ import isik
 SURUM = 1
 
 # ad, tür, renk, açıklama. Sıra = düzenleyicide ve timecode'da yukarıdan aşağı sıra.
+# Bölüm renkleri: PDF, düzenleyici ve grandMA3'teki ANA cue renkleri aynı kaynaktan gelir
+BOLUM_RENK = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "nakarat": "#e5383b", "breakdown": "#f9c74f",
+              "build-up": "#f8961e", "drop": "#f94144", "outro": "#9db4c0"}
+
+
+def bolum_at(data, t):
+    for b in data.get("bolumler", []):
+        if b["bas"] - 0.05 <= t < b["bit"]:
+            return b["etiket"]
+    return ""
+
+
+def bolum_rengi(data, t):
+    return BOLUM_RENK.get(bolum_at(data, t), "")
+
+
 SERITLER = [
     ("ANA", "go", "#e9c46a", "bölüm ve 8 ölçülük fraz başları (Goto cue)"),
     ("BUILD", "temp", "#f8961e", "build-up / drop'a geri sayım boyunca"),
@@ -254,7 +270,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 if lab in seen:
                     lab = ma3.clean(f"{lab} {e['cue']}", 48)
                 seen.add(lab)
-                cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0)})
+                cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0),
+                             "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
                 ev.append(("goto", e["bas"], e["cue"], lab))
             tur = "ana"
         elif L["tur"] == "gop":

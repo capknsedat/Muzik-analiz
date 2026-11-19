@@ -73,6 +73,44 @@ def ritim_grid(r):
     return grid
 
 
+def loudness(y2, sr):
+    """Ses ölçümü (BS.1770 yaklaşımı): entegre LUFS, tepe dBFS, crest (tepe/RMS) dB.
+    K-ağırlıklı filtre ve 400 ms bloklarla -70 LUFS mutlak + -10 LU göreli kapı."""
+    from scipy.signal import lfilter
+
+    def biquad(kind, fc, q, gain_db=0.0):
+        A = 10 ** (gain_db / 40)
+        w = 2 * np.pi * fc / sr
+        al = np.sin(w) / (2 * q)
+        c = np.cos(w)
+        if kind == "shelf":
+            sa = 2 * np.sqrt(A) * al
+            b = [A * ((A + 1) + (A - 1) * c + sa), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sa)]
+            a = [(A + 1) - (A - 1) * c + sa, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sa]
+        else:
+            b = [(1 + c) / 2, -(1 + c), (1 + c) / 2]
+            a = [1 + al, -2 * c, 1 - al]
+        return np.array(b) / a[0], np.array(a) / a[0]
+
+    ch = y2 if y2.ndim == 2 else y2[None]
+    b1, a1 = biquad("shelf", 1500.0, 1 / np.sqrt(2), 4.0)
+    b2, a2 = biquad("hp", 38.0, 0.5)
+    kw = np.stack([lfilter(b2, a2, lfilter(b1, a1, c)) for c in ch])
+    blk, hop = int(0.4 * sr), int(0.1 * sr)
+    ms = np.array([np.mean(kw[:, i:i + blk] ** 2, axis=1).sum() for i in range(0, max(1, kw.shape[1] - blk), hop)])
+    lk = -0.691 + 10 * np.log10(ms + 1e-12)
+    g = ms[lk > -70]
+    lufs = None
+    if len(g):
+        rel = -0.691 + 10 * np.log10(g.mean()) - 10
+        g2 = ms[(lk > -70) & (lk > rel)]
+        lufs = round(float(-0.691 + 10 * np.log10(g2.mean())), 1) if len(g2) else None
+    peak = float(np.max(np.abs(ch))) + 1e-12
+    rms = float(np.sqrt(np.mean(ch ** 2))) + 1e-12
+    return {"lufs": lufs, "tepe_db": round(float(20 * np.log10(peak)), 1), "rms_db": round(float(20 * np.log10(rms)), 1),
+            "crest_db": round(float(20 * np.log10(peak / rms)), 1)}
+
+
 def analyze(path, outdir, log=print, ma3_opts=None):
     t_start = time.time()
     os.makedirs(outdir, exist_ok=True)
@@ -142,6 +180,7 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         "ton": key, "olculer": bars, "bolumler": sections, "gecisler": trans, "olaylar": events,
         "enerji": levels, "fraz_fazi": int(off), "araliklar": araliklar,
         "dj_cue": yapi.dj_cues(sections, bars),
+        "ses": loudness(y2, SR),
     }
     an["tur"] = stil.guess(an)
     log("ışık planı")
@@ -177,12 +216,12 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     reaper.yaz(sd, os.path.join(outdir, os.path.splitext(an["dosya"])[0] + ".rpp"))
     an["ma3"] = ma3.write_spec(serit.ma3_spec(sd, exec_spec=mo.get("exec_spec")), outdir)
     report = make_report(an)
-    open(os.path.join(outdir, "rapor.txt"), "w").write(report + "\n")
+    open(os.path.join(outdir, "rapor.txt"), "w", encoding="utf-8").write(report + "\n")
     js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3")}
     js["olculer"] = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k not in ("pattern", "chroma")}
                      for b in bars]
     js["olaylar"] = [{"t": round(t, 3), "sinif": c, "guc": round(s, 2), "kaynak": src} for t, c, s, src in events]
-    json.dump(js, open(os.path.join(outdir, "sonuc.json"), "w"), ensure_ascii=False, indent=1,
+    json.dump(js, open(os.path.join(outdir, "sonuc.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1,
               default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
     log(f"bitti ({time.time() - t_start:.0f} sn)")
     return an, report
@@ -197,6 +236,10 @@ def make_report(an):
              f"{r['olcu_basina_vurus']}/4  |  1 ölçü = {r['olcu_suresi']} sn  |  {len(an['olculer'])} ölçü")
     L.append(f"TON: {k['key']} {k['scale']} ({k['ad']}), Camelot {k['camelot']}  güven {k['guven']:.2f}"
              + (f"  | yakın adaylar: {', '.join(k['alternatifler'])}" if k["alternatifler"] else ""))
+    sv = an.get("ses") or {}
+    if sv:
+        L.append(f"SES: {sv['lufs']} LUFS (entegre, yaklaşık)  |  tepe {sv['tepe_db']} dBFS  |  crest {sv['crest_db']} dB"
+                 + ("  (sıkıştırılmış, yoğun master)" if sv["crest_db"] < 8 else ""))
     t = an["tur"]["adaylar"]
     L.append("TÜR (tahmin): " + " / ".join(f"{c['tur']} ({c['neden']})" for c in t))
     L.append("")

@@ -43,15 +43,15 @@ def write_midi(an, path):
 
 
 def write_labels(an, outdir):
-    with open(os.path.join(outdir, "etiketler_yapi.txt"), "w") as f:
+    with open(os.path.join(outdir, "etiketler_yapi.txt"), "w", encoding="utf-8") as f:
         for s in an["bolumler"]:
             f.write(f"{s['start']:.3f}\t{s['end']:.3f}\t{s['ad']} [{s.get('tekrar','')}]\n")
         for tr in an["gecisler"]:
             f.write(f"{tr['baslangic']:.3f}\t{tr['bitis']:.3f}\t{tr['tur']}\n")
-    with open(os.path.join(outdir, "etiketler_cue.txt"), "w") as f:
+    with open(os.path.join(outdir, "etiketler_cue.txt"), "w", encoding="utf-8") as f:
         for c in an["isik"]["cue_listesi"]:
             f.write(f"{c['zaman']:.3f}\t{c['zaman']:.3f}\tCue {c['cue']} {c['ad']}\n")
-    with open(os.path.join(outdir, "etiketler_vuruslar.txt"), "w") as f:
+    with open(os.path.join(outdir, "etiketler_vuruslar.txt"), "w", encoding="utf-8") as f:
         for t, c, s, _ in an["olaylar"]:
             f.write(f"{t:.3f}\t{t:.3f}\t{c}\n")
 
