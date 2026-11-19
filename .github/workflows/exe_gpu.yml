@@ -24,10 +24,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install -U pip setuptools wheel cython numpy
-          pip install torch --index-url https://download.pytorch.org/whl/cu124
+          pip install torch --index-url https://download.pytorch.org/whl/cu126
           pip install -r requirements.txt pyinstaller
           pip install --no-build-isolation git+https://github.com/CPJKU/madmom.git
           pip install --no-deps basic-pitch==0.4.0
+          # requirements.txt PyPI'dan CPU torch çekiyor; en sonda CUDA'lı torch ile değiştir
+          pip install --force-reinstall --no-deps torch --index-url https://download.pytorch.org/whl/cu126
+          python -c "import torch; print('torch', torch.__version__, 'cuda', torch.version.cuda); assert torch.version.cuda"
 
       - name: Model ağırlıkları
         shell: bash
@@ -71,4 +74,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="gpu-$(date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
-          gh release create "$TAG" MuzikAnaliz_GPU_windows.7z.* --title "MuzikAnaliz GPU $TAG" --notes "NVIDIA ekran kartlı sürüm (CUDA 12.4). Tüm parçaları indirip .7z.001 dosyasını 7-Zip ile açın. 53 kanal modeli ilk analizde indirilir (1,4 GB). Otomatik derleme: ${GITHUB_SHA::7}"
+          gh release create "$TAG" MuzikAnaliz_GPU_windows.7z.* --title "MuzikAnaliz GPU $TAG" --notes "NVIDIA ekran kartlı sürüm (CUDA 12.6). Tüm parçaları indirip .7z.001 dosyasını 7-Zip ile açın. 53 kanal modeli ilk analizde indirilir (1,4 GB). Otomatik derleme: ${GITHUB_SHA::7}"
