@@ -426,13 +426,16 @@ end
 
 {efekt}
 
+{tcapi}
+
 local function main(displayHandle)
   local secenek = {{
     title = BASLIK,
     backColor = "Global.Focus",
     icon = "invert",
     message = SARKI.ad .. "\n" .. #SARKI.seqler .. " sequence, " .. SARKI.cue_toplam .. " cue ve " .. #SARKI.timecodeler .. " timecode kurulacak.\n" ..
-              "Sequence numaraları sabit ({seq0} ve sonrası); dolu numaralara cue'lar eklenir, mevcut görünümler silinmez.",
+              "Sequence numaraları sabit ({seq0} ve sonrası); dolu numaralara cue'lar eklenir, mevcut görünümler silinmez.\n" ..
+              "Dikkat: yazdığınız timecode numarasındaki mevcut timecode silinip yeniden kurulur.",
     commands = {{ {{value = 0, name = "Vazgeç"}}, {{value = 1, name = "Kur"}} }},
     inputs = {{
       {{name = "USB yolu (ör. usb1 ya da D:/; boş = otomatik)", value = ""}},
@@ -473,6 +476,15 @@ local function main(displayHandle)
   for k, t in ipairs(SARKI.timecodeler) do
     local no = tc + k - 1
     local tcOk = false
+    -- 0) Önce konsolun içinde kendisi kurar (XML içe almaya gerek kalmaz)
+    local apiOlay = 0
+    local okApi, r0 = pcall(tcApiKur, no, t.ad, seq0)
+    if okApi then apiOlay = r0 or 0 end
+    if apiOlay > 0 then
+      tcOk = true
+      Printf("%s: timecode %d konsolda kuruldu (%d olay)", BASLIK, no, apiOlay)
+      for _, h in ipairs(TCLOG) do ErrPrintf("%s timecode: %s", BASLIK, h) end
+    end
     -- 1) Lua nesne API'si: dosyayı kullanıcı timecode klasörüne ya da plugin klasörüne bakarak içe al
     local yollar = {{}}
     if usb ~= "" then yollar[#yollar + 1] = usb end
@@ -489,7 +501,7 @@ local function main(displayHandle)
       local okh, h = pcall(f)
       if okh and h ~= nil then hedefler[#hedefler + 1] = h end
     end
-    for _, h in ipairs(hedefler) do
+    for _, h in ipairs(tcOk and {{}} or hedefler) do
       for _, yol in ipairs(yollar) do
         local oki, r = pcall(function() return Import(h, yol, t.dosya) end)
         if oki and r then tcOk = true; break end
@@ -516,9 +528,7 @@ local function main(displayHandle)
     end
     if tcOk then
       -- ses: timecode içinde gömülü gelir; gelmediyse Sounds havuzundakini timecode'a atamayı dene
-      if SARKI.ses and SARKI.ses ~= "" then
-        Cmd(string.format('Assign Sound "%s" At Timecode %d', SARKI.ses, no))
-      end
+      pcall(sesKur, no)
       tcSayisi = tcSayisi + 1
       Cmd(string.format('Label Timecode %d "%s" /nc', no, t.ad))
     else
@@ -557,6 +567,7 @@ return main
 """
 
 
+TC_LUA = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tc_lua.lua"), encoding="utf-8").read()
 EFEKT_LUA = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "efekt_lua.lua"), encoding="utf-8").read()
 
 
@@ -568,6 +579,21 @@ def _look_lua(L):
                                                                  float(L.get("hiz", 1.0)), ef)
 
 
+def _ev_lua(s, bitis):
+    out = []
+    for kind, t, cue_no, cue_ad, *durum in s["olaylar"]:
+        if kind == "goto":
+            out.append('{%.3f,"Goto",%d}' % (t, cue_no))
+        elif kind in ("flash", "temp"):
+            tok = "Flash" if kind == "flash" else "Temp"
+            if durum and durum[0] == "Off":
+                tok = "Off" if bitis == "off" else tok
+            out.append('{%.3f,"%s",1}' % (t, tok))
+        else:
+            out.append('{%.3f,"Go+",0}' % t)
+    return ",".join(out)
+
+
 def plugin_files(spec, tc_files, slug):
     """Plugin için (xml_metni, lua_metni). Numaralar konsolda kutuda değiştirilebilir."""
     seqler = []
@@ -576,17 +602,17 @@ def plugin_files(spec, tc_files, slug):
                          % (c["no"], lua_str(c["ad"]), c["fade"] or 0, lua_str(c.get("renk", "")),
                             lua_str(c.get("bolum", "")), _look_lua(c.get("look")))
                          for c in s["cues"])
-        seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, cues = {%s}}"
+        seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, cues = {%s},\n     ev = {%s}}"
                       % (lua_str(s["ad"]), lua_str(s.get("satir") or s["ad"]), lua_str(s["tur"]),
-                         lua_str(s.get("renk", "")), cues))
+                         lua_str(s.get("renk", "")), cues, _ev_lua(s, spec.get("bitis", "off"))))
     tcs = ", ".join("{dosya = %s, ad = %s}" % (lua_str(f), lua_str(t["ad"])) for t, f in zip(spec["timecodes"], tc_files))
-    sarki = ("{\n  ad = %s, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  seqler = {\n%s\n  }\n}"
-             % (lua_str(spec["parca"]), spec.get("bpm") or 120, lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,
+    sarki = ("{\n  ad = %s, sure = %.3f, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  seqler = {\n%s\n  }\n}"
+             % (lua_str(spec["parca"]), spec["sure"], spec.get("bpm") or 120, lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,
                 sum(len(s["cues"]) for s in spec["sequenceler"]), ",\n".join(seqler)))
     sayfa, ex0 = spec["exec"] if spec["exec"] else ("", 1)
     lua = LUA_TEMPLATE.format(
         baslik=f"Muzik Isik {spec['parca']}", baslik_lua=lua_str(f"Müzik Işık: {spec['parca']}"), sarki=sarki,
-        seq0=spec["sequenceler"][0]["no"], tc=spec["tc_no"], sayfa=sayfa, ex0=ex0, efekt=EFEKT_LUA)
+        seq0=spec["sequenceler"][0]["no"], tc=spec["tc_no"], sayfa=sayfa, ex0=ex0, efekt=EFEKT_LUA, tcapi=TC_LUA)
     name = f"MuzikIsik_{slug}"
     root = ET.Element("GMA3", DataVersion=PLUGIN_DATA_VERSION)
     up = ET.SubElement(root, "UserPlugin", Name=name, Guid=guid(), Author="muzik-analiz", Version="0.0.0.1",

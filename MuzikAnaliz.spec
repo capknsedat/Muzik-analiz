@@ -14,7 +14,7 @@ for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collectio
 hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht"]
 hidden += ["analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
            "isik", "kural", "cikti", "harita", "oneri", "ayristir", "yaml", "tqdm", "tqdm.auto"]
-datas += [("duzenleyici.html", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", ".")]
+datas += [("duzenleyici.html", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", "."), ("tc_lua.lua", ".")]
 
 a = Analysis(["MuzikAnaliz.py"], pathex=[".", "vendor/msst"], binaries=binaries, datas=datas,
              hiddenimports=hidden, excludes=["tkinter", "PyQt5", "PySide6", "IPython", "torchaudio"],
