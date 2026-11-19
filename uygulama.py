@@ -354,7 +354,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padd
 </div></main>
 <script>
 const $=s=>document.querySelector(s);
-const COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
+const COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const drop=$('#drop'),inp=$('#file');
 drop.onclick=()=>inp.click();

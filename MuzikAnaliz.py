@@ -10,6 +10,11 @@ import sys
 
 def main():
     multiprocessing.freeze_support()
+    for st in (sys.stdout, sys.stderr):  # Windows konsolu cp1252/cp857: Türkçe harfler hata vermesin
+        try:
+            st.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     if "--analiz" in sys.argv:
         i = sys.argv.index("--analiz")
         path = sys.argv[i + 1]

@@ -108,7 +108,7 @@ def plot(an, path):
         return
     bars = an["olculer"]
     secs = an["bolumler"]
-    colors = {"intro": "#9db4c0", "groove": "#c2dfa0", "verse": "#a8d5ba", "breakdown": "#f2d49b",
+    colors = {"intro": "#9db4c0", "groove": "#c2dfa0", "verse": "#a8d5ba", "nakarat": "#f4a3a3", "breakdown": "#f2d49b",
               "build-up": "#f4a261", "drop": "#e76f51", "outro": "#9db4c0"}
     x = np.arange(1, len(bars) + 1)
     fig, axes = plt.subplots(3, 1, figsize=(15, 9), sharex=True)

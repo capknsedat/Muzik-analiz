@@ -17,7 +17,7 @@ EFEKT = {
     "FLAS_DROP": ("Drop flaşı", 3, "drop'un ilk vuruşunda tam flaş + strobe"),
 }
 SEC_EF = {"intro": "RENK", "outro": "RENK", "breakdown": "RENK", "groove": "WASH_PULSE", "verse": "WASH_PULSE",
-          "build-up": "RAMPA", "drop": "FLAS_DROP"}
+          "build-up": "RAMPA", "drop": "FLAS_DROP", "nakarat": "FLAS_DROP"}
 HIT_EF = {"Kick": "BUMP", "Snare": "BUMP", "Clap": "BUMP", "Hi-hat": None, "Acik hat": "BLINDER",
           "Shaker": None, "Crash": "BLINDER", "Tom": "CHASE"}
 FX_EF = {"Riser": "RAMPA", "Impact": "BLINDER", "Bosluk": "KARARTMA", "Snare roll": "STROBE"}

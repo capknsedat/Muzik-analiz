@@ -58,7 +58,7 @@ canvas{position:absolute;top:0;left:0;display:block}
 <script>
 const JID=location.pathname.split('/').filter(Boolean).pop();
 const $=s=>document.querySelector(s);
-const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
+const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
 const H={ruler:22,sec:26,wave:56,en:26,lane:30};
 let D=null,peaks=null,pps=60,sel=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');

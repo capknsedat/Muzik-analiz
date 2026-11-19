@@ -17,7 +17,7 @@ import yapi
 DRUM_ROWS = [("kick", "Kick", "#d62828"), ("snare", "Snare", "#1d4e89"), ("clap", "Clap", "#3a86ff"),
              ("hat", "Hi-hat", "#e9a800"), ("openhat", "Açık hat", "#f48c06"), ("shaker", "Shaker", "#8ab17d"),
              ("cymbal", "Crash/Zil", "#9d4edd"), ("tom", "Tom/Perc", "#6a4c93")]
-SEC_COL = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "breakdown": "#f9c74f",
+SEC_COL = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "nakarat": "#e5383b", "breakdown": "#f9c74f",
            "build-up": "#f8961e", "drop": "#f94144", "outro": "#9db4c0"}
 LOOP_COLS = ["#277da1", "#4d908e", "#577590", "#43aa8b", "#f3722c", "#bc4749", "#6d597a", "#b56576",
              "#355070", "#2a9d8f"]

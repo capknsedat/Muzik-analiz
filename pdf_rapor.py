@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 
-SEC_COL = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "breakdown": "#f9c74f",
+SEC_COL = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "nakarat": "#e5383b", "breakdown": "#f9c74f",
            "build-up": "#f8961e", "drop": "#f94144", "outro": "#9db4c0"}
 A4 = (11.69, 8.27)
 BG, TX, MUT, LINE = "#ffffff", "#1b1d21", "#6b7280", "#d1d5db"

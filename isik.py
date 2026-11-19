@@ -33,7 +33,7 @@ import csv
 import json
 
 LOOK = {"intro": "AMBIENT", "groove": "GROOVE", "verse": "GROOVE", "build-up": "BUILD",
-        "drop": "DROP", "breakdown": "BREAKDOWN", "outro": "AMBIENT"}
+        "drop": "DROP", "nakarat": "DROP", "breakdown": "BREAKDOWN", "outro": "AMBIENT"}
 LAYER = {"kick": "KICK_PULSE", "snare": "SNARE_HIT", "clap": "SNARE_HIT", "hat": "HAT_SPARKLE",
          "shaker": "HAT_SPARKLE", "openhat": "OPENHAT_SWELL", "cymbal": "CRASH_FLASH",
          "tom": "TOM_CHASE", "bas": "BASS_WASH", "synth": "LEAD_CHASE"}

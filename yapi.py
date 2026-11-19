@@ -87,6 +87,9 @@ def _feat_matrix(bars):
     # desen benzerliği de katkı versin: her ölçünün kendi deseni
     P = np.array([_pat_vec(b).ravel() for b in bars])
     P = P / (np.linalg.norm(P, axis=1, keepdims=True) + 1e-9)
+    if "chroma" in bars[0]:
+        Cm = np.array([b["chroma"] for b in bars])
+        return np.hstack([F, 2.0 * P, 2.5 * Cm])
     return np.hstack([F, 2.0 * P])
 
 
@@ -318,7 +321,10 @@ def transitions(r, bars, sections, curves, events, roll=None):
             j = i
             while j < len(quiet) and quiet[j]:
                 j += 1
-            if (j - i) * dt >= period / 2 and tt[i] > 2 and tt[min(j, len(tt) - 1)] < tt[-1] - 2:
+            ctx_b = mix[max(0, i - int(2 / dt)):i]
+            ctx_a = mix[j:j + int(2 / dt)]
+            loud = len(ctx_b) and len(ctx_a) and ctx_b.mean() > np.median(mix) - 8 and ctx_a.max() > np.median(mix)
+            if loud and (j - i) * dt >= period / 2 and tt[i] > 2 and tt[min(j, len(tt) - 1)] < tt[-1] - 2:
                 out.append({"tur": "bosluk", "baslangic": float(tt[i]), "bitis": float(tt[min(j, len(tt) - 1)]),
                             "guc_db": round(float(np.median(mix) - mix[i:j].mean()), 1)})
             i = j
@@ -380,7 +386,7 @@ def foote_novelty(S, k):
     return nov / (nov.max() + 1e-9)
 
 
-def segment_v2(bars, min_len=4):
+def segment_v2(bars, min_len=4, max_len=32):
     """Bölüm sınırları: (a) özellik farkı, (b) 4 ve 8 ölçülük Foote novelty birleşimi;
     sınırlar 8'lik fraz ızgarasına (yoksa 4'lüğe) oturur, en iyi sınır kümesi dinamik
     programlamayla seçilir (her sınırın bir maliyeti var, en az min_len ölçü)."""
@@ -408,12 +414,14 @@ def segment_v2(bars, min_len=4):
         gain = 0.0 if i == n else score[i] - pen
         if i < n and (w[i] == 0 or n - i < min_len // 2):
             continue
-        for j in range(0, i - min_len + 1):
+        for j in range(max(0, i - max_len) if max_len else 0, i - min_len + 1):
             if best[j] <= -1e8:
                 continue
             v = best[j] + gain
             if v > best[i]:
                 best[i], prev[i] = v, j
+    if best[n] <= -1e8 and max_len:  # uzunluk sınırıyla çözüm yoksa sınırsız dene
+        return segment_v2(bars, min_len, None)
     bounds = [n]
     while bounds[-1] > 0:
         bounds.append(int(prev[bounds[-1]]))
@@ -471,6 +479,10 @@ def relabel_v2(sections, bars):
         if nx["label"] == "drop" and s["label"] in ("groove", "verse", "breakdown") and s["bars"] <= 16 \
                 and (s["rising"] or s["roll"] or s.get("enerji_egim", 0) > 0.15):
             s["label"] = "build-up"
+    # 16 ölçüden uzun "build-up" gerçek bir build değildir: parçanın başındaysa intro, değilse breakdown
+    for i, s in enumerate(sections):
+        if s["label"] == "build-up" and s["bars"] > 16:
+            s["label"] = "intro" if i == 0 else "breakdown"
     cnt = {}
     for s in sections:
         cnt[s["label"]] = cnt.get(s["label"], 0) + 1
@@ -578,8 +590,8 @@ def ranges(r, bars, sections, trans, levels, stem_t=None, stem_curves=None, mix_
     for s in sections:
         add("bolum", s["start"], s["end"], s.get("enerji_seviye", 5) / 10, s["ad"], etiket=s["label"],
             ilk_olcu=s["ilk_olcu"], son_olcu=s["son_olcu"])
-        if s["label"] in ("drop", "breakdown", "build-up"):
-            add({"build-up": "build"}.get(s["label"], s["label"]), s["start"], s["end"],
+        if s["label"] in ("drop", "nakarat", "breakdown", "build-up"):
+            add({"build-up": "build", "nakarat": "drop"}.get(s["label"], s["label"]), s["start"], s["end"],
                 s.get("enerji_seviye", 5) / 10, s["ad"])
         sb = bars[s["start_bar"]:s["end_bar"]]
         for k in range(0, len(sb), 8):
@@ -601,7 +613,7 @@ def ranges(r, bars, sections, trans, levels, stem_t=None, stem_curves=None, mix_
                                                  min_beats=2 if tur != "vokal" else 1):
                     add(tur, t0, t1, float(np.clip((g - rel) / 12, 0, 1)), tur)
     # geçişler
-    drops = [s for s in sections if s["label"] == "drop"]
+    drops = [s for s in sections if s["label"] in ("drop", "nakarat")]
     for tr in trans:
         if tr["tur"] == "impact":
             add("impact", tr["baslangic"], tr["baslangic"] + period, 1.0, "impact")
@@ -625,3 +637,50 @@ def dj_cues(sections, bars, max_n=8):
         c.append((pr.get(s["label"], 3), s["start"], s["ad"]))
     c = sorted(c[:1] + sorted(c[1:])[:max_n - 1], key=lambda x: x[1])
     return [{"no": i + 1, "zaman": round(t, 3), "ad": ad} for i, (_, t, ad) in enumerate(c)]
+
+
+def pop_labels(sections, bars, four_floor_kick=3.5):
+    """Dans müziği değilse (her vuruşta kick yok) 'drop / groove' yerine kıta ve nakarat.
+    Enerjili bölümler kroma + desen benzerliğine göre kümelenir; ortalama enerjisi ve tekrar
+    sayısı en yüksek küme nakarat, diğerleri kıta. Intro / outro / breakdown / build-up korunur."""
+    kick_secs = [s for s in sections if s["has_kick"]]
+    if not kick_secs:
+        return sections
+    kick_rate = float(np.mean([s["kick"] for s in kick_secs]))
+    if kick_rate >= four_floor_kick:
+        return sections  # four-on-the-floor: EDM etiketleri kalsın
+    body = [i for i, s in enumerate(sections) if s["label"] in ("drop", "groove", "verse")]
+    if not body:
+        return sections
+    if len(body) == 1:
+        sections[body[0]]["label"] = "verse"
+    else:
+        F = _feat_matrix(bars)
+        vec = {i: F[sections[i]["start_bar"]:sections[i]["end_bar"]].mean(0) for i in body}
+        groups = []
+        for i in body:
+            for g in groups:
+                d = np.linalg.norm(vec[i] - vec[g[0]]) / np.sqrt(len(vec[i]))
+                if d < 0.45:
+                    g.append(i)
+                    break
+            else:
+                groups.append([i])
+        def score(g):
+            return np.mean([sections[i]["energy"] for i in g]) + 0.15 * (len(g) - 1) \
+                + 0.1 * np.mean([sections[i]["has_vocal"] for i in g])
+        best = max(groups, key=score)
+        for i in body:
+            sections[i]["label"] = "nakarat" if i in best else "verse"
+        # Hepsi tek kümeye düştüyse enerjiye göre ayır: üst yarı nakarat
+        if len(groups) == 1:
+            es = sorted(sections[i]["energy"] for i in body)
+            thr = es[len(es) // 2]
+            for i in body:
+                sections[i]["label"] = "nakarat" if sections[i]["energy"] >= thr else "verse"
+    cnt = {}
+    for s in sections:
+        cnt[s["label"]] = cnt.get(s["label"], 0) + 1
+        s["ad"] = f"{s['label']} {cnt[s['label']]}"
+        s["nakarat"] = s["label"] == "nakarat"
+    return sections

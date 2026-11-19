@@ -106,6 +106,14 @@ def analyze(path, outdir, log=print, ma3_opts=None):
 
     log("ölçüler, bölümler, döngüler")
     bars = yapi.bar_table(r, events, env, dur)
+    # Ölçü başına kroma (akor/nota içeriği): kıta ile nakaratı ayırmak için bölümlemeye de girer
+    harm = stems["other"] + stems["bass"]
+    C = librosa.feature.chroma_stft(y=harm + stems.get("vocals", 0) * 0.5, sr=SR, hop_length=4410)
+    ct = np.arange(C.shape[1]) / 10.0
+    for b in bars:
+        m = (ct >= b["start"]) & (ct < b["end"])
+        v = C[:, m].mean(1) if m.any() else np.zeros(12)
+        b["chroma"] = v / (np.linalg.norm(v) + 1e-9)
     levels, _ = yapi.energy_levels(bars)
     for b, lv in zip(bars, levels):
         b["enerji_seviye"] = lv
@@ -114,6 +122,7 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     sections = yapi.label(sections, bars)
     sections = yapi.section_energy(sections, levels)
     sections = yapi.relabel_v2(sections, bars)
+    sections = yapi.pop_labels(sections, bars)
     sections = yapi.repetition_letters(sections, bars)
     sections = yapi.loops(sections, bars)
     tr_curves = {"high_db": (tt, curves["high_db"]), "mix_db": (tt, curves["mix_db"]),
@@ -170,7 +179,7 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     report = make_report(an)
     open(os.path.join(outdir, "rapor.txt"), "w").write(report + "\n")
     js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3")}
-    js["olculer"] = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != "pattern"}
+    js["olculer"] = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k not in ("pattern", "chroma")}
                      for b in bars]
     js["olaylar"] = [{"t": round(t, 3), "sinif": c, "guc": round(s, 2), "kaynak": src} for t, c, s, src in events]
     json.dump(js, open(os.path.join(outdir, "sonuc.json"), "w"), ensure_ascii=False, indent=1,
