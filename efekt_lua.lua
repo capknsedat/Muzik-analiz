@@ -10,6 +10,8 @@ local RGB = {
   yesil = {0, 100, 20}, sari = {100, 90, 0},
 }
 local EHATA = {}
+-- Bölüm cue'larına efekt yazımı şimdilik kapalı (kullanıcı isteği); true yapılınca açılır
+local BOLUM_EFEKT = false
 
 local function K(k)
   local r = Cmd(k)
@@ -245,7 +247,9 @@ local function cueDoldur(seq0)
   K("ClearAll")
   for i, s in ipairs(SARKI.seqler) do
     local n = seq0 + i - 1
-    if s.tur == "ana" then
+    if s.tur == "ana" and not BOLUM_EFEKT then
+      -- bölüm cue'ları boş kalır (ad ve renkleriyle)
+    elseif s.tur == "ana" then
       for _, c in ipairs(s.cues) do
         if c.look then
           for rol, ef in pairs(c.look.ef or {}) do
