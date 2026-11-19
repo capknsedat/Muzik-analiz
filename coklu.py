@@ -18,14 +18,27 @@ YAML = "mvsep_mega_model_bs_roformer_53_stems.yaml"
 SR = 44100
 
 # Işık / harita için anlamlı kanallar: model adı -> (bizim ad, renk)
-SECILEN = {
+SECILEN = {  # davul / bas / genel vokal zaten SCNet + DrumSep + karaoke'den geliyor, burada yok
     "synth": ("Synth", "#f4a261"), "keys": ("Klavye", "#00b4d8"), "piano": ("Piyano", "#90e0ef"),
-    "organ": ("Org", "#b5838d"), "strings": ("Strings / yaylı", "#e9c46a"), "brass": ("Brass / üflemeli", "#ffb703"),
-    "saxophone": ("Saksafon", "#fb8500"), "woodwind": ("Nefesli", "#a8dadc"),
+    "digital-piano": ("Dijital piyano", "#48cae4"), "organ": ("Org", "#b5838d"), "harpsichord": ("Klavsen", "#ade8f4"),
+    "strings": ("Strings / yaylı", "#e9c46a"), "bowed_strings": ("Yaylılar (solo)", "#e9c46a"),
+    "violin": ("Keman", "#f2cc8f"), "viola": ("Viyola", "#e6b980"), "cello": ("Çello", "#d4a373"),
+    "double-bass": ("Kontrbas", "#a98467"),
+    "brass": ("Brass / üflemeli", "#ffb703"), "trumpet": ("Trompet", "#ffd60a"), "trombone": ("Trombon", "#fca311"),
+    "french-horn": ("Korno", "#f77f00"), "tuba": ("Tuba", "#d62828"), "saxophone": ("Saksafon", "#fb8500"),
+    "woodwind": ("Nefesli", "#a8dadc"), "wind": ("Üflemeli (genel)", "#a8dadc"), "flute": ("Flüt", "#caf0f8"),
+    "clarinet": ("Klarnet", "#90e0ef"), "oboe": ("Obua", "#8ecae6"), "bassoon": ("Fagot", "#669bbc"),
     "electric-guitar": ("Elektro gitar", "#d62828"), "acoustic-guitar": ("Akustik gitar", "#bc6c25"),
+    "ukulele": ("Ukulele", "#dda15e"), "mandolin": ("Mandolin", "#dda15e"), "banjo": ("Banjo", "#dda15e"),
+    "dobro": ("Dobro", "#dda15e"), "sitar": ("Sitar", "#bb3e03"), "harp": ("Arp", "#ccd5ae"),
     "lead-vocal": ("Ana vokal", "#80ed99"), "back-vocal": ("Koro / arka vokal", "#c7f9cc"),
-    "percussion": ("Perküsyon", "#8ab17d"), "bells": ("Çan / bell", "#cdb4db"),
+    "percussion": ("Perküsyon", "#8ab17d"), "congas": ("Konga", "#6a994e"), "tambourine": ("Tef", "#a7c957"),
+    "timpani": ("Timpani", "#6a4c93"), "bells": ("Çan / bell", "#cdb4db"), "wind-chimes": ("Rüzgar çanı", "#e0aaff"),
+    "triangle": ("Üçgen", "#e0aaff"), "glockenspiel": ("Glockenspiel", "#bde0fe"), "marimba": ("Marimba", "#a2d2ff"),
+    "accordion": ("Akordeon", "#8338ec"), "harmonica": ("Mızıka", "#8338ec"),
 }
+GRUP = 12  # 8 GB kartta aynı anda çalışan başlık sayısı (gerekirse gövde birkaç kez çalışır)
+ESIK_DB = -30.0  # miksin bu kadar altındaki kanallar "yok" sayılır
 
 
 def kullanilabilir():
@@ -68,12 +81,8 @@ def ayir(y2, log=print, sec=None):
     model.load_state_dict(sd.get("state_dict", sd) if isinstance(sd, dict) else sd)
     names = list(config.training.instruments)
     sec = [s for s in (sec or SECILEN) if s in names]
-    idx = [names.index(s) for s in sec]
-    model.mask_estimators = torch.nn.ModuleList([model.mask_estimators[i] for i in idx])
-    model.num_stems = len(idx)
-    config.training.instruments = sec
-    if "target_instrument" in config.training:
-        config.training.target_instrument = None
+    heads = model.mask_estimators
+    instr = list(names)
     if dev.type == "cuda":
         try:  # 8 GB altı kartlarda daha küçük parça
             gb = torch.cuda.get_device_properties(0).total_memory / 2 ** 30
@@ -89,10 +98,24 @@ def ayir(y2, log=print, sec=None):
         log(f"ayırma 5: 53 stem modeli, {len(sec)} kanal (CPU, yavaş)")
     model.to(dev).eval()
     import contextlib
-    amp = torch.autocast("cuda", dtype=torch.float16) if dev.type == "cuda" else contextlib.nullcontext()
-    with torch.no_grad(), amp:  # GPU'da yarım hassasiyet: 8 GB kartta bellek yetsin, daha hızlı
-        res = demix(config, model, y2.astype(np.float32), dev, "bs_roformer")
+    mix_rms = float(np.sqrt(np.mean(y2 ** 2))) + 1e-9
+    out = {}
+    for g in range(0, len(sec), GRUP):
+        part = sec[g:g + GRUP]
+        model.mask_estimators = torch.nn.ModuleList([heads[instr.index(x)] for x in part])
+        model.num_stems = len(part)
+        config.training.instruments = part
+        if "target_instrument" in config.training:
+            config.training.target_instrument = None
+        log(f"  53 stem: {', '.join(part)}")
+        amp = torch.autocast("cuda", dtype=torch.float16) if dev.type == "cuda" else contextlib.nullcontext()
+        with torch.no_grad(), amp:  # GPU'da yarım hassasiyet: 8 GB kartta bellek yetsin, daha hızlı
+            res = demix(config, model, y2.astype(np.float32), dev, "bs_roformer")
+        for k, v in res.items():  # duyulmayan kanal atılır
+            if 20 * np.log10(np.sqrt(np.mean(v ** 2)) / mix_rms + 1e-12) > ESIK_DB:
+                out[k] = v.astype(np.float32)
+        if dev.type == "cuda":
+            torch.cuda.empty_cache()
     del model
-    if dev.type == "cuda":
-        torch.cuda.empty_cache()
+    res = out
     return {k: v.astype(np.float32) for k, v in res.items()}
