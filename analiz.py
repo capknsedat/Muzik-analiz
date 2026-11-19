@@ -202,6 +202,7 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         if k2 in stem_curves:
             hc[k2] = stem_curves[k2]
     harita.draw(an, y, SR, os.path.join(outdir, "harita.png"), curves=hc, bar_chroma=bar_chroma)
+    harita.draw(an, y, SR, os.path.join(outdir, "harita_vurus.png"), curves=hc, bar_chroma=bar_chroma, vurus=True)
     log("grandMA3 dosyaları")
     rows = harita.build_rows(an, hc, bar_chroma)
     import oneri

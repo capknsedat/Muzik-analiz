@@ -10,6 +10,8 @@ Satırlar (soldan başlıklı):
   Riser, Impact, Boşluk, Snare roll
   Cue'lar         ışık cue noktaları
 """
+import os
+
 import numpy as np
 
 import yapi
@@ -173,7 +175,8 @@ GROUP_COL = {"Yapı": "#adb5bd", "Döngüler": "#4cc9f0", "Enstrüman": "#80ed99
              "Efekt": "#ffd166", "Işık": "#f8f9fa"}
 
 
-def build_rows(an, curves=None, bar_chroma=None):
+def build_rows(an, curves=None, bar_chroma=None, vurus=False):
+    """vurus=True: davul/bas/synth her vuruşu tek çizgi (vuruşlu harita); False: çalınan aralık blok."""
     """Satırlar: (grup, başlık, renk, [(t0, t1, alpha, renk, yazı)], [vuruş zamanları])"""
     bars = an["olculer"]
     starts = np.array([b["start"] for b in bars])
@@ -201,16 +204,23 @@ def build_rows(an, curves=None, bar_chroma=None):
                                      ("other", "Synth / Lead", "#f4a261", -14)):
             if key in curves:
                 v = curves[key][:len(t)]
-                spans = [(a, b, 0.8, col, "") for a, b in presence_spans(t[:len(v)], v, mix[:len(v)], rel, 1.0)]
-                rows.append(("Enstrüman", title, col, spans, []))
+                spans = [(a, b, 0.3 if vurus else 0.8, col, "")
+                         for a, b in presence_spans(t[:len(v)], v, mix[:len(v)], rel, 1.0)]
+                hits = [e[0] for e in an["olaylar"] if (key == "bass" and e[1] == "bas")
+                        or (key == "other" and e[1] == "synth")] if vurus else []
+                rows.append(("Enstrüman", title, col, spans, hits))
     for c, title, col in DRUM_ROWS:
         hits = [e[0] for e in an["olaylar"] if e[1] == c]
         if not hits:
             continue
         idx = [i for i, b in enumerate(bars) if b[c] > 0]
         # TCHelper gibi: çalındığı aralık tek blok (her vuruşu çizgi çizmek barkod gibi görünüyordu)
-        spans = [(starts[a], ends[b], 0.8, col, f"{b - a + 1} ölçü") for a, b in runs(idx)]
-        rows.append(("Davul", title, col, spans, []))
+        if vurus:
+            spans = [(starts[a], ends[b], 0.25, col, "") for a, b in runs(idx)]
+            rows.append(("Davul", title, col, spans, hits))
+        else:
+            spans = [(starts[a], ends[b], 0.8, col, f"{b - a + 1} ölçü") for a, b in runs(idx)]
+            rows.append(("Davul", title, col, spans, []))
     fx_rows = {}
     for tr in an["gecisler"]:
         fx_rows.setdefault(tr["tur"], []).append(tr)
@@ -225,7 +235,7 @@ def build_rows(an, curves=None, bar_chroma=None):
     return rows
 
 
-def draw(an, y, sr, path, curves=None, bar_chroma=None):
+def draw(an, y, sr, path, curves=None, bar_chroma=None, vurus=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -235,9 +245,11 @@ def draw(an, y, sr, path, curves=None, bar_chroma=None):
     BG, PANEL, GRID, TXT = "#1b1d21", "#24272c", "#3a3f47", "#e9ecef"
     bars = an["olculer"]
     dur = an["sure"]
-    rows = build_rows(an, curves, bar_chroma)
+    rows = build_rows(an, curves, bar_chroma, vurus=vurus)
     n_rows = len(rows)
     width = min(60, max(18, dur / 7))
+    if os.environ.get("HARITA_GENISLIK"):  # video için uzun harita
+        width = float(os.environ["HARITA_GENISLIK"])
     row_h, spec_h, top, bottom = 0.34, 2.8, 0.7, 0.5
     H = spec_h + n_rows * row_h + top + bottom + 0.3
     fig = plt.figure(figsize=(width, H), facecolor=BG)
@@ -313,5 +325,5 @@ def draw(an, y, sr, path, curves=None, bar_chroma=None):
     for ax in (ax_s, ax_r):
         for sp in ax.spines.values():
             sp.set_color(GRID)
-    fig.savefig(path, dpi=110, facecolor=BG)
+    fig.savefig(path, dpi=int(os.environ.get("HARITA_DPI", 110)), facecolor=BG)
     plt.close(fig)

@@ -184,7 +184,8 @@ def yaz(outdir):
     with PdfPages(path) as pdf:
         _summary(pdf, d, sj)
         _lanes(pdf, d)
-        _image(pdf, os.path.join(outdir, "harita.png"), "Analiz haritası")
+        _image(pdf, os.path.join(outdir, "harita.png"), "Analiz haritası (bloklar)")
+        _image(pdf, os.path.join(outdir, "harita_vurus.png"), "Analiz haritası (vuruş vuruş)")
         info = pdf.infodict()
         info["Title"] = f"{d['parca']} analiz raporu"
     return path

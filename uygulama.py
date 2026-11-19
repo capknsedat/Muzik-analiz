@@ -393,7 +393,7 @@ function show(d){
     .map(([k,v])=>`<span class="chip">${k} <b>${v}</b></span>`).join('');
   $('#map').src=base+'harita.png';$('#mapl').href=base+'harita.png';
   const zip=d.dosyalar.find(f=>f.endsWith('_grandma3.zip'));
-  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita (PNG)','sonuc.json':'Tüm sonuç (JSON)'};
+  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','sonuc.json':'Tüm sonuç (JSON)'};
   const rpp=d.dosyalar.find(f=>f.endsWith('.rpp')),pdf=d.dosyalar.find(f=>f.endsWith('.pdf'));
   $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.rpp)</a>`:'')+
     `<a href="/duzenle/${d.id}" target="_blank">Şeritleri düzenle (cue, flash, temp)</a>`+
