@@ -13,12 +13,13 @@ for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collectio
 # vendor/msst çalışırken sys.path'e eklenerek import ediliyor; PyInstaller'ın görmesi için modül olarak da topla
 hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht"]
 hidden += ["analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
-           "isik", "cikti", "harita", "oneri", "ayristir", "yaml", "tqdm", "tqdm.auto"]
+           "isik", "kural", "cikti", "harita", "oneri", "ayristir", "yaml", "tqdm", "tqdm.auto"]
 datas += [("duzenleyici.html", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", ".")]
 
 a = Analysis(["MuzikAnaliz.py"], pathex=[".", "vendor/msst"], binaries=binaries, datas=datas,
              hiddenimports=hidden, excludes=["tkinter", "PyQt5", "PySide6", "IPython", "torchaudio"],
              noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="MuzikAnaliz", console=True, upx=False)
+# UTF-8 modu: Windows'ta dosyalar cp1252 yerine UTF-8 yazılsın (Türkçe harfler)
+exe = EXE(pyz, a.scripts, [("X utf8_mode=1", None, "OPTION")], exclude_binaries=True, name="MuzikAnaliz", console=True, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="MuzikAnaliz")

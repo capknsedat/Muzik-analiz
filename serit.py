@@ -69,9 +69,37 @@ def from_analysis(an):
     rng = an.get("araliklar", [])
     lanes = {ad: [] for ad, *_ in SERITLER}
 
-    # ANA: isik.build_plan'ın birleştirilmiş cue listesi (bölüm, fraz, özel cue'lar)
+    # ANA: isik.build_plan'ın birleştirilmiş cue listesi (bölüm, fraz, özel cue'lar) + cue tekniği kuralları
+    import sys
+    import kural
+    base = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+    K = kural.yukle(os.path.join(base, "cue_kurallari.json"))
+    bar_len = period * r["olcu_basina_vurus"]
+
+    def ana(t, ad, fade=None):
+        sec = _section_of(secs, t)
+        prog = (t - sec["start"]) / max(1e-6, sec["end"] - sec["start"])
+        fraz = int(round((t - sec["start"]) / (8 * bar_len)))
+        L = kural.look(K, sec["label"], fraz, sec.get("enerji_seviye"), prog)
+        e = olay(t, ad=ad, fade=L["fade"] if fade is None else fade)
+        e["look"] = L
+        return e
+
     for c in an["isik"]["cue_listesi"]:
-        lanes["ANA"].append(olay(c["zaman"], ad=c["ad"], cue=c["cue"], fade=c["fade"]))
+        e = ana(c["zaman"], c["ad"], fade=None if c["tur"] in ("bolum", "fraz") else c["fade"])
+        lanes["ANA"].append(e)
+    V = K["vurgular"]
+    for sec in secs:
+        if sec["label"] == "build-up":
+            # build boyunca her 2 ölçüde bir rampa adımı (hız ve yoğunluk artar)
+            t = sec["start"] + 2 * bar_len
+            while t < sec["end"] - bar_len * 0.5:
+                if all(abs(t - x["bas"]) > period for x in lanes["ANA"]):
+                    lanes["ANA"].append(ana(t, f"{sec['ad']} rampa", fade=2 * bar_len))
+                t += 2 * bar_len
+            n = V.get("build_sonu_strobe_olcu", 0)
+            if n:
+                lanes["STROBE"].append(olay(max(sec["start"], sec["end"] - n * bar_len), sec["end"], "build sonu strobe"))
 
     def from_rng(lane, tur, ad=None):
         for x in rng:
@@ -91,6 +119,18 @@ def from_analysis(an):
     from_rng("BAS", "bas")
     from_rng("LEAD", "lead")
 
+    # Drop / nakarat girişi: öncesinde kısa karartma (boşluk yoksa) ve "1"de impact
+    for sec in secs:
+        if sec["label"] not in ("drop", "nakarat"):
+            continue
+        d = sec["start"]
+        nb = V.get("drop_oncesi_karartma_vurus", 0)
+        if nb and not any(x["bitis"] > d - period * 1.5 and x["baslangic"] < d for x in rng if x["tur"] == "bosluk"):
+            lanes["BLACKOUT"].append(olay(d - nb * period, d, "drop öncesi karartma"))
+        ni = V.get("drop_impact_vurus", 0)
+        if ni and not any(abs(x["baslangic"] - d) < period / 2 for x in rng if x["tur"] == "impact"):
+            lanes["IMPACT"].append(olay(d, d + ni * period, "drop impact"))
+
     # Vuruşlar: süre = 1/16 nota (bir sonraki vuruşa taşmadan)
     sixteenth = period / 4
     for t, c, st, _src in an["olaylar"]:
@@ -102,7 +142,9 @@ def from_analysis(an):
             lanes["IMPACT"].append(olay(t, t + period, "crash", guc=st))
         elif c in ("hat", "shaker") and st >= isik.MIN_STRENGTH["HAT_SPARKLE"] and _active(secs, t, "HAT_SPARKLE"):
             lanes["HAT"].append(olay(t, ad=c, guc=st))
-    for ad in ("KICK", "SNARE", "HAT", "IMPACT"):
+    if not V.get("vokalde_on_isik", True):
+        lanes["VOKAL"] = []
+    for ad in ("KICK", "SNARE", "HAT", "IMPACT", "BLACKOUT", "STROBE"):
         lanes[ad] = _thin(lanes[ad], 0.06)
 
     data = {
@@ -204,7 +246,11 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
         if L["tur"] == "go":
             cues, ev, seen = [], [], set()
             for e in L["olaylar"]:
-                lab = ma3.clean(e["ad"], 48) or f"Cue {e['cue']}"
+                lab = e["ad"]
+                if e.get("look"):
+                    import kural
+                    lab = f"{lab} {kural.ozet(e['look'])}"
+                lab = ma3.clean(lab, 48) or f"Cue {e['cue']}"
                 if lab in seen:
                     lab = ma3.clean(f"{lab} {e['cue']}", 48)
                 seen.add(lab)
