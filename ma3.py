@@ -440,7 +440,6 @@ local function main(displayHandle)
       {{name = "Executor sayfası (boş = atama yok)", value = "{sayfa}", whiteFilter = "0123456789"}},
       {{name = "İlk executor no", value = "{ex0}", whiteFilter = "0123456789"}},
     }},
-    states = {{ {{name = "Cue'ları gruplarımla efektli doldur", state = true}} }},
   }}
   local cevap = MessageBox(secenek)
   if cevap == nil or cevap.result ~= 1 then
@@ -534,8 +533,8 @@ local function main(displayHandle)
     for k = 1, #SARKI.timecodeler do renkleTC(tc + k - 1) end
   end
   local efektNotu = ""
-  local doldur = true
-  if cevap.states and cevap.states["Cue'ları gruplarımla efektli doldur"] == false then doldur = false end
+  -- Efekt doldurma kapalı: kullanıcı cue'ları kendi gruplarıyla programlıyor (açmak için true)
+  local doldur = false
   if doldur then
     local okE, m = pcall(cueDoldur, seq0)
     efektNotu = okE and m or ("Efekt doldurmada hata: " .. tostring(m))
