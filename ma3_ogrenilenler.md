@@ -209,3 +209,23 @@ Aynı mantık bizim amacımıza çok iyi oturuyor:
 - **Diyalog:** MessageBox ile "şu bölümde ritim bulundu, hangi efekt?" diye sorup seçimi hücreye bağlarız.
   İleride Live FX gibi bir layout ızgarası da yapılabilir.
 - Kullanılacak havuz numaralarını tek yerde tutup (asset kaydı) yeniden çalıştırınca aynı numaraların üzerine yazarız.
+
+---
+
+## 10. İkinci plugin paketi (12 zip) / second plugin batch
+
+| Plugin | Durum | Ne öğrenildi |
+| --- | --- | --- |
+| MArkers 2.6, MArkersPRO 1.8, TimecodeExporter 1.5, SongMAnager 1.2, FlyoutMAker 1.4, BumpMAker (3 sürüm) | MATools: derlenmiş bytecode + EULA, **açılmadı** | Yalnız herkese açık tanıtımdan: Reaper marker/region rengi timecode'a taşınıyor, Flash/Temp sonu Off olayı. |
+| Effect Engine Pro 2.5, Bump and Shot 2.5, RandomPOS v2 | XML içine gömülü ticari kod, **açılmadı** | — |
+| Pro Plugins MIDI Encoders 1.3.5 | Okunabilir (TypeScriptToLua) | Appearance renk özellikleri `BACKR/BACKG/BACKB/BACKALPHA` (0–255) ve `IMAGER/G/B/ALPHA`; bir nesneye görünüm `Assign Appearance` ile bağlanıyor, kaldırmak `Set <adres> Property Appearance None`. Havuz yolu `ShowData().Appearances`. |
+| GRID MOVER 2.4.2.11 | Düz Lua (Base64 içinde) | Seçim ızgarasında fixture taşıma; cue/phaser/timecode ile ilgisi yok. |
+| gma3-subfixture-layout | Açık kaynak (GitHub) | Layout view çoğaltma; konumuz dışı. |
+
+**Programa eklenen (renkler):** her şerit için Appearance 900+i (`Store Appearance N "ad" /o /nc` →
+`Set Appearance N Property "BackR" r "BackG" g "BackB" b "BackAlpha" 255` → `Assign Appearance N At Sequence S`).
+ANA sequence'ın cue'ları bölüm rengiyle (Appearance 951+, PDF'teki bölüm renkleri, `Assign Appearance N At Sequence S Cue C`).
+Timecode içe alındıktan sonra plugin, timecode ağacında (grup → track) adı şeritle aynı olan her track'e
+`Assign Appearance N At <track:ToAddr()>` dener, olmazsa `track:Set("Appearance", ShowData().Appearances[N])`.
+Track sırası ve adları PDF'teki şerit çizelgesiyle birebir aynı. **Konsolda doğrulanacak:** track'e atamanın kabul edilip
+edilmediği (edilmezse MA3 rengi yine hedef sequence'ın görünümünden gösterir).
