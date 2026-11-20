@@ -160,6 +160,51 @@ def regenerate(job):
 
 
 _MOTOR = None
+_BILGI = {}
+VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
+
+
+def sarki_bilgi(jid):
+    """Analiz klasöründen kısa bilgi (seritler.json değişmedikçe önbellekten)."""
+    outdir = os.path.join(OUT_ROOT, jid)
+    fp = os.path.join(outdir, "seritler.json")
+    try:
+        mt = os.path.getmtime(fp)
+    except OSError:
+        return None
+    c = _BILGI.get(jid)
+    if c and c[0] == mt:
+        return c[1]
+    d = json.load(open(fp, encoding="utf-8"))
+    ton = ""
+    try:
+        t = json.load(open(os.path.join(outdir, "sonuc.json"), encoding="utf-8")).get("ton") or {}
+        ton = f"{t.get('ad', '')} ({t.get('camelot', '')})" if t else ""
+    except Exception:
+        pass
+    ses = os.path.basename(d.get("mp3") or "")
+    b = {"id": jid, "ad": d.get("parca") or jid.split("_", 1)[-1], "bpm": d.get("bpm"), "sure": d.get("sure"), "ton": ton,
+         "bolum": len(d.get("bolumler") or []), "serit": len(d.get("seritler") or []),
+         "olay": sum(len(x.get("olaylar") or []) for x in d.get("seritler") or []),
+         "blok": len(d.get("bloklar") or []), "karar": sum(1 for x in d.get("bloklar") or [] if x.get("karar")),
+         "video": os.path.splitext(ses)[1].lower() in VIDEO_EXT, "zaman": int(jid.split("_")[0]) if jid.split("_")[0].isdigit() else 0}
+    _BILGI[jid] = (mt, b)
+    return b
+
+
+def dosya_gonder(h, fp):
+    """Dosyayı gönderir; ses/videoda Range desteği (ileri-geri atlama)."""
+    ctype = mimetypes.guess_type(fp)[0] or "application/octet-stream"
+    size = os.path.getsize(fp)
+    rng = re.match(r"bytes=(\d*)-(\d*)", h.headers.get("Range") or "")
+    with open(fp, "rb") as f:
+        if rng:
+            a = int(rng.group(1) or 0)
+            b = int(rng.group(2)) if rng.group(2) else size - 1
+            b = min(b, a + 8 * 2**20, size - 1)  # parça parça (büyük video belleği doldurmasın)
+            f.seek(a)
+            return h.send(206, f.read(b - a + 1), ctype, {"Content-Range": f"bytes {a}-{b}/{size}", "Accept-Ranges": "bytes"})
+        return h.send(200, f.read(), ctype, {"Accept-Ranges": "bytes"})
 
 
 def motor():
@@ -177,6 +222,11 @@ def canli_get(h, ad):
         return h.send(200, json.dumps(m.durum_json(), ensure_ascii=False))
     if ad == "cihazlar":
         return h.send(200, json.dumps(canli.cihazlar(), ensure_ascii=False))
+    if ad.startswith("medya:"):  # setlistteki dosya (video penceresi için)
+        it = m._oge(int(ad.split(":")[1]))
+        if not it or not os.path.isfile(it["dosya"]):
+            return h.send(404, '{"hata":"yok"}')
+        return dosya_gonder(h, it["dosya"])
     if ad == "ayar":
         return h.send(200, json.dumps({"ayar": m.ayar, "setlist": m.setlist, "setlistler": m.setlistler()},
                                       ensure_ascii=False))
@@ -258,17 +308,43 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
-        if u.path == "/":
+        if u.path in ("/", "/video", "/canli", "/ma3.css"):
+            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css"}[u.path]
+            ct = "text/css; charset=utf-8" if f.endswith(".css") else "text/html; charset=utf-8"
+            return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
+        if u.path == "/klasik":
             return self.send(200, PAGE, "text/html; charset=utf-8")
+        if len(parts) == 4 and parts[:3] == ["api", "canli", "medya"]:
+            return canli_get(self, "medya:" + parts[3])
+        if u.path == "/api/sarkilar":
+            out = []
+            if os.path.isdir(OUT_ROOT):
+                for d in sorted(os.listdir(OUT_ROOT), reverse=True)[:200]:
+                    try:
+                        b = sarki_bilgi(d)
+                    except Exception:
+                        b = None
+                    if b:
+                        out.append(b)
+            with JOBS_LOCK:
+                sur = [{"id": j["id"], "ad": os.path.splitext(j["ad"])[0], "durum": j["durum"],
+                        "adim": (j["log"] or [""])[-1], "gecen": round(time.time() - j.get("basladi", time.time())),
+                        "hata": j.get("hata", "")[-400:]}
+                       for j in JOBS.values() if j["durum"] in ("sirada", "calisiyor", "hata")]
+            return self.send(200, json.dumps({"sarkilar": out, "suren": sur}, ensure_ascii=False))
+        if len(parts) == 3 and parts[:2] == ["api", "bilgi"]:
+            b = sarki_bilgi(parts[2]) if re.fullmatch(r"[A-Za-z0-9_\-]+", parts[2]) else None
+            if not b:
+                return self.send(404, '{"hata":"yok"}')
+            od = os.path.join(OUT_ROOT, parts[2])
+            b = dict(b, dosyalar=sorted(f for f in os.listdir(od) if os.path.isfile(os.path.join(od, f)) and not f.startswith(".")))
+            return self.send(200, json.dumps(b, ensure_ascii=False))
         if len(parts) == 2 and parts[0] == "durum":
             job = JOBS.get(parts[1])
             if not job:
                 return self.send(404, '{"hata":"yok"}')
             return self.send(200, json.dumps(job_json(job), ensure_ascii=False,
                                              default=lambda o: o.item() if hasattr(o, "item") else str(o)))
-        if u.path == "/canli":
-            return self.send(200, open(os.path.join(HERE, "canli.html"), encoding="utf-8").read(),
-                             "text/html; charset=utf-8")
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
             return canli_get(self, parts[2])
         if len(parts) == 2 and parts[0] == "duzenle":

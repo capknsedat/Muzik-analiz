@@ -194,6 +194,7 @@ class Motor:
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0)})
         with self.kilit:
             self.setlist = {"ad": str(sl.get("ad") or "Setlist")[:40], "parcalar": temiz}
+            self.surum = getattr(self, "surum", 0) + 1
             self.indeks = min(self.indeks, max(0, len(temiz) - 1))
         self.kaydet()
         threading.Thread(target=self._on_yukle, daemon=True).start()
@@ -402,7 +403,9 @@ class Motor:
         d = {"durum": self.durum, "indeks": self.indeks, "konum": round(k, 3),
              "sure": round(self.parca.sure, 2) if self.parca else (it or {}).get("sure", 0),
              "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
-             "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--"}
+             "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--",
+             "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
+             "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"])}
         dis = self._dis()
         if dis:
             d["dis_tc"] = tc_yazi(dis[0], dis[2])

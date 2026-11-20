@@ -24,7 +24,7 @@ hidden += ["canli", "ltc", "sounddevice", "ses", "tc_gorsel", "blok_gorsel", "ku
 # vendor/aio (All-In-One + madmom_infer + demucs_infer): çalışırken sys.path'e eklenir
 for pkg in ("allin1_infer", "madmom_infer", "demucs_infer", "eat_mn"):
     hidden += collect_submodules(pkg)
-datas += [("duzenleyici.html", "."), ("canli.html", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", "."), ("tc_lua.lua", ".")]
+datas += [("duzenleyici.html", "."), ("canli.html", "."), ("ana.html", "."), ("video.html", "."), ("ma3.css", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", "."), ("tc_lua.lua", ".")]
 
 a = Analysis(["MuzikAnaliz.py"], pathex=[".", "vendor/msst", "vendor/aio", "vendor/eat"], binaries=binaries, datas=datas,
              hiddenimports=hidden, excludes=["tkinter", "PyQt5", "PySide6", "IPython", "torchaudio"],

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#ddd;font-family:"Segoe UI",Arial,sans-serif}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#yazi{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:4vw;color:#666;pointer-events:none}
+#yazi small{display:block;font-size:.4em;color:#555;margin-top:.6em}
+#bilgi{position:absolute;left:8px;bottom:6px;font:12px Consolas,monospace;color:#e2be3c;background:#000a;padding:2px 6px;border-radius:3px;opacity:0;transition:opacity .3s}
+body:hover #bilgi{opacity:1}
+body.onizleme #bilgi{display:none}
+</style></head><body>
+<video id="v" muted playsinline preload="auto"></video>
+<div id="yazi"></div><div id="bilgi"></div>
+<script>
+// Görüntü canlı moddaki çalmayı izler: ses ses kartından çıkar, video sessizdir ve konumu ona göre ayarlanır.
+const v=document.getElementById('v'),yazi=document.getElementById('yazi'),bilgi=document.getElementById('bilgi');
+const ONIZ=new URLSearchParams(location.search).has('onizleme');
+if(ONIZ)document.body.classList.add('onizleme');
+let medya=null,son=null;
+document.addEventListener('dblclick',()=>{if(ONIZ)return;document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})});
+async function adim(){
+  const t0=performance.now();let d;
+  try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json()}catch(e){return}
+  const rtt=(performance.now()-t0)/1000;
+  const anah=d.indeks+':'+d.surum;
+  if(!d.video){
+    if(medya!==null){v.removeAttribute('src');v.load();medya=null}
+    v.style.display='none';
+    yazi.innerHTML=d.ad?`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small>${d.durum==='caliyor'?'çalıyor · ':''}görüntü yok</small>`:'';
+    return;
+  }
+  yazi.textContent='';v.style.display='block';
+  if(medya!==anah){medya=anah;v.src='/api/canli/medya/'+d.indeks+'?s='+d.surum;v.playbackRate=1}
+  if(v.readyState<1)return;
+  const hedef=Math.max(0,d.konum+(d.durum==='caliyor'?rtt/2:0));
+  const fark=v.currentTime-hedef;
+  if(d.durum==='caliyor'&&d.konum>=-0.06){  // play() ~50 ms geç başlar: biraz önce başlat
+    if(Math.abs(fark)>0.35){v.currentTime=hedef;v.playbackRate=1}
+    else v.playbackRate=Math.min(1.08,Math.max(0.92,1-fark*0.8));  // küçük kaymayı hızla düzelt
+    if(v.paused)v.play().catch(()=>{});
+  }else{
+    if(!v.paused)v.pause();
+    if(Math.abs(fark)>0.04)v.currentTime=hedef;
+  }
+  bilgi.textContent=`${d.tc} · fark ${(fark*1000).toFixed(0)} ms`;
+}
+(async function dongu(){await adim();setTimeout(dongu,ONIZ?120:60)})();
+</script></body></html>

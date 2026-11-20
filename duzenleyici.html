@@ -47,7 +47,20 @@ canvas{position:absolute;top:0;left:0;display:block}
 #sq .it input[type=number]{width:52px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:7px}
 #sq .tag{font-size:10.5px;padding:1px 6px;border-radius:5px;background:#33373f;color:var(--mut)}
 #sq img{width:100%;border-radius:8px;border:1px solid var(--line);margin-bottom:8px;cursor:zoom-in}
-</style></head><body>
+body.gomulu #help{display:none}body.gomulu header h1{display:none}
+#help.acik{display:block!important}
+header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
+#labels{background:#1e1e1e!important;border-right:1px solid #000!important}
+#labels div.l{border-bottom:1px solid #0c0c0c!important}
+#sq,#insp,#msg{background:#111!important;border:1px solid #2c2c2c!important;border-radius:3px!important}
+#sq header{background:linear-gradient(#6a6a6a,#555)!important;color:#fff;border-radius:0!important}
+#sq .it{background:#1a1a1a;border-color:#2c2c2c!important;border-radius:3px!important}
+#sq .it.hl{border-color:var(--ma-gold)!important}#sq .it.done{border-left:4px solid var(--ma-green)!important}
+#sq img{border-radius:2px!important}
+#labels .ms b.on.s{background:var(--ma-gold)!important;border-color:var(--ma-gold)!important}
+</style>
+<link rel="stylesheet" href="/ma3.css">
+</head><body>
 <header>
   <h1 id="title">Şerit düzenleyici</h1>
   <button id="play" title="Boşluk tuşu">▶ Çal</button>
@@ -61,6 +74,7 @@ canvas{position:absolute;top:0;left:0;display:block}
   <button id="sqb" title="Bulunan riff, desen ve break bloklarına karar ver">Bloklar</button>
   <button id="addl" title="Elle yeni şerit ekle">+ Şerit</button>
   <button id="gen" class="main">grandMA3 + Reaper dosyalarını üret</button>
+  <button id="yardim" title="Kısayollar ve kullanım">?</button>
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
 </header>
 <div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
@@ -77,6 +91,7 @@ canvas{position:absolute;top:0;left:0;display:block}
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
 <script>
+if(new URLSearchParams(location.search).has("gomulu"))document.body.classList.add("gomulu");
 const JID=location.pathname.split('/').filter(Boolean).pop();
 const $=s=>document.querySelector(s);
 const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
@@ -104,13 +119,14 @@ async function load(){
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
   $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
   brBuild();labels();resize();
-  if(((D.bloklar||[]).length||(D.adaylar||[]).length)&&!D.sq_goruldu){D.sq_goruldu=true;sqOpen()}
+  if(((D.bloklar||[]).length||(D.adaylar||[]).length)&&!D.sq_goruldu&&!document.body.classList.contains("gomulu")){D.sq_goruldu=true;sqOpen()}
 }
 // ---- Sequence yaz: riff / desen adayları ----
 const KMAP={hat:'cymbals',clap:'snare'};
 function kanalOf(a){const src=(a.kaynak||'').replace(/^_/,'');const s2=KMAP[src]||src;return K.findIndex(k=>k.id&&(k.id===a.kaynak||k.id===s2||k.id==='m53_'+s2))}
 const MODLAR={cuecue:'Tek sequence, cue cue (her vuruş Goto, sonra Off)',tempvurus:'Tek sequence, her vuruş Temp bas/bırak (nota uzunluğunca)',phaser:'Tek sequence, tek cue (aralık boyunca Temp: phaser merge)',yok:'Ekleme'};
 function sqOpen(){$('#sq').style.display='flex';sqDraw()}
+$('#yardim').onclick=()=>$('#help').classList.toggle('acik');
 $('#sqb').onclick=()=>{$('#sq').style.display==='flex'?$('#sq').style.display='none':sqOpen()};
 $('#sqx').onclick=()=>{$('#sq').style.display='none';HL=null;draw()};
 function laneOf(a){return D.seritler.find(s=>s.aday===a.id)}
@@ -282,7 +298,7 @@ function draw(){
   // kanallar (ayrılmış sesler)
   const anyS=K.some(k=>k.s);
   K.forEach((k,i)=>{const cy=y+i*H.ch,on=anyS?k.s:!k.m;ctx.fillStyle=i%2?'#1e2126':'#1a1c20';ctx.fillRect(0,cy,w,H.ch);
-    ctx.fillStyle='#33373f';ctx.fillRect(0,cy+H.ch-1,w,1);
+    ctx.fillStyle='#161616';ctx.fillRect(0,cy+H.ch-1,w,1);
     const pk=i===0?(peaks&&peaks.v):k.tepe,fps=i===0?(peaks?.fps||100):(k.fps||50);if(!pk)return;
     const mid=cy+H.ch/2;ctx.fillStyle=k.renk;ctx.globalAlpha=on?.95:.25;const n=pk.length;
     for(let x=0;x<w;x++){const i0=Math.floor(T(x)*fps),i1=Math.max(i0+1,Math.floor(T(x+1)*fps));let m=0;
@@ -291,7 +307,7 @@ function draw(){
   y+=K.length*H.ch;
   // bloklar: her kanal için satır, vuruşlar çizgi, blok kare
   const BL=D.bloklar||[];
-  BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#191b1f':'#16181b';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#2a2d33';ctx.fillRect(0,by+H.blk-1,w,1)});
+  BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#0b0b0b':'#080808';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#161616';ctx.fillRect(0,by+H.blk-1,w,1)});
   for(const b of BL){const ri=brOf(b);if(ri<0)continue;const [b0,b1]=b.aralik;if(b1<t0||b0>t1)continue;const by=y+ri*H.blk,a=X(b0),bb=X(b1),r=BR[ri];
     if(b.karar){ctx.fillStyle=r.renk;ctx.globalAlpha=.22;ctx.fillRect(a,by+2,bb-a,H.blk-5);ctx.globalAlpha=1}
     ctx.strokeStyle=BSEL===b?'#4cc9f0':(b.karar?'#fff':r.renk);ctx.lineWidth=BSEL===b?2.5:(b.karar?1.8:1.2);ctx.strokeRect(a+.5,by+2.5,Math.max(3,bb-a-1),H.blk-6);
@@ -302,7 +318,7 @@ function draw(){
   y+=BR.length*H.blk;
   // şeritler
   D.seritler.forEach((s,li)=>{const ly=y+li*H.lane;ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
-    ctx.fillStyle='#33373f';ctx.fillRect(0,ly+H.lane-1,w,1);
+    ctx.fillStyle='#1a1a1a';ctx.fillRect(0,ly+H.lane-1,w,1);
     const off=s.acik===false;
     for(const e of s.olaylar){if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;
       ctx.globalAlpha=off?.3:1;
@@ -318,10 +334,10 @@ function draw(){
       if(isSel){ctx.strokeStyle='#fff';ctx.lineWidth=2;const b=s.tur==='go'||s.tur==='gop'?a+4:X(e.bit);ctx.strokeRect(a-2,ly+2,Math.max(6,b-a+4),H.lane-5)}
       ctx.globalAlpha=1}});
   // Sequence yaz: seçili riffin yerleri
-  if(HL&&HL.araliklar){ctx.fillStyle='#4cc9f0';for(const [a0,b0] of HL.araliklar){const a=X(a0),b=X(b0);if(b<0||a>w)continue;
+  if(HL&&HL.araliklar){ctx.fillStyle='#e2be3c';for(const [a0,b0] of HL.araliklar){const a=X(a0),b=X(b0);if(b<0||a>w)continue;
     ctx.globalAlpha=.13;ctx.fillRect(a,H.ruler,Math.max(2,b-a),h-H.ruler);ctx.globalAlpha=.9;ctx.fillRect(a,H.ruler,2,h-H.ruler)}ctx.globalAlpha=1}
   // oynatma çizgisi
-  const px=X(au.currentTime||0);ctx.fillStyle='#4cc9f0';ctx.fillRect(px,0,2,h);
+  const px=X(au.currentTime||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h);
 }
 function hit(x,y){
   const ly=y-lanesTop();if(ly<0)return null;const li=Math.floor(ly/H.lane);const s=D.seritler[li];if(!s)return null;
