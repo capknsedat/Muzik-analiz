@@ -184,12 +184,15 @@ def _ses_track(grp, yol, blok=1026):
     ET.SubElement(tr, "TimeRange", Guid=guid(), Duration="To End", Play="", Rec="")
 
 
+TC_PAY = 2.0  # timecode süresi şarkıdan bu kadar uzun: son olaylar ve Auto Start/Stop sınırı kesilmesin
+
+
 def timecode_xml(spec, tcinfo=None):
     """Tek timecode, haritadaki gibi gruplu satırlar. Hedefler sequence NUMARASIYLA (grandMA3'ün kendi dışa
     aktarımındaki gibi: Target ...Sequences.<no>, Object 12.12.0.5.<no>, cue adresi cue*1000)."""
     tcinfo = tcinfo or spec["timecodes"][0]
     root = ET.Element("GMA3", DataVersion=DATA_VERSION)
-    tc = ET.SubElement(root, "Timecode", Name=tcinfo["ad"], Guid=guid(), Duration=f"{spec['sure']:.3f}",
+    tc = ET.SubElement(root, "Timecode", Name=tcinfo["ad"], Guid=guid(), Duration=f"{spec['sure'] + TC_PAY:.3f}",
                        LoopCount="0", TCSlot="0", AutoStop="No", SwitchOff="Keep Playbacks",
                        TimeDisplayFormat="Default", FrameReadout="Default")
     for gi, (gad, idx) in enumerate(tcinfo["gruplar"]):
