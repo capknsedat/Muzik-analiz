@@ -8,3 +8,17 @@ MuzikAnaliz - Windows
    Sonuçlar bu klasördeki "sonuclar" içinde durur.
 
 Windows "bilinmeyen yayıncı" uyarısı verirse: "Ek bilgi" > "Yine de çalıştır".
+
+CANLI MOD (setlist + LTC + Art-Net)
+-----------------------------------
+Ana sayfanın sağ üstündeki "Canlı mod" düğmesi (ya da http://localhost:8765/canli).
+1. Ses kartı: çıkış cihazını seç. Müzik sol/sağ ve LTC için kanal ver (ör. 1-2 PA mikseri, 3 grandMA3 LTC girişi).
+   ASIO sürücüsü olan kartlar da listede çıkar.
+2. Setlist: analiz edilmiş şarkıları ya da dosyaları (mp3, wav, flac, m4a, mp4...) ekle.
+   "TC'leri sıraya göre ver": 1. şarkı 01:00:00:00, 2. şarkı 02:00:00:00 ...
+3. grandMA3: şarkının plugin'ini kurarken "TC Slot" (LTC girişinin slotu) ve "LTC başlangıç saati"
+   (setlistteki sırası, ör. 3) kutularını doldur. Timecode o saatten başlar ve gelen LTC'yi izler.
+4. Art-Net timecode: "Gönder" işaretle, hedef IP gir (ör. 2.255.255.255).
+5. Dış senkron: başka bir kaynaktan gelen LTC'yi (ses girişi) ya da Art-Net timecode'u izle.
+   Gelen zaman hangi şarkının aralığındaysa o şarkı o noktadan çalar, timecode durunca durur.
+Kısayollar: boşluk = çal/duraklat, Esc = dur, ← → = önceki/sonraki şarkı.

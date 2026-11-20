@@ -159,6 +159,71 @@ def regenerate(job):
     return f"{len(spec['sequenceler'])} sequence, {n_ev} timecode olayı"
 
 
+_MOTOR = None
+
+
+def motor():
+    global _MOTOR
+    if _MOTOR is None:
+        import canli
+        _MOTOR = canli.Motor(os.path.join(OUT_ROOT, "canli"))
+    return _MOTOR
+
+
+def canli_get(h, ad):
+    import canli
+    m = motor()
+    if ad == "durum":
+        return h.send(200, json.dumps(m.durum_json(), ensure_ascii=False))
+    if ad == "cihazlar":
+        return h.send(200, json.dumps(canli.cihazlar(), ensure_ascii=False))
+    if ad == "ayar":
+        return h.send(200, json.dumps({"ayar": m.ayar, "setlist": m.setlist, "setlistler": m.setlistler()},
+                                      ensure_ascii=False))
+    return h.send(404, '{"hata":"yok"}')
+
+
+def canli_post(h, ad, q, body):
+    m = motor()
+    if ad == "dosya":  # setliste dışarıdan ses / video dosyası
+        d = os.path.join(OUT_ROOT, "canli", "dosyalar")
+        os.makedirs(d, exist_ok=True)
+        isim = q.get("ad") or "parca.mp3"
+        ext = os.path.splitext(isim)[1].lower()
+        ext = ext if re.fullmatch(r"\.[a-z0-9]{2,5}", ext) else ".mp3"
+        fp = os.path.join(d, slug(isim) + ext)
+        with open(fp, "wb") as f:
+            f.write(body)
+        return h.send(200, json.dumps({"dosya": fp, "ad": os.path.splitext(isim)[0]}, ensure_ascii=False))
+    j = json.loads(body.decode("utf-8") or "{}") if body else {}
+    if ad == "komut":
+        m.komut(j.get("k"), j.get("d"))
+    elif ad == "ayar":
+        m.ayarla(j)
+    elif ad == "ses":
+        m.ses_ac()
+    elif ad == "setlist":
+        m.setlist_ayarla(j)
+    elif ad == "setlist_kaydet":
+        j = {"ad": m.setlist_ad_kaydet(str(j.get("ad") or ""))}
+    elif ad == "setlist_ac":
+        m.setlist_ac(str(j.get("ad") or ""))
+    elif ad == "analiz":  # analiz edilmiş şarkıyı setliste ekle
+        job = find_job(str(j.get("id") or ""))
+        fp = os.path.join(job["outdir"], "seritler.json") if job else ""
+        if not os.path.isfile(fp):
+            return h.send(404, '{"hata":"analiz bulunamadı"}')
+        data = json.load(open(fp, encoding="utf-8"))
+        ses = os.path.join(job["outdir"], os.path.basename(data.get("mp3") or ""))
+        return h.send(200, json.dumps({"dosya": ses, "ad": data.get("parca") or job["slug"], "sure": data.get("sure"),
+                                       "analiz": job["id"]}, ensure_ascii=False))
+    else:
+        return h.send(404, '{"hata":"yok"}')
+    out = m.durum_json()
+    out["cevap"] = j
+    return h.send(200, json.dumps(out, ensure_ascii=False))
+
+
 def job_json(job):
     d = {k: job[k] for k in ("id", "ad", "durum", "log") if k in job}
     now = time.time()
@@ -201,6 +266,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, '{"hata":"yok"}')
             return self.send(200, json.dumps(job_json(job), ensure_ascii=False,
                                              default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+        if u.path == "/canli":
+            return self.send(200, open(os.path.join(HERE, "canli.html"), encoding="utf-8").read(),
+                             "text/html; charset=utf-8")
+        if len(parts) == 3 and parts[:2] == ["api", "canli"]:
+            return canli_get(self, parts[2])
         if len(parts) == 2 and parts[0] == "duzenle":
             return self.send(200, open(os.path.join(HERE, "duzenleyici.html"), encoding="utf-8").read(),
                              "text/html; charset=utf-8")
@@ -255,6 +325,16 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper"):
             return self.api_post(parts[1], parts[2])
+        if len(parts) == 3 and parts[:2] == ["api", "canli"]:
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_BYTES:
+                return self.send(400, '{"hata":"dosya çok büyük"}')
+            body = self.rfile.read(n) if n > 0 else b""
+            try:
+                return canli_post(self, parts[2], q, body)
+            except Exception as e:
+                return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
         if u.path != "/yukle":
             return self.send(404, "yok", "text/plain")
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -356,7 +436,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padd
 .note{color:var(--mut);font-size:13px}
 @media(max-width:600px){main{padding:16px 12px 48px}}
 </style></head><body><main>
-<h1>Müzik → grandMA3</h1>
+<h1>Müzik → grandMA3 <a href="/canli" target="_blank" style="float:right;font-size:14px;font-weight:500;color:var(--acc);text-decoration:none;border:1px solid var(--acc);border-radius:9px;padding:5px 12px">Canlı mod (setlist + LTC)</a></h1>
 <p class="sub">MP3'ü bırak: tempo, ton, yapı, her vuruş ve döngüler çıkarılır; grandMA3 için timecode ve sequence dosyaları hazırlanır.</p>
 <div id="drop"><b>MP3'ü buraya sürükle</b><span>ya da tıklayıp seç (mp3, wav, flac, m4a, ogg)</span>
 <input id="file" type="file" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv" hidden></div>

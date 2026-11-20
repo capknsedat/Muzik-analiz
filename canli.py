@@ -1,0 +1,531 @@
+"""Canlı mod: setlistteki şarkıları çalar, aynı anda LTC üretir ve Art-Net timecode gönderir.
+
+- Ses kartı: istenen çıkış cihazı; müzik sol / sağ ve LTC istenen kanallara (ör. 1-2 PA mikseri, 3 grandMA3 LTC girişi).
+- Her şarkının kendi TC başlangıcı var (varsayılan: 1. şarkı 01:00:00:00, 2. şarkı 02:00:00:00 ...).
+  grandMA3'te o şarkının timecode'u aynı saate ayarlanır (plugin'deki "LTC başlangıç saati").
+- Dış senkron (chase): başka bir kaynaktan gelen timecode'a kilitlenir. Kaynak ses girişinden LTC ya da ağdan
+  Art-Net timecode olabilir. Gelen zaman hangi şarkının aralığındaysa o şarkı o noktadan çalar; timecode durursa durur.
+- Art-Net: kendi zamanımızı OpTimeCode paketiyle ağa yollar (konsol LTC kablosuz alabilir).
+"""
+import json
+import os
+import socket
+import struct
+import threading
+import time
+import traceback
+
+import numpy as np
+
+os.environ.setdefault("SD_ENABLE_ASIO", "1")  # Windows'ta ASIO sürücüleri de listelensin (sounddevice paketinde var)
+
+import ltc  # noqa: E402
+
+FPS_TIP = {24: 0, 25: 1, 29.97: 2, 30: 3}
+TIP_FPS = {0: 24, 1: 25, 2: 30, 3: 30}
+ARTNET_PORT = 6454
+
+VARSAYILAN = {
+    "cihaz": "",  # çıkış cihazının adı (boş = sistemin varsayılanı)
+    "sr": 48000,
+    "blok": 512,
+    "muzik_sol": 1, "muzik_sag": 2,  # 1 tabanlı çıkış kanalları, 0 = kapalı
+    "ltc_kanal": 0,
+    "muzik_db": 0.0, "ltc_db": -12.0,
+    "fps": 25,
+    "on_ltc": 2.0,  # şarkıdan önce LTC kaç saniye önce başlasın (konsol kilitlensin)
+    "son_ltc": 1.0,
+    "otomatik_devam": False,
+    "bosluk": 2.0,  # otomatik devamda şarkılar arası sessizlik (saniye, ön LTC dahil değil)
+    "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False},
+    "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
+              "artnet_ip": "0.0.0.0"},
+}
+
+
+def _sd():
+    import sounddevice as sd
+    return sd
+
+
+def cihazlar():
+    try:
+        sd = _sd()
+        apis = sd.query_hostapis()
+        out = []
+        for i, d in enumerate(sd.query_devices()):
+            out.append({"no": i, "ad": d["name"], "api": apis[d["hostapi"]]["name"], "cikis": d["max_output_channels"],
+                        "giris": d["max_input_channels"], "sr": int(d["default_samplerate"])})
+        return {"cihazlar": out}
+    except Exception as e:
+        return {"cihazlar": [], "hata": f"{type(e).__name__}: {e}"}
+
+
+def _cihaz_bul(ad, cikis=True):
+    """Kayıtlı ad 'Ad (API)' biçiminde; bulunamazsa None (varsayılan cihaz)."""
+    if not ad:
+        return None
+    for d in cihazlar()["cihazlar"]:
+        if f"{d['ad']} ({d['api']})" == ad and (d["cikis"] if cikis else d["giris"]):
+            return d["no"]
+    raise RuntimeError(f"ses cihazı bulunamadı: {ad}")
+
+
+def tc_saniye(s, fps=25):
+    """'HH:MM:SS:FF' ya da saniye -> saniye."""
+    if isinstance(s, (int, float)):
+        return float(s)
+    p = [int(x or 0) for x in str(s).replace(";", ":").replace(".", ":").split(":")]
+    while len(p) < 4:
+        p.append(0)
+    h, m, sn, f = p[:4]
+    return h * 3600 + m * 60 + sn + f / fps
+
+
+def tc_yazi(sn, fps=25):
+    return ltc.tc_str(max(0.0, sn), int(round(fps)))
+
+
+# ---------------- Art-Net ----------------
+
+def artnet_paket(sn, fps=25):
+    q = int(round(fps))
+    k = int(sn * q + 1e-6)
+    f = k % q
+    s = (k // q) % 60
+    m = (k // (q * 60)) % 60
+    h = (k // (q * 3600)) % 24
+    return (b"Art-Net\x00" + struct.pack("<H", 0x9700) + bytes([0, 14, 0, 0, f, s, m, h, FPS_TIP.get(fps, 1)]))
+
+
+def artnet_coz(p):
+    if len(p) < 19 or p[:8] != b"Art-Net\x00" or struct.unpack("<H", p[8:10])[0] != 0x9700:
+        return None
+    f, s, m, h, tip = p[14], p[15], p[16], p[17], p[18]
+    fps = TIP_FPS.get(tip, 25)
+    return h * 3600 + m * 60 + s + f / fps, fps
+
+
+# ---------------- Parça ----------------
+
+class Parca:
+    def __init__(self, dosya, sr):
+        import ses
+        self.dosya = dosya
+        self.sr = sr
+        self.muzik = np.ascontiguousarray(ses.oku(dosya, sr), dtype=np.float32)  # (2, n)
+        self.n = self.muzik.shape[1]
+        self.sure = self.n / sr
+
+
+class Motor:
+    def __init__(self, kok):
+        self.kok = kok
+        os.makedirs(kok, exist_ok=True)
+        self.ayar = json.loads(json.dumps(VARSAYILAN))
+        self.setlist = {"ad": "Setlist", "parcalar": []}
+        self._yukle_kayit()
+        self.kilit = threading.RLock()
+        self.durum = "dur"  # dur | caliyor | duraklat | yukleniyor | bekliyor (chase: timecode yok)
+        self.indeks = 0
+        self.parca = None
+        self.pos = 0  # şarkı zaman çizgisinde örnek (0 = müzik başı, negatif = ön LTC)
+        self.pos_t = time.monotonic()
+        self.bitti = False
+        self.hata = ""
+        self.stream = None
+        self.giris = None
+        self.okuyucu = None
+        self.dis = None  # (tc_sn, monotonic, fps, kaynak)
+        self.onbellek = {}
+        self.ses_bilgi = ""
+        self._artnet_sock = None
+        self._artnet_dinle = None
+        self._calis = True
+        threading.Thread(target=self._dongu, daemon=True).start()
+
+    # ---- kayıt ----
+    def _yol(self, ad):
+        return os.path.join(self.kok, ad)
+
+    def _yukle_kayit(self):
+        try:
+            a = json.load(open(self._yol("ayar.json"), encoding="utf-8"))
+            for k, v in a.items():
+                if isinstance(v, dict) and isinstance(self.ayar.get(k), dict):
+                    self.ayar[k].update(v)
+                elif k in self.ayar:
+                    self.ayar[k] = v
+        except Exception:
+            pass
+        try:
+            self.setlist = json.load(open(self._yol("setlist.json"), encoding="utf-8"))
+        except Exception:
+            pass
+
+    def kaydet(self):
+        json.dump(self.ayar, open(self._yol("ayar.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        json.dump(self.setlist, open(self._yol("setlist.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    def setlist_ad_kaydet(self, ad):
+        d = os.path.join(self.kok, "setlistler")
+        os.makedirs(d, exist_ok=True)
+        ad = "".join(c for c in ad if c.isalnum() or c in " _-").strip()[:40] or "setlist"
+        self.setlist["ad"] = ad
+        json.dump(self.setlist, open(os.path.join(d, ad + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        self.kaydet()
+        return ad
+
+    def setlistler(self):
+        d = os.path.join(self.kok, "setlistler")
+        return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json")) if os.path.isdir(d) else []
+
+    def setlist_ac(self, ad):
+        fp = os.path.join(self.kok, "setlistler", os.path.basename(ad) + ".json")
+        self.setlist_ayarla(json.load(open(fp, encoding="utf-8")))
+
+    def setlist_ayarla(self, sl):
+        temiz = []
+        for p in sl.get("parcalar") or []:
+            if not p.get("dosya"):
+                continue
+            temiz.append({"ad": str(p.get("ad") or os.path.basename(p["dosya"]))[:80], "dosya": str(p["dosya"]),
+                          "tc": str(p.get("tc") or "01:00:00:00"), "sure": float(p.get("sure") or 0),
+                          "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0)})
+        with self.kilit:
+            self.setlist = {"ad": str(sl.get("ad") or "Setlist")[:40], "parcalar": temiz}
+            self.indeks = min(self.indeks, max(0, len(temiz) - 1))
+        self.kaydet()
+        threading.Thread(target=self._on_yukle, daemon=True).start()
+
+    def ayarla(self, a):
+        sesli = ("cihaz", "sr", "blok", "muzik_sol", "muzik_sag", "ltc_kanal", "chase")
+        eski = json.dumps({k: self.ayar[k] for k in sesli}, sort_keys=True)
+        for k, v in a.items():
+            if isinstance(v, dict) and isinstance(self.ayar.get(k), dict):
+                self.ayar[k].update(v)
+            elif k in VARSAYILAN:
+                self.ayar[k] = type(VARSAYILAN[k])(v) if VARSAYILAN[k] is not None else v
+        self.kaydet()
+        if json.dumps({k: self.ayar[k] for k in sesli}, sort_keys=True) != eski and (self.stream or self.ayar["chase"]["acik"]):
+            self.ses_ac()
+
+    # ---- ses akışı ----
+    def ses_ac(self):
+        """Çıkış (ve chase için giriş) akışını ayarlara göre yeniden açar."""
+        self.ses_kapat()
+        self.hata = ""
+        a = self.ayar
+        try:
+            sd = _sd()
+            dev = _cihaz_bul(a["cihaz"])
+            kanallar = max(2, int(a["muzik_sol"]), int(a["muzik_sag"]), int(a["ltc_kanal"]))
+            sr = int(a["sr"])
+            if sr != (self.parca.sr if self.parca else sr):
+                self.onbellek.clear()
+                self.parca = None
+            self.stream = sd.OutputStream(device=dev, samplerate=sr, channels=kanallar, dtype="float32",
+                                          blocksize=int(a["blok"]), latency="low", callback=self._cb)
+            self.stream.start()
+            self.ses_bilgi = f"{kanallar} kanal, {sr} Hz, gecikme {self.stream.latency * 1000:.0f} ms"
+        except Exception as e:
+            self.stream = None
+            self.hata = f"Ses çıkışı açılamadı: {e}"
+        c = a["chase"]
+        if c["acik"] and c["kaynak"] == "ltc":
+            try:
+                sd = _sd()
+                dev = _cihaz_bul(c["cihaz"], cikis=False)
+                info = sd.query_devices(dev, "input")
+                kan = max(1, min(int(c["kanal"]), info["max_input_channels"]))
+                sr = int(info["default_samplerate"])
+                self.okuyucu = ltc.Okuyucu(sr)
+
+                def gcb(indata, frames, tinfo, status, k=kan - 1):
+                    self.okuyucu.besle(indata[:, k].copy(), time.monotonic())
+
+                self.giris = sd.InputStream(device=dev, samplerate=sr, channels=kan, dtype="float32",
+                                            blocksize=256, latency="low", callback=gcb)
+                self.giris.start()
+            except Exception as e:
+                self.giris = None
+                self.hata = (self.hata + " · " if self.hata else "") + f"LTC girişi açılamadı: {e}"
+        if c["acik"] and c["kaynak"] == "artnet":
+            self._artnet_dinle_ac(c.get("artnet_ip") or "0.0.0.0")
+
+    def ses_kapat(self):
+        for s in (self.stream, self.giris):
+            try:
+                if s is not None:
+                    s.stop()
+                    s.close()
+            except Exception:
+                pass
+        self.stream = self.giris = None
+        self.okuyucu = None
+        if self._artnet_dinle is not None:
+            try:
+                self._artnet_dinle.close()
+            except Exception:
+                pass
+            self._artnet_dinle = None
+
+    def _cb(self, out, frames, tinfo, status):
+        out.fill(0)
+        try:
+            self.isle(out, frames)
+        except Exception:
+            self.hata = "ses: " + traceback.format_exc()[-300:]
+
+    def isle(self, out, frames):
+        """Bir ses bloğunu doldurur (testlerde doğrudan çağrılır)."""
+        p = self.parca
+        if self.durum != "caliyor" or p is None:
+            return
+        a = self.ayar
+        sr = p.sr
+        pos = self.pos
+        it = self._oge()
+        n = p.n
+        # müzik
+        g = 10 ** ((float(a["muzik_db"]) + float((it or {}).get("db") or 0)) / 20)
+        a0, a1 = max(pos, 0), min(pos + frames, n)
+        if a1 > a0:
+            o0 = a0 - pos
+            for kan, sat in ((int(a["muzik_sol"]), 0), (int(a["muzik_sag"]), 1)):
+                if 0 < kan <= out.shape[1]:
+                    out[o0:o0 + a1 - a0, kan - 1] += p.muzik[sat, a0:a1] * g
+        # LTC
+        fps = int(a["fps"])
+        lk = int(a["ltc_kanal"])
+        pre = int(float(a["on_ltc"]) * sr)
+        post = int(float(a["son_ltc"]) * sr)
+        if 0 < lk <= out.shape[1] and it is not None and pos + frames > -pre and pos < n + post:
+            kare0 = int(round(tc_saniye(it["tc"], fps) * fps))
+            out[:, lk - 1] = ltc.blok(kare0, pos, frames, sr, fps) * (10 ** (float(a["ltc_db"]) / 20))
+        self.pos = pos + frames
+        self.pos_t = time.monotonic()
+        if self.pos >= n + post:
+            self.bitti = True
+
+    # ---- durum ----
+    def _oge(self, i=None):
+        P = self.setlist["parcalar"]
+        i = self.indeks if i is None else i
+        return P[i] if 0 <= i < len(P) else None
+
+    def _parca_al(self, i):
+        it = self._oge(i)
+        if it is None:
+            return None
+        sr = int(self.ayar["sr"])
+        key = (it["dosya"], sr)
+        p = self.onbellek.get(key)
+        if p is None:
+            p = Parca(it["dosya"], sr)
+            self.onbellek[key] = p
+            it["sure"] = round(p.sure, 2)
+            # bellek: en fazla 4 şarkı tut (şu anki, sonraki, önceki)
+            keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks - 1, self.indeks, self.indeks + 1, i)}
+            for k in [k for k in self.onbellek if k[0] not in keep]:
+                del self.onbellek[k]
+        return p
+
+    def _on_yukle(self):
+        try:
+            for j in (self.indeks, self.indeks + 1):
+                self._parca_al(j)
+        except Exception:
+            pass
+
+    def git(self, i, cal=False, konum=None):
+        with self.kilit:
+            if not (0 <= i < len(self.setlist["parcalar"])):
+                return
+            onceki = self.durum
+            self.durum = "yukleniyor"
+            self.indeks = i
+        try:
+            p = self._parca_al(i)
+        except Exception as e:
+            self.hata = f"Şarkı açılamadı: {e}"
+            self.durum = "dur"
+            return
+        with self.kilit:
+            self.parca = p
+            self.pos = int((-float(self.ayar["on_ltc"]) if konum is None else konum) * p.sr)
+            self.pos_t = time.monotonic()
+            self.bitti = False
+            self.durum = "caliyor" if cal else ("duraklat" if onceki in ("caliyor", "duraklat") and konum else "dur")
+        threading.Thread(target=self._on_yukle, daemon=True).start()
+
+    def komut(self, k, deger=None):
+        if self.stream is None and k in ("oynat", "git") and not self.hata:
+            self.ses_ac()
+        if k == "oynat":
+            if self.parca is None or self.durum == "dur" and self.pos >= self.parca.n:
+                self.git(self.indeks, cal=True)
+            else:
+                self.durum = "caliyor"
+        elif k == "duraklat":
+            if self.durum == "caliyor":
+                self.durum = "duraklat"
+        elif k == "dur":
+            self.durum = "dur"
+            if self.parca:
+                self.pos = int(-float(self.ayar["on_ltc"]) * self.parca.sr)
+        elif k == "sonraki":
+            self.git(self.indeks + 1, cal=self.durum == "caliyor")
+        elif k == "onceki":
+            self.git(self.indeks - 1, cal=self.durum == "caliyor")
+        elif k == "git":
+            self.git(int(deger), cal=True)
+        elif k == "sec":
+            self.git(int(deger), cal=False)
+        elif k == "konum" and self.parca is not None:
+            self.pos = int(float(deger) * self.parca.sr)
+            self.pos_t = time.monotonic()
+
+    def konum_sn(self):
+        p = self.parca
+        if p is None:
+            return 0.0
+        k = self.pos / p.sr
+        if self.durum == "caliyor":
+            k += min(0.2, time.monotonic() - self.pos_t)
+        return k
+
+    def durum_json(self):
+        it = self._oge()
+        fps = int(self.ayar["fps"])
+        k = self.konum_sn()
+        d = {"durum": self.durum, "indeks": self.indeks, "konum": round(k, 3),
+             "sure": round(self.parca.sure, 2) if self.parca else (it or {}).get("sure", 0),
+             "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
+             "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--"}
+        dis = self._dis()
+        if dis:
+            d["dis_tc"] = tc_yazi(dis[0], dis[2])
+            d["dis_fps"] = dis[2]
+            d["dis_kaynak"] = dis[3]
+        return d
+
+    # ---- dış senkron ----
+    def _dis(self):
+        """Dış timecode'un şu anki değeri (saniye, monotonic, fps, kaynak) ya da None."""
+        c = self.ayar["chase"]
+        if not c["acik"]:
+            return None
+        if c["kaynak"] == "ltc" and self.okuyucu is not None and self.okuyucu.son:
+            tc, t, fps = self.okuyucu.son
+            self.dis = (tc, t, fps, "LTC")
+        if self.dis is None:
+            return None
+        tc, t, fps, kay = self.dis
+        yas = time.monotonic() - t
+        if yas * 1000 > float(c["birak_ms"]):
+            return None
+        return tc + yas, time.monotonic(), fps, kay
+
+    def _artnet_dinle_ac(self, ip):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind((ip, ARTNET_PORT))
+            s.settimeout(0.5)
+            self._artnet_dinle = s
+        except Exception as e:
+            self.hata = (self.hata + " · " if self.hata else "") + f"Art-Net dinlenemedi (port {ARTNET_PORT}): {e}"
+            return
+
+        def oku(sock=s):
+            while self._artnet_dinle is sock:
+                try:
+                    p, _ = sock.recvfrom(1024)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                r = artnet_coz(p)
+                if r:
+                    self.artnet_geldi(*r)
+
+        threading.Thread(target=oku, daemon=True).start()
+
+    def artnet_geldi(self, tc, fps):
+        # Art-Net paketi karenin başını bildirir; geldiği an o karenin başı sayılır
+        self.dis = (tc, time.monotonic(), fps, "Art-Net")
+
+    def chase_adim(self):
+        """Dış timecode'a göre şarkı / konum seçer. Döngüden ~100 kez/sn çağrılır."""
+        dis = self._dis()
+        if dis is None:
+            if self.durum == "caliyor":
+                self.durum = "bekliyor"
+            return
+        t = dis[0]
+        fps = int(self.ayar["fps"])
+        pre, post = float(self.ayar["on_ltc"]), float(self.ayar["son_ltc"])
+        hedef = None
+        for i, it in enumerate(self.setlist["parcalar"]):
+            bas = tc_saniye(it["tc"], fps)
+            if bas - pre <= t < bas + (it.get("sure") or 3600) + post:
+                hedef = (i, t - bas)
+                break
+        if hedef is None:
+            if self.durum in ("caliyor", "duraklat"):
+                self.durum = "bekliyor"
+            return
+        i, konum = hedef
+        if i != self.indeks or self.parca is None:
+            self.git(i, cal=True, konum=konum)
+            return
+        sr = self.parca.sr
+        fark = abs(self.konum_sn() - konum)
+        if fark * fps > float(self.ayar["chase"]["kilit_kare"]):
+            self.pos = int(konum * sr)
+            self.pos_t = time.monotonic()
+        if self.durum != "caliyor":
+            self.durum = "caliyor"
+
+    # ---- arka plan döngüsü: otomatik devam, Art-Net, chase ----
+    def _dongu(self):
+        son_artnet = 0.0
+        bosluk_bitis = None
+        while self._calis:
+            time.sleep(0.01)
+            try:
+                a = self.ayar
+                if a["chase"]["acik"]:
+                    self.chase_adim()
+                elif self.bitti and self.durum == "caliyor":
+                    self.bitti = False
+                    if a["otomatik_devam"] and self.indeks + 1 < len(self.setlist["parcalar"]):
+                        self.durum = "bekliyor"
+                        bosluk_bitis = time.monotonic() + float(a["bosluk"])
+                    else:
+                        self.durum = "dur"
+                if bosluk_bitis and time.monotonic() >= bosluk_bitis:
+                    bosluk_bitis = None
+                    if self.durum == "bekliyor":
+                        self.git(self.indeks + 1, cal=True)
+                an = a["artnet"]
+                fps = int(a["fps"])
+                kendi = a["chase"]["acik"] and a["chase"]["kaynak"] == "artnet"  # kendi paketimizi geri okumayalım
+                if an["gonder"] and not kendi and time.monotonic() - son_artnet >= 1.0 / fps:
+                    son_artnet = time.monotonic()
+                    it = self._oge()
+                    if it is not None and (self.durum == "caliyor" or an["hep"]):
+                        self._artnet_yolla(tc_saniye(it["tc"], fps) + self.konum_sn(), fps, an["ip"])
+            except Exception:
+                self.hata = "döngü: " + traceback.format_exc()[-300:]
+                time.sleep(0.5)
+
+    def _artnet_yolla(self, sn, fps, ip):
+        if self._artnet_sock is None:
+            self._artnet_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._artnet_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        try:
+            self._artnet_sock.sendto(artnet_paket(max(0.0, sn), fps), (ip or "255.255.255.255", ARTNET_PORT))
+        except OSError as e:
+            self.hata = f"Art-Net gönderilemedi: {e}"

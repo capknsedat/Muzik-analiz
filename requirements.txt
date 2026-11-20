@@ -4,6 +4,7 @@ scipy
 librosa==0.11.0
 soundfile
 av
+sounddevice
 matplotlib
 mido
 scikit-learn

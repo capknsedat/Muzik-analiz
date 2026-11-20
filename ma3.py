@@ -452,6 +452,30 @@ end
 
 {tcapi}
 
+-- Canlı mod: timecode bir TC Slot'u (LTC girişi) izlesin ve o şarkının setlist saatinden başlasın
+local function ltcKur(no, slot, saat)
+  local tcObj = nil
+  pcall(function() tcObj = DataPool().Timecodes[no] end)
+  if slot ~= nil then
+    local ok = tcObj ~= nil and pcall(function() tcObj.TCSlot = slot end)
+    if not ok then Cmd(string.format('Set Timecode %d Property "TCSlot" %d', no, slot)) end
+    Printf("%s: timecode %d -> TC Slot %d", BASLIK, no, slot)
+  end
+  if saat ~= nil then
+    local hms = string.format("%02d:00:00:00", saat)
+    local ok = false
+    for _, v in ipairs({{hms, tostring(saat * 3600)}}) do
+      if tcObj ~= nil and pcall(function() tcObj.OffsetTCSlot = v end) then ok = true; break end
+      if tamam(Cmd(string.format('Set Timecode %d Property "OffsetTCSlot" "%s"', no, v))) then ok = true; break end
+    end
+    if ok then
+      Printf("%s: timecode %d LTC başlangıcı %s", BASLIK, no, hms)
+    else
+      ErrPrintf("%s: timecode %d için LTC başlangıcı (Offset TC Slot) yazılamadı; timecode ayarlarından elle %s girin", BASLIK, no, hms)
+    end
+  end
+end
+
 local function main(displayHandle)
   local secenek = {{
     title = BASLIK,
@@ -467,6 +491,8 @@ local function main(displayHandle)
       {{name = "Executor sayfası (boş = atama yok)", value = "{sayfa}", whiteFilter = "0123456789"}},
       {{name = "İlk executor no", value = "{ex0}", whiteFilter = "0123456789"}},
       {{name = "Ofset (frame, 30 fps; ör. -4 = 4 kare erken)", value = "0", whiteFilter = "-0123456789"}},
+      {{name = "TC Slot (canlı mod LTC; boş = Internal)", value = "", whiteFilter = "0123456789"}},
+      {{name = "LTC başlangıç saati (setlist sırası, ör. 3 = 03:00:00:00; boş = yok)", value = "", whiteFilter = "0123456789"}},
     }},
   }}
   local cevap = MessageBox(secenek)
@@ -480,6 +506,8 @@ local function main(displayHandle)
   local sayfa = tonumber(cevap.inputs["Executor sayfası (boş = atama yok)"])
   local ex0 = tonumber(cevap.inputs["İlk executor no"]) or 1
   OFSET = (tonumber(cevap.inputs["Ofset (frame, 30 fps; ör. -4 = 4 kare erken)"]) or 0) / 30
+  local ltcSlot = tonumber(cevap.inputs["TC Slot (canlı mod LTC; boş = Internal)"])
+  local ltcSaat = tonumber(cevap.inputs["LTC başlangıç saati (setlist sırası, ör. 3 = 03:00:00:00; boş = yok)"])
   if tc == nil then
     ErrPrintf("%s: timecode numarası gerekli", BASLIK)
     return
@@ -557,6 +585,10 @@ local function main(displayHandle)
       pcall(sesKur, no)
       tcSayisi = tcSayisi + 1
       Cmd(string.format('Label Timecode %d "%s" /nc', no, t.ad))
+      if ltcSlot ~= nil or ltcSaat ~= nil then
+        local okL, hL = pcall(ltcKur, no, ltcSlot, ltcSaat)
+        if not okL then ErrPrintf("%s: LTC ayarı: %s", BASLIK, tostring(hL)) end
+      end
     else
       hatalar[#hatalar + 1] = "Timecode " .. no .. " içe alınamadı. Elle alın: Menu > Show Creator > Import > Timecodes > " .. t.dosya
     end
