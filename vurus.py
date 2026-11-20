@@ -323,7 +323,10 @@ def stem_matrix(D, mix_e, name, x_hp=None):
 
 
 PATTERN_MIN = 4        # bir 16'lık konumda en az bu kadar vuruş kabul edilmişse o konum "desen konumu"dur
-PATTERN_RESCUE_P = float(os.environ.get("VURUS_DESEN_P", 0.25))  # desen konumundaki adaylar bu olasılıkla bile kabul edilir
+PATTERN_RESCUE_P = float(os.environ.get("VURUS_DESEN_P", 0.25))
+PATTERN_STRONG = 8          # tohumsuz döngü: bir konumda en az bu kadar aday
+PATTERN_STRONG_MEAN = 0.25  # ... ve adayların ortalama olasılığı en az bu
+PATTERN_STRONG_P = 0.12     # o konumda bu olasılığın üstündeki adaylar kabul  # desen konumundaki adaylar bu olasılıkla bile kabul edilir
 
 
 def pattern_rescue(pr, pk, grid, lag=0.0):
@@ -339,7 +342,53 @@ def pattern_rescue(pr, pk, grid, lag=0.0):
             count[sl] = count.get(sl, 0) + 1
     good = {sl for sl, c in count.items() if c >= PATTERN_MIN}
     extra = np.array([(not a) and sl in good and p >= PATTERN_RESCUE_P for sl, a, p in zip(slots, acc, pr)], bool)
+    # Hiç kabul edilmemiş ama döngü gibi tekrar eden konum: four-on-the-floor'da kick ile aynı anda çalan clap
+    # (2. ve 4. vuruş) kapıdan hep düşük olasılıkla geçer, tohum olmadığı için yukarıdaki kural çalışmaz.
+    # Bir konumda aday sayısı çok ve ortalama olasılık makulse o konumun adayları birlikte kabul edilir.
+    adaylar = {}
+    for sl, p in zip(slots, pr):
+        if sl is not None:
+            adaylar.setdefault(sl, []).append(p)
+    if adaylar:
+        az = sorted(len(v) for v in adaylar.values() if len(v) < PATTERN_STRONG)
+        orta = az[len(az) // 2] if az else 1
+        dongu = {sl for sl, v in adaylar.items()
+                 if len(v) >= PATTERN_STRONG and len(v) >= 3 * orta and float(np.mean(v)) >= PATTERN_STRONG_MEAN}
+        extra |= np.array([(not a) and sl in dongu and p >= PATTERN_STRONG_P for sl, a, p in zip(slots, acc, pr)], bool)
     return acc | extra
+
+
+_FQ = librosa.fft_frequencies(sr=SR, n_fft=2048)
+
+
+def _orta_tiz_orani(S, f):
+    """1-5 kHz / 6-16 kHz enerji oranı (dB): clap orta bölgede güçlü, hat tizde."""
+    seg = S[:, f:f + 3].mean(1) ** 2
+    lo = seg[(_FQ > 1000) & (_FQ < 5000)].sum()
+    hi = seg[(_FQ > 6000) & (_FQ < 16000)].sum()
+    return float(10 * np.log10((lo + 1e-12) / (hi + 1e-12)))
+
+
+def _clap_sizintisi_ayikla(events, D, fark_db=3.0, pencere=0.05):
+    """Zil stem'ine sızan clap: clap / snare ile aynı anda çıkan, orta bölgesi parçanın hat'larına göre belirgin
+    güçlü 'hat' vuruşları silinir (aynı anda çalan gerçek hat'ın orta/tiz oranı diğer hat'larla aynı kalır)."""
+    if "cymbals" not in D:
+        return events
+    S = D["cymbals"]["S"]
+    hats = [i for i, e in enumerate(events) if e[1] in ("hat", "openhat") and e[3] == "cymbals"]
+    if len(hats) < 8:
+        return events
+    oran = {i: _orta_tiz_orani(S, int(round(events[i][0] * FPS))) for i in hats}
+    orta = float(np.median(list(oran.values())))
+    # Yalnız kick ile aynı anda çalan clap/snare'ler (four-on-the-floor): ayırıcı onları tek başına ayıramayıp
+    # zil stem'ine de bırakıyor. Kick'siz backbeat'te aynı andaki hat gerçek hat'tır, dokunulmaz.
+    kick_t = np.array([e[0] for e in events if e[1] == "kick"])
+    vurus_t = np.array([e[0] for e in events if e[1] in ("clap", "snare")
+                        and len(kick_t) and np.min(np.abs(kick_t - e[0])) < 0.03])
+    if not len(vurus_t):
+        return events
+    sil = {i for i in hats if oran[i] > orta + fark_db and np.min(np.abs(vurus_t - events[i][0])) < pencere}
+    return [e for i, e in enumerate(events) if i not in sil]
 
 
 def detect_all(stems, mix_mono, log=print, grid=None):
@@ -404,6 +453,7 @@ def detect_all(stems, mix_mono, log=print, grid=None):
                 events.append((t, "bas", float(s), name))
             elif name == "other":
                 events.append((t, "synth", float(s), name))
+    events = _clap_sizintisi_ayikla(events, D)
     if "vocals" in stems:
         _, Mdb = spec_db(stems["vocals"])
         curves["vocals"] = frame_db(Mdb)
