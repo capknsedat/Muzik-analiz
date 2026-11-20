@@ -1,178 +1,298 @@
-"""Timecode penceresinde şarkının nasıl görüneceğinin çizimi (PNG), grandMA3 timecode ekranının düzeninde:
-solda track tablosu (No, Name, Target), üstte saniye cetveli, bölüm marker'ları, her sequence renkli bir satır,
-olaylar siyah elmas + bayrak (yeşil = Goto / basış, kırmızı = Off / bırakma) ve altında "cue no + ad".
-Konsolun ekran görüntüsü değil, plugin'in kuracağı timecode'un aynı yerleşimle çizimi.
+"""Plugin'in kuracağı timecode'un grandMA3 Timecode penceresi görünümünde çizimi (PNG).
+
+MA3 düzeni: gri başlık şeridi (Cursor, zoom, Selection Target, View Mode, Settings, Timecode, Setup),
+solda track tablosu (Lock, No, Name, Play/Rec, Appearance, Note, Tags, Target), üstte cetvel,
+TrackGroup satırında bölüm marker'ları, her sequence kendi renginde bir track; olaylar siyah elmas,
+tepesinde yeşil token simgesi (Goto ok, Go+ üçgen, Flash/Temp çift karo, Off kare), altında "cue no + ad".
+Konsolun ekran görüntüsü değil; aynı yerleşimle çizilmiş önizleme.
 """
 import os
 import sys
 
-import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
-BG, PANEL, ROWBG, GRID, TX, MUT = "#121212", "#1c1c1c", "#262626", "#3a3a3a", "#e8e8e8", "#9a9a9a"
-GOLD, CURSOR = "#d9b44a", "#2ecc40"
-SEC_COL = {"intro": "#b9c48a", "groove": "#5f9e6e", "verse": "#3d8fd1", "nakarat": "#d1495b", "breakdown": "#d9b44a",
-           "build-up": "#e08a2c", "drop": "#d1495b", "outro": "#b9c48a"}
+# MA3 renkleri
+C_BG = (0, 0, 0)
+C_WIN = (17, 17, 17)
+C_TITLE = (94, 94, 94)
+C_BOX = (58, 58, 58)
+C_HEAD = (40, 40, 40)
+C_CELL = (30, 30, 30)
+C_SEP = (12, 12, 12)
+C_RULER = (54, 54, 54)
+C_TX = (235, 235, 235)
+C_MUT = (165, 165, 165)
+C_GOLD = (226, 190, 60)
+C_GREEN = (40, 255, 40)
+C_CURSOR = (30, 200, 30)
+C_NAVY = (14, 22, 92)
+C_OUT = (90, 20, 20)
+SEC_COL = {"intro": "#3f7fbf", "groove": "#b49a5a", "verse": "#3d8fd1", "nakarat": "#b49a5a", "breakdown": "#7a6ab0",
+           "build-up": "#c07a2c", "drop": "#b49a5a", "outro": "#3f7fbf"}
 
 
-def _mix(hexcol, k):
-    """rengi koyulaştır (k: 0 siyah .. 1 aynı)"""
-    hexcol = (hexcol or "#3a5bd9").lstrip("#")
-    r, g, b = (int(hexcol[i:i + 2], 16) for i in (0, 2, 4))
-    return "#%02x%02x%02x" % (int(r * k), int(g * k), int(b * k))
+def _rgb(h, varsay=(58, 91, 217)):
+    try:
+        h = h.lstrip("#")
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    except Exception:
+        return varsay
+
+
+def _koyu(c, k):
+    return tuple(int(v * k) for v in c)
+
+
+def _font(size, bold=False):
+    adlar = ["DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"]
+    try:
+        import matplotlib
+        yol = os.path.join(matplotlib.get_data_path(), "fonts", "ttf", adlar[0])
+        return ImageFont.truetype(yol, size)
+    except Exception:
+        pass
+    for a in adlar + ["arial.ttf", "segoeui.ttf"]:
+        try:
+            return ImageFont.truetype(a, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def _zaman(x):
+    if x < 60:
+        return f"{x:.2f}"
+    return f"{int(x // 60)}m{x % 60:05.2f}"
+
+
+def _kisalt(d, s, f, w):
+    """metni w piksele sığacak kadar kes (MA'daki gibi kırpılmış etiket)"""
+    if w <= 0:
+        return ""
+    if d.textlength(s, font=f) <= w:
+        return s
+    while s and d.textlength(s, font=f) > w:
+        s = s[:-1]
+    return s
+
+
+def _token(d, kind, x, y, s):
+    """event tepesindeki yeşil token simgesi; (x, y) sol üst"""
+    g = C_GREEN
+    if kind == "goto":  # →
+        d.line([(x, y + s * 0.5), (x + s * 0.8, y + s * 0.5)], fill=g, width=max(2, s // 5))
+        d.polygon([(x + s * 0.55, y + s * 0.1), (x + s * 1.05, y + s * 0.5), (x + s * 0.55, y + s * 0.9)], fill=g)
+    elif kind == "go+":  # ▶
+        d.polygon([(x, y), (x + s * 0.95, y + s * 0.5), (x, y + s)], fill=g)
+    elif kind == "off":  # ■
+        d.rectangle([x, y + s * 0.1, x + s * 0.8, y + s * 0.9], fill=g)
+    else:  # flash / temp: çift eğik karo
+        for k in (0, 0.55):
+            ox = x + s * k
+            d.polygon([(ox, y + s * 0.55), (ox + s * 0.3, y + s * 0.1), (ox + s * 0.5, y + s * 0.3), (ox + s * 0.2, y + s * 0.8)],
+                      fill=g)
+        if kind == "temp":
+            d.line([(x, y + s), (x + s * 1.05, y + s)], fill=g, width=2)
+
+
+def _transport(d, cx, y, h):
+    bw, gap = int(h * 1.15), 3
+    n = 7
+    x0 = cx - (n * bw + (n - 1) * gap) // 2
+    d.rounded_rectangle([x0 - 6, y - 4, x0 + n * (bw + gap) + 3, y + h + 4], radius=6, fill=(48, 48, 48))
+    f = _font(int(h * 0.34))
+    for j in range(n):
+        x = x0 + j * (bw + gap)
+        d.rounded_rectangle([x, y, x + bw, y + h], radius=4, fill=(78, 78, 78))
+        cx_, cy_ = x + bw / 2, y + h / 2
+        s = h * 0.22
+        w = (255, 255, 255)
+        if j == 0:  # |◀
+            d.rectangle([cx_ - s, cy_ - s, cx_ - s * 0.6, cy_ + s], fill=w)
+            d.polygon([(cx_ + s, cy_ - s), (cx_ - s * 0.5, cy_), (cx_ + s, cy_ + s)], fill=w)
+        elif j == 1:
+            d.text((cx_, cy_), "M<<", fill=w, font=f, anchor="mm")
+        elif j == 2:  # ■
+            d.rectangle([cx_ - s, cy_ - s, cx_ + s, cy_ + s], fill=w)
+        elif j == 3:  # ❚❚
+            d.rectangle([cx_ - s, cy_ - s, cx_ - s * 0.3, cy_ + s], fill=w)
+            d.rectangle([cx_ + s * 0.3, cy_ - s, cx_ + s, cy_ + s], fill=w)
+        elif j == 4:  # ▶
+            d.polygon([(cx_ - s * 0.8, cy_ - s), (cx_ + s, cy_), (cx_ - s * 0.8, cy_ + s)], fill=w)
+        elif j == 5:
+            d.text((cx_, cy_), ">>M", fill=w, font=f, anchor="mm")
+        else:  # ▶|
+            d.polygon([(cx_ - s, cy_ - s), (cx_ + s * 0.5, cy_), (cx_ - s, cy_ + s)], fill=w)
+            d.rectangle([cx_ + s * 0.6, cy_ - s, cx_ + s, cy_ + s], fill=w)
 
 
 def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import Polygon, Rectangle
-
     seqs = spec["sequenceler"]
-    dur = data["sure"]
-    t1 = min(dur, t1 or dur)
-    span = t1 - t0
-    rows = ["grup", "marker", "ses"] + list(range(len(seqs)))
-    RH = 1.0
-    n = len(rows)
-    W, H = 20.0, 1.35 + 0.36 * n + 0.55
-    fig = plt.figure(figsize=(W, H), dpi=100, facecolor=BG)
-    # yerleşim (figür koordinatı)
-    head_h, ruler_h, foot_h = 0.42 / H, 0.42 / H, 0.55 / H
-    tab_w = 0.30
-    body_top = 1 - head_h - ruler_h
-    body_h = body_top - foot_h
-    # başlık şeridi
-    hb = fig.add_axes([0, 1 - head_h, 1, head_h], facecolor="#2b2b2b")
-    hb.set_xlim(0, 1)
-    hb.set_ylim(0, 1)
-    hb.axis("off")
-    hb.text(0.008, 0.5, baslik or f"Timecode {spec['tc_no']} '{spec['tc_ad']}'", color=TX, fontsize=12, va="center")
-    for i, (a, b) in enumerate([("Cursor", f"{(imlec or t0):.2f}"), ("Selection Target", "Events"),
-                                ("View Mode", "Timeline"), ("", "Settings"), ("Timecode", f"<{spec['tc_no']} '{spec['tc_ad'][:14]}'>")]):
-        x = 0.62 + i * 0.075
-        hb.add_patch(Rectangle((x, 0.08), 0.072, 0.84, color="#3a3a3a"))
-        hb.text(x + 0.036, 0.68, a, color=MUT, fontsize=7, ha="center", va="center")
-        hb.text(x + 0.036, 0.32, b, color=TX, fontsize=9, ha="center", va="center")
-    # tablo
-    tb = fig.add_axes([0, foot_h, tab_w, body_top - foot_h + ruler_h], facecolor=PANEL)
-    tb.set_xlim(0, 1)
-    tb.set_ylim(n + 1, 0)
-    tb.axis("off")
-    cols = [("Lock", 0.01), ("No", 0.08), ("Name", 0.22), ("Play", 0.47), ("Rec", 0.53), ("Target", 0.62)]
-    for c, x in cols:
-        tb.text(x, 0.5, c, color=TX, fontsize=9, va="center")
-    tb.axhline(1, color=GRID, lw=0.8)
-    # zaman ekseni
-    ax = fig.add_axes([tab_w, foot_h, 1 - tab_w - 0.004, body_h], facecolor=BG)
-    ax.set_xlim(t0, t1)
-    ax.set_ylim(n, 0)
-    ax.axis("off")
-    ru = fig.add_axes([tab_w, body_top, 1 - tab_w - 0.004, ruler_h], facecolor=PANEL)
-    ru.set_xlim(t0, t1)
-    ru.set_ylim(1, 0)
-    ru.axis("off")
-    step = 6 if span <= 70 else 12 if span <= 160 else 30
-    for x in np.arange(np.ceil(t0), t1 + 0.01, 1 if span <= 160 else 2):
-        big = abs(x / step - round(x / step)) < 1e-6
-        ru.plot([x, x], [1, 0.45 if big else 0.75], color=TX if big else MUT, lw=0.8 if big else 0.5)
+    dur = float(data["sure"])
+    tam = t1 is None
+    t1 = (dur * 1.04 if tam else min(dur * 1.04, t1)) if (t1 or dur) else 1.0
+    span = max(0.5, t1 - t0)
+
+    W = 2400
+    TH, HH, RH, GH, FH = 54, 46, 50, 46, 78  # başlık, sütun başlığı/cetvel, track, group satırı, alt şerit
+    n = len(seqs)
+    H = TH + HH + GH + n * RH + FH
+    im = Image.new("RGB", (W, H), C_BG)
+    d = ImageDraw.Draw(im)
+    f_t, f_s, f_m, f_k, f_xs = _font(19), _font(13), _font(15), _font(14), _font(12)
+
+    # pencere
+    d.rounded_rectangle([2, 2, W - 3, H - 3], radius=8, fill=C_WIN, outline=(70, 70, 70), width=2)
+    # --- başlık şeridi
+    d.rectangle([4, 4, W - 5, TH], fill=C_TITLE)
+    d.rectangle([12, 13, 33, 41], outline=(240, 240, 240), width=2)
+    d.rectangle([35, 13, 56, 41], outline=(240, 240, 240), width=2)
+    d.text((22.5, 27), "M", fill=C_TX, font=_font(17, True), anchor="mm")
+    d.text((45.5, 27), "A", fill=C_TX, font=_font(17, True), anchor="mm")
+    d.rectangle([68, 18, 92, 36], outline=(150, 150, 150), width=2)
+    d.text((110, TH / 2 + 2), baslik or f"Timecode {spec['tc_no']} '{spec['tc_ad']}'", fill=C_TX, font=f_t, anchor="lm")
+    kut = [("Cursor", _zaman(imlec if imlec is not None else t0), 150), ("", "⊕", 66), ("", "⊖", 66), ("", "🔍", 66),
+           ("", "⏱", 70), ("Selection Target", "Events", 128), ("View Mode", "Timeline", 112), ("", "Settings", 100),
+           ("Timecode", f"<{spec['tc_no']} '{spec['tc_ad'][:12]}'>", 190), ("", "Setup", 76)]
+    x = W - 5 - sum(k[2] for k in kut) - 2 * len(kut)
+    for a, b, w in kut:
+        d.rectangle([x, 4, x + w, TH], fill=C_BOX)
+        if b == "⊕" or b == "⊖":
+            cx_, cy_ = x + w / 2, TH / 2 + 2
+            d.ellipse([cx_ - 11, cy_ - 11, cx_ + 11, cy_ + 11], outline=C_TX, width=2)
+            d.line([(cx_ - 6, cy_), (cx_ + 6, cy_)], fill=C_TX, width=2)
+            if b == "⊕":
+                d.line([(cx_, cy_ - 6), (cx_, cy_ + 6)], fill=C_TX, width=2)
+        elif b == "🔍":
+            cx_, cy_ = x + w / 2 - 3, TH / 2
+            d.ellipse([cx_ - 9, cy_ - 9, cx_ + 7, cy_ + 7], outline=C_TX, width=3)
+            d.line([(cx_ + 5, cy_ + 5), (cx_ + 13, cy_ + 13)], fill=C_TX, width=4)
+        elif b == "⏱":
+            cx_, cy_ = x + w / 2, TH / 2 + 3
+            d.ellipse([cx_ - 11, cy_ - 11, cx_ + 11, cy_ + 11], outline=C_GOLD, width=3)
+            d.line([(cx_, cy_), (cx_, cy_ - 7)], fill=C_GOLD, width=2)
+            d.rectangle([cx_ - 4, cy_ - 16, cx_ + 4, cy_ - 13], fill=C_GOLD)
+            d.rectangle([x + w - 16, 8, x + w - 6, 13], fill=C_GOLD)
+        elif a:
+            d.text((x + 8, 14), a, fill=C_MUT, font=f_xs, anchor="lm")
+            d.text((x + w / 2, 37), b, fill=C_TX, font=f_m, anchor="mm")
+        else:
+            d.text((x + w / 2, TH / 2), b, fill=C_TX, font=f_m, anchor="mm")
+        d.polygon([(x + w - 9, 6), (x + w - 3, 6), (x + w - 3, 12)], fill=(150, 150, 150))
+        x += w + 2
+
+    # --- tablo sütunları
+    cols = [("Lock", 4, 60), ("No", 60, 140), ("▼", 140, 186), ("Name", 186, 360), ("Play", 360, 404), ("Rec", 404, 440),
+            ("Appearance", 440, 600), ("Note", 600, 720), ("Tags", 720, 820), ("Target", 820, 985)]
+    X0, X1 = 988, W - 22  # zaman ekseni
+    y0 = TH + 2
+    for c, a, b in cols:
+        d.rectangle([a, y0, b - 1, y0 + HH], fill=C_HEAD)
+        d.text(((a + b) / 2, y0 + HH / 2), c, fill=C_TX, font=f_m, anchor="mm")
+
+    def tx(t):
+        return X0 + (t - t0) / span * (X1 - X0)
+
+    # cetvel
+    d.rectangle([X0, y0, X1, y0 + HH], fill=C_RULER)
+    if dur < t1:
+        d.rectangle([max(X0, tx(dur)), y0, X1, y0 + HH], fill=C_OUT)
+    step = next(s for s in (1, 2, 5, 6, 10, 12, 15, 30, 60, 120) if span / s <= 11)
+    minor = step / 10 if step in (1, 2, 5, 10) else step / 12 if step in (6, 12, 60, 120) else step / 15
+    import math
+    k = math.ceil(t0 / minor - 1e-9)
+    while k * minor <= t1 + 1e-9:
+        t = k * minor
+        xx = tx(t)
+        big = abs(t / step - round(t / step)) < 1e-6
+        mid = abs((t * 2) / step - round((t * 2) / step)) < 1e-6
+        d.line([(xx, y0 + HH - (22 if big else 12 if mid else 7)), (xx, y0 + HH - 2)], fill=C_TX, width=1)
         if big:
-            ru.text(x + span * 0.002, 0.3, f"{x:.2f}" if x < 60 else f"{int(x // 60)}m{x % 60:05.2f}", color=GOLD,
-                    fontsize=9, va="center")
+            d.text((xx + 2, y0 + 15), _zaman(t), fill=C_TX, font=f_m, anchor="lm")
+        k += 1
 
-    def satir_etiket(i, no, ad, target="", renk=None, grup=False):
-        y = i + 1 + 0.5
-        tb.add_patch(Rectangle((0, i + 1), 1, 1, color="#2a2a1a" if grup else (ROWBG if i % 2 else PANEL), lw=0))
-        tb.axhline(i + 2, color="#303030", lw=0.5)
-        tb.text(0.08, y, no, color=GOLD if grup else TX, fontsize=8.5, va="center")
-        if grup:
-            tb.text(0.155, y, "▼", color=TX, fontsize=8, va="center")
-            tb.add_patch(Rectangle((0.215, i + 1.12), 0.24, 0.76, fill=False, ec="#ffffff", lw=1.2))
-        tb.text(0.225 if grup else 0.22, y, ad[:22], color=TX, fontsize=8.5, va="center")
-        if target:
-            if renk:
-                tb.add_patch(Rectangle((0.62, i + 1.3), 0.025, 0.4, fill=False, ec=renk, lw=1.4))
-            tb.text(0.655, y, target[:30], color=TX, fontsize=8, va="center")
-
-    # TrackGroup satırı
-    satir_etiket(0, f"1 ({len(seqs) + 1})", "TrackGroup 1", grup=True)
-    ax.add_patch(Rectangle((t0, 0), span, 1, color="#2a2a1a", lw=0))
-    ax.axhline(1, color=GOLD, lw=0.6)
-    # marker satırı: bölümler (MA'daki timecode marker'ları gibi)
-    satir_etiket(1, "", "Marker", "bölümler")
+    # --- TrackGroup satırı + marker'lar
+    gy = y0 + HH
+    d.rectangle([4, gy, X1, gy + GH], fill=C_CELL)
+    d.rectangle([X0, gy, X1, gy + GH], fill=(42, 42, 42))
+    d.text((70, gy + GH / 2), f"1 ({n})", fill=C_GOLD, font=f_m, anchor="lm")
+    d.text((163, gy + GH / 2), "▼", fill=C_TX, font=f_s, anchor="mm")
+    d.rectangle([190, gy + 6, 352, gy + GH - 6], fill=C_NAVY, outline=(255, 255, 255), width=3)
+    d.text((198, gy + GH / 2), "TrackGroup 1", fill=C_GOLD, font=f_m, anchor="lm")
     for s in data.get("bolumler", []):
         if s["bit"] < t0 or s["bas"] > t1:
             continue
-        a, b = max(s["bas"], t0), min(s["bit"], t1)
-        ax.add_patch(Rectangle((a, 1.15), b - a - span * 0.001, 0.7, color=SEC_COL.get(s["etiket"], "#888"), lw=0))
-        ax.text((a + b) / 2, 1.5, s["ad"], color="#111", fontsize=8.5, ha="center", va="center", clip_on=True)
-    # ses satırı
-    satir_etiket(2, "2 (1)", "<Sound>", f"Sound '{os.path.basename(mp3 or 'mp3')[:22]}'", "#9a9a9a")
-    ax.add_patch(Rectangle((t0, 2), span, 1, color="#2f3d2f", lw=0))
-    if mp3 and os.path.isfile(mp3):
-        try:
-            import soundfile as sf
-            y, sr = sf.read(mp3, dtype="float32", always_2d=True)
-            y = y.mean(1)
-            hop = max(1, sr // 150)
-            m = np.abs(y[: len(y) // hop * hop]).reshape(-1, hop).max(1)
-            tt = np.arange(len(m)) * hop / sr
-            m = m / (m.max() + 1e-9)
-            ax.fill_between(tt, 2.5 - 0.42 * m, 2.5 + 0.42 * m, color="#9fd39f", lw=0)
-        except Exception:
-            pass
-    # sequence track'leri
-    yaz_etiket = span <= 70
+        a, b = tx(max(s["bas"], t0)), tx(min(s["bit"], t1))
+        renk = _rgb(SEC_COL.get(s["etiket"].split()[0] if s.get("etiket") else "", "#b49a5a"))
+        d.rounded_rectangle([a + 1, gy + 9, b - 2, gy + GH - 9], radius=5, fill=renk)
+        etk = _kisalt(d, s["ad"], f_m, b - a - 10)
+        d.text(((a + b) / 2, gy + GH / 2), etk, fill=(245, 245, 245), font=f_m, anchor="mm")
+    d.line([(4, gy), (X1, gy)], fill=C_GOLD, width=2)
+    d.line([(4, gy + GH), (X1, gy + GH)], fill=C_GOLD, width=2)
+
+    # --- sequence track'leri
     for i, s in enumerate(seqs):
-        r = 3 + i
-        renk = s.get("renk") or "#3a5bd9"
-        satir_etiket(r, f"{i + 3} (1)", f"<{s.get('satir') or s['ad']}>", f"Sequence {s['no']} '{(s.get('satir') or s['ad'])[:16]}'", renk)
-        ax.add_patch(Rectangle((t0, r + 0.04), span, 0.92, color=_mix(renk, 0.55), lw=0))
-        ax.axhline(r + 1, color="#303030", lw=0.5)
-        evs = [e for e in s["olaylar"] if t0 - 0.01 <= e[1] <= t1]
-        d = span * 0.0032  # elmas yarı genişliği
-        ts_ = sorted(e[1] for e in evs)
-        sik = len(ts_) > 1 and min(b - a for a, b in zip(ts_, ts_[1:])) < span * 0.04
-        for e in evs:
+        ry = gy + GH + i * RH
+        renk = _rgb(s.get("renk") or "#3a5bd9")
+        ad = s.get("satir") or s["ad"]
+        d.rectangle([4, ry, X0 - 3, ry + RH], fill=C_CELL)
+        d.rectangle([140, ry, 360, ry + RH], fill=(6, 6, 6))
+        d.text((70, ry + RH / 2), f"{i + 1} (1)", fill=C_TX, font=f_m, anchor="lm")
+        d.text((196, ry + RH / 2), _kisalt(d, f"<{ad}>", f_m, 160), fill=C_TX, font=f_m, anchor="lm")
+        hexs = "%02x%02x%02x" % renk
+        d.rectangle([450, ry + 16, 468, ry + 34], fill=renk)
+        d.text((478, ry + RH / 2), f"'ff{hexs}'", fill=C_TX, font=f_s, anchor="lm")
+        d.rectangle([828, ry + 15, 848, ry + 35], outline=renk, width=2)
+        d.text((856, ry + 15), f"Sequence {s['no']}", fill=C_TX, font=f_s, anchor="lm")
+        d.text((862, ry + 33), _kisalt(d, f"'{ad}'", f_s, 120), fill=C_TX, font=f_s, anchor="lm")
+        # track arka planı: yalnız timecode süresi boyunca renkli
+        ea = tx(max(t0, 0))
+        eb = tx(min(dur, t1))
+        d.rectangle([X0, ry, X1, ry + RH], fill=(8, 8, 8))
+        d.rounded_rectangle([ea, ry + 3, eb, ry + RH - 3], radius=5, fill=renk)
+        d.line([(4, ry + RH), (X1, ry + RH)], fill=C_SEP, width=3)
+        # olaylar
+        evs = sorted((e for e in s["olaylar"] if t0 - 0.01 <= e[1] <= t1), key=lambda e: e[1])
+        xs = [tx(e[1]) for e in evs]
+        tsz = 13
+        dy = ry + RH * 0.44
+        for j, e in enumerate(evs):
             kind, t = e[0], e[1]
             off = kind == "off" or (len(e) > 4 and e[4] == "Off")
-            yy = r + 0.52
-            ax.add_patch(Polygon([(t - d, yy), (t, yy - 0.2), (t + d, yy), (t, yy + 0.2)], closed=True,
-                                 color="#000000", lw=0, zorder=4))
-            fc = "#e04040" if off else "#3ddc3d"
-            ax.plot([t, t], [yy - 0.2, r + 0.1], color="#111111", lw=0.6, zorder=4)
-            ax.add_patch(Polygon([(t, r + 0.08), (t + d * 1.8, r + 0.17), (t, r + 0.27)], closed=True, color=fc, lw=0, zorder=5))
-            if yaz_etiket or s["tur"] == "ana":
-                if kind == "goto":
-                    lab = f"{e[2]} " + (e[3][:18] if s["tur"] == "ana" else "" if sik else f"Cue {e[2]}")
-                elif kind == "go+":
-                    lab = "Go+"
-                elif off:
-                    lab = "" if sik else "Off"
-                else:
-                    lab = "Temp" if kind == "temp" else "Flash"
-                if s["tur"] == "ana" or span <= 40:
-                    ax.text(t + d * 1.4, yy, lab, color=TX, fontsize=6.5, va="center", zorder=6, clip_on=True)
-                else:
-                    ax.text(t - d * 0.6, r + 0.88, "ıı", color=TX, fontsize=5.5, va="center", zorder=6, clip_on=True)
+            xx = xs[j]
+            d.line([(xx, ry + 4), (xx, dy)], fill=(0, 0, 0), width=2)
+            d.polygon([(xx - 9, dy), (xx, dy - 11), (xx + 9, dy), (xx, dy + 11)], fill=(0, 0, 0))
+            _token(d, "off" if off else kind, xx + 3, ry + 4, tsz)
+            if off or kind == "go+":
+                continue
+            cue = e[2] if len(e) > 2 and e[2] is not None else ""
+            nm = e[3] if len(e) > 3 and e[3] else (f"Cue {cue}" if cue != "" else "")
+            lab = f"{cue} {nm}".strip()
+            sonraki = next((xs[q] for q in range(j + 1, len(evs))), X1 + 40)
+            yer = min(sonraki - 10, X1) - xx + 3
+            if d.textlength(lab, font=f_k) > yer:
+                lab = str(cue) if d.textlength(str(cue), font=f_k) <= yer else ""
+            if lab:
+                d.text((xx - 5, ry + RH - 8), lab, fill=C_TX, font=f_k, anchor="lm")
+
     # imleç
     ci = imlec if imlec is not None else t0 + span * 0.33
-    ax.axvline(ci, color=CURSOR, lw=1.1, zorder=7)
-    ru.axvline(ci, color=CURSOR, lw=1.1)
-    ru.add_patch(Rectangle((ci - span * 0.012, 0.0), span * 0.024, 0.32, color=CURSOR, lw=0))
-    ru.text(ci, 0.16, f"{ci:.2f}", color="#ffffff", fontsize=7.5, ha="center", va="center")
-    # alt düğme şeridi
-    fb = fig.add_axes([0, 0, 1, foot_h], facecolor=BG)
-    fb.set_xlim(0, 1)
-    fb.set_ylim(0, 1)
-    fb.axis("off")
-    for j, sym in enumerate(["|◀", "M<<", "■", "❚❚", "▶", ">>M", "▶|"]):
-        x = 0.40 + j * 0.03
-        fb.add_patch(Rectangle((x, 0.15), 0.027, 0.7, color="#3a3a3a"))
-        fb.text(x + 0.0135, 0.5, sym, color=TX, fontsize=9, ha="center", va="center")
-    fb.text(0.008, 0.5, f"{data.get('parca', '')} · {data.get('bpm')} BPM · yeşil bayrak = basış / Goto, kırmızı = Off",
-            color=MUT, fontsize=8, va="center")
-    fig.savefig(path, facecolor=BG)
-    plt.close(fig)
+    cx = tx(ci)
+    bot = gy + GH + n * RH
+    d.line([(cx, y0), (cx, bot)], fill=C_CURSOR, width=2)
+    lb = _zaman(ci)
+    wl = d.textlength(lb, font=f_s) + 10
+    d.rectangle([cx - wl / 2, y0 - 1, cx + wl / 2, y0 + 16], fill=C_CURSOR)
+    d.text((cx, y0 + 8), lb, fill=(255, 255, 255), font=f_s, anchor="mm")
+    # kaydırma çubuğu
+    d.rectangle([X1 + 4, y0, W - 6, bot], fill=(36, 36, 36))
+    d.rectangle([X1 + 7, y0 + 4, W - 9, y0 + 34], fill=(90, 90, 90))
+
+    # alt şerit: transport
+    _transport(d, (X0 + X1) // 2 - 200, bot + 18, 42)
+    d.text((14, bot + FH / 2), f"{data.get('parca', '')} · {data.get('bpm')} BPM", fill=C_MUT, font=f_s, anchor="lm")
+    d.text((W - 14, bot + FH / 2), "Token: → Goto   ▶ Go+   ▰▰ Flash/Temp   ■ Off", fill=C_MUT, font=f_s, anchor="rm")
+    im.save(path)
     return path
 
 
