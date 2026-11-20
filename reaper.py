@@ -243,6 +243,6 @@ def oku(path, data):
         k = known.get(c["ad"], (c["tur"], "#888888", ""))
         new.append({"id": prev.get("id") or serit._id(), "ad": c["ad"], "tur": c["tur"],
                     "renk": prev.get("renk") or k[1], "aciklama": prev.get("aciklama") or k[2],
-                    "acik": c["acik"], "olaylar": ev, **({"aday": prev["aday"]} if prev.get("aday") else {})})
+                    "acik": c["acik"], "olaylar": ev, **{k: prev[k] for k in ("aday", "cue_sayisi", "restart", "blok_serit") if prev.get(k)}})
     data["seritler"] = new
     return serit.normalize(data)

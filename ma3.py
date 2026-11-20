@@ -262,6 +262,8 @@ def macro_lines(spec, tc_files):
         if s["tur"] == "flas":
             L.append(f'Set Sequence {s["no"]} Cue 2 Property "TrigType" "Follow"')
         L.append(f'Set Sequence {s["no"]} Property "WrapAround" "Yes"')
+        if s.get("restart") == "next":
+            L.append(f'Set Sequence {s["no"]} Property "RestartMode" "Next Cue"')
     for i, s in enumerate(spec["sequenceler"], 1):
         if len(s.get("renk") or "") == 7:
             an = 900 + i
@@ -391,6 +393,9 @@ local function komutlar(seq0, tc, sayfa, ex0)
         o[#o + 1] = string.format('Set Sequence %d Cue 2 Property "TrigType" "Follow"', n)
       end
       o[#o + 1] = string.format('Set Sequence %d Property "WrapAround" "Yes"', n)
+      if s.restart == "next" then
+        o[#o + 1] = string.format('Set Sequence %d Property "RestartMode" "Next Cue"', n)
+      end
     end
     -- renk: her şerit kendi rengiyle (PDF ve Reaper'daki renk). Appearance havuzunda 900+ kullanılır.
     if s.renk and #s.renk == 7 then
@@ -626,9 +631,9 @@ def plugin_files(spec, tc_files, slug):
                             lua_str(komut_temiz(c.get("komut"))), lua_str(c.get("renk", "")),
                             lua_str(c.get("bolum", "")), _look_lua(c.get("look")))
                          for c in s["cues"])
-        seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, cues = {%s},\n     ev = {%s}}"
+        seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, restart = %s, cues = {%s},\n     ev = {%s}}"
                       % (lua_str(s["ad"]), lua_str(s.get("satir") or s["ad"]), lua_str(s["tur"]),
-                         lua_str(s.get("renk", "")), cues, _ev_lua(s, spec.get("bitis", "off"))))
+                         lua_str(s.get("renk", "")), lua_str(s.get("restart") or ""), cues, _ev_lua(s, spec.get("bitis", "off"))))
     tcs = ", ".join("{dosya = %s, ad = %s}" % (lua_str(f), lua_str(t["ad"])) for t, f in zip(spec["timecodes"], tc_files))
     sarki = ("{\n  ad = %s, sure = %.3f, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  bolumler = {%s},\n  seqler = {\n%s\n  }\n}"
              % (lua_str(spec["parca"]), spec["sure"], spec.get("bpm") or 120, lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,

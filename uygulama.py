@@ -144,6 +144,13 @@ def regenerate(job):
     except Exception as e:
         print("timecode görünümü çizilemedi:", e)
     try:
+        import blok_gorsel
+        if "bloklar" not in data:
+            data["bloklar"] = serit.bloklar(data)
+        blok_gorsel.ciz(data, os.path.join(outdir, "bloklar.png"))
+    except Exception as e:
+        print("bloklar haritası çizilemedi:", e)
+    try:
         import pdf_rapor
         pdf_rapor.yaz(outdir)
     except ImportError:
@@ -204,6 +211,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, '{"hata":"yok"}')
             import serit
             data = serit.yukle(fp)
+            if "bloklar" not in data:
+                try:
+                    data["bloklar"] = serit.bloklar(data)
+                except Exception as ex:
+                    print("bloklar atlandı:", ex)
             ses = "/dosya/" + job["id"] + "/" + os.path.basename(data.get("mp3") or "")
             return self.send(200, json.dumps({"data": data, "peaks": peaks(job["outdir"], data), "ses": ses},
                                              ensure_ascii=False))
@@ -405,7 +417,7 @@ function show(d){
     .map(([k,v])=>`<span class="chip">${k} <b>${v}</b></span>`).join('');
   $('#map').src=base+'harita.png';$('#mapl').href=base+'harita.png';
   const zip=d.dosyalar.find(f=>f.endsWith('_grandma3.zip'));
-  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','timecode_gorunum.png':'grandMA3 timecode görünümü (PNG)','notalar.mid':'Notalar: vokal, bas, gitar, piyano, synth (MIDI)','sonuc.json':'Tüm sonuç (JSON)'};
+  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','timecode_gorunum.png':'grandMA3 timecode görünümü (PNG)','bloklar.png':'Bloklar haritası: vuruşlar + kareler (PNG)','notalar.mid':'Notalar: vokal, bas, gitar, piyano, synth (MIDI)','sonuc.json':'Tüm sonuç (JSON)'};
   const rpp=d.dosyalar.find(f=>f.endsWith('.rpp')),pdf=d.dosyalar.find(f=>f.endsWith('.pdf'));
   $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.rpp)</a>`:'')+
     `<a href="/duzenle/${d.id}" target="_blank">Şeritleri düzenle (cue, flash, temp)</a>`+

@@ -210,6 +210,7 @@ def yaz(outdir):
         _lanes(pdf, d)
         _image(pdf, os.path.join(outdir, "harita.png"), "Analiz haritası (bloklar)")
         _image(pdf, os.path.join(outdir, "harita_vurus.png"), "Analiz haritası (vuruş vuruş)")
+        _image(pdf, os.path.join(outdir, "bloklar.png"), "Bloklar haritası (vuruşlar ve kareler)")
         _image(pdf, os.path.join(outdir, "timecode_gorunum.png"), "grandMA3 timecode görünümü")
         info = pdf.infodict()
         info["Title"] = f"{d['parca']} analiz raporu"

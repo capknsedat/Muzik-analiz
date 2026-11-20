@@ -328,6 +328,11 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         tc_gorsel.ciz(sd, _spec, os.path.join(outdir, "timecode_gorunum.png"), mp3=sd.get("mp3"))
     except Exception as e:
         log(f"timecode görünümü çizilemedi: {e}")
+    try:
+        import blok_gorsel
+        blok_gorsel.ciz(sd, os.path.join(outdir, "bloklar.png"))
+    except Exception as e:
+        log(f"bloklar haritası çizilemedi: {e}")
     report = make_report(an)
     open(os.path.join(outdir, "rapor.txt"), "w", encoding="utf-8").write(report + "\n")
     js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3", "derin")}

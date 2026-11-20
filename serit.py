@@ -11,6 +11,7 @@ yazıcısı hep bu dosyayı okur/yazar. Analiz yeniden çalışınca kullanıcı
 diye ayrı dosya: seritler.json varsa analiz onu ezmez (bkz. olustur(..., ustune_yaz=False)).
 """
 import json
+import re
 import os
 import uuid
 
@@ -226,6 +227,7 @@ def from_analysis(an):
                     e["oneri"] = True
     try:
         data["adaylar"] = adaylar(an, data)
+        data["bloklar"] = bloklar(data)
     except Exception as ex:  # aday listesi yardımcı; analiz bunun yüzünden düşmesin
         data["adaylar"] = []
         print("adaylar atlandı:", ex)
@@ -275,6 +277,68 @@ def adaylar(an, data):
             out.append({"id": _id(), "ad": f"{L['ad']} sakin bölümler", "kaynak": "serit:" + L["ad"], "tekrar": len(on),
                         "araliklar": [], "vuruslar": [], "oneri": "ekle", "sakin": True,
                         "aciklama": f"{len(on)} vuruş enerjisi düşük bölümde (ör. intro, groove). Yazılsın mı?"})
+    return out
+
+
+TUSLAR = ("Temp", "Flash", "Swap", "Goto", "Go")
+
+
+def _blok_oneri(kaynak, vurus_sayisi, olcu_vurus):
+    """blok için varsayılan karar: davul deseni -> her vuruşta Temp, N cue (Restart Next Cue);
+    melodik riff -> kare boyunca tek cue Temp (phaser merge)"""
+    if kaynak.startswith("_"):
+        if kaynak == "_hat" and olcu_vurus > 4:
+            return {"cue": 1, "tus": "Flash", "basis": "kare"}
+        return {"cue": max(1, min(4, olcu_vurus)), "tus": "Temp", "basis": "vurus"}
+    return {"cue": 1, "tus": "Temp", "basis": "kare"}
+
+
+def bloklar(data):
+    """Riff adaylarını bölüm bölüm bloklara böler (blok = haritadaki kare: aralık + içindeki vuruşlar).
+    Aynı bölümdeki ardışık tekrarlar tek blok olur. Ayrıca breakdown bölümleri BLACKOUT, yoğun vuruş
+    bölgeleri (STROBE şeridi) STROBE önerisi olarak gelir. Kullanıcı her bloğa sequence/cue/tuş/basış seçer."""
+    secs = data.get("bolumler", [])
+    per = 60.0 / (data.get("bpm") or 120)
+    bpb = int(data.get("olcu_basina_vurus", 4))
+
+    def bolum(t):
+        for b in secs:
+            if b["bas"] - 0.05 <= t < b["bit"] - 0.05:
+                return b
+        return secs[-1] if secs else {"ad": "", "bas": 0, "bit": data.get("sure", 0)}
+
+    out = []
+    for a in data.get("adaylar") or []:
+        if a.get("sakin") or not a.get("araliklar"):
+            continue
+        grup = []
+        for (t0, t1), h in zip(a["araliklar"], a["vuruslar"]):
+            b = bolum(t0 + 0.01)
+            if grup and grup[-1]["bolum"] == b["ad"] and t0 - grup[-1]["aralik"][1] < per * bpb * 0.6:
+                grup[-1]["aralik"][1] = t1
+                grup[-1]["vuruslar"] += h
+                grup[-1]["tekrar"] += 1
+            else:
+                grup.append({"bolum": b["ad"], "aralik": [t0, t1], "vuruslar": list(h), "tekrar": 1})
+        for k, g in enumerate(grup):
+            olc = max(1, round((g["aralik"][1] - g["aralik"][0]) / (per * bpb)))
+            ov = round(len(g["vuruslar"]) / olc) if g["vuruslar"] else 0
+            out.append({"id": f"{a['id']}-{k}", "aday": a["id"], "ad": f"{a['ad']} · {g['bolum']}", "riff": a["ad"],
+                        "kaynak": a.get("kaynak", ""), "bolum": g["bolum"], "aralik": [round(x, 3) for x in g["aralik"]],
+                        "vuruslar": sorted(round(t, 3) for t in g["vuruslar"]), "tekrar": g["tekrar"],
+                        "oneri": _blok_oneri(a.get("kaynak", ""), len(g["vuruslar"]), ov),
+                        "seq": a["ad"].upper(), "karar": None})
+    for b in secs:  # nefes bölümleri: karartma önerisi
+        if re.sub(r"\s*\d+$", "", b.get("etiket", "")) == "breakdown":
+            out.append({"id": f"bd-{b['ad']}", "ad": f"Break · {b['ad']}", "riff": "Break", "kaynak": "", "bolum": b["ad"],
+                        "aralik": [b["bas"], b["bit"]], "vuruslar": [], "tekrar": 1, "seq": "BLACKOUT",
+                        "oneri": {"cue": 1, "tus": "Temp", "basis": "kare"}, "karar": None})
+    st = next((L for L in data.get("seritler", []) if L["ad"] == "STROBE"), None)
+    for i, e in enumerate(st["olaylar"] if st else []):
+        out.append({"id": f"st-{i}", "ad": f"Yoğun vuruş · {bolum(e['bas'])['ad']}", "riff": "Yoğun vuruş", "kaynak": "_snare",
+                    "bolum": bolum(e["bas"])["ad"], "aralik": [e["bas"], e["bit"]], "vuruslar": [], "tekrar": 1,
+                    "seq": "STROBE", "oneri": {"cue": 1, "tus": "Flash", "basis": "kare"}, "karar": None})
+    out.sort(key=lambda x: x["aralik"][0])
     return out
 
 
@@ -373,7 +437,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 ev.append(("goto", e["bas"], e["cue"], lab))
             tur = "ana"
         elif L["tur"] == "gop":
-            cues = [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, ma3.STEP_CUES + 1)]
+            cues = [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, int(L.get("cue_sayisi") or ma3.STEP_CUES) + 1)]
             ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
         elif L["tur"] == "temp" and L["ad"] in COK_CUE:
@@ -450,14 +514,18 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
             tur = L["tur"]
         else:
             tok = {"flash": "Flash", "swap": "Swap"}.get(L["tur"], "Temp")
-            cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
+            ncue = max(1, int(L.get("cue_sayisi") or 1))
+            if ncue > 1:  # bloklardan: N cue, her basış sıradaki cue (Restart Mode = Next Cue)
+                cues = [{"no": i, "ad": ma3.clean(f"{L['ad']} {i}", 30), "fade": 0.0} for i in range(1, ncue + 1)]
+            else:
+                cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
             ev = []
             for e in L["olaylar"]:
                 ev.append((L["tur"], e["bas"], 1, cues[0]["ad"], "On"))
                 ev.append((L["tur"], e["bit"], 1, cues[0]["ad"], "Off"))
             tur = L["tur"]
         seqs.append({"no": no, "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
-                     "renk": L.get("renk", ""), "satir": L["ad"]})
+                     "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart")})
         no += 1
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]

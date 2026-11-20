@@ -58,12 +58,12 @@ canvas{position:absolute;top:0;left:0;display:block}
   <span class="sep"></span>
   <button id="undo" title="Ctrl+Z">Geri al</button>
   <button id="save">Kaydet</button>
-  <button id="sqb" title="Bulunan riff ve desenlere nasıl sequence yazılacağını seç">Sequence yaz</button>
+  <button id="sqb" title="Bulunan riff, desen ve break bloklarına karar ver">Bloklar</button>
   <button id="addl" title="Elle yeni şerit ekle">+ Şerit</button>
   <button id="gen" class="main">grandMA3 + Reaper dosyalarını üret</button>
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Sequence yaz: riff/desenlere nasıl ışık yazılacağını seç · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -72,7 +72,7 @@ canvas{position:absolute;top:0;left:0;display:block}
   <div class="row"><label id="i_fadel">Fade (sn)<input id="i_fade"></label><label>Cue<input id="i_cue" disabled></label></div>
   <div style="margin-top:10px;display:flex;gap:8px"><button id="i_del">Sil</button><button id="i_close">Kapat</button></div>
 </div>
-<div id="sq"><header><b>Sequence yaz</b><span class="mut" style="font-size:12px">riff ve desenlere nasıl ışık yazılsın?</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
+<div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
@@ -80,7 +80,7 @@ canvas{position:absolute;top:0;left:0;display:block}
 const JID=location.pathname.split('/').filter(Boolean).pop();
 const $=s=>document.querySelector(s);
 const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
-const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24};
+const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24,blk:28};
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
 let K=[],KA=[],HL=null;
 let D=null,peaks=null,pps=60,sel=null,aktif=null,drag=null,undo=[],dirty=false;
@@ -88,8 +88,8 @@ const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
 const msg=(s,ms=2500)=>{const m=$('#msg');m.textContent=s;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
 const chTop=()=>H.ruler+H.sec+H.wave+H.en;
-const lanesTop=()=>chTop()+K.length*H.ch;
-function snapshot(){undo.push(JSON.stringify(D.seritler));if(undo.length>80)undo.shift();dirty=true}
+const lanesTop=()=>chTop()+K.length*H.ch+BR.length*H.blk;
+function snapshot(){undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[]}));if(undo.length>80)undo.shift();dirty=true}
 function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
   if(n===16){return D.olcu_baslari}
   for(let i=0;i<b.length;i++){const p=(b[i+1]??b[i]+(b[i]-b[i-1]))-b[i];for(let k=0;k<n;k++)out.push(b[i]+p*k/n)}return out}
@@ -103,8 +103,8 @@ async function load(){
   K=[{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).map(k=>({...k,m:true,s:false})));
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
   $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
-  labels();resize();
-  if((D.adaylar||[]).length&&!D.sq_goruldu){D.sq_goruldu=true;sqOpen()}
+  brBuild();labels();resize();
+  if(((D.bloklar||[]).length||(D.adaylar||[]).length)&&!D.sq_goruldu){D.sq_goruldu=true;sqOpen()}
 }
 // ---- Sequence yaz: riff / desen adayları ----
 const KMAP={hat:'cymbals',clap:'snare'};
@@ -114,31 +114,85 @@ function sqOpen(){$('#sq').style.display='flex';sqDraw()}
 $('#sqb').onclick=()=>{$('#sq').style.display==='flex'?$('#sq').style.display='none':sqOpen()};
 $('#sqx').onclick=()=>{$('#sq').style.display='none';HL=null;draw()};
 function laneOf(a){return D.seritler.find(s=>s.aday===a.id)}
+// ---- Bloklar: riff / desen / break kareleri -> kullanıcının kararı -> sequence ----
+const BRDEF=[['_kick','Kick','#d62828'],['_snare','Snare','#3a86ff'],['_clap','Clap','#5aa9ff'],['_hat','Hat','#8d99ae'],['bass','Bas','#7b2cbf'],
+  ['guitar','Gitar','#f4a261'],['piano','Piyano','#2a9d8f'],['other6','Synth','#e9c46a'],['other','Diğer','#bdb2ff'],['lead','Vokal / lead','#52b788'],
+  ['vocals','Vokal','#52b788'],['','Genel / break','#adb5bd']];
+let BR=[],BSEL=null,BFILT='hepsi',bdrag=null;
+const TUR_OF={Temp:'temp',Flash:'flash',Swap:'swap',Goto:'cuecue',Go:'gop'};
+const TUS_OF={temp:'Temp',flash:'Flash',swap:'Swap',cuecue:'Goto',gop:'Go'};
+function brBuild(){const v=new Set((D.bloklar||[]).map(b=>b.kaynak||''));(D.adaylar||[]).forEach(a=>{if(!a.sakin)v.add(a.kaynak||'')});v.add('');
+  BR=BRDEF.filter(r=>v.has(r[0])).map(r=>({kaynak:r[0],ad:r[1],renk:r[2]}))}
+const blkTop=()=>chTop()+K.length*H.ch;
+function brOf(b){return BR.findIndex(r=>r.kaynak===(b.kaynak||''))}
+function hitsIn(kay,t0,t1){const out=new Set();(D.adaylar||[]).forEach(a=>{if((a.kaynak||'')!==kay)return;(a.vuruslar||[]).forEach(h=>h.forEach(t=>{if(t>=t0-0.02&&t<=t1)out.add(t)}))});
+  return [...out].sort((x,y)=>x-y)}
+function bolumAt(t){const b=D.bolumler.find(s=>t>=s.bas-0.05&&t<s.bit-0.05);return b?b.ad:''}
+function blkForm(b){const k=b.karar||b.oneri||{cue:1,tus:'Temp',basis:'kare'};return {seq:(b.karar&&b.karar.seq)||b.seq||'YENI',cue:k.cue||1,tus:k.tus||'Temp',basis:k.basis||'kare'}}
+function blkRow(b){const f=blkForm(b),done=!!b.karar,n=(b.vuruslar||[]).length;
+  return `<div class="it${done?' done':''}${BSEL===b?' hl':''}" data-b="${b.id}"><h4>${b.ad}<span class="tag">${fmt(b.aralik[0])}–${fmt(b.aralik[1])}</span><span class="tag">${n} vuruş</span>${done?'<span class="tag" style="color:var(--ok)">karar verildi</span>':''}</h4>
+  <div class="ctl"><label class="mut" style="font-size:12px">Sequence <input class="f_seq" list="seqlist" value="${f.seq}" style="width:120px"></label>
+  <label class="mut" style="font-size:12px">Cue <input class="f_cue" type="number" min="1" max="32" value="${f.cue}"></label>
+  <select class="f_tus">${['Temp','Flash','Swap','Goto','Go'].map(t=>`<option${t===f.tus?' selected':''}>${t}</option>`).join('')}</select>
+  <select class="f_basis"><option value="kare"${f.basis==='kare'?' selected':''}>kare boyunca</option><option value="vurus"${f.basis==='vurus'?' selected':''}>her vuruşta</option></select></div>
+  <div class="ctl" style="margin-top:6px"><button data-k="dinle">▶ Dinle</button><button data-k="uygula" class="main">${done?'Güncelle':'Uygula'}</button>${done?'<button data-k="kaldir">Kaldır</button>':''}${b.elle?'<button data-k="sil">Bloğu sil</button>':''}</div></div>`}
 function sqDraw(){
-  const A=D.adaylar||[],B=$('#sqbody');
-  const img=`<a href="/dosya/${JID}/harita_vurus.png" target="_blank"><img src="/dosya/${JID}/harita_vurus.png" alt="vuruş haritası" onerror="this.parentNode.remove()"></a>`;
-  const intro=`<p class="mut" style="font-size:12.5px;margin:0 0 8px">Program şarkıda tekrar eden riff ve desenleri buldu. Her biri için seç: <b>cue cue</b> (her vuruş kendi cue'su, 1-2-3-4, her cue'dan sonra Off: timecode'da temp basışı gibi) ya da <b>tek cue</b> (riff boyunca tek Temp; cue'ya phaser yazıp merge edersin, riff aradan çıkar). <b>Göster</b> riffin yerlerini işaretler ve o kanalı solo yapar. Uygulanan riff aşağıda yeni şerit olur; elle düzeltebilirsin.</p>`;
+  const B=$('#sqbody');if(!D)return;brBuild();const BL=D.bloklar||[];
+  const img=`<a href="/dosya/${JID}/bloklar.png" target="_blank"><img src="/dosya/${JID}/bloklar.png?${BL.filter(b=>b.karar).length}" alt="bloklar haritası" onerror="this.parentNode.remove()"></a>`;
+  const intro=`<p class="mut" style="font-size:12.5px;margin:0 0 8px">Exe şarkıdaki riffleri, desenleri ve break'leri buldu; her biri bir <b>blok</b> (haritada kare). Bloğu <b>Dinle</b>, sonra karar ver: hangi <b>sequence</b>, kaç <b>cue</b>, hangi <b>tuş</b> (Temp, Flash, Swap, Goto, Go) ve <b>kare boyunca</b> mı <b>her vuruşta</b> mı. N cue + Temp/Flash/Swap seçersen sequence'a <i>Restart Mode = Next Cue</i> yazılır, her basış sıradaki cue'ya geçer. Kendi bloğunu yapmak için zaman çizelgesindeki blok satırında <b>Shift + sürükle</b>.</p>`;
   const KG=D.kurgu?`<details style="margin-bottom:8px"><summary style="cursor:pointer"><b>Senaryo</b> <span class="mut" style="font-size:12px">(bölüm bölüm hangi sequence, hangi cue mantığı)</span></summary>${D.kurgu.hikaye.map(h=>`<p style="font-size:12px;margin:6px 0">${h}</p>`).join('')}</details>`:'';
-  if(!A.length){B.innerHTML=img+intro+KG+'<p>Bu analizde riff adayı yok (derin analiz kapalıysa riffler bulunmaz).</p>';return}
-  B.innerHTML=img+intro+KG+A.map((a,i)=>{const L=laneOf(a);const n=Math.max(0,...a.vuruslar.map(h=>h.length));
-    const dr=(a.kaynak||'').startsWith('_');const nc=a.cue_sayisi||Math.max(1,Math.min(n,dr?4:8));
-    if(a.sakin){const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
-      return `<div class="it" data-i="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl">
-      <button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button><button data-k="goster">Göster</button></div></div>`}
-    const mod=L?(L.tur==='cuecue'?'cuecue':(L.mod||'phaser')):(a.secim||a.oneri);
-    return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}</p>
-    <div class="ctl"><select>${Object.entries(MODLAR).map(([k,v])=>`<option value="${k}"${k===mod?' selected':''}>${v}</option>`).join('')}</select>
-    <label class="mut cc" style="font-size:12px;${mod==='cuecue'?'':'display:none'}">cue sayısı <input type="number" min="1" max="32" value="${nc}"></label>
-    <button data-k="uygula" class="main">${L?'Güncelle':'Uygula'}</button><button data-k="goster">Göster</button>${L?'<button data-k="kaldir">Kaldır</button>':''}</div></div>`}).join('');
-  B.querySelectorAll('.it').forEach(el=>{const a=A[+el.dataset.i];const sl=el.querySelector('select');
-    if(sl)sl.onchange=()=>{a.secim=sl.value;el.querySelector('.cc').style.display=sl.value==='cuecue'?'':'none'};
-    el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
-      if(k==='goster')sqShow(a);
-      else if(k==='uygula'){const inp=el.querySelector('input[type=number]');a.cue_sayisi=inp?+inp.value:undefined;sqApply(a,sl.value)}
-      else if(k==='kaldir'){snapshot();D.seritler=D.seritler.filter(s=>s.aday!==a.id);afterLanes()}
-      else if(k==='ekle'||k==='cikar'){snapshot();const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);
-        if(L2)L2.olaylar.forEach(e=>{if(e.oneri)e.haric=(k==='cikar')});afterLanes()}})});
+  const fl=`<div class="ctl" style="display:flex;gap:6px;margin-bottom:8px;align-items:center"><span class="mut" style="font-size:12px">Göster</span><select id="bfilt">${[['hepsi','Hepsi'],['bekleyen','Karar bekleyen'],['verilen','Karar verilen']].map(([k,v])=>`<option value="${k}"${k===BFILT?' selected':''}>${v}</option>`).join('')}</select><span class="mut" style="font-size:12px">${BL.filter(b=>b.karar).length}/${BL.length} blokta karar var</span></div>`;
+  const vis=b=>BFILT==='hepsi'||(BFILT==='verilen')===!!b.karar;
+  const groups={};BL.forEach(b=>{(groups[b.riff||b.ad]=groups[b.riff||b.ad]||[]).push(b)});
+  let html='';
+  if(BSEL&&BL.includes(BSEL))html+=`<p class="mut" style="font-size:12px;margin:0 0 4px">Seçili blok</p>`+blkRow(BSEL);
+  for(const [g,arr] of Object.entries(groups)){const v=arr.filter(vis);if(!v.length)continue;const nd=arr.filter(b=>b.karar).length;
+    html+=`<details${arr.includes(BSEL)?' open':''} style="margin-bottom:6px" data-g="${g}"><summary style="cursor:pointer;padding:4px 0"><b>${g}</b> <span class="mut" style="font-size:12px">${arr.length} blok, ${nd} karar</span></summary>
+    ${arr.length>1?`<div style="margin:4px 0 8px"><button data-k="hepsi" data-g="${g}" title="Bu gruptaki ilk bloğun formundaki kararı gruptaki tüm bloklara uygular">İlk bloğun kararını gruptaki hepsine uygula</button></div>`:''}${v.map(blkRow).join('')}</details>`}
+  const SK=(D.adaylar||[]).filter(a=>a.sakin);
+  if(SK.length)html+='<p class="mut" style="font-size:12px;margin:12px 0 4px">Sakin bölüm önerileri</p>'+SK.map((a,i)=>{const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
+      return `<div class="it" data-s="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl"><button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button></div></div>`}).join('');
+  const seqs=[...new Set(D.seritler.map(s=>s.ad).concat(BL.map(b=>b.seq||'')).filter(Boolean))];
+  B.innerHTML=img+intro+KG+fl+`<datalist id="seqlist">${seqs.map(x=>`<option value="${x}">`).join('')}</datalist>`+(html||'<p>Blok yok (derin analiz kapalıysa riffler bulunmaz). Blok satırında Shift + sürükleyerek kendin seçebilirsin.</p>');
+  $('#bfilt').onchange=e=>{BFILT=e.target.value;sqDraw()};
+  B.querySelectorAll('.it[data-b]').forEach(el=>{const b=BL.find(x=>x.id===el.dataset.b);if(!b)return;
+    el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.k;
+      if(k==='dinle')blkDinle(b);else if(k==='uygula')blkUygula(b,formOf(el));else if(k==='kaldir')blkKaldir(b);
+      else if(k==='sil'){blkKaldir(b,true)}})});
+  B.querySelectorAll('button[data-k=hepsi]').forEach(bt=>bt.onclick=()=>{const arr=groups[bt.dataset.g];const el=B.querySelector(`details[data-g="${CSS.escape(bt.dataset.g)}"] .it[data-b]`);
+    const f=formOf(el);let n=0;snapshot();for(const b of arr){if(blkUygula(b,f,true))n++}afterLanes();msg(n+' bloğa uygulandı')});
+  B.querySelectorAll('.it[data-s]').forEach(el=>{const a=SK[+el.dataset.s];el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{snapshot();const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);
+    if(L2)L2.olaylar.forEach(e=>{if(e.oneri)e.haric=(bt.dataset.k==='cikar')});afterLanes()})});
 }
+function formOf(el){return {seq:(el.querySelector('.f_seq').value||'').trim().toUpperCase()||'YENI',cue:Math.max(1,Math.min(32,parseInt(el.querySelector('.f_cue').value)||1)),
+  tus:el.querySelector('.f_tus').value,basis:el.querySelector('.f_basis').value}}
+function blkDinle(b){BSEL=b;HL={araliklar:[b.aralik]};const ki=kanalOf(b);if(ki>0){K.forEach(o=>o.s=false);K[ki].s=true}else K.forEach(o=>o.s=false);mixApply();labels();
+  sc.scrollLeft=Math.max(0,b.aralik[0]*pps-sc.clientWidth*.15);au.currentTime=b.aralik[0];syncCh(true);if(au.paused)au.play();sqDraw();draw()}
+function blkTemizle(b){for(const L of D.seritler)L.olaylar=L.olaylar.filter(e=>e.blok!==b.id);
+  D.seritler=D.seritler.filter(L=>!(L.blok_serit&&!L.olaylar.length))}
+function blkUygula(b,f,toplu){const tur=TUR_OF[f.tus];if(!tur)return false;
+  let L=D.seritler.find(s=>s.ad.toUpperCase()===f.seq);
+  if(L&&L.tur!==tur){msg(`"${L.ad}" sequence'ı zaten ${TUS_OF[L.tur]||L.tur.toUpperCase()}; aynı sequence başka tuşla yazılamaz. Başka ad ver.`,5000);return false}
+  if(!toplu)snapshot();blkTemizle(b);
+  L=D.seritler.find(s=>s.ad.toUpperCase()===f.seq);
+  if(!L){const k=K[kanalOf(b)],r=BR[brOf(b)];L={id:Math.random().toString(16).slice(2,12),ad:f.seq,tur,renk:k&&kanalOf(b)>0?k.renk:(r?r.renk:'#c77dff'),acik:true,olaylar:[],
+    blok_serit:true,aciklama:`bloklardan: ${f.tus}, ${f.cue} cue, ${f.basis==='kare'?'kare boyunca':'her vuruşta'}`};D.seritler.push(L)}
+  const per=60/D.bpm,rid=()=>Math.random().toString(16).slice(2,12),[t0,t1]=b.aralik;
+  let H_=(b.vuruslar||[]).filter(t=>t>=t0-0.02&&t<=t1);
+  if(f.basis==='vurus'&&!H_.length)H_=D.vuruslar.filter(t=>t>=t0-0.02&&t<t1-0.02);
+  const ev=(bas,bit,cue,ad)=>L.olaylar.push({id:rid(),bas:+bas.toFixed(3),bit:+Math.max(bas,bit).toFixed(3),ad,cue,fade:0,guc:1,blok:b.id});
+  if(f.basis==='kare'){if(tur==='gop')ev(t0,t0,1,f.seq);else ev(t0,t1,1,tur==='cuecue'?f.seq+' 1':f.seq)}
+  else{const dr=(b.kaynak||'').startsWith('_'),OB=D.olcu_baslari;const barOf=t=>{let i=0;while(i+1<OB.length&&OB[i+1]<=t+0.03)i++;return i};let j=0,pb=-1;
+    H_.forEach((t,i)=>{const nx=i+1<H_.length?H_[i+1]:t1;
+      if(tur==='gop'){ev(t,t,1,f.seq);return}
+      if(tur==='cuecue'){if(dr){const bi=barOf(t);if(bi!==pb){j=0;pb=bi}}const c=(dr?j:i)%f.cue+1;j++;ev(t,Math.max(t+0.03,Math.min(nx-0.01,t+per)),c,f.seq+' '+c);return}
+      ev(t,Math.max(t+0.05,Math.min(nx-0.02,t+per/2)),1,f.seq)})}
+  L.olaylar.sort((x,y)=>x.bas-y.bas);
+  if(tur!=='cuecue'){L.cue_sayisi=Math.max(L.cue_sayisi||1,f.cue);if(tur!=='gop'&&L.cue_sayisi>1)L.restart='next'}
+  b.karar={...f};b.seq=f.seq;
+  if(!toplu){afterLanes();msg(`${b.ad}: ${f.seq} (${f.tus}, ${f.cue} cue) yazıldı`)}
+  return true}
+function blkKaldir(b,sil){snapshot();blkTemizle(b);b.karar=null;if(sil){D.bloklar=D.bloklar.filter(x=>x!==b);if(BSEL===b)BSEL=null}afterLanes()}
 function afterLanes(){sel=null;insp();labels();resize();sqDraw();msg('Şeritler güncellendi. Kaydetmeyi unutma.')}
 function sqShow(a){HL=a;let t=a.araliklar[0]?.[0];
   if(a.sakin){const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const e=L2&&L2.olaylar.find(e=>e.oneri);t=e?.bas;HL={araliklar:L2?L2.olaylar.filter(e=>e.oneri).map(e=>[e.bas,e.bit]):[]}}
@@ -172,6 +226,10 @@ function labels(){
   const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
   chLabels(L,null);
+  BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
+    d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';d.style.cursor='pointer';
+    d.innerHTML=`<span class="sw" style="background:${r.renk};border-radius:2px;outline:1px solid #fff4"></span><span>▢ ${r.ad}</span><span class="ty">${n}</span>`;
+    d.onclick=()=>{const ki=kanalOf({kaynak:r.kaynak});K.forEach(o=>o.s=false);if(ki>0)K[ki].s=true;mixApply();labels()};L.appendChild(d)});
   const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE'};
   D.seritler.forEach((s,i)=>{const d=document.createElement('div');d.className='l';d.style.height=H.lane+'px';d.title=s.aciklama||'';
     d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
@@ -231,6 +289,17 @@ function draw(){
       for(let q=i0;q<i1&&q<n;q++)if(q>=0&&pk[q]>m)m=pk[q];const hh=m*(H.ch/2-2);ctx.fillRect(x,mid-hh,1,hh*2||1)}
     ctx.globalAlpha=1});
   y+=K.length*H.ch;
+  // bloklar: her kanal için satır, vuruşlar çizgi, blok kare
+  const BL=D.bloklar||[];
+  BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#191b1f':'#16181b';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#2a2d33';ctx.fillRect(0,by+H.blk-1,w,1)});
+  for(const b of BL){const ri=brOf(b);if(ri<0)continue;const [b0,b1]=b.aralik;if(b1<t0||b0>t1)continue;const by=y+ri*H.blk,a=X(b0),bb=X(b1),r=BR[ri];
+    if(b.karar){ctx.fillStyle=r.renk;ctx.globalAlpha=.22;ctx.fillRect(a,by+2,bb-a,H.blk-5);ctx.globalAlpha=1}
+    ctx.strokeStyle=BSEL===b?'#4cc9f0':(b.karar?'#fff':r.renk);ctx.lineWidth=BSEL===b?2.5:(b.karar?1.8:1.2);ctx.strokeRect(a+.5,by+2.5,Math.max(3,bb-a-1),H.blk-6);
+    ctx.fillStyle=r.renk;for(const t of b.vuruslar||[]){const x=X(t);if(x<a-1||x>bb+1)continue;ctx.fillRect(x,by+H.blk*.45,1.5,H.blk*.42)}
+    if(bb-a>30){ctx.save();ctx.beginPath();ctx.rect(a,by,bb-a-2,H.blk);ctx.clip();ctx.fillStyle='#e8eaed';ctx.font='10.5px system-ui';
+      ctx.fillText(b.karar?`${b.karar.seq} · ${b.karar.tus} ${b.karar.cue} cue`:(b.riff||b.ad),a+4,by+9);ctx.restore()}}
+  if(bdrag&&bdrag.t1!=null){const by=y+bdrag.ri*H.blk,a=X(Math.min(bdrag.t0,bdrag.t1)),bb=X(Math.max(bdrag.t0,bdrag.t1));ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,by+2,bb-a,H.blk-5);ctx.setLineDash([])}
+  y+=BR.length*H.blk;
   // şeritler
   D.seritler.forEach((s,li)=>{const ly=y+li*H.lane;ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
     ctx.fillStyle='#33373f';ctx.fillRect(0,ly+H.lane-1,w,1);
@@ -265,6 +334,12 @@ function hit(x,y){
 }
 cv.addEventListener('mousedown',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  if(y>=blkTop()&&y<lanesTop()){const ri=Math.floor((y-blkTop())/H.blk),t=T(x);
+    if(ev.shiftKey){bdrag={ri,t0:snapT(t,ev),t1:null};return}
+    const b=(D.bloklar||[]).find(b=>brOf(b)===ri&&t>=b.aralik[0]&&t<=b.aralik[1]);
+    if(b){BSEL=b;HL={araliklar:[b.aralik]};if($('#sq').style.display!=='flex')sqOpen();else sqDraw();draw();
+      setTimeout(()=>{const el=document.querySelector(`#sqbody .it[data-b="${CSS.escape(b.id)}"]`);if(el)el.scrollIntoView({block:'nearest'})},0);return}
+    au.currentTime=Math.max(0,t);syncCh(true);draw();return}
   if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
   const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();draw();return}
   sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
@@ -272,6 +347,7 @@ cv.addEventListener('mousedown',ev=>{
 });
 window.addEventListener('mousemove',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  if(bdrag){bdrag.t1=snapT(T(x),ev);draw();return}
   if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())?'pointer':'default')}return}
   const e=sel.e,dt=(x-drag.x0)/pps;if(Math.abs(x-drag.x0)>2)drag.moved=true;if(!drag.moved)return;
   if(drag.part==='move'){const nb=snapT(Math.max(0,drag.bas+dt),ev);const len=drag.bit-drag.bas;e.bas=+nb.toFixed(3);e.bit=+(nb+len).toFixed(3)}
@@ -279,7 +355,11 @@ window.addEventListener('mousemove',ev=>{
   else{e.bit=+Math.max(snapT(drag.bit+dt,ev),e.bas+0.02).toFixed(3)}
   insp();draw();
 });
-window.addEventListener('mouseup',()=>{if(drag){if(!drag.moved)undo.pop();else sel.s.olaylar.sort((a,b)=>a.bas-b.bas);drag=null;draw()}});
+window.addEventListener('mouseup',()=>{if(bdrag){const d=bdrag;bdrag=null;if(d.t1!=null&&Math.abs(d.t1-d.t0)>0.15){const t0=+Math.min(d.t0,d.t1).toFixed(3),t1=+Math.max(d.t0,d.t1).toFixed(3),r=BR[d.ri];
+    snapshot();const b={id:'u'+Math.random().toString(16).slice(2,10),ad:`Elle · ${r.ad} · ${bolumAt(t0)}`,riff:'Elle seçilen',kaynak:r.kaynak,bolum:bolumAt(t0),aralik:[t0,t1],
+      vuruslar:hitsIn(r.kaynak,t0,t1),tekrar:1,seq:'YENI',oneri:{cue:1,tus:'Temp',basis:'kare'},karar:null,elle:true};
+    (D.bloklar=D.bloklar||[]).push(b);D.bloklar.sort((x,y)=>x.aralik[0]-y.aralik[0]);BSEL=b;HL={araliklar:[b.aralik]};labels();sqOpen();msg('Yeni blok: sağdaki panelden karar ver')}draw();return}
+  if(drag){if(!drag.moved)undo.pop();else sel.s.olaylar.sort((a,b)=>a.bas-b.bas);drag=null;draw()}});
 function addAt(ln,t,secili){snapshot();const per=60/D.bpm;t=+t.toFixed(3);
   const len=ln.tur==='flash'||ln.tur==='swap'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'?per*4:0);
   const cc=ln.tur==='cuecue'?Math.max(0,...ln.olaylar.map(o=>o.cue||1))+1:1;
@@ -315,7 +395,7 @@ window.addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;
   else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});
-function doUndo(){const u=undo.pop();if(!u)return;D.seritler=JSON.parse(u);sel=null;insp();labels();draw()}
+function doUndo(){const u=undo.pop();if(!u)return;const o=JSON.parse(u);if(Array.isArray(o))D.seritler=o;else{D.seritler=o.s;D.bloklar=o.b}BSEL=null;HL=null;sqDraw();sel=null;insp();labels();draw()}
 $('#undo').onclick=doUndo;
 function toggle(){au.paused?au.play():au.pause()}
 $('#play').onclick=toggle;
