@@ -461,6 +461,7 @@ local function main(displayHandle)
       {{name = "Timecode no", value = tostring({tc}), whiteFilter = "0123456789"}},
       {{name = "Executor sayfası (boş = atama yok)", value = "{sayfa}", whiteFilter = "0123456789"}},
       {{name = "İlk executor no", value = "{ex0}", whiteFilter = "0123456789"}},
+      {{name = "Ofset (frame, 30 fps; ör. -4 = 4 kare erken)", value = "0", whiteFilter = "-0123456789"}},
     }},
   }}
   local cevap = MessageBox(secenek)
@@ -473,6 +474,7 @@ local function main(displayHandle)
   local tc = tonumber(cevap.inputs["Timecode no"])
   local sayfa = tonumber(cevap.inputs["Executor sayfası (boş = atama yok)"])
   local ex0 = tonumber(cevap.inputs["İlk executor no"]) or 1
+  OFSET = (tonumber(cevap.inputs["Ofset (frame, 30 fps; ör. -4 = 4 kare erken)"]) or 0) / 30
   if tc == nil then
     ErrPrintf("%s: timecode numarası gerekli", BASLIK)
     return

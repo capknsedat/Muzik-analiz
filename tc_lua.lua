@@ -57,7 +57,7 @@ local function tcApiKur(no, ad, seq0)
         for _, e in ipairs(s.ev or {}) do
           local ev = cocukEkle(sub, "CmdEvent")
           if ev ~= nil then
-            ayarla(ev, "Time", string.format("%.3f", e[1]))
+            ayarla(ev, "Time", string.format("%.3f", math.max(0, e[1] + (OFSET or 0))))
             ayarla(ev, "Token", e[2])
             if e[2] == "Goto" then
               local c = cueBul(seq, e[3])
