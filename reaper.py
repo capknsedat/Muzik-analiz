@@ -36,6 +36,10 @@ def _col(hexcol):
     return r | (g << 8) | (b << 16) | 0x1000000
 
 
+def _kaynak_tur(dosya):
+    return {".wav": "WAVE", ".flac": "FLAC", ".ogg": "VORBIS"}.get(os.path.splitext(dosya)[1].lower(), "MP3")
+
+
 def _q(s):
     s = str(s).replace('"', "'").replace("\n", " ")
     return f'"{s}"'
@@ -79,7 +83,7 @@ def yaz(data, path):
         # Kanallar varsa orijinal susturulmuş gelir: kanalların toplamı şarkının kendisi, S ile tek kanal dinlenir
         L += ["  <TRACK", f"    NAME {_q('MUZIK')}"] + (["    MUTESOLO 1 0 0"] if kan else []) + [
               "    <ITEM", "      POSITION 0", f"      LENGTH {data['sure']:.6f}",
-              f"      NAME {_q(name)}", "      <SOURCE MP3", f"        FILE {_q(name)}", "      >", "    >", "  >"]
+              f"      NAME {_q(name)}", f"      <SOURCE {_kaynak_tur(name)}", f"        FILE {_q(name)}", "      >", "    >", "  >"]
         if kan:
             L += ["  <TRACK", f"    NAME {_q('KANALLAR')}", "    ISBUS 1 1", f"    PEAKCOL {_col('#5c6b7a')}", "  >"]
             for i, k in enumerate(kan):

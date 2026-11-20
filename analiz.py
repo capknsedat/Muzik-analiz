@@ -141,7 +141,9 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     t_start = time.time()
     os.makedirs(outdir, exist_ok=True)
     log("ses yükleniyor")
-    y2, _ = librosa.load(path, sr=SR, mono=False)
+    import ses
+    path = ses.konsol_icin(path, outdir)  # flac / m4a / mp4 ... -> wav (MA3 ve Reaper için)
+    y2 = ses.oku(path, SR)
     if y2.ndim == 1:
         y2 = np.stack([y2, y2])
     y = y2.mean(0)

@@ -359,7 +359,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padd
 <h1>Müzik → grandMA3</h1>
 <p class="sub">MP3'ü bırak: tempo, ton, yapı, her vuruş ve döngüler çıkarılır; grandMA3 için timecode ve sequence dosyaları hazırlanır.</p>
 <div id="drop"><b>MP3'ü buraya sürükle</b><span>ya da tıklayıp seç (mp3, wav, flac, m4a, ogg)</span>
-<input id="file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg" hidden></div>
+<input id="file" type="file" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv" hidden></div>
 <details><summary>grandMA3 numaraları (isteğe bağlı)</summary><div class="opts">
 <label>İlk sequence numarası<input type="text" id="o_seq" value="101"></label>
 <label>Timecode numarası<input type="text" id="o_tc" value="101"></label>
