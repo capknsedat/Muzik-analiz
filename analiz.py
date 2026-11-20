@@ -265,16 +265,13 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         except Exception as e:
             log(f"kanallar yazılamadı: {e}")
     mo = ma3_opts or {}
-    try:  # ışık kurgusu: kullanıcının rig'i (fixture grupları) + bölümler -> hikâye, riff -> grup önerisi
+    sd["ma3"].update({k: mo[k] for k in ("seq_base", "tc_no") if mo.get(k)})
+    try:  # senaryo: hangi bölümde hangi sequence hangi cue mantığıyla (ışık yazılmaz)
         import kurgu
-        sd["rig"] = mo.get("rig") or kurgu.VARSAYILAN_RIG
-        sd["kurgu"] = kurgu.kurgu(sd, sd["rig"])
-        for a in sd.get("adaylar", []):
-            a["grup"] = kurgu.riff_grubu(sd["rig"], a.get("kaynak"))
+        sd["kurgu"] = kurgu.senaryo(sd, None)
         an["kurgu"] = sd["kurgu"]
     except Exception as e:
-        log(f"ışık kurgusu atlandı: {e}")
-    sd["ma3"].update({k: mo[k] for k in ("seq_base", "tc_no") if mo.get(k)})
+        log(f"senaryo atlandı: {e}")
     serit.kaydet(sd, os.path.join(outdir, "seritler.json"))
     log("Reaper projesi")
     reaper.yaz(sd, os.path.join(outdir, os.path.splitext(an["dosya"])[0] + ".rpp"))
@@ -355,7 +352,7 @@ def make_report(an):
                 "".join(str(min(x, 9)) if x < 10 else "X" for x in lv[j:j + 8]) for j in range(i, min(i + 32, len(lv)), 8)))
     if an.get("kurgu"):
         L.append("")
-        L.append("IŞIK KURGUSU / HİKÂYE (rig: " + ", ".join(g["ad"] for g in an["kurgu"]["rig"]) + ")")
+        L.append("SENARYO: hangi bölümde hangi sequence, hangi cue mantığıyla (look'ları sen kurarsın)")
         for h in an["kurgu"]["hikaye"]:
             L.append("  " + h)
     L.append("")

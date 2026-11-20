@@ -343,10 +343,6 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padd
 <p class="sub">MP3'ü bırak: tempo, ton, yapı, her vuruş ve döngüler çıkarılır; grandMA3 için timecode ve sequence dosyaları hazırlanır.</p>
 <div id="drop"><b>MP3'ü buraya sürükle</b><span>ya da tıklayıp seç (mp3, wav, flac, m4a, ogg)</span>
 <input id="file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg" hidden></div>
-<details id="rigd"><summary>Işık sistemin (fixture grupları): kurgu ve hikâye buna göre önerilir</summary>
-<p class="note" style="margin:6px 0">Gruplarını yaz (ör. 2 farklı spot, 2 beam, 2 wash, LED tüp, pixel line, panel, 2 strobe, efekt). Bu bilgisayarda hatırlanır.</p>
-<table id="rigt"></table><button type="button" id="rigadd" style="background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer">+ Grup</button>
-</details>
 <details><summary>grandMA3 numaraları (isteğe bağlı)</summary><div class="opts">
 <label>İlk sequence numarası<input type="text" id="o_seq" value="101"></label>
 <label>Timecode numarası<input type="text" id="o_tc" value="101"></label>
@@ -367,14 +363,6 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padd
 const $=s=>document.querySelector(s);
 const COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-const RT={spot:'Spot',beam:'Beam',wash:'Wash',ledtup:'LED tüp / bar',pixel:'Pixel line',panel:'Panel / matrix (ColorStrike gibi)',strobe:'Strobe',blinder:'Blinder',efekt:'Efekt (lazer, duman...)'};
-const RIG0=[['Spot A','spot'],['Spot B','spot'],['Beam A','beam'],['Beam B','beam'],['Wash A','wash'],['Wash B','wash'],['LED tüp','ledtup'],['Pixel line','pixel'],['Panel','panel'],['Strobe A','strobe'],['Strobe B','strobe'],['Efekt','efekt']].map(([ad,tur])=>({ad,tur,adet:''}));
-let RIG;try{RIG=JSON.parse(localStorage.getItem('rig'))}catch(e){}if(!Array.isArray(RIG)||!RIG.length)RIG=RIG0;
-function rigSave(){try{localStorage.setItem('rig',JSON.stringify(RIG))}catch(e){}}
-function rigDraw(){const t=$('#rigt');t.innerHTML='<tr><th>Grup adı</th><th>Tür</th><th>Adet</th><th></th></tr>'+RIG.map((g,i)=>`<tr data-i="${i}"><td><input type="text" data-k="ad" value="${(g.ad||'').replace(/"/g,'&quot;')}"></td><td><select data-k="tur">${Object.entries(RT).map(([k,v])=>`<option value="${k}"${k===g.tur?' selected':''}>${v}</option>`).join('')}</select></td><td><input type="text" data-k="adet" value="${g.adet||''}" style="width:60px"></td><td><a href="#" data-x="1">sil</a></td></tr>`).join('');
-  t.querySelectorAll('tr[data-i]').forEach(tr=>{const g=RIG[+tr.dataset.i];tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{g[el.dataset.k]=el.value;rigSave()});
-    tr.querySelector('[data-x]').onclick=e=>{e.preventDefault();RIG.splice(+tr.dataset.i,1);rigSave();rigDraw()}})}
-$('#rigadd').onclick=()=>{RIG.push({ad:'Yeni grup',tur:'spot',adet:''});rigSave();rigDraw()};rigDraw();
 const drop=$('#drop'),inp=$('#file');
 drop.onclick=()=>inp.click();
 inp.onchange=()=>inp.files[0]&&go(inp.files[0]);
@@ -385,7 +373,7 @@ let timer=null;
 async function go(f){
   $('#res').style.display='none';$('#err').style.display='none';$('#prog').style.display='block';
   $('#now').textContent='Yükleniyor: '+f.name;$('#steps').innerHTML='';$('#t').textContent='';
-  const q=new URLSearchParams({ad:f.name,seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value,derin:$('#o_derin').checked?'1':'0',rig:JSON.stringify(RIG.filter(g=>g.ad))});
+  const q=new URLSearchParams({ad:f.name,seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value,derin:$('#o_derin').checked?'1':'0'});
   let r,j;
   try{r=await fetch('/yukle?'+q,{method:'POST',body:f});j=await r.json()}catch(e){return fail('Sunucuya ulaşılamadı: '+e)}
   if(!r.ok)return fail(j.hata||'yükleme hatası');

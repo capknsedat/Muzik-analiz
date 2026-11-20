@@ -118,7 +118,7 @@ function sqDraw(){
   const A=D.adaylar||[],B=$('#sqbody');
   const img=`<a href="/dosya/${JID}/harita_vurus.png" target="_blank"><img src="/dosya/${JID}/harita_vurus.png" alt="vuruş haritası" onerror="this.parentNode.remove()"></a>`;
   const intro=`<p class="mut" style="font-size:12.5px;margin:0 0 8px">Program şarkıda tekrar eden riff ve desenleri buldu. Her biri için seç: <b>cue cue</b> (her vuruş kendi cue'su, 1-2-3-4, her cue'dan sonra Off: timecode'da temp basışı gibi) ya da <b>tek cue</b> (riff boyunca tek Temp; cue'ya phaser yazıp merge edersin, riff aradan çıkar). <b>Göster</b> riffin yerlerini işaretler ve o kanalı solo yapar. Uygulanan riff aşağıda yeni şerit olur; elle düzeltebilirsin.</p>`;
-  const KG=D.kurgu?`<details style="margin-bottom:8px"><summary style="cursor:pointer"><b>Işık kurgusu / hikâye</b> <span class="mut" style="font-size:12px">(rig: ${D.kurgu.rig.map(g=>g.ad).join(', ')})</span></summary>${D.kurgu.hikaye.map(h=>`<p style="font-size:12px;margin:6px 0">${h}</p>`).join('')}</details>`:'';
+  const KG=D.kurgu?`<details style="margin-bottom:8px"><summary style="cursor:pointer"><b>Senaryo</b> <span class="mut" style="font-size:12px">(bölüm bölüm hangi sequence, hangi cue mantığı)</span></summary>${D.kurgu.hikaye.map(h=>`<p style="font-size:12px;margin:6px 0">${h}</p>`).join('')}</details>`:'';
   if(!A.length){B.innerHTML=img+intro+KG+'<p>Bu analizde riff adayı yok (derin analiz kapalıysa riffler bulunmaz).</p>';return}
   B.innerHTML=img+intro+KG+A.map((a,i)=>{const L=laneOf(a);const n=Math.max(0,...a.vuruslar.map(h=>h.length));
     const dr=(a.kaynak||'').startsWith('_');const nc=a.cue_sayisi||Math.max(1,Math.min(n,dr?4:8));
@@ -126,7 +126,7 @@ function sqDraw(){
       return `<div class="it" data-i="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl">
       <button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button><button data-k="goster">Göster</button></div></div>`}
     const mod=L?(L.tur==='cuecue'?'cuecue':'phaser'):(a.secim||a.oneri);
-    return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}${a.grup?', grup: <b>'+a.grup+'</b>':''}</p>
+    return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}</p>
     <div class="ctl"><select>${Object.entries(MODLAR).map(([k,v])=>`<option value="${k}"${k===mod?' selected':''}>${v}</option>`).join('')}</select>
     <label class="mut cc" style="font-size:12px;${mod==='cuecue'?'':'display:none'}">cue sayısı <input type="number" min="1" max="32" value="${nc}"></label>
     <button data-k="uygula" class="main">${L?'Güncelle':'Uygula'}</button><button data-k="goster">Göster</button>${L?'<button data-k="kaldir">Kaldır</button>':''}</div></div>`}).join('');
@@ -291,7 +291,7 @@ cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDe
 sc.addEventListener('scroll',draw);window.addEventListener('resize',()=>D&&resize());
 $('#zoom').oninput=e=>{const c=T(sc.clientWidth/2);pps=+e.target.value;resize();sc.scrollLeft=c*pps-sc.clientWidth/2;draw()};
 $('#snap').onchange=()=>{G=grid()};
-function renumber(){for(const s of D.seritler)if(s.tur==='go')s.olaylar.forEach((e,i)=>e.cue=i+1)}
+function renumber(){for(const s of D.seritler)if(s.tur==='go'&&!s.olaylar.some(e=>e.cue_sabit))s.olaylar.forEach((e,i)=>e.cue=i+1)}
 function del(){if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
 function insp(){const p=$('#insp');if(!sel){p.style.display='none';return}const {s,e}=sel;p.style.display='block';
   $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',temp:'Temp (bas/bırak)',cuecue:'Cue cue (Goto, sonra Off)'}[s.tur]);

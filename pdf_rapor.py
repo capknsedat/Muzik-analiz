@@ -167,14 +167,14 @@ def _kurgu(pdf, d):
     if not k:
         return
     import textwrap
-    fig = _page(pdf, "Işık kurgusu / hikâye", "Rig: " + ", ".join(g["ad"] for g in k["rig"]))
+    fig = _page(pdf, "Senaryo", "hangi bölümde hangi sequence, hangi cue mantığıyla çalışıyor (look'ları sen kurarsın)")
     y = 0.88
     for b, h in zip(k["bolumler"], k["hikaye"]):
         lines = textwrap.wrap(h, 150)
         if y - 0.022 * len(lines) < 0.04:
             pdf.savefig(fig)
             plt.close(fig)
-            fig = _page(pdf, "Işık kurgusu / hikâye (devam)", "")
+            fig = _page(pdf, "Senaryo (devam)", "")
             y = 0.88
         fig.patches.append(Rectangle((0.03, y - 0.013), 0.008, 0.016, transform=fig.transFigure,
                                      color=SEC_COL.get(b["rol"], "#999"), figure=fig))

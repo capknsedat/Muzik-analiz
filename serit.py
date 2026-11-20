@@ -312,7 +312,7 @@ def normalize(data):
             for a, b in zip(ev, ev[1:]):
                 if a["bit"] > b["bas"]:
                     a["bit"] = b["bas"]
-        if L["tur"] == "go":
+        if L["tur"] == "go" and not any(e.get("cue_sabit") for e in ev):
             for i, e in enumerate(ev, 1):
                 e["cue"] = i
         L["olaylar"] = ev
@@ -359,13 +359,13 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
             cues, ev, seen = [], [], set()
             for e in L["olaylar"]:
                 lab = e["ad"]
-                if e.get("look"):
-                    import kural
-                    lab = f"{lab} {kural.ozet(e['look'])}"
                 lab = ma3.clean(lab, 48) or f"Cue {e['cue']}"
                 if lab in seen:
                     lab = ma3.clean(f"{lab} {e['cue']}", 48)
                 seen.add(lab)
+                if any(c["no"] == e["cue"] for c in cues):  # aynı cue'ya geri dönüş: cue bir kez, Goto her seferinde
+                    ev.append(("goto", e["bas"], e["cue"], next(c["ad"] for c in cues if c["no"] == e["cue"])))
+                    continue
                 cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0),
                              "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"]),
                              "look": e.get("look")})
@@ -425,7 +425,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 key = (b, vurus_sira(t)) if dongu else (b, 0)
                 if key not in nos:
                     nos[key] = len(nos) + 1
-                    ad = f"{L['ad']} {b} {_yuzde(r)}" + (f" V{key[1]}" if dongu else "")
+                    ad = f"{L['ad']} {b}" + (f" V{key[1]}" if dongu else "")
                     cues.append({"no": nos[key], "ad": ma3.clean(ad, 30), "fade": 0.0,
                                  "renk": bolum_rengi(data, t), "bolum": b})
                 return nos[key], r

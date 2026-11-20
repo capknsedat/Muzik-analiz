@@ -15,8 +15,13 @@ import shutil
 
 import serit
 
-TUR_RE = re.compile(r"^(.*?)\s*\[(go|gop|flash|temp)\]\s*$")
+TUR_RE = re.compile(r"^(.*?)\s*\[(go|gop|flash|temp|cuecue|goto|go\+)\]\s*$", re.I)
+TUR_AD = {"goto": "go", "go+": "gop"}  # MArkers tarzı token adları da kabul edilir: [Goto] [Go+] [Flash] [Temp]
 FADE_RE = re.compile(r"\s*\[f([0-9.]+)\]\s*$")
+# MArkers tarzı fade: "<giriş/çıkış>" ya da "<giriş>" (ör. "drop 1 <2/0.5>")
+FADE2_RE = re.compile(r"\s*<\s*([0-9.]+)\s*(?:/\s*([0-9.]+))?\s*>")
+# Elle cue numarası: "Q12 ad" ya da "#12 ad" -> cue 12 (aynı numara tekrar = o cue'ya geri dön; sıra dışı akış)
+CUE_RE = re.compile(r"^\s*(?:Q|#)(\d+)\b\s*")
 
 
 def _col(hexcol):
@@ -144,7 +149,8 @@ def oku(path, data):
                     nm = " ".join(tk[1:]).strip('"')
                     m = TUR_RE.match(nm)
                     if m:
-                        cur["ad"], cur["tur"] = m.group(1).strip(), m.group(2)
+                        t = m.group(2).lower()
+                        cur["ad"], cur["tur"] = m.group(1).strip(), TUR_AD.get(t, t)
                     elif nm in known:
                         cur["ad"], cur["tur"] = nm, known[nm][0]
                 elif tk[0] == "MUTESOLO":
@@ -160,13 +166,28 @@ def oku(path, data):
             if m:
                 fade = float(m.group(1))
                 nm = FADE_RE.sub("", nm)
+            m2 = FADE2_RE.search(nm)
+            cikis = None
+            if m2:
+                fade = float(m2.group(1))
+                cikis = float(m2.group(2)) if m2.group(2) else None
+                nm = FADE2_RE.sub("", nm).strip()
             bas = it["POSITION"]
             bit = bas if c["tur"] in ("go", "gop") else bas + it.get("LENGTH", 0.0)
-            cue = 1
-            if c["tur"] == "cuecue":  # cue cue: cue numarası adın sonundaki sayı ("Bas riff A 3")
+            cue, sabit = 1, False
+            mq = CUE_RE.match(nm)
+            if mq and c["tur"] in ("go", "cuecue"):
+                cue, sabit = int(mq.group(1)), True
+                nm = CUE_RE.sub("", nm)
+            elif c["tur"] == "cuecue":  # cue cue: cue numarası adın sonundaki sayı ("Bas riff A 3")
                 mc = re.search(r"(\d+)\s*$", nm)
                 cue = int(mc.group(1)) if mc else 1
-            ev.append(serit.olay(bas, bit, nm, cue=cue, fade=fade))
+            e = serit.olay(bas, bit, nm, cue=cue, fade=fade)
+            if sabit and c["tur"] == "go":
+                e["cue_sabit"] = True
+            if cikis is not None:
+                e["cikis"] = cikis
+            ev.append(e)
         k = known.get(c["ad"], (c["tur"], "#888888", ""))
         new.append({"id": prev.get("id") or serit._id(), "ad": c["ad"], "tur": c["tur"],
                     "renk": prev.get("renk") or k[1], "aciklama": prev.get("aciklama") or k[2],
