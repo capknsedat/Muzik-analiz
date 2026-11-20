@@ -73,8 +73,10 @@ COK_CUE = {"BUILD": ["BUILD 1 başlangıç", "BUILD 2 yükseliş", "BUILD 3 son"
 BOLUM_CUE = {"KICK", "SNARE"}
 # Bölüme göre cue'lu döngü (temp): aralık bölüm sınırlarında bölünür, her parça o bölümün cue'suna Goto, sonda Off.
 BOLUM_TEMP = {"HAT LOOP"}
-SAKIN = 0.45  # enerjisi şarkının en yükseğinin bu oranından az olan bölümde döngü/vuruş ışığı dinlenir (yazılmaz)
+SAKIN = 0.45  # enerjisi şarkının en yükseğinin bu oranından az olan bölümdeki vuruşlar "öneri" işaretlenir:
+# yine yazılır, düzenleyicideki "Sequence yaz" ekranı bunları ayrıca sorar (Ekle / Çıkar).
 TUR_ACIKLAMA = {"go": "Goto (nokta)", "flash": "Flash (bas/bırak aralığı)", "temp": "Temp (bas/bırak aralığı)",
+                "cuecue": "Cue cue (her vuruş kendi cue'su: Goto, sonra Off)",
                 "gop": "Go+ (nokta, chase)"}
 
 
@@ -217,7 +219,63 @@ def from_analysis(an):
                 e["bit"] = e["bas"]
         data["seritler"].append({"id": _id(), "ad": ad, "tur": tur, "renk": renk, "aciklama": acik,
                                  "acik": (bool(ev) or ad in ("ANA",)) and ad not in KAPALI, "olaylar": ev})
+    for L in data["seritler"]:
+        if L["ad"] in BOLUM_CUE:
+            for e in L["olaylar"]:
+                if _bolum_bilgi(data, e["bas"] + 0.1)[1] < SAKIN:
+                    e["oneri"] = True
+    try:
+        data["adaylar"] = adaylar(an, data)
+    except Exception as ex:  # aday listesi yardımcı; analiz bunun yüzünden düşmesin
+        data["adaylar"] = []
+        print("adaylar atlandı:", ex)
     return data
+
+
+def adaylar(an, data):
+    """Sequence yaz ekranının sorduğu adaylar: riffler (melodik + davul deseni) ve sakin bölüm vuruşları.
+    Her aday: ad, kaynak, aralıklar [(bas, bit)], vuruslar [[t...] her tekrar için], oneri ("cuecue" | "phaser")."""
+    import melodi
+    bars = an["olculer"]
+    st = [b["start"] for b in bars]
+    en = [b["end"] for b in bars]
+    per = 60.0 / data["bpm"]
+    notalar = dict((an.get("derin") or {}).get("notalar") or {})
+    riffs = list((an.get("derin") or {}).get("riffler") or [])
+    davul = {"kick": "Kick desen", "snare": "Snare desen", "hat": "Hat desen", "clap": "Clap desen"}
+    for c, ad in davul.items():
+        hits = [(t, t + 0.05, 60, 1.0) for t, cc, _g, _s in an["olaylar"] if cc == c]
+        notalar["_" + c] = hits
+        for rf in melodi.riffler(hits, bars, ad, esik=0.7, min_tekrar=3):
+            rf["kaynak"] = "_" + c
+            riffs.append(rf)
+    out = []
+    for rf in riffs:
+        src = rf.get("kaynak")
+        on = sorted(n[0] for n in notalar.get(src, []) if (len(n) < 4 or n[3] >= 0.25))
+        occ, hits = [], []
+        for a, b in rf["araliklar"]:
+            if a >= len(st) or b >= len(en):
+                continue
+            t0, t1 = st[a], en[b]
+            occ.append((round(t0, 3), round(t1, 3)))
+            hits.append([round(t, 3) for t in on if t0 - 0.03 <= t < t1 - 0.03])
+        if not occ:
+            continue
+        n = max(len(h) for h in hits) if hits else 0
+        ad = f"{rf['ad']} {rf['harf']}"
+        out.append({"id": _id(), "ad": ad, "kaynak": src or "", "notalar": rf.get("notalar", ""),
+                    "uzunluk": rf["uzunluk"], "tekrar": len(occ), "araliklar": occ, "vuruslar": hits,
+                    "oneri": "cuecue" if 0 < n <= 8 else "phaser",
+                    "aciklama": (f"{rf['uzunluk']} ölçü, {len(occ)} tekrar, tekrar başına {n} vuruş"
+                                 + (f", notalar {rf['notalar']}" if rf.get("notalar") and not (src or "").startswith("_") else ""))})
+    for L in data["seritler"]:
+        on = [e for e in L["olaylar"] if e.get("oneri")]
+        if on:
+            out.append({"id": _id(), "ad": f"{L['ad']} sakin bölümler", "kaynak": "serit:" + L["ad"], "tekrar": len(on),
+                        "araliklar": [], "vuruslar": [], "oneri": "ekle", "sakin": True,
+                        "aciklama": f"{len(on)} vuruş enerjisi düşük bölümde (ör. intro, groove). Yazılsın mı?"})
+    return out
 
 
 def _thin(ev, gap):
@@ -250,7 +308,7 @@ def normalize(data):
                 e["bit"] = round(e["bas"] + 0.05, 3)
             ev.append(e)
         ev.sort(key=lambda e: e["bas"])
-        if L["tur"] in ("flash", "temp"):
+        if L["tur"] in ("flash", "temp", "cuecue"):
             for a, b in zip(ev, ev[1:]):
                 if a["bit"] > b["bas"]:
                     a["bit"] = b["bas"]
@@ -292,7 +350,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
     song = ma3.clean(data["parca"], 20) or "Parca"
     seqs = []
     no = seq_base
-    for L in data["seritler"]:
+    for L0 in data["seritler"]:
+        L = dict(L0, olaylar=[e for e in L0["olaylar"] if not e.get("haric")])
         if not L.get("acik", True) or not L["olaylar"]:
             continue
         name = ma3.clean(f"{song} {L['ad']}", 30)
@@ -333,26 +392,47 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                         ev.append(("goto", t, k + 1, cues[k]["ad"]))
                 ev.append(("off", e["bit"], 1, cues[0]["ad"]))
             tur = "temp"
+        elif L["tur"] == "cuecue":
+            # Tek sequence, cue cue: her vuruş kendi cue'suna Goto, vuruş bitince Off (temp basışı gibi)
+            cues, ev, nos = [], [], {}
+            for e in L["olaylar"]:
+                k = int(e.get("cue") or 1)
+                if k not in nos:
+                    nos[k] = ma3.clean(e.get("ad") or f"{L['ad']} {k}", 30)
+                ev.append(("goto", e["bas"], k, nos[k]))
+                ev.append(("off", e["bit"], k, nos[k]))
+            cues = [{"no": k, "ad": nos[k], "fade": 0.0} for k in sorted(nos)]
+            tur = "cuecue"
         elif L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP:
             # Bölüm başına cue (adında önerilen yoğunluk): sakin bölümde hafif, doruğa (drop) tam güç saklanır.
             cues, ev, nos = [], [], {}
             sinir = sorted({b["bas"] for b in data.get("bolumler", [])})
 
-            def cue_no(t):
+            import bisect
+            bars = data.get("olcu_baslari") or []
+            bpb = int(data.get("olcu_basina_vurus") or 4)
+            per = 60.0 / float(data.get("bpm") or 120)
+
+            def vurus_sira(t):
+                """ölçü içindeki vuruş: 1..4 (kick döngüsünün kaçıncı vuruşu)"""
+                i = bisect.bisect_right(bars, t + 0.05) - 1
+                if i < 0:
+                    return 1
+                return min(bpb, int((t - bars[i]) / per + 0.5) % bpb + 1)
+
+            def cue_no(t, dongu=False):
                 b, r = _bolum_bilgi(data, t + 0.1)
-                if r < SAKIN:
-                    return 1, r
-                if b not in nos:
-                    nos[b] = len(nos) + 1
-                    cues.append({"no": nos[b], "ad": ma3.clean(f"{L['ad']} {b} {_yuzde(r)}", 30), "fade": 0.0,
+                key = (b, vurus_sira(t)) if dongu else (b, 0)
+                if key not in nos:
+                    nos[key] = len(nos) + 1
+                    ad = f"{L['ad']} {b} {_yuzde(r)}" + (f" V{key[1]}" if dongu else "")
+                    cues.append({"no": nos[key], "ad": ma3.clean(ad, 30), "fade": 0.0,
                                  "renk": bolum_rengi(data, t), "bolum": b})
-                return nos[b], r
+                return nos[key], r
 
             for e in L["olaylar"]:
                 if L["ad"] in BOLUM_CUE:
-                    k, r = cue_no(e["bas"])
-                    if r < SAKIN:
-                        continue
+                    k, r = cue_no(e["bas"], dongu=True)
                     ev.append(("goto", e["bas"], k, cues[k - 1]["ad"]))
                     ev.append(("off", e["bit"], k, cues[k - 1]["ad"]))
                     continue
@@ -360,11 +440,6 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 acik = False
                 for a, b in zip(parca, parca[1:]):
                     k, r = cue_no(a)
-                    if r < SAKIN:
-                        if acik:
-                            ev.append(("off", a, k, cues[k - 1]["ad"]))
-                            acik = False
-                        continue
                     ev.append(("goto", a, k, cues[k - 1]["ad"]))
                     acik = True
                 if acik:

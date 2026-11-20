@@ -8,14 +8,17 @@ datas, binaries, hidden = [], [], []
 for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collections", "einops", "soundfile",
             "matplotlib", "mido", "openunmix", "lazy_loader", "audioread", "scipy", "numba", "llvmlite",
             "soxr", "pooch", "diffq", "julius", "dora", "treetable",
-            "onnxruntime", "hydra", "antlr4", "huggingface_hub", "basic_pitch", "pretty_midi", "mir_eval", "resampy"):
+            "onnxruntime", "hydra", "antlr4", "huggingface_hub", "basic_pitch", "pretty_midi", "mir_eval", "resampy",
+            "beartype", "rotary_embedding_torch"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h
     except Exception:
         pass
 # vendor/msst çalışırken sys.path'e eklenerek import ediliyor; PyInstaller'ın görmesi için modül olarak da topla
-hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht"]
+hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht",
+           "models.bs_roformer", "models.bs_roformer.bs_roformer", "models.bs_roformer.attend",
+           "models.bs_roformer.bs_conformer", "models.bs_roformer.mel_band_roformer", "models.bs_roformer.mel_band_conformer"]
 hidden += ["analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
            "isik", "kural", "cikti", "harita", "oneri", "ayristir", "ekstra", "enstruman", "melodi", "coklu", "yaml", "tqdm", "tqdm.auto"]
 # vendor/aio (All-In-One + madmom_infer + demucs_infer): çalışırken sys.path'e eklenir

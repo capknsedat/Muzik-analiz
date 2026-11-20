@@ -34,6 +34,19 @@ canvas{position:absolute;top:0;left:0;display:block}
 #help{padding:8px 14px;color:var(--mut);font-size:12.5px;border-bottom:1px solid var(--line)}
 #files{padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px}
 #files a{color:var(--acc)}
+#sq{position:fixed;left:14px;top:64px;bottom:14px;width:430px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;flex-direction:column;z-index:8;box-shadow:0 6px 24px #000a}
+#sq header{position:static;border-radius:12px 12px 0 0}
+#sq .body{overflow-y:auto;padding:10px 12px;flex:1;user-select:text}
+#sq .it{border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px}
+#sq .it.hl{border-color:var(--acc)}
+#sq .it.done{border-left:4px solid var(--ok)}
+#sq .it h4{margin:0 0 3px;font-size:13.5px;display:flex;gap:6px;align-items:center}
+#sq .it p{margin:0 0 7px;color:var(--mut);font-size:12px}
+#sq .it .ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#sq .it select,#sq .it input{font-size:12.5px;padding:4px 7px}
+#sq .it input[type=number]{width:52px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:7px}
+#sq .tag{font-size:10.5px;padding:1px 6px;border-radius:5px;background:#33373f;color:var(--mut)}
+#sq img{width:100%;border-radius:8px;border:1px solid var(--line);margin-bottom:8px;cursor:zoom-in}
 </style></head><body>
 <header>
   <h1 id="title">Şerit düzenleyici</h1>
@@ -45,10 +58,12 @@ canvas{position:absolute;top:0;left:0;display:block}
   <span class="sep"></span>
   <button id="undo" title="Ctrl+Z">Geri al</button>
   <button id="save">Kaydet</button>
+  <button id="sqb" title="Bulunan riff ve desenlere nasıl sequence yazılacağını seç">Sequence yaz</button>
+  <button id="addl" title="Elle yeni şerit ekle">+ Şerit</button>
   <button id="gen" class="main">grandMA3 + Reaper dosyalarını üret</button>
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: olay ekle · Delete: sil · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Seç + Delete: sil · + Şerit: elle yeni sequence · Sequence yaz: riff/desenlere nasıl ışık yazılacağını seç · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -57,6 +72,8 @@ canvas{position:absolute;top:0;left:0;display:block}
   <div class="row"><label id="i_fadel">Fade (sn)<input id="i_fade"></label><label>Cue<input id="i_cue" disabled></label></div>
   <div style="margin-top:10px;display:flex;gap:8px"><button id="i_del">Sil</button><button id="i_close">Kapat</button></div>
 </div>
+<div id="sq"><header><b>Sequence yaz</b><span class="mut" style="font-size:12px">riff ve desenlere nasıl ışık yazılsın?</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
+  <div class="body" id="sqbody"></div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
 <script>
@@ -65,7 +82,7 @@ const $=s=>document.querySelector(s);
 const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
 const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24};
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
-let K=[],KA=[];
+let K=[],KA=[],HL=null;
 let D=null,peaks=null,pps=60,sel=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
@@ -87,13 +104,72 @@ async function load(){
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
   $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
   labels();resize();
+  if((D.adaylar||[]).length&&!D.sq_goruldu){D.sq_goruldu=true;sqOpen()}
 }
+// ---- Sequence yaz: riff / desen adayları ----
+const KMAP={hat:'cymbals',clap:'snare'};
+function kanalOf(a){const src=(a.kaynak||'').replace(/^_/,'');const s2=KMAP[src]||src;return K.findIndex(k=>k.id&&(k.id===a.kaynak||k.id===s2||k.id==='m53_'+s2))}
+const MODLAR={cuecue:'Tek sequence, cue cue (her vuruş Goto, sonra Off)',phaser:'Tek sequence, tek cue (aralık boyunca Temp: phaser merge)',yok:'Ekleme'};
+function sqOpen(){$('#sq').style.display='flex';sqDraw()}
+$('#sqb').onclick=()=>{$('#sq').style.display==='flex'?$('#sq').style.display='none':sqOpen()};
+$('#sqx').onclick=()=>{$('#sq').style.display='none';HL=null;draw()};
+function laneOf(a){return D.seritler.find(s=>s.aday===a.id)}
+function sqDraw(){
+  const A=D.adaylar||[],B=$('#sqbody');
+  const img=`<a href="/dosya/${JID}/harita_vurus.png" target="_blank"><img src="/dosya/${JID}/harita_vurus.png" alt="vuruş haritası" onerror="this.parentNode.remove()"></a>`;
+  const intro=`<p class="mut" style="font-size:12.5px;margin:0 0 8px">Program şarkıda tekrar eden riff ve desenleri buldu. Her biri için seç: <b>cue cue</b> (her vuruş kendi cue'su, 1-2-3-4, her cue'dan sonra Off: timecode'da temp basışı gibi) ya da <b>tek cue</b> (riff boyunca tek Temp; cue'ya phaser yazıp merge edersin, riff aradan çıkar). <b>Göster</b> riffin yerlerini işaretler ve o kanalı solo yapar. Uygulanan riff aşağıda yeni şerit olur; elle düzeltebilirsin.</p>`;
+  if(!A.length){B.innerHTML=img+intro+'<p>Bu analizde riff adayı yok (derin analiz kapalıysa riffler bulunmaz).</p>';return}
+  B.innerHTML=img+intro+A.map((a,i)=>{const L=laneOf(a);const n=Math.max(0,...a.vuruslar.map(h=>h.length));
+    const dr=(a.kaynak||'').startsWith('_');const nc=a.cue_sayisi||Math.max(1,Math.min(n,dr?4:8));
+    if(a.sakin){const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
+      return `<div class="it" data-i="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl">
+      <button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button><button data-k="goster">Göster</button></div></div>`}
+    const mod=L?(L.tur==='cuecue'?'cuecue':'phaser'):(a.secim||a.oneri);
+    return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}</p>
+    <div class="ctl"><select>${Object.entries(MODLAR).map(([k,v])=>`<option value="${k}"${k===mod?' selected':''}>${v}</option>`).join('')}</select>
+    <label class="mut cc" style="font-size:12px;${mod==='cuecue'?'':'display:none'}">cue sayısı <input type="number" min="1" max="32" value="${nc}"></label>
+    <button data-k="uygula" class="main">${L?'Güncelle':'Uygula'}</button><button data-k="goster">Göster</button>${L?'<button data-k="kaldir">Kaldır</button>':''}</div></div>`}).join('');
+  B.querySelectorAll('.it').forEach(el=>{const a=A[+el.dataset.i];const sl=el.querySelector('select');
+    if(sl)sl.onchange=()=>{a.secim=sl.value;el.querySelector('.cc').style.display=sl.value==='cuecue'?'':'none'};
+    el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+      if(k==='goster')sqShow(a);
+      else if(k==='uygula'){const inp=el.querySelector('input[type=number]');a.cue_sayisi=inp?+inp.value:undefined;sqApply(a,sl.value)}
+      else if(k==='kaldir'){snapshot();D.seritler=D.seritler.filter(s=>s.aday!==a.id);afterLanes()}
+      else if(k==='ekle'||k==='cikar'){snapshot();const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);
+        if(L2)L2.olaylar.forEach(e=>{if(e.oneri)e.haric=(k==='cikar')});afterLanes()}})});
+}
+function afterLanes(){sel=null;insp();labels();resize();sqDraw();msg('Şeritler güncellendi. Kaydetmeyi unutma.')}
+function sqShow(a){HL=a;let t=a.araliklar[0]?.[0];
+  if(a.sakin){const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const e=L2&&L2.olaylar.find(e=>e.oneri);t=e?.bas;HL={araliklar:L2?L2.olaylar.filter(e=>e.oneri).map(e=>[e.bas,e.bit]):[]}}
+  const ki=kanalOf(a);
+  if(ki>0){K.forEach(o=>o.s=false);K[ki].s=true;mixApply();labels()}
+  if(t!=null){sc.scrollLeft=Math.max(0,t*pps-sc.clientWidth*.15);au.currentTime=t;syncCh(true)}draw();sqDraw()}
+function sqApply(a,mod){snapshot();const per=60/D.bpm;
+  D.seritler=D.seritler.filter(s=>s.aday!==a.id);
+  if(mod==='yok'){afterLanes();return}
+  const k=K[kanalOf(a)];
+  const L={id:Math.random().toString(16).slice(2,12),aday:a.id,ad:a.ad,renk:k?k.renk:'#c77dff',acik:true,olaylar:[],
+    tur:mod==='cuecue'?'cuecue':'temp',aciklama:mod==='cuecue'?'cue cue: her vuruş kendi cue\'su, sonra Off':'tek cue: riff boyunca Temp (phaser merge)'};
+  const rid=()=>Math.random().toString(16).slice(2,12);
+  if(mod==='cuecue'){const N=Math.max(1,a.cue_sayisi||4);
+    // davul deseninde sayaç her ölçüde baştan başlar (4 kick = cue 1-2-3-4); melodide riff boyunca sayar
+    const dr=(a.kaynak||'').startsWith('_'),OB=D.olcu_baslari;const barOf=t=>{let i=0;while(i+1<OB.length&&OB[i+1]<=t+0.03)i++;return i};
+    a.vuruslar.forEach((h,oi)=>{const end=a.araliklar[oi][1];let j=0,pb=-1;h.forEach((t,i)=>{const nx=i+1<h.length?h[i+1]:end;
+      if(dr){const bi=barOf(t);if(bi!==pb){j=0;pb=bi}}const c=(dr?j:i)%N+1;j++;
+      L.olaylar.push({id:rid(),bas:t,bit:+Math.max(t+0.03,Math.min(nx-0.01,t+per)).toFixed(3),ad:a.ad+' '+c,cue:c,fade:0,guc:1})})})}
+  else a.araliklar.forEach(([t0,t1])=>L.olaylar.push({id:rid(),bas:t0,bit:t1,ad:a.ad+' phaser',cue:1,fade:0,guc:1}));
+  D.seritler.push(L);afterLanes();msg(a.ad+': '+L.olaylar.length+' olay eklendi');
+}
+$('#addl').onclick=()=>{const ad=prompt('Yeni şeridin adı?','YENI');if(!ad)return;
+  const tur=(prompt('Türü: go, flash, temp, cuecue, gop','cuecue')||'').trim();if(!['go','flash','temp','cuecue','gop'].includes(tur)){msg('Bilinmeyen tür');return}
+  snapshot();D.seritler.push({id:Math.random().toString(16).slice(2,12),ad,tur,renk:'#c77dff',acik:true,olaylar:[],aciklama:'elle eklendi'});labels();resize();
+  msg('Şerit eklendi: boş yere çift tıklayarak olay ekle')};
 function labels(){
   const L=$('#labels');L.innerHTML='';
   const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
   chLabels(L,null);
-  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP'};
+  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',cuecue:'CUE·CUE'};
   D.seritler.forEach((s,i)=>{const d=document.createElement('div');d.className='l';d.style.height=H.lane+'px';d.title=s.aciklama||'';
     d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
     d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};L.appendChild(d)});
@@ -162,11 +238,16 @@ function draw(){
         if(s.tur==='go'){ctx.beginPath();ctx.moveTo(a,ly+3);ctx.lineTo(a+9,ly+3);ctx.lineTo(a,ly+12);ctx.fill();
           if(pps>25){const nx=s.olaylar[s.olaylar.indexOf(e)+1];const lim=nx?X(nx.bas)-a-14:w;
             if(lim>20){ctx.save();ctx.beginPath();ctx.rect(a,ly,lim+10,H.lane);ctx.clip();ctx.fillStyle='#e8eaed';ctx.fillText((e.cue?e.cue+' ':'')+(e.ad||''),a+11,ly+H.lane/2+2);ctx.restore()}}}}
-      else{const b=X(e.bit),ww=Math.max(2,b-a);ctx.fillStyle=s.renk;ctx.globalAlpha=(off?.3:1)*(.45+.55*Math.min(1,e.guc??1));
+      else{const b=X(e.bit),ww=Math.max(2,b-a);ctx.fillStyle=s.renk;ctx.globalAlpha=(off||e.haric?.15:1)*(.45+.55*Math.min(1,e.guc??1));
         ctx.fillRect(a,ly+4,ww,H.lane-9);ctx.globalAlpha=off?.3:1;
+        if(e.oneri){ctx.strokeStyle=e.haric?'#666':'#fff';ctx.setLineDash([2,2]);ctx.lineWidth=1;ctx.strokeRect(a+.5,ly+3.5,ww,H.lane-8);ctx.setLineDash([])}
+        if(s.tur==='cuecue'&&ww>9){ctx.fillStyle='#111';ctx.fillText(String(e.cue),a+2,ly+H.lane/2-1)}
         if(ww>40&&e.ad){ctx.fillStyle='#111';ctx.save();ctx.beginPath();ctx.rect(a,ly,ww,H.lane);ctx.clip();ctx.fillText(e.ad,a+4,ly+H.lane/2-1);ctx.restore()}}
       if(isSel){ctx.strokeStyle='#fff';ctx.lineWidth=2;const b=s.tur==='go'||s.tur==='gop'?a+4:X(e.bit);ctx.strokeRect(a-2,ly+2,Math.max(6,b-a+4),H.lane-5)}
       ctx.globalAlpha=1}});
+  // Sequence yaz: seçili riffin yerleri
+  if(HL&&HL.araliklar){ctx.fillStyle='#4cc9f0';for(const [a0,b0] of HL.araliklar){const a=X(a0),b=X(b0);if(b<0||a>w)continue;
+    ctx.globalAlpha=.13;ctx.fillRect(a,H.ruler,Math.max(2,b-a),h-H.ruler);ctx.globalAlpha=.9;ctx.fillRect(a,H.ruler,2,h-H.ruler)}ctx.globalAlpha=1}
   // oynatma çizgisi
   const px=X(au.currentTime||0);ctx.fillStyle='#4cc9f0';ctx.fillRect(px,0,2,h);
 }
@@ -199,8 +280,9 @@ window.addEventListener('mouseup',()=>{if(drag){if(!drag.moved)undo.pop();else s
 cv.addEventListener('dblclick',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;const h=hit(x,y);if(!h||h.e)return;
   snapshot();const t=+snapT(T(x),ev).toFixed(3);const per=60/D.bpm;
-  const len=h.s.tur==='flash'?per/4:(h.s.tur==='temp'?per*4:0);
-  const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:h.s.tur==='go'?'yeni cue':h.s.ad.toLowerCase(),cue:1,fade:0,guc:1};
+  const len=h.s.tur==='flash'||h.s.tur==='cuecue'?per/4:(h.s.tur==='temp'?per*4:0);
+  const cc=h.s.tur==='cuecue'?Math.max(0,...h.s.olaylar.map(o=>o.cue||1))+1:1;
+  const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:h.s.tur==='go'?'yeni cue':(h.s.tur==='cuecue'?h.s.ad+' '+cc:h.s.ad.toLowerCase()),cue:cc,fade:0,guc:1};
   h.s.acik=true;h.s.olaylar.push(e);h.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();sel={s:h.s,e};insp();labels();draw();
 });
 cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect(),x=ev.clientX-r.left;
@@ -211,11 +293,12 @@ $('#snap').onchange=()=>{G=grid()};
 function renumber(){for(const s of D.seritler)if(s.tur==='go')s.olaylar.forEach((e,i)=>e.cue=i+1)}
 function del(){if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
 function insp(){const p=$('#insp');if(!sel){p.style.display='none';return}const {s,e}=sel;p.style.display='block';
-  $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',temp:'Temp (bas/bırak)'}[s.tur]);
+  $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',temp:'Temp (bas/bırak)',cuecue:'Cue cue (Goto, sonra Off)'}[s.tur]);
+  $('#i_cue').disabled=s.tur!=='cuecue';
   const pt=s.tur==='go'||s.tur==='gop';$('#i_bitl').style.display=pt?'none':'';$('#i_fadel').style.display=s.tur==='go'?'':'none';
   for(const k of ['ad','bas','bit','fade','cue'])if(document.activeElement!==$('#i_'+k))$('#i_'+k).value=k==='ad'?(e.ad||''):(e[k]??'')}
-for(const k of ['ad','bas','bit','fade'])$('#i_'+k).addEventListener('change',ev=>{if(!sel)return;snapshot();const e=sel.e,v=ev.target.value;
-  if(k==='ad')e.ad=v;else if(!isNaN(parseFloat(v)))e[k]=+parseFloat(v).toFixed(3);
+for(const k of ['ad','bas','bit','fade','cue'])$('#i_'+k).addEventListener('change',ev=>{if(!sel)return;snapshot();const e=sel.e,v=ev.target.value;
+  if(k==='ad')e.ad=v;else if(k==='cue'){const c=parseInt(v);if(c>0)e.cue=c}else if(!isNaN(parseFloat(v)))e[k]=+parseFloat(v).toFixed(3);
   if(e.bit<e.bas)e.bit=e.bas;sel.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();insp();draw()});
 $('#i_del').onclick=del;$('#i_close').onclick=()=>{sel=null;insp();draw()};
 window.addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;

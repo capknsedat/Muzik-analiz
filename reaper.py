@@ -162,10 +162,14 @@ def oku(path, data):
                 nm = FADE_RE.sub("", nm)
             bas = it["POSITION"]
             bit = bas if c["tur"] in ("go", "gop") else bas + it.get("LENGTH", 0.0)
-            ev.append(serit.olay(bas, bit, nm, fade=fade))
+            cue = 1
+            if c["tur"] == "cuecue":  # cue cue: cue numarası adın sonundaki sayı ("Bas riff A 3")
+                mc = re.search(r"(\d+)\s*$", nm)
+                cue = int(mc.group(1)) if mc else 1
+            ev.append(serit.olay(bas, bit, nm, cue=cue, fade=fade))
         k = known.get(c["ad"], (c["tur"], "#888888", ""))
         new.append({"id": prev.get("id") or serit._id(), "ad": c["ad"], "tur": c["tur"],
                     "renk": prev.get("renk") or k[1], "aciklama": prev.get("aciklama") or k[2],
-                    "acik": c["acik"], "olaylar": ev})
+                    "acik": c["acik"], "olaylar": ev, **({"aday": prev["aday"]} if prev.get("aday") else {})})
     data["seritler"] = new
     return serit.normalize(data)

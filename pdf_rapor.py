@@ -20,7 +20,7 @@ import serit  # noqa: E402
 SEC_COL = serit.BOLUM_RENK
 A4 = (11.69, 8.27)
 BG, TX, MUT, LINE = "#ffffff", "#1b1d21", "#6b7280", "#d1d5db"
-TUR = {"go": "GO", "gop": "GO+", "flash": "FLASH", "temp": "TEMP"}
+TUR = {"go": "GO", "gop": "GO+", "flash": "FLASH", "temp": "TEMP", "cuecue": "CUE CUE"}
 
 
 def fmt(t):
@@ -87,7 +87,7 @@ def _summary(pdf, d, sj):
     ax3 = fig.add_axes([0.58, 0.08, 0.38, 0.46])
     ax3.axis("off")
     ax3.set_title("Şeritler (grandMA3 sequence'ları)", loc="left", fontsize=12, weight="bold", color=TX)
-    srows = [[s["ad"], TUR[s["tur"]], str(len(s["olaylar"])), "evet" if s.get("acik", True) and s["olaylar"] else "hayır"]
+    srows = [[s["ad"], TUR.get(s["tur"], s["tur"]), str(len(s["olaylar"])), "evet" if s.get("acik", True) and s["olaylar"] else "hayır"]
              for s in d["seritler"]]
     tb = ax3.table(cellText=srows, colLabels=["şerit", "tür", "olay", "konsola"], loc="upper left", cellLoc="left",
                    colLoc="left")
@@ -156,7 +156,7 @@ def _lanes(pdf, d, bars_per_row=16, rows_per_page=2):
                                                color=s["renk"], lw=0, alpha=0.55 + 0.45 * min(1, e.get("guc", 1))))
             for li, s in enumerate(lanes):
                 yy = top - 0.40 * (1 + li + 0.5) / (n + 1.3)
-                fig.text(0.105, yy, f"{s['ad']}  {TUR[s['tur']]}", fontsize=7, ha="right", va="center", color=TX)
+                fig.text(0.105, yy, f"{s['ad']}  {TUR.get(s['tur'], s['tur'])}", fontsize=7, ha="right", va="center", color=TX)
             fig.text(0.105, top - 0.40 * 0.45 / (n + 1.3), f"{fmt(a)}", fontsize=7, ha="right", va="center", color=MUT)
         pdf.savefig(fig)
         plt.close(fig)

@@ -105,5 +105,7 @@ def hepsi(notalar, bars):
         notalar = {k: v for k, v in notalar.items() if k not in ("other6", "guitar", "piano")}
     res = []
     for k, ns in notalar.items():
-        res += riffler(ns, bars, adlar.get(k, k))
+        for rf in riffler(ns, bars, adlar.get(k, k)):
+            rf["kaynak"] = k
+            res.append(rf)
     return res

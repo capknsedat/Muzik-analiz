@@ -16,6 +16,9 @@ pyyaml
 tqdm
 demucs==4.0.0
 diffq
+# 53 stem (bs_roformer)
+beartype
+rotary-embedding-torch
 # derin analiz (ekstra.py): 6 stem + koro ayırma + AI bölümler + notalar
 onnxruntime
 hydra-core

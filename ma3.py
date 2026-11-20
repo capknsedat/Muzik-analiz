@@ -691,8 +691,8 @@ def guide(spec, macro_name, tc_files, slug="parca"):
     for s in seqs:
         what = {"ana": "bölüm/fraz cue'ları (Goto)", "flas": "vuruşta flaş (Goto VURUS)",
                 "flash": "aralık: başta Flash bas, sonda bırak", "temp": "aralık: başta Temp bas, sonda bırak",
-                "adim": "vuruşta bir adım (Go+)",
-                "harita": "harita satırı: " + s.get("satir", "")}[s["tur"]]
+                "adim": "vuruşta bir adım (Go+)", "cuecue": "cue cue: her vuruş kendi cue'su (Goto), sonra Off",
+                "harita": "harita satırı: " + s.get("satir", "")}.get(s["tur"], s["tur"])
         L.append(f"  {s['no']:<5}{s['ad']:<26}{len(s['cues']):>2} cue  {len(s['olaylar']):>5} olay  {what}")
     L += ["", f"ANA LİSTE ({seqs[0]['ad']})"]
     for c, ev in zip(seqs[0]["cues"], seqs[0]["olaylar"]):
