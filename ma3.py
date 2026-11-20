@@ -460,6 +460,12 @@ local function ltcKur(no, slot, saat)
     local ok = tcObj ~= nil and pcall(function() tcObj.TCSlot = slot end)
     if not ok then Cmd(string.format('Set Timecode %d Property "TCSlot" %d', no, slot)) end
     Printf("%s: timecode %d -> TC Slot %d", BASLIK, no, slot)
+    -- MA3 kılavuzu: dış zamanla Auto Start / Auto Stop açık ve Duration şarkı uzunluğunda olmalı; böylece
+    -- her timecode yalnız kendi saat aralığında çalışır, şarkılar üst üste binmez (Duration XML'de şarkı süresi).
+    for _, ad in ipairs({{"AutoStart", "AutoStop"}}) do
+      local okA = tcObj ~= nil and pcall(function() tcObj[ad] = "Yes" end)
+      if not okA then Cmd(string.format('Set Timecode %d Property "%s" "Yes"', no, ad)) end
+    end
   end
   if saat ~= nil then
     local hms = string.format("%02d:00:00:00", saat)
