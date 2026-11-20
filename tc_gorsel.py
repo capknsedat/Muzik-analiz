@@ -12,6 +12,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 # MA3 renkleri
+C_MARKER = (96, 96, 104)
 C_BG = (0, 0, 0)
 C_WIN = (17, 17, 17)
 C_TITLE = (94, 94, 94)
@@ -227,8 +228,8 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
         if s["bit"] < t0 or s["bas"] > t1:
             continue
         a, b = tx(max(s["bas"], t0)), tx(min(s["bit"], t1))
-        renk = _rgb(SEC_COL.get(s["etiket"].split()[0] if s.get("etiket") else "", "#b49a5a"))
-        d.rounded_rectangle([a + 1, gy + 9, b - 2, gy + GH - 9], radius=5, fill=renk)
+        # MA3'te marker'lar tek renktir (marker satırının rengi); bölüme göre renk verilemez.
+        d.rounded_rectangle([a + 1, gy + 9, b - 2, gy + GH - 9], radius=5, fill=C_MARKER, outline=(20, 20, 20), width=2)
         etk = _kisalt(d, s["ad"], f_m, b - a - 10)
         d.text(((a + b) / 2, gy + GH / 2), etk, fill=(245, 245, 245), font=f_m, anchor="mm")
     d.line([(4, gy), (X1, gy)], fill=C_GOLD, width=2)
