@@ -63,7 +63,7 @@ canvas{position:absolute;top:0;left:0;display:block}
   <button id="gen" class="main">grandMA3 + Reaper dosyalarını üret</button>
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Seç + Delete: sil · + Şerit: elle yeni sequence · Sequence yaz: riff/desenlere nasıl ışık yazılacağını seç · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Sequence yaz: riff/desenlere nasıl ışık yazılacağını seç · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -83,7 +83,7 @@ const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b
 const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24};
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
 let K=[],KA=[],HL=null;
-let D=null,peaks=null,pps=60,sel=null,drag=null,undo=[],dirty=false;
+let D=null,peaks=null,pps=60,sel=null,aktif=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
 const msg=(s,ms=2500)=>{const m=$('#msg');m.textContent=s;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
@@ -264,7 +264,7 @@ function hit(x,y){
 cv.addEventListener('mousedown',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
   if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
-  const h=hit(x,y);if(!h||!h.e){sel=null;insp();draw();return}
+  const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();draw();return}
   sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
   drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false};draw();
 });
@@ -278,14 +278,18 @@ window.addEventListener('mousemove',ev=>{
   insp();draw();
 });
 window.addEventListener('mouseup',()=>{if(drag){if(!drag.moved)undo.pop();else sel.s.olaylar.sort((a,b)=>a.bas-b.bas);drag=null;draw()}});
+function addAt(ln,t,secili){snapshot();const per=60/D.bpm;t=+t.toFixed(3);
+  const len=ln.tur==='flash'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'?per*4:0);
+  const cc=ln.tur==='cuecue'?Math.max(0,...ln.olaylar.map(o=>o.cue||1))+1:1;
+  const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:ln.tur==='go'?'yeni cue':(ln.tur==='cuecue'?ln.ad+' '+cc:ln.ad.toLowerCase()),cue:cc,fade:0,guc:1};
+  ln.acik=true;ln.olaylar.push(e);ln.olaylar.sort((a,b)=>a.bas-b.bas);renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
 cv.addEventListener('dblclick',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;const h=hit(x,y);if(!h||h.e)return;
-  snapshot();const t=+snapT(T(x),ev).toFixed(3);const per=60/D.bpm;
-  const len=h.s.tur==='flash'||h.s.tur==='cuecue'?per/4:(h.s.tur==='temp'?per*4:0);
-  const cc=h.s.tur==='cuecue'?Math.max(0,...h.s.olaylar.map(o=>o.cue||1))+1:1;
-  const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:h.s.tur==='go'?'yeni cue':(h.s.tur==='cuecue'?h.s.ad+' '+cc:h.s.ad.toLowerCase()),cue:cc,fade:0,guc:1};
-  h.s.acik=true;h.s.olaylar.push(e);h.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();sel={s:h.s,e};insp();labels();draw();
+  aktif=h.s;addAt(h.s,snapT(T(x),ev),true);
 });
+// Q: çalarken (ya da durmuşken imleçte) seçili/son tıklanan şeride olay ekle; 1-9: o sıradaki şeride ekle
+function canliEkle(ln){if(!ln){msg('Önce bir şeride tıkla (ya da 1-9 tuşlarıyla şerit seç).',3000);return}
+  aktif=ln;addAt(ln,snapT(au.currentTime||0,null),au.paused);msg(ln.ad+' şeridine eklendi: '+fmt(au.currentTime||0),1200)}
 cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect(),x=ev.clientX-r.left;
   const t=T(x);pps=Math.min(400,Math.max(10,pps*(ev.deltaY<0?1.15:1/1.15)));$('#zoom').value=pps;resize();sc.scrollLeft=t*pps-x;draw()},{passive:false});
 sc.addEventListener('scroll',draw);window.addEventListener('resize',()=>D&&resize());
@@ -304,6 +308,8 @@ for(const k of ['ad','bas','bit','fade','cue'])$('#i_'+k).addEventListener('chan
 $('#i_del').onclick=del;$('#i_close').onclick=()=>{sel=null;insp();draw()};
 window.addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;
   if(ev.code==='Space'){ev.preventDefault();toggle()}
+  else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
+  else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
   else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});

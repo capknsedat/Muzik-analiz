@@ -22,6 +22,11 @@ FADE_RE = re.compile(r"\s*\[f([0-9.]+)\]\s*$")
 FADE2_RE = re.compile(r"\s*<\s*([0-9.]+)\s*(?:/\s*([0-9.]+))?\s*>")
 # Elle cue numarası: "Q12 ad" ya da "#12 ad" -> cue 12 (aynı numara tekrar = o cue'ya geri dön; sıra dışı akış)
 CUE_RE = re.compile(r"^\s*(?:Q|#)(\d+)\b\s*")
+# TimecodeMate tarzı ad: "5 Chorus {Lights} 2/0.5" = cue 5, ad Chorus, şerit Lights, fade 2 sn, delay 0.5 sn
+NO_RE = re.compile(r"^\s*(\d+)\s+(?=\S)")
+SERIT_RE = re.compile(r"\s*\{([^}]+)\}\s*")
+FD_RE = re.compile(r"\s+([0-9]+(?:\.[0-9]+)?)\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*$")
+KOMUT_RE = re.compile(r"\s*\[(?!f[0-9.]+\])([^\]]*)\]\s*")
 
 
 def _col(hexcol):
@@ -93,8 +98,12 @@ def yaz(data, path):
             else:
                 ln = max(0.02, e["bit"] - e["bas"])
             nm = e.get("ad", "")
-            if lane["tur"] == "go" and e.get("fade"):
+            if lane["tur"] == "go" and e.get("gecikme"):
+                nm = f"{nm} {e.get('fade', 0):g}/{e['gecikme']:g}"
+            elif lane["tur"] == "go" and e.get("fade"):
                 nm = f"{nm} [f{e['fade']:g}]"
+            if lane["tur"] == "go" and e.get("komut"):
+                nm = f"{nm} [{e['komut']}]"
             L += ["    <ITEM", f"      POSITION {e['bas']:.6f}", f"      LENGTH {ln:.6f}", f"      NAME {_q(nm)}",
                   f"      COLOR {col} B", f"      IGUID {{{e['id']}}}", "    >"]
         L.append("  >")
@@ -108,12 +117,50 @@ def _tokens(line):
     return re.findall(r'"[^"]*"|\S+', line)
 
 
+def known_ad(ad, known):
+    return next((k for k in known if k.lower() == ad.lower()), ad)
+
+
+def ad_coz(nm, tur):
+    """olay adından (ad, cue, cue_sabit, fade, cikis, gecikme, komut) çıkarır.
+    Desteklenen: "Q5 ad" / "#5 ad" / "5 ad" (go ve cuecue şeritlerinde cue no), "[f2]" ve "<2/1>" fade,
+    "ad 2/0.5" sonda fade/delay (TimecodeMate), "[metin]" cue komutu."""
+    fade, cikis, gecikme, komut = 0.0, None, 0.0, ""
+    m = FADE_RE.search(nm)
+    if m:
+        fade = float(m.group(1))
+        nm = FADE_RE.sub("", nm)
+    m2 = FADE2_RE.search(nm)
+    if m2:
+        fade = float(m2.group(1))
+        cikis = float(m2.group(2)) if m2.group(2) else None
+        nm = FADE2_RE.sub("", nm).strip()
+    m3 = FD_RE.search(nm)
+    if m3:
+        fade, gecikme = float(m3.group(1)), float(m3.group(2))
+        nm = FD_RE.sub("", nm)
+    mk = KOMUT_RE.search(nm)
+    if mk:
+        komut = mk.group(1).strip()
+        nm = KOMUT_RE.sub(" ", nm)
+    nm = nm.strip()
+    cue, sabit = 1, False
+    mq = CUE_RE.match(nm) or (NO_RE.match(nm) if tur in ("go", "cuecue") else None)
+    if mq and tur in ("go", "cuecue"):
+        cue, sabit = int(mq.group(1)), True
+        nm = nm[mq.end():].strip()
+    elif tur == "cuecue":  # cue cue: cue numarası adın sonundaki sayı ("Bas riff A 3")
+        mc = re.search(r"(\d+)\s*$", nm)
+        cue = int(mc.group(1)) if mc else 1
+    return nm, cue, sabit, fade, cikis, gecikme, komut
+
+
 def oku(path, data):
     """Reaper projesindeki şerit track'lerini okuyup data['seritler']'i günceller (diğer alanlar korunur).
     Track adında [tür] yoksa ve adı bilinen bir şeritse onun türü kullanılır; bilinmeyen track atlanır."""
     known = {ad: (tur, renk, acik) for ad, tur, renk, acik in serit.SERITLER}
     old = {L["ad"]: L for L in data["seritler"]}
-    lanes, cur, item, depth = [], None, None, 0
+    lanes, cur, item, depth, markers = [], None, None, 0, []
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
             line = raw.strip()
@@ -139,6 +186,13 @@ def oku(path, data):
             tk = _tokens(line)
             if not tk:
                 continue
+            if depth == 1 and tk[0] == "MARKER" and len(tk) >= 4:
+                try:
+                    if len(tk) < 5 or not (int(tk[4]) & 1):  # bölge değil, düz marker
+                        markers.append({"POSITION": float(tk[2]), "NAME": tk[3].strip('"')})
+                except ValueError:
+                    pass
+                continue
             if item is not None and depth == 3:
                 if tk[0] in ("POSITION", "LENGTH"):
                     item[tk[0]] = float(tk[1])
@@ -155,38 +209,36 @@ def oku(path, data):
                         cur["ad"], cur["tur"] = nm, known[nm][0]
                 elif tk[0] == "MUTESOLO":
                     cur["acik"] = tk[1] == "0"
+    # Reaper marker'ları: adında {Şerit} olan marker o şeride olay olur (TimecodeMate kuralı)
+    for mk in markers:
+        ms = SERIT_RE.search(mk["NAME"])
+        if not ms:
+            continue
+        ad = ms.group(1).strip()
+        hedef = next((c for c in lanes if c["ad"].lower() == ad.lower()), None)
+        if hedef is None:
+            hedef = {"ad": known_ad(ad, known), "tur": known.get(known_ad(ad, known), ("go",))[0], "olaylar": [], "acik": True}
+            lanes.append(hedef)
+        hedef["olaylar"].append({"POSITION": mk["POSITION"], "LENGTH": 0.0, "NAME": SERIT_RE.sub(" ", mk["NAME"]).strip()})
     new = []
     for c in lanes:
         prev = old.get(c["ad"], {})
         ev = []
         for it in sorted(c["olaylar"], key=lambda x: x["POSITION"]):
-            nm = it.get("NAME", "")
-            fade = 0.0
-            m = FADE_RE.search(nm)
-            if m:
-                fade = float(m.group(1))
-                nm = FADE_RE.sub("", nm)
-            m2 = FADE2_RE.search(nm)
-            cikis = None
-            if m2:
-                fade = float(m2.group(1))
-                cikis = float(m2.group(2)) if m2.group(2) else None
-                nm = FADE2_RE.sub("", nm).strip()
+            nm, cue, sabit, fade, cikis, gecikme, komut = ad_coz(it.get("NAME", ""), c["tur"])
             bas = it["POSITION"]
             bit = bas if c["tur"] in ("go", "gop") else bas + it.get("LENGTH", 0.0)
-            cue, sabit = 1, False
-            mq = CUE_RE.match(nm)
-            if mq and c["tur"] in ("go", "cuecue"):
-                cue, sabit = int(mq.group(1)), True
-                nm = CUE_RE.sub("", nm)
-            elif c["tur"] == "cuecue":  # cue cue: cue numarası adın sonundaki sayı ("Bas riff A 3")
-                mc = re.search(r"(\d+)\s*$", nm)
-                cue = int(mc.group(1)) if mc else 1
+            if c["tur"] in ("flash", "temp", "cuecue") and bit - bas < 0.01:
+                bit = bas + 0.1
             e = serit.olay(bas, bit, nm, cue=cue, fade=fade)
             if sabit and c["tur"] == "go":
                 e["cue_sabit"] = True
             if cikis is not None:
                 e["cikis"] = cikis
+            if gecikme:
+                e["gecikme"] = gecikme
+            if komut:
+                e["komut"] = komut
             ev.append(e)
         k = known.get(c["ad"], (c["tur"], "#888888", ""))
         new.append({"id": prev.get("id") or serit._id(), "ad": c["ad"], "tur": c["tur"],

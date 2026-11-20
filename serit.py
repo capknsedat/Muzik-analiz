@@ -367,6 +367,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                     ev.append(("goto", e["bas"], e["cue"], next(c["ad"] for c in cues if c["no"] == e["cue"])))
                     continue
                 cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0),
+                             "gecikme": e.get("gecikme", 0.0), "komut": e.get("komut", ""),
                              "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"]),
                              "look": e.get("look")})
                 ev.append(("goto", e["bas"], e["cue"], lab))

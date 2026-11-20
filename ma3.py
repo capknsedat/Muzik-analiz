@@ -45,6 +45,12 @@ MIN_GAP = {"flas": 0.06, "adim": 0.04}  # aynı katmanda bundan yakın olaylar t
 _TR = str.maketrans("çğıöşüÇĞİÖŞÜâîûÂÎÛ", "cgiosuCGIOSUaiuAIU")
 
 
+def komut_temiz(s, maxlen=80):
+    """cue komutu: kullanıcının yazdığı MA komutu; tırnak ve satır sonu atılır, ASCII'ye indirgenir"""
+    s = unicodedata.normalize("NFKD", (s or "").translate(_TR)).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", re.sub(r'["\r\n;]', " ", s)).strip()[:maxlen]
+
+
 def clean(s, maxlen=40):
     """Konsol için güvenli ad: ASCII harf, rakam, boşluk ve tire (nokta adres ayırıcıdır, kullanılmaz)."""
     s = unicodedata.normalize("NFKD", s.translate(_TR)).encode("ascii", "ignore").decode()
@@ -248,6 +254,10 @@ def macro_lines(spec, tc_files):
     for c in main["cues"]:
         if c["fade"] and c["fade"] > 0:
             L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "CueInFade" {c["fade"]:.2f}')
+        if c.get("gecikme"):
+            L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "CueInDelay" {c["gecikme"]:.2f}')
+        if c.get("komut"):
+            L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "Command" "{komut_temiz(c["komut"])}"')
     for s in spec["sequenceler"][1:]:
         if s["tur"] == "flas":
             L.append(f'Set Sequence {s["no"]} Cue 2 Property "TrigType" "Follow"')
@@ -368,6 +378,12 @@ local function komutlar(seq0, tc, sayfa, ex0)
       for _, c in ipairs(s.cues) do
         if c.fade and c.fade > 0 then
           o[#o + 1] = string.format('Set Sequence %d Cue %d Property "CueInFade" %.2f', n, c.no, c.fade)
+        end
+        if c.gecikme and c.gecikme > 0 then
+          o[#o + 1] = string.format('Set Sequence %d Cue %d Property "CueInDelay" %.2f', n, c.no, c.gecikme)
+        end
+        if c.komut and c.komut ~= "" then
+          o[#o + 1] = string.format('Set Sequence %d Cue %d Property "Command" "%s"', n, c.no, c.komut)
         end
       end
     else
@@ -603,8 +619,9 @@ def plugin_files(spec, tc_files, slug):
     """Plugin için (xml_metni, lua_metni). Numaralar konsolda kutuda değiştirilebilir."""
     seqler = []
     for s in spec["sequenceler"]:
-        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, renk = %s, bolum = %s%s}"
-                         % (c["no"], lua_str(c["ad"]), c["fade"] or 0, lua_str(c.get("renk", "")),
+        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, gecikme = %.2f, komut = %s, renk = %s, bolum = %s%s}"
+                         % (c["no"], lua_str(c["ad"]), c["fade"] or 0, c.get("gecikme") or 0,
+                            lua_str(komut_temiz(c.get("komut"))), lua_str(c.get("renk", "")),
                             lua_str(c.get("bolum", "")), _look_lua(c.get("look")))
                          for c in s["cues"])
         seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, cues = {%s},\n     ev = {%s}}"
