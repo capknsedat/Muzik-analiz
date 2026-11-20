@@ -54,7 +54,7 @@ SERITLER = [
     ("ANA", "go", "#e9c46a", "bölüm ve 8 ölçülük fraz başları (Goto cue)"),
     ("BUILD", "temp", "#f8961e", "build-up / drop'a geri sayım boyunca"),
     ("BREAKDOWN", "temp", "#f9c74f", "breakdown boyunca"),
-    ("BLACKOUT", "flash", "#adb5bd", "drop öncesi boşluk"),
+    ("BLACKOUT", "swap", "#adb5bd", "drop öncesi boşluk (Swap: diğer katmanları keser)"),
     ("IMPACT", "flash", "#ef233c", "bölüm başı vuruşu, crash"),
     ("STROBE", "flash", "#ff7b00", "snare roll"),
     ("KICK", "flash", "#d62828", "kick vuruşları (açık bölümlerde)"),
@@ -75,7 +75,7 @@ BOLUM_CUE = {"KICK", "SNARE"}
 BOLUM_TEMP = {"HAT LOOP"}
 SAKIN = 0.45  # enerjisi şarkının en yükseğinin bu oranından az olan bölümdeki vuruşlar "öneri" işaretlenir:
 # yine yazılır, düzenleyicideki "Sequence yaz" ekranı bunları ayrıca sorar (Ekle / Çıkar).
-TUR_ACIKLAMA = {"go": "Goto (nokta)", "flash": "Flash (bas/bırak aralığı)", "temp": "Temp (bas/bırak aralığı)",
+TUR_ACIKLAMA = {"go": "Goto (nokta)", "flash": "Flash (bas/bırak aralığı)", "swap": "Swap (bas/bırak; diğerlerini keser)", "temp": "Temp (bas/bırak aralığı)",
                 "cuecue": "Cue cue (her vuruş kendi cue'su: Goto, sonra Off)",
                 "gop": "Go+ (nokta, chase)"}
 
@@ -308,7 +308,7 @@ def normalize(data):
                 e["bit"] = round(e["bas"] + 0.05, 3)
             ev.append(e)
         ev.sort(key=lambda e: e["bas"])
-        if L["tur"] in ("flash", "temp", "cuecue"):
+        if L["tur"] in ("flash", "temp", "swap", "cuecue"):
             for a, b in zip(ev, ev[1:]):
                 if a["bit"] > b["bas"]:
                     a["bit"] = b["bas"]
@@ -449,7 +449,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 continue
             tur = L["tur"]
         else:
-            tok = "Flash" if L["tur"] == "flash" else "Temp"
+            tok = {"flash": "Flash", "swap": "Swap"}.get(L["tur"], "Temp")
             cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
             ev = []
             for e in L["olaylar"]:
@@ -462,4 +462,5 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
     return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "tc_ad": f"{song} TC", "sure": data["sure"],
-            "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off")}
+            "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off"),
+            "bolumler": [{"ad": b["ad"], "bas": b["bas"], "bit": b["bit"]} for b in data.get("bolumler", [])]}

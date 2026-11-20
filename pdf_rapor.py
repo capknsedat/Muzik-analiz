@@ -20,7 +20,7 @@ import serit  # noqa: E402
 SEC_COL = serit.BOLUM_RENK
 A4 = (11.69, 8.27)
 BG, TX, MUT, LINE = "#ffffff", "#1b1d21", "#6b7280", "#d1d5db"
-TUR = {"go": "GO", "gop": "GO+", "flash": "FLASH", "temp": "TEMP", "cuecue": "CUE CUE"}
+TUR = {"go": "GO", "gop": "GO+", "flash": "FLASH", "temp": "TEMP", "swap": "SWAP", "cuecue": "CUE CUE"}
 
 
 def fmt(t):

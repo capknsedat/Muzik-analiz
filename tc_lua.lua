@@ -69,6 +69,26 @@ local function tcApiKur(no, ad, seq0)
       end
     end
   end
+  -- Bölümler: timecode marker'ı olarak (MA'daki "Song 1" satırı gibi). Sürüme göre sınıf adı farklı olabilir;
+  -- hiçbiri olmazsa sessizce geçilir, timecode yine çalışır.
+  pcall(function()
+    local mt = nil
+    for _, sinif in ipairs({"MarkerTrack", "Markers"}) do
+      mt = select(2, pcall(function() return grp:Append(sinif) end))
+      if mt ~= nil and type(mt) ~= "string" then break end
+      mt = nil
+    end
+    if mt == nil then return end
+    ayarla(mt, "Name", "Bolumler")
+    for _, b in ipairs(SARKI.bolumler or {}) do
+      local m = select(2, pcall(function() return mt:Append("Marker") end))
+      if m ~= nil and type(m) ~= "string" then
+        ayarla(m, "Name", b[1])
+        ayarla(m, "Time", string.format("%.3f", math.max(0, b[2] + (OFSET or 0))))
+        ayarla(m, "Duration", string.format("%.3f", b[3] - b[2]))
+      end
+    end
+  end)
   return olay
 end
 

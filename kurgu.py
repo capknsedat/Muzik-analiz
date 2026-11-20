@@ -6,7 +6,7 @@ import re
 
 ROL = {"intro": "açılış", "verse": "anlatım", "groove": "akış", "build-up": "gerilim", "drop": "doruk",
        "nakarat": "doruk", "breakdown": "nefes", "outro": "kapanış"}
-TOKEN = {"goto": "Goto", "off": "Off", "temp": "Temp", "flash": "Flash", "go+": "Go+"}
+TOKEN = {"goto": "Goto", "off": "Off", "temp": "Temp", "flash": "Flash", "swap": "Swap", "go+": "Go+"}
 
 
 def _base(etiket):
@@ -16,7 +16,7 @@ def _base(etiket):
 def _mantik(s, evs):
     kinds = {e[0] for e in evs}
     cues = sorted({e[2] for e in evs if e[0] == "goto" and e[2]})
-    n_hit = sum(1 for e in evs if e[0] in ("goto", "go+", "temp", "flash") and (len(e) < 5 or e[4] != "Off"))
+    n_hit = sum(1 for e in evs if e[0] in ("goto", "go+", "temp", "flash", "swap") and (len(e) < 5 or e[4] != "Off"))
     if s["tur"] == "ana":
         return f"Goto cue {', '.join(map(str, cues))}"
     if s["tur"] == "adim":
@@ -25,7 +25,7 @@ def _mantik(s, evs):
         if len(cues) > 1:
             return f"{n_hit} vuruş, cue cue {cues[0]}-{cues[-1]} (her biri Goto, sonra Off)"
         return f"{n_hit} kez Goto {cues[0]} ... Off (aralık)"
-    tok = "Temp" if s["tur"] == "temp" else "Flash"
+    tok = {"temp": "Temp", "swap": "Swap"}.get(s["tur"], "Flash")
     return f"{n_hit} kez {tok} bas / bırak"
 
 

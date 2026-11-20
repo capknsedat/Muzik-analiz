@@ -109,7 +109,7 @@ async function load(){
 // ---- Sequence yaz: riff / desen adayları ----
 const KMAP={hat:'cymbals',clap:'snare'};
 function kanalOf(a){const src=(a.kaynak||'').replace(/^_/,'');const s2=KMAP[src]||src;return K.findIndex(k=>k.id&&(k.id===a.kaynak||k.id===s2||k.id==='m53_'+s2))}
-const MODLAR={cuecue:'Tek sequence, cue cue (her vuruş Goto, sonra Off)',phaser:'Tek sequence, tek cue (aralık boyunca Temp: phaser merge)',yok:'Ekleme'};
+const MODLAR={cuecue:'Tek sequence, cue cue (her vuruş Goto, sonra Off)',tempvurus:'Tek sequence, her vuruş Temp bas/bırak (nota uzunluğunca)',phaser:'Tek sequence, tek cue (aralık boyunca Temp: phaser merge)',yok:'Ekleme'};
 function sqOpen(){$('#sq').style.display='flex';sqDraw()}
 $('#sqb').onclick=()=>{$('#sq').style.display==='flex'?$('#sq').style.display='none':sqOpen()};
 $('#sqx').onclick=()=>{$('#sq').style.display='none';HL=null;draw()};
@@ -125,7 +125,7 @@ function sqDraw(){
     if(a.sakin){const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
       return `<div class="it" data-i="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl">
       <button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button><button data-k="goster">Göster</button></div></div>`}
-    const mod=L?(L.tur==='cuecue'?'cuecue':'phaser'):(a.secim||a.oneri);
+    const mod=L?(L.tur==='cuecue'?'cuecue':(L.mod||'phaser')):(a.secim||a.oneri);
     return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}</p>
     <div class="ctl"><select>${Object.entries(MODLAR).map(([k,v])=>`<option value="${k}"${k===mod?' selected':''}>${v}</option>`).join('')}</select>
     <label class="mut cc" style="font-size:12px;${mod==='cuecue'?'':'display:none'}">cue sayısı <input type="number" min="1" max="32" value="${nc}"></label>
@@ -150,7 +150,7 @@ function sqApply(a,mod){snapshot();const per=60/D.bpm;
   if(mod==='yok'){afterLanes();return}
   const k=K[kanalOf(a)];
   const L={id:Math.random().toString(16).slice(2,12),aday:a.id,ad:a.ad,renk:k?k.renk:'#c77dff',acik:true,olaylar:[],
-    tur:mod==='cuecue'?'cuecue':'temp',aciklama:mod==='cuecue'?'cue cue: her vuruş kendi cue\'su, sonra Off':'tek cue: riff boyunca Temp (phaser merge)'};
+    tur:mod==='cuecue'?'cuecue':'temp',mod,aciklama:mod==='cuecue'?'cue cue: her vuruş kendi cue\'su, sonra Off':(mod==='tempvurus'?'Temp vuruş: her vuruş notası kadar basılı (videodaki MIDI nota yöntemi)':'tek cue: riff boyunca Temp (phaser merge)')};
   const rid=()=>Math.random().toString(16).slice(2,12);
   if(mod==='cuecue'){const N=Math.max(1,a.cue_sayisi||4);
     // davul deseninde sayaç her ölçüde baştan başlar (4 kick = cue 1-2-3-4); melodide riff boyunca sayar
@@ -158,11 +158,13 @@ function sqApply(a,mod){snapshot();const per=60/D.bpm;
     a.vuruslar.forEach((h,oi)=>{const end=a.araliklar[oi][1];let j=0,pb=-1;h.forEach((t,i)=>{const nx=i+1<h.length?h[i+1]:end;
       if(dr){const bi=barOf(t);if(bi!==pb){j=0;pb=bi}}const c=(dr?j:i)%N+1;j++;
       L.olaylar.push({id:rid(),bas:t,bit:+Math.max(t+0.03,Math.min(nx-0.01,t+per)).toFixed(3),ad:a.ad+' '+c,cue:c,fade:0,guc:1})})})}
+  else if(mod==='tempvurus')a.vuruslar.forEach((h,oi)=>{const end=a.araliklar[oi][1];h.forEach((t,i)=>{const nx=i+1<h.length?h[i+1]:end;
+      L.olaylar.push({id:rid(),bas:t,bit:+Math.max(t+0.05,Math.min(nx-0.02,t+per/2)).toFixed(3),ad:a.ad,cue:1,fade:0,guc:1})})})
   else a.araliklar.forEach(([t0,t1])=>L.olaylar.push({id:rid(),bas:t0,bit:t1,ad:a.ad+' phaser',cue:1,fade:0,guc:1}));
   D.seritler.push(L);afterLanes();msg(a.ad+': '+L.olaylar.length+' olay eklendi');
 }
 $('#addl').onclick=()=>{const ad=prompt('Yeni şeridin adı?','YENI');if(!ad)return;
-  const tur=(prompt('Türü: go, flash, temp, cuecue, gop','cuecue')||'').trim();if(!['go','flash','temp','cuecue','gop'].includes(tur)){msg('Bilinmeyen tür');return}
+  const tur=(prompt('Türü: go, flash, temp, swap, cuecue, gop','cuecue')||'').trim();if(!['go','flash','temp','swap','cuecue','gop'].includes(tur)){msg('Bilinmeyen tür');return}
   snapshot();D.seritler.push({id:Math.random().toString(16).slice(2,12),ad,tur,renk:'#c77dff',acik:true,olaylar:[],aciklama:'elle eklendi'});labels();resize();
   msg('Şerit eklendi: boş yere çift tıklayarak olay ekle')};
 function labels(){
@@ -170,7 +172,7 @@ function labels(){
   const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
   chLabels(L,null);
-  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',cuecue:'CUE·CUE'};
+  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE'};
   D.seritler.forEach((s,i)=>{const d=document.createElement('div');d.className='l';d.style.height=H.lane+'px';d.title=s.aciklama||'';
     d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
     d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};L.appendChild(d)});
@@ -279,7 +281,7 @@ window.addEventListener('mousemove',ev=>{
 });
 window.addEventListener('mouseup',()=>{if(drag){if(!drag.moved)undo.pop();else sel.s.olaylar.sort((a,b)=>a.bas-b.bas);drag=null;draw()}});
 function addAt(ln,t,secili){snapshot();const per=60/D.bpm;t=+t.toFixed(3);
-  const len=ln.tur==='flash'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'?per*4:0);
+  const len=ln.tur==='flash'||ln.tur==='swap'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'?per*4:0);
   const cc=ln.tur==='cuecue'?Math.max(0,...ln.olaylar.map(o=>o.cue||1))+1:1;
   const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:ln.tur==='go'?'yeni cue':(ln.tur==='cuecue'?ln.ad+' '+cc:ln.ad.toLowerCase()),cue:cc,fade:0,guc:1};
   ln.acik=true;ln.olaylar.push(e);ln.olaylar.sort((a,b)=>a.bas-b.bas);renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
@@ -298,7 +300,7 @@ $('#snap').onchange=()=>{G=grid()};
 function renumber(){for(const s of D.seritler)if(s.tur==='go'&&!s.olaylar.some(e=>e.cue_sabit))s.olaylar.forEach((e,i)=>e.cue=i+1)}
 function del(){if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
 function insp(){const p=$('#insp');if(!sel){p.style.display='none';return}const {s,e}=sel;p.style.display='block';
-  $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',temp:'Temp (bas/bırak)',cuecue:'Cue cue (Goto, sonra Off)'}[s.tur]);
+  $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',swap:'Swap (bas/bırak, diğerlerini keser)',temp:'Temp (bas/bırak)',cuecue:'Cue cue (Goto, sonra Off)'}[s.tur]);
   $('#i_cue').disabled=s.tur!=='cuecue';
   const pt=s.tur==='go'||s.tur==='gop';$('#i_bitl').style.display=pt?'none':'';$('#i_fadel').style.display=s.tur==='go'?'':'none';
   for(const k of ['ad','bas','bit','fade','cue'])if(document.activeElement!==$('#i_'+k))$('#i_'+k).value=k==='ad'?(e.ad||''):(e[k]??'')}

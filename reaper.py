@@ -15,7 +15,7 @@ import shutil
 
 import serit
 
-TUR_RE = re.compile(r"^(.*?)\s*\[(go|gop|flash|temp|cuecue|goto|go\+)\]\s*$", re.I)
+TUR_RE = re.compile(r"^(.*?)\s*\[(go|gop|flash|temp|swap|cuecue|goto|go\+)\]\s*$", re.I)
 TUR_AD = {"goto": "go", "go+": "gop"}  # MArkers tarzı token adları da kabul edilir: [Goto] [Go+] [Flash] [Temp]
 FADE_RE = re.compile(r"\s*\[f([0-9.]+)\]\s*$")
 # MArkers tarzı fade: "<giriş/çıkış>" ya da "<giriş>" (ör. "drop 1 <2/0.5>")
@@ -228,7 +228,7 @@ def oku(path, data):
             nm, cue, sabit, fade, cikis, gecikme, komut = ad_coz(it.get("NAME", ""), c["tur"])
             bas = it["POSITION"]
             bit = bas if c["tur"] in ("go", "gop") else bas + it.get("LENGTH", 0.0)
-            if c["tur"] in ("flash", "temp", "cuecue") and bit - bas < 0.01:
+            if c["tur"] in ("flash", "temp", "swap", "cuecue") and bit - bas < 0.01:
                 bit = bas + 0.1
             e = serit.olay(bas, bit, nm, cue=cue, fade=fade)
             if sabit and c["tur"] == "go":

@@ -207,11 +207,11 @@ def timecode_xml(spec, tcinfo=None):
             sub = ET.SubElement(rng, "CmdSubTrack")
             for kind, t, cue_no, cue_ad, *durum in s["olaylar"]:
                 status = "On"
-                if kind in ("flash", "temp"):
+                if kind in ("flash", "temp", "swap"):
                     # Aralık: başta tuşa bas (On), sonda bırak. Bırakma iki biçimde yazılabilir:
                     # "durum": aynı token, RealtimeCmd Status="Off" (konsolun kaydettiği tuş bırakma)
                     # "off":   ayrı bir Off komutu (sequence'ı kapatır; Status farklı yorumlanırsa yedek)
-                    tok = "Flash" if kind == "flash" else "Temp"
+                    tok = {"flash": "Flash", "swap": "Swap"}.get(kind, "Temp")
                     if durum and durum[0] == "Off":
                         if spec.get("bitis", "off") == "off":
                             tok = "Off"
@@ -607,8 +607,8 @@ def _ev_lua(s, bitis):
             out.append('{%.3f,"Goto",%d}' % (t, cue_no))
         elif kind == "off":
             out.append('{%.3f,"Off",1}' % t)
-        elif kind in ("flash", "temp"):
-            tok = "Flash" if kind == "flash" else "Temp"
+        elif kind in ("flash", "temp", "swap"):
+            tok = {"flash": "Flash", "swap": "Swap"}.get(kind, "Temp")
             if durum and durum[0] == "Off":
                 tok = "Off" if bitis == "off" else tok
             out.append('{%.3f,"%s",1}' % (t, tok))
@@ -630,9 +630,11 @@ def plugin_files(spec, tc_files, slug):
                       % (lua_str(s["ad"]), lua_str(s.get("satir") or s["ad"]), lua_str(s["tur"]),
                          lua_str(s.get("renk", "")), cues, _ev_lua(s, spec.get("bitis", "off"))))
     tcs = ", ".join("{dosya = %s, ad = %s}" % (lua_str(f), lua_str(t["ad"])) for t, f in zip(spec["timecodes"], tc_files))
-    sarki = ("{\n  ad = %s, sure = %.3f, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  seqler = {\n%s\n  }\n}"
+    sarki = ("{\n  ad = %s, sure = %.3f, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  bolumler = {%s},\n  seqler = {\n%s\n  }\n}"
              % (lua_str(spec["parca"]), spec["sure"], spec.get("bpm") or 120, lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,
-                sum(len(s["cues"]) for s in spec["sequenceler"]), ",\n".join(seqler)))
+                sum(len(s["cues"]) for s in spec["sequenceler"]),
+                ", ".join("{%s, %.3f, %.3f}" % (lua_str(clean(b["ad"], 30)), b["bas"], b["bit"]) for b in spec.get("bolumler", [])),
+                ",\n".join(seqler)))
     sayfa, ex0 = spec["exec"] if spec["exec"] else ("", 1)
     lua = LUA_TEMPLATE.format(
         baslik=f"Muzik Isik {spec['parca']}", baslik_lua=lua_str(f"Müzik Işık: {spec['parca']}"), sarki=sarki,
@@ -726,7 +728,7 @@ def guide(spec, macro_name, tc_files, slug="parca"):
     ]
     for s in seqs:
         what = {"ana": "bölüm/fraz cue'ları (Goto)", "flas": "vuruşta flaş (Goto VURUS)",
-                "flash": "aralık: başta Flash bas, sonda bırak", "temp": "aralık: başta Temp bas, sonda bırak",
+                "flash": "aralık: başta Flash bas, sonda bırak", "swap": "aralık: başta Swap bas (diğer katmanlar söner), sonda bırak", "temp": "aralık: başta Temp bas, sonda bırak",
                 "adim": "vuruşta bir adım (Go+)", "cuecue": "cue cue: her vuruş kendi cue'su (Goto), sonra Off",
                 "harita": "harita satırı: " + s.get("satir", "")}.get(s["tur"], s["tur"])
         L.append(f"  {s['no']:<5}{s['ad']:<26}{len(s['cues']):>2} cue  {len(s['olaylar']):>5} olay  {what}")
