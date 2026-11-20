@@ -82,7 +82,31 @@ def track(y, sr):
         grid = grid[grid < dur - 0.05]
         # Ölçü başı fazı: takipçinin "1" dediği vuruşların ızgaradaki çoğunluk fazı
         gi = np.round((beats[pos == 1] - grid[0]) / period).astype(int)
-        phase = int(np.bincount(gi % bpb).argmax()) if len(gi) else 0
+        oy = np.bincount(gi % bpb, minlength=bpb).astype(float)
+        oy = oy / oy.sum() if oy.sum() else np.ones(bpb) / bpb
+        # Four-on-the-floor gibi her vuruşun aynı olduğu müzikte takipçi "1"i yanlış vuruşa koyabiliyor.
+        # İkinci ipucu: parça değişimleri (yeni enstrüman girişi, bölüm başı) ölçü başında olur. Her vuruşta
+        # bir ölçü sonrası ile bir ölçü öncesi arasındaki tını farkı (mel) ölçülür; yerel tepelerin hangi vuruş
+        # fazında toplandığına bakılır. Değişim ipucu açıkça başka fazı gösteriyorsa takipçinin oyu düzeltilir.
+        try:
+            M = librosa.power_to_db(librosa.feature.melspectrogram(S=S ** 2, sr=sr, n_mels=40))
+            bi = np.searchsorted(ft, grid)
+            bm = np.array([M[:, a:b].mean(1) if b > a else M[:, min(a, M.shape[1] - 1)]
+                           for a, b in zip(bi[:-1], bi[1:])])
+            nb = len(bm)
+            dm = np.zeros(nb)
+            for i in range(bpb, nb - bpb):
+                dm[i] = np.linalg.norm(bm[i:i + bpb].mean(0) - bm[i - bpb:i].mean(0))
+            deg = np.zeros(bpb)
+            for i in range(2, nb - 2):
+                if dm[i] > 0 and dm[i] == dm[i - 2:i + 3].max():
+                    deg[i % bpb] += dm[i]
+            deg = deg / deg.sum() if deg.sum() > 0 else np.zeros(bpb)
+        except Exception:
+            deg = np.zeros(bpb)
+        skor = 0.5 * oy + deg
+        phase = int(skor.argmax())
+        res["olcu_fazi"] = {"takipci": [round(float(v), 2) for v in oy], "degisim": [round(float(v), 2) for v in deg]}
         gpos = ((np.arange(len(grid)) - phase) % bpb) + 1
         res.update(bpm=float(round(bpm, 2)), sabit_tempo=True, izgara_uyumu=round(fit, 2),
                    beats=grid, beat_pos=gpos)
