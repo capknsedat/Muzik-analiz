@@ -252,20 +252,11 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
         d.text((856, ry + 15), f"Sequence {s['no']}", fill=C_TX, font=f_s, anchor="lm")
         d.text((862, ry + 33), _kisalt(d, f"'{ad}'", f_s, 120), fill=C_TX, font=f_s, anchor="lm")
         d.rectangle([X0, ry, X1, ry + RH], fill=(8, 8, 8))
-        d.rectangle([ea, ry + 2, eb, ry + RH - 2], fill=C_TRK)
-    # bölümler TimeRange gibi tüm track'lerin üstünü boyar
+        # MA3'te renk track'e (satıra) atanır: track'in görünümü (Appearance) tüm satırı boyar.
+        # Zamana göre (soldan sağa) renk yok; bölümler yalnız üstteki marker satırında.
+        tr_renk = tuple(int(C_TRK[k] * 0.45 + renk[k] * 0.55) for k in range(3))
+        d.rectangle([ea, ry + 2, eb, ry + RH - 2], fill=tr_renk)
     ty0, ty1 = gy + GH, gy + GH + n * RH
-    for sb in data.get("bolumler", []):
-        if sb["bit"] < t0 or sb["bas"] > t1:
-            continue
-        a_, b_ = int(tx(max(sb["bas"], t0))), int(tx(min(sb["bit"], t1, dur)))
-        if b_ - a_ < 2:
-            continue
-        renk = _rgb(SEC_COL.get(sb["etiket"].split()[0] if sb.get("etiket") else "", "#b49a5a"))
-        kutu = (a_, ty0, b_, ty1)
-        parca = im.crop(kutu)
-        im.paste(Image.blend(parca, Image.new("RGB", parca.size, renk), 0.42), kutu)
-        d.line([(a_, ty0), (a_, ty1)], fill=(200, 200, 200), width=1)
     for i in range(n + 1):
         d.line([(4, ty0 + i * RH), (X1, ty0 + i * RH)], fill=C_SEP, width=3)
     # olaylar
