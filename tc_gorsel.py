@@ -130,6 +130,8 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
         ax.axhline(r + 1, color="#303030", lw=0.5)
         evs = [e for e in s["olaylar"] if t0 - 0.01 <= e[1] <= t1]
         d = span * 0.0032  # elmas yarı genişliği
+        ts_ = sorted(e[1] for e in evs)
+        sik = len(ts_) > 1 and min(b - a for a, b in zip(ts_, ts_[1:])) < span * 0.04
         for e in evs:
             kind, t = e[0], e[1]
             off = kind == "off" or (len(e) > 4 and e[4] == "Off")
@@ -141,11 +143,11 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
             ax.add_patch(Polygon([(t, r + 0.08), (t + d * 1.8, r + 0.17), (t, r + 0.27)], closed=True, color=fc, lw=0, zorder=5))
             if yaz_etiket or s["tur"] == "ana":
                 if kind == "goto":
-                    lab = f"{e[2]} " + (e[3][:18] if s["tur"] == "ana" else f"Cue {e[2]}")
+                    lab = f"{e[2]} " + (e[3][:18] if s["tur"] == "ana" else "" if sik else f"Cue {e[2]}")
                 elif kind == "go+":
                     lab = "Go+"
                 elif off:
-                    lab = "Off"
+                    lab = "" if sik else "Off"
                 else:
                     lab = "Temp" if kind == "temp" else "Flash"
                 if s["tur"] == "ana" or span <= 40:
