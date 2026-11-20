@@ -258,6 +258,24 @@ def canli_post(h, ad, q, body):
         j = {"ad": m.setlist_ad_kaydet(str(j.get("ad") or ""))}
     elif ad == "setlist_ac":
         m.setlist_ac(str(j.get("ad") or ""))
+    elif ad in ("ma3_test", "ma3_gonder"):  # grandMA3'e ağdan (OSC) canlı komut
+        import ma3_canli
+        c = m.ayar["ma3"]
+        if not c.get("ip"):
+            return h.send(400, json.dumps({"hata": "Ayarlar > grandMA3 canlı bağlantı: konsolun IP adresini gir"}, ensure_ascii=False))
+        bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
+        if ad == "ma3_test":
+            kl = ma3_canli.test_komutlari(int(c.get("test_seq") or 999), int(c.get("test_tc") or 999))
+            ozet = "test komutları gönderildi"
+        else:
+            job = find_job(str(j.get("id") or ""))
+            if not job:
+                return h.send(404, '{"hata":"analiz bulunamadı"}')
+            kl, spec = ma3_canli.sarki_komutlari(job["outdir"])
+            ozet = f"{len(spec['sequenceler'])} sequence gönderildi"
+        n = bg.komutlar(kl)
+        return h.send(200, json.dumps({"ozet": ozet, "adet": n, "komutlar": kl, "adres": f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"},
+                                      ensure_ascii=False))
     elif ad == "analiz":  # analiz edilmiş şarkıyı setliste ekle
         job = find_job(str(j.get("id") or ""))
         fp = os.path.join(job["outdir"], "seritler.json") if job else ""

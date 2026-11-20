@@ -191,8 +191,10 @@ async function bilgiGoster(id){
   const links=b.dosyalar.filter(ad).sort((x,y)=>ana(y)-ana(x)).map(f=>`<a class="${ana(f)?'main':''}" href="${base+encodeURIComponent(f)}" target="_blank">${ad(f)}</a>`).join('');
   $('#bilgi').innerHTML=`<div class="kv"><span>Tempo</span><b>${b.bpm?Math.round(b.bpm*10)/10+' BPM':'–'}</b><span>Ton</span><b>${esc(b.ton||'–')}</b><span>Süre</span><b>${fmt(b.sure)}</b>
     <span>Bölüm</span><b>${b.bolum}</b><span>Şerit</span><b>${b.serit} sequence · ${b.olay} olay</b><span>Blok</span><b>${b.karar}/${b.blok} kararlı</b></div>
-    <div class="dl">${links}</div><p class="note" style="margin:8px 0 0">Değişiklikten sonra ortadaki "grandMA3 + Reaper dosyalarını üret" ile dosyalar yenilenir.</p>`;
+    <div class="dl">${links}</div><div style="margin-top:6px"><button id="b_ma3g" title="Ayarlar'daki IP'ye OSC ile sequence ve cue yapısını gönderir">MA3'e canlı gönder</button></div><p class="note" style="margin:8px 0 0">Değişiklikten sonra ortadaki "grandMA3 + Reaper dosyalarını üret" ile dosyalar yenilenir.</p>`;
   $('#bilgiw').style.display='flex';
+  $('#b_ma3g').onclick=async()=>{durum('MA3\'e gönderiliyor…');try{const r=await fetch('/api/canli/ma3_gonder',{method:'POST',body:JSON.stringify({id})});const j=await r.json();
+    if(!r.ok)throw new Error(j.hata);durum('MA3: '+j.ozet+', '+j.adet+' komut ('+j.adres+')');hata('')}catch(e){hata('MA3: '+e.message)}};
 }
 async function setlisteEkle(id){
   try{

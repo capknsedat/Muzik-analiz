@@ -38,8 +38,10 @@ VARSAYILAN = {
     "otomatik_devam": False,
     "bosluk": 2.0,  # otomatik devamda şarkılar arası sessizlik (saniye, ön LTC dahil değil)
     "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False},
+    "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
-              "artnet_ip": "0.0.0.0"},
+              "artnet_ip": "0.0.0.0", "midi_port": ""},
+    "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999},
 }
 
 
@@ -56,9 +58,13 @@ def cihazlar():
         for i, d in enumerate(sd.query_devices()):
             out.append({"no": i, "ad": d["name"], "api": apis[d["hostapi"]]["name"], "cikis": d["max_output_channels"],
                         "giris": d["max_input_channels"], "sr": int(d["default_samplerate"])})
-        return {"cihazlar": out}
+        import mtc
+        mo, mi = mtc.portlar()
+        return {"cihazlar": out, "midi_cikis": mo, "midi_giris": mi}
     except Exception as e:
-        return {"cihazlar": [], "hata": f"{type(e).__name__}: {e}"}
+        import mtc
+        mo, mi = mtc.portlar()
+        return {"cihazlar": [], "hata": f"{type(e).__name__}: {e}", "midi_cikis": mo, "midi_giris": mi}
 
 
 def _cihaz_bul(ad, cikis=True):
@@ -142,6 +148,11 @@ class Motor:
         self._artnet_sock = None
         self._artnet_dinle = None
         self._calis = True
+        self.midi_giris = self.midi_cikis = None
+        self.mtc_okuyucu = None
+        self._midi_cikis_ad = ""
+        self._mtc_son = None
+        threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
 
     # ---- kayıt ----
@@ -210,6 +221,8 @@ class Motor:
         self.kaydet()
         if json.dumps({k: self.ayar[k] for k in sesli}, sort_keys=True) != eski and (self.stream or self.ayar["chase"]["acik"]):
             self.ses_ac()
+        else:
+            self.mtc_ac()
 
     # ---- ses akışı ----
     def ses_ac(self):
@@ -253,6 +266,34 @@ class Motor:
                 self.hata = (self.hata + " · " if self.hata else "") + f"LTC girişi açılamadı: {e}"
         if c["acik"] and c["kaynak"] == "artnet":
             self._artnet_dinle_ac(c.get("artnet_ip") or "0.0.0.0")
+        if c["acik"] and c["kaynak"] == "mtc":
+            try:
+                import mtc
+                self.mtc_okuyucu = mtc.Okuyucu()
+                self.midi_giris = mtc.giris_ac(c.get("midi_port") or "",
+                                               lambda msg: self.mtc_okuyucu.besle(msg, time.monotonic()))
+            except Exception as e:
+                self.midi_giris = None
+                self.hata = (self.hata + " · " if self.hata else "") + f"MIDI girişi açılamadı: {e}"
+        self.mtc_ac()
+
+    def mtc_ac(self):
+        """MTC çıkış portunu ayara göre açar / kapatır."""
+        m = self.ayar["mtc"]
+        if self.midi_cikis is not None and (not m["gonder"] or m["port"] != self._midi_cikis_ad):
+            try:
+                self.midi_cikis.close_port()
+            except Exception:
+                pass
+            self.midi_cikis = None
+        if m["gonder"] and self.midi_cikis is None and m["port"]:
+            try:
+                import mtc
+                self.midi_cikis = mtc.cikis_ac(m["port"])
+                self._midi_cikis_ad = m["port"]
+                self._mtc_son = None
+            except Exception as e:
+                self.hata = (self.hata + " · " if self.hata else "") + f"MIDI çıkışı açılamadı: {e}"
 
     def ses_kapat(self):
         for s in (self.stream, self.giris):
@@ -264,6 +305,13 @@ class Motor:
                 pass
         self.stream = self.giris = None
         self.okuyucu = None
+        if self.midi_giris is not None:
+            try:
+                self.midi_giris.close_port()
+            except Exception:
+                pass
+            self.midi_giris = None
+        self.mtc_okuyucu = None
         if self._artnet_dinle is not None:
             try:
                 self._artnet_dinle.close()
@@ -422,6 +470,9 @@ class Motor:
         if c["kaynak"] == "ltc" and self.okuyucu is not None and self.okuyucu.son:
             tc, t, fps = self.okuyucu.son
             self.dis = (tc, t, fps, "LTC")
+        if c["kaynak"] == "mtc" and self.mtc_okuyucu is not None and self.mtc_okuyucu.son:
+            tc, t, fps = self.mtc_okuyucu.son
+            self.dis = (tc, t, fps, "MTC")
         if self.dis is None:
             return None
         tc, t, fps, kay = self.dis
@@ -522,6 +573,38 @@ class Motor:
                         self._artnet_yolla(tc_saniye(it["tc"], fps) + self.konum_sn(), fps, an["ip"])
             except Exception:
                 self.hata = "döngü: " + traceback.format_exc()[-300:]
+                time.sleep(0.5)
+
+    def _mtc_dongu(self):
+        """MTC çeyrek kareleri: saniyede fps*4 mesaj, ses saatine bağlı. Atlamada tam kare SysEx."""
+        import mtc
+        while self._calis:
+            time.sleep(0.002)
+            o = self.midi_cikis
+            if o is None:
+                self._mtc_son = None
+                continue
+            try:
+                a = self.ayar
+                fps = int(a["fps"])
+                it = self._oge()
+                if it is None or not (self.durum == "caliyor" or a["mtc"]["hep"]):
+                    self._mtc_son = None
+                    continue
+                sn = max(0.0, tc_saniye(it["tc"], fps) + self.konum_sn())
+                q = int(sn * fps * 4)
+                son = self._mtc_son
+                if son is None or q - son > 8 or son - q > 8:  # başlangıç ya da atlama: önce tam kare
+                    o.send_message(mtc.tam_kare(q // 4, fps))
+                    self._mtc_son = (q // 8) * 8 - 1 if q % 8 == 0 else (q // 8) * 8 + 7  # 8'li grup başından
+                    continue
+                if self.durum != "caliyor" or q <= son:
+                    continue
+                for qq in range(son + 1, q + 1):
+                    o.send_message(mtc.ceyrek(qq, fps))
+                self._mtc_son = q
+            except Exception as e:
+                self.hata = f"MTC: {e}"
                 time.sleep(0.5)
 
     def _artnet_yolla(self, sn, fps, ip):

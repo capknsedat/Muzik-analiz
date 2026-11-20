@@ -1,0 +1,95 @@
+"""MIDI Timecode (MTC): ses kartının 5 pin MIDI çıkışından / USB MIDI'den gönderme ve gelen MTC'yi okuma.
+
+MTC bir kareyi 8 çeyrek kare (quarter frame, 0xF1) mesajıyla taşır: her karede 4 mesaj, tam zaman 2 karede bir.
+Konum atlayınca (başlat, ileri sar) tam kare SysEx'i gönderilir: F0 7F 7F 01 01 hh mm ss ff F7.
+Kare hızı kodu: 0 = 24, 1 = 25, 2 = 29.97 drop, 3 = 30.
+"""
+import threading
+
+HIZ_KOD = {24: 0, 25: 1, 30: 3}
+KOD_HIZ = {0: 24, 1: 25, 2: 30, 3: 30}
+
+
+def _parca(k, fps):
+    """k = gün içindeki kare sırası -> (saat, dakika, saniye, kare)."""
+    k %= fps * 86400
+    return (k // (fps * 3600)) % 24, (k // (fps * 60)) % 60, (k // fps) % 60, k % fps
+
+
+def ceyrek(q, fps):
+    """q = gün içindeki çeyrek kare sırası. Dönüş: [0xF1, veri]. 8 çeyreklik grup, grubun ilk karesini taşır."""
+    n = q % 8
+    h, m, s, f = _parca((q // 8) * 2, fps)
+    v = [f & 15, f >> 4, s & 15, s >> 4, m & 15, m >> 4, h & 15, (h >> 4) | (HIZ_KOD.get(fps, 1) << 1)][n]
+    return [0xF1, (n << 4) | v]
+
+
+def tam_kare(k, fps):
+    h, m, s, f = _parca(k, fps)
+    return [0xF0, 0x7F, 0x7F, 0x01, 0x01, (HIZ_KOD.get(fps, 1) << 5) | h, m, s, f, 0xF7]
+
+
+class Okuyucu:
+    """Gelen MIDI mesajlarından timecode. besle(mesaj, zaman) -> self.son = (tc_saniye, zaman, fps)."""
+
+    def __init__(self):
+        self.p = [None] * 8
+        self.beklenen = 0
+        self.son = None
+        self.kilit = threading.Lock()
+
+    def besle(self, msg, t):
+        if not msg:
+            return
+        if msg[0] == 0xF1 and len(msg) >= 2:
+            n, v = msg[1] >> 4, msg[1] & 15
+            if n != self.beklenen:  # sıra bozuldu ya da geri sarılıyor: baştan topla
+                self.p = [None] * 8
+                if n != 0:
+                    self.beklenen = 0
+                    return
+            self.p[n] = v
+            self.beklenen = (n + 1) % 8
+            if n == 7 and None not in self.p:
+                p = self.p
+                fps = KOD_HIZ.get((p[7] >> 1) & 3, 25)
+                f, s, m, h = p[0] | (p[1] << 4), p[2] | (p[3] << 4), p[4] | (p[5] << 4), p[6] | ((p[7] & 1) << 4)
+                # 7. çeyrek geldiğinde grubun ilk karesinden 1.75 kare geçmiştir
+                with self.kilit:
+                    self.son = (h * 3600 + m * 60 + s + (f + 1.75) / fps, t, fps)
+        elif msg[0] == 0xF0 and len(msg) >= 10 and msg[1:5] == [0x7F, 0x7F, 0x01, 0x01]:
+            fps = KOD_HIZ.get((msg[5] >> 5) & 3, 25)
+            h = msg[5] & 31
+            with self.kilit:
+                self.son = (h * 3600 + msg[6] * 60 + msg[7] + msg[8] / fps, t, fps)
+
+
+def portlar():
+    """(çıkışlar, girişler) adları; rtmidi yoksa ya da sürücü açılamazsa boş."""
+    try:
+        import rtmidi
+        return rtmidi.MidiOut().get_ports(), rtmidi.MidiIn().get_ports()
+    except Exception:
+        return [], []
+
+
+def cikis_ac(ad):
+    import rtmidi
+    o = rtmidi.MidiOut()
+    p = o.get_ports()
+    if ad not in p:
+        raise RuntimeError(f"MIDI çıkışı bulunamadı: {ad}")
+    o.open_port(p.index(ad))
+    return o
+
+
+def giris_ac(ad, cb):
+    import rtmidi
+    i = rtmidi.MidiIn()
+    p = i.get_ports()
+    if ad not in p:
+        raise RuntimeError(f"MIDI girişi bulunamadı: {ad}")
+    i.open_port(p.index(ad))
+    i.ignore_types(sysex=False, timing=False, active_sense=True)
+    i.set_callback(lambda ev, data=None: cb(ev[0]))
+    return i
