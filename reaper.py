@@ -72,7 +72,10 @@ def yaz(data, path):
     if ana:
         mc = _col(ana.get("renk") or "#e9c46a")
         for j, e in enumerate(ana["olaylar"], len(bols) + 1):
-            L.append(f"  MARKER {j} {e['bas']:.6f} {_q('Q' + str(e.get('cue', '')) + ' ' + e.get('ad', ''))} 0 {mc} 1")
+            # Ad biçimi TimecodeMate kuralıyla aynı: "5 Chorus" = cue 5, adı Chorus (baştaki sayı cue numarası).
+            # {Şerit} eklenmez: ANA zaten kendi track'inde, geri okurken iki kez eklenmesin.
+            ad = re.sub(r"[\[\]{}]", "", e.get("ad", "")).strip()
+            L.append(f"  MARKER {j} {e['bas']:.6f} {_q((str(e.get('cue', '')) + ' ' + ad).strip())} 0 {mc} 1")
     mp3 = data.get("mp3")
     if mp3 and os.path.exists(mp3):
         name = os.path.basename(mp3)

@@ -466,6 +466,10 @@ local function ltcKur(no, slot, saat)
       local okA = tcObj ~= nil and pcall(function() tcObj[ad] = "Yes" end)
       if not okA then Cmd(string.format('Set Timecode %d Property "%s" "Yes"', no, ad)) end
     end
+    -- Şarkı bitince (LTC kendi aralığından çıkınca) bu timecode'un açtığı playback'ler kapanır: bir önceki şarkının
+    -- sequence'ları sonrakinin üstünde açık kalmaz. Bölüm başına ayrıca "reset" olayı gerekmez.
+    local okS = tcObj ~= nil and pcall(function() tcObj.SwitchOff = "Playbacks Off" end)
+    if not okS then Cmd(string.format('Set Timecode %d Property "SwitchOff" "Playbacks Off"', no)) end
   end
   if saat ~= nil then
     local hms = string.format("%02d:00:00:00", saat)
@@ -499,6 +503,7 @@ local function main(displayHandle)
       {{name = "Ofset (frame, 30 fps; ör. -4 = 4 kare erken)", value = "0", whiteFilter = "-0123456789"}},
       {{name = "TC Slot (canlı mod LTC; boş = Internal)", value = "", whiteFilter = "0123456789"}},
       {{name = "LTC başlangıç saati (setlist sırası, ör. 3 = 03:00:00:00; boş = yok)", value = "", whiteFilter = "0123456789"}},
+      {{name = "Timecode tuşu: sayfa.executor (ör. 1.201; boş = yok)", value = "", whiteFilter = "0123456789."}},
     }},
   }}
   local cevap = MessageBox(secenek)
@@ -514,6 +519,8 @@ local function main(displayHandle)
   OFSET = (tonumber(cevap.inputs["Ofset (frame, 30 fps; ör. -4 = 4 kare erken)"]) or 0) / 30
   local ltcSlot = tonumber(cevap.inputs["TC Slot (canlı mod LTC; boş = Internal)"])
   local ltcSaat = tonumber(cevap.inputs["LTC başlangıç saati (setlist sırası, ör. 3 = 03:00:00:00; boş = yok)"])
+  local tcTus = cevap.inputs["Timecode tuşu: sayfa.executor (ör. 1.201; boş = yok)"] or ""
+  if not tcTus:match("^%d+%.%d+$") then tcTus = "" end
   if tc == nil then
     ErrPrintf("%s: timecode numarası gerekli", BASLIK)
     return
@@ -591,6 +598,12 @@ local function main(displayHandle)
       pcall(sesKur, no)
       tcSayisi = tcSayisi + 1
       Cmd(string.format('Label Timecode %d "%s" /nc', no, t.ad))
+      -- LTC'siz kullanım: timecode bir executor tuşuna atanır, tuşa basınca şarkı konsolun iç zamanıyla oynar
+      if tcTus ~= "" and k == 1 then
+        local r = Cmd(string.format("Assign Timecode %d At Page %s", no, tcTus))
+        if tamam(r) then Printf("%s: timecode %d -> executor %s", BASLIK, no, tcTus)
+        else ErrPrintf("%s: timecode %d executor %s'e atanamadı; elle: Assign Timecode %d At Page %s", BASLIK, no, tcTus, no, tcTus) end
+      end
       if ltcSlot ~= nil or ltcSaat ~= nil then
         local okL, hL = pcall(ltcKur, no, ltcSlot, ltcSaat)
         if not okL then ErrPrintf("%s: LTC ayarı: %s", BASLIK, tostring(hL)) end
