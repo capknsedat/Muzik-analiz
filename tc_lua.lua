@@ -80,12 +80,27 @@ local function tcApiKur(no, ad, seq0)
     end
     if mt == nil then return end
     ayarla(mt, "Name", "Bolumler")
+    local markerApp, markerSay = {}, 0
     for _, b in ipairs(SARKI.bolumler or {}) do
       local m = select(2, pcall(function() return mt:Append("Marker") end))
       if m ~= nil and type(m) ~= "string" then
         ayarla(m, "Name", b[1])
         ayarla(m, "Time", string.format("%.3f", math.max(0, b[2] + (OFSET or 0))))
         ayarla(m, "Duration", string.format("%.3f", b[3] - b[2]))
+        -- Marker rengi: MA3'te marker ve TimeRange'lerin kendi Appearance'ı olabilir (yatay renk).
+        -- Aynı renkteki bölümler aynı görünümü paylaşır (havuzda APP0 + 80'den sonrası).
+        local hex = b[4] or ""
+        if #hex == 7 then
+          local an = markerApp[hex]
+          if an == nil then
+            markerSay = markerSay + 1
+            an = APP0 + 80 + markerSay
+            markerApp[hex] = an
+            for _, k in ipairs(gorunumKomutlari(an, hex, "Bolum " .. b[1])) do Cmd(k) end
+          end
+          local ok = pcall(function() m:Set("Appearance", ShowData().Appearances[an]) end)
+          if not ok then Cmd(string.format("Assign Appearance %d At %s", an, m:ToAddr())) end
+        end
       end
     end
   end)

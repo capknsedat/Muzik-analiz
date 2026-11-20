@@ -670,7 +670,8 @@ def plugin_files(spec, tc_files, slug):
     sarki = ("{\n  ad = %s, sure = %.3f, bpm = %s, ses = %s, timecodeler = {%s},\n  cue_toplam = %d,\n  bolumler = {%s},\n  seqler = {\n%s\n  }\n}"
              % (lua_str(spec["parca"]), spec["sure"], spec.get("bpm") or 120, lua_str(os.path.basename(spec.get("mp3_yol") or "")), tcs,
                 sum(len(s["cues"]) for s in spec["sequenceler"]),
-                ", ".join("{%s, %.3f, %.3f}" % (lua_str(clean(b["ad"], 30)), b["bas"], b["bit"]) for b in spec.get("bolumler", [])),
+                ", ".join("{%s, %.3f, %.3f, %s}" % (lua_str(clean(b["ad"], 30)), b["bas"], b["bit"], lua_str(b.get("renk") or ""))
+                          for b in spec.get("bolumler", [])),
                 ",\n".join(seqler)))
     sayfa, ex0 = spec["exec"] if spec["exec"] else ("", 1)
     lua = LUA_TEMPLATE.format(

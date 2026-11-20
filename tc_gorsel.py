@@ -12,7 +12,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 # MA3 renkleri
-C_MARKER = (96, 96, 104)
+from serit import BOLUM_RENK  # PDF ve plugin ile aynı bölüm renkleri
 C_BG = (0, 0, 0)
 C_WIN = (17, 17, 17)
 C_TITLE = (94, 94, 94)
@@ -131,6 +131,20 @@ def _transport(d, cx, y, h):
             d.rectangle([cx_ + s * 0.6, cy_ - s, cx_ + s, cy_ + s], fill=w)
 
 
+def _dalga(yol):
+    """Ses dosyasının 200 Hz zarfı (0-1), MA3 ses track'indeki dalga formu için."""
+    try:
+        import numpy as np
+        import ses
+        x = ses.oku(yol, 8000, mono=True)
+        x = np.asarray(x[0] if isinstance(x, tuple) else x, dtype="float32").reshape(-1)
+        k = 40
+        z = np.abs(x[:len(x) // k * k]).reshape(-1, k).max(1)
+        return z / (np.percentile(z, 99.5) + 1e-9)
+    except Exception:
+        return None
+
+
 def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
     seqs = spec["sequenceler"]
     dur = float(data["sure"])
@@ -141,7 +155,9 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
     W = 2400
     TH, HH, RH, GH, FH = 54, 46, 50, 46, 78  # başlık, sütun başlığı/cetvel, track, group satırı, alt şerit
     n = len(seqs)
-    H = TH + HH + GH + n * RH + FH
+    dalga = _dalga(mp3) if mp3 else None
+    SH = int(RH * 1.5) if dalga is not None else 0  # MA3'te ses track'i en üstte, dalga formuyla
+    H = TH + HH + GH + SH + n * RH + FH
     im = Image.new("RGB", (W, H), C_BG)
     d = ImageDraw.Draw(im)
     f_t, f_s, f_m, f_k, f_xs = _font(19), _font(13), _font(15), _font(14), _font(12)
@@ -220,7 +236,7 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
     gy = y0 + HH
     d.rectangle([4, gy, X1, gy + GH], fill=C_CELL)
     d.rectangle([X0, gy, X1, gy + GH], fill=(42, 42, 42))
-    d.text((70, gy + GH / 2), f"1 ({n})", fill=C_GOLD, font=f_m, anchor="lm")
+    d.text((70, gy + GH / 2), f"1 ({n + (1 if SH else 0)})", fill=C_GOLD, font=f_m, anchor="lm")
     d.text((163, gy + GH / 2), "▼", fill=C_TX, font=f_s, anchor="mm")
     d.rectangle([190, gy + 6, 352, gy + GH - 6], fill=C_NAVY, outline=(255, 255, 255), width=3)
     d.text((198, gy + GH / 2), "TrackGroup 1", fill=C_GOLD, font=f_m, anchor="lm")
@@ -228,23 +244,45 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
         if s["bit"] < t0 or s["bas"] > t1:
             continue
         a, b = tx(max(s["bas"], t0)), tx(min(s["bit"], t1))
-        # MA3'te marker'lar tek renktir (marker satırının rengi); bölüme göre renk verilemez.
-        d.rounded_rectangle([a + 1, gy + 9, b - 2, gy + GH - 9], radius=5, fill=C_MARKER, outline=(20, 20, 20), width=2)
+        # Marker'ın kendi Appearance'ı var (plugin bölüm rengini atar), bu yüzden yatayda renkli.
+        renk = _rgb(BOLUM_RENK.get((s.get("etiket") or "").split(" ")[0], "") or "#606068")
+        d.rounded_rectangle([a + 1, gy + 9, b - 2, gy + GH - 9], radius=5, fill=renk, outline=(20, 20, 20), width=2)
         etk = _kisalt(d, s["ad"], f_m, b - a - 10)
-        d.text(((a + b) / 2, gy + GH / 2), etk, fill=(245, 245, 245), font=f_m, anchor="mm")
+        yazi = (15, 15, 15) if sum(renk) > 450 else (245, 245, 245)
+        d.text(((a + b) / 2, gy + GH / 2), etk, fill=yazi, font=f_m, anchor="mm")
     d.line([(4, gy), (X1, gy)], fill=C_GOLD, width=2)
     d.line([(4, gy + GH), (X1, gy + GH)], fill=C_GOLD, width=2)
 
     # --- sequence track'leri: tablo + gri track
     C_TRK = (88, 88, 92)
     ea, eb = tx(max(t0, 0)), tx(min(dur, t1))
+    sb = gy + GH + SH
+    if SH:
+        sy = gy + GH
+        snd = "[" + os.path.splitext(os.path.basename(mp3))[0][:40] + "_mp3]"
+        d.rectangle([4, sy, X0 - 3, sy + SH], fill=C_CELL)
+        d.rectangle([140, sy, 360, sy + SH], fill=C_NAVY, outline=(255, 255, 255), width=3)
+        d.text((70, sy + SH / 2), "1 (1)", fill=C_TX, font=f_m, anchor="lm")
+        d.text((148, sy + SH / 2), _kisalt(d, "<" + snd, f_m, 205), fill=C_TX, font=f_m, anchor="lm")
+        d.text((700, sy + SH / 2 - 9), "Sound 1", fill=C_TX, font=f_s, anchor="lm")
+        d.text((706, sy + SH / 2 + 9), _kisalt(d, "'" + snd + "'", f_s, 110), fill=C_TX, font=f_s, anchor="lm")
+        d.rectangle([X0, sy, X1, sy + SH], fill=(8, 8, 8))
+        mid, amp = sy + SH / 2, SH / 2 - 5
+        cyan = (60, 225, 205)
+        for xx in range(int(max(X0, tx(0))), int(min(X1, tx(dur)))):
+            ta, tb = t0 + (xx - X0) / (X1 - X0) * span, t0 + (xx + 1 - X0) / (X1 - X0) * span
+            ia, ib = int(ta * 200), max(int(ta * 200) + 1, int(tb * 200))
+            if ia >= len(dalga):
+                break
+            v = min(1.0, float(dalga[ia:ib].max()))
+            d.line([(xx, mid - v * amp), (xx, mid + v * amp)], fill=cyan)
     for i, s in enumerate(seqs):
-        ry = gy + GH + i * RH
+        ry = sb + i * RH
         renk = _rgb(s.get("renk") or "#3a5bd9")
         ad = s.get("satir") or s["ad"]
         d.rectangle([4, ry, X0 - 3, ry + RH], fill=C_CELL)
         d.rectangle([140, ry, 360, ry + RH], fill=(6, 6, 6))
-        d.text((70, ry + RH / 2), f"{i + 1} (1)", fill=C_TX, font=f_m, anchor="lm")
+        d.text((70, ry + RH / 2), f"{i + 1 + (1 if SH else 0)} (1)", fill=C_TX, font=f_m, anchor="lm")
         d.text((196, ry + RH / 2), _kisalt(d, f"<{ad}>", f_m, 160), fill=C_TX, font=f_m, anchor="lm")
         hexs = "%02x%02x%02x" % renk
         d.rectangle([450, ry + 16, 468, ry + 34], fill=renk)
@@ -257,12 +295,14 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
         # Zamana göre (soldan sağa) renk yok; bölümler yalnız üstteki marker satırında.
         tr_renk = tuple(int(C_TRK[k] * 0.45 + renk[k] * 0.55) for k in range(3))
         d.rectangle([ea, ry + 2, eb, ry + RH - 2], fill=tr_renk)
-    ty0, ty1 = gy + GH, gy + GH + n * RH
+    ty0, ty1 = sb, sb + n * RH
+    if SH:
+        d.line([(4, gy + GH + SH), (X1, gy + GH + SH)], fill=C_SEP, width=3)
     for i in range(n + 1):
         d.line([(4, ty0 + i * RH), (X1, ty0 + i * RH)], fill=C_SEP, width=3)
     # olaylar
     for i, s in enumerate(seqs):
-        ry = gy + GH + i * RH
+        ry = sb + i * RH
         evs = sorted((e for e in s["olaylar"] if t0 - 0.01 <= e[1] <= t1), key=lambda e: e[1])
         xs = [tx(e[1]) for e in evs]
         tsz = 13
@@ -292,7 +332,7 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
     # imleç
     ci = imlec if imlec is not None else t0 + span * 0.33
     cx = tx(ci)
-    bot = gy + GH + n * RH
+    bot = sb + n * RH
     d.line([(cx, y0), (cx, bot)], fill=C_CURSOR, width=2)
     lb = _zaman(ci)
     wl = d.textlength(lb, font=f_s) + 10
