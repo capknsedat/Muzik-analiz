@@ -38,6 +38,9 @@ local function tcApiKur(no, ad, seq0)
   local tc = korumali("timecode", function() return DataPool().Timecodes[no] end)
   if tc == nil then return 0 end
   ayarla(tc, "Duration", string.format("%.3f", SARKI.sure or 0))
+  -- Şarkı bitince timecode'un başlattığı tüm playback'ler kapansın (MA kılavuzu: Switch Off = Playbacks Off).
+  -- Sessiz deneme: değer adı sürüme göre farklıysa hiçbir şey bozulmaz, KURULUM.txt elle ayarı anlatır.
+  pcall(function() tc:Set("SwitchOff", "Playbacks Off") end)
   local grp = cocukEkle(tc, "TrackGroup")
   if grp == nil then return 0 end
   ayarla(grp, "Name", "Seritler")
