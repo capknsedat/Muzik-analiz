@@ -118,14 +118,15 @@ function sqDraw(){
   const A=D.adaylar||[],B=$('#sqbody');
   const img=`<a href="/dosya/${JID}/harita_vurus.png" target="_blank"><img src="/dosya/${JID}/harita_vurus.png" alt="vuruş haritası" onerror="this.parentNode.remove()"></a>`;
   const intro=`<p class="mut" style="font-size:12.5px;margin:0 0 8px">Program şarkıda tekrar eden riff ve desenleri buldu. Her biri için seç: <b>cue cue</b> (her vuruş kendi cue'su, 1-2-3-4, her cue'dan sonra Off: timecode'da temp basışı gibi) ya da <b>tek cue</b> (riff boyunca tek Temp; cue'ya phaser yazıp merge edersin, riff aradan çıkar). <b>Göster</b> riffin yerlerini işaretler ve o kanalı solo yapar. Uygulanan riff aşağıda yeni şerit olur; elle düzeltebilirsin.</p>`;
-  if(!A.length){B.innerHTML=img+intro+'<p>Bu analizde riff adayı yok (derin analiz kapalıysa riffler bulunmaz).</p>';return}
-  B.innerHTML=img+intro+A.map((a,i)=>{const L=laneOf(a);const n=Math.max(0,...a.vuruslar.map(h=>h.length));
+  const KG=D.kurgu?`<details style="margin-bottom:8px"><summary style="cursor:pointer"><b>Işık kurgusu / hikâye</b> <span class="mut" style="font-size:12px">(rig: ${D.kurgu.rig.map(g=>g.ad).join(', ')})</span></summary>${D.kurgu.hikaye.map(h=>`<p style="font-size:12px;margin:6px 0">${h}</p>`).join('')}</details>`:'';
+  if(!A.length){B.innerHTML=img+intro+KG+'<p>Bu analizde riff adayı yok (derin analiz kapalıysa riffler bulunmaz).</p>';return}
+  B.innerHTML=img+intro+KG+A.map((a,i)=>{const L=laneOf(a);const n=Math.max(0,...a.vuruslar.map(h=>h.length));
     const dr=(a.kaynak||'').startsWith('_');const nc=a.cue_sayisi||Math.max(1,Math.min(n,dr?4:8));
     if(a.sakin){const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
       return `<div class="it" data-i="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl">
       <button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button><button data-k="goster">Göster</button></div></div>`}
     const mod=L?(L.tur==='cuecue'?'cuecue':'phaser'):(a.secim||a.oneri);
-    return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}</p>
+    return `<div class="it${L?' done':''}${HL===a?' hl':''}" data-i="${i}"><h4>${a.ad} <span class="tag">${a.tekrar} tekrar</span>${L?'<span class="tag" style="color:var(--ok)">yazıldı</span>':''}</h4><p>${a.aciklama}. Öneri: ${a.oneri==='cuecue'?'cue cue':'tek cue + phaser'}${a.grup?', grup: <b>'+a.grup+'</b>':''}</p>
     <div class="ctl"><select>${Object.entries(MODLAR).map(([k,v])=>`<option value="${k}"${k===mod?' selected':''}>${v}</option>`).join('')}</select>
     <label class="mut cc" style="font-size:12px;${mod==='cuecue'?'':'display:none'}">cue sayısı <input type="number" min="1" max="32" value="${nc}"></label>
     <button data-k="uygula" class="main">${L?'Güncelle':'Uygula'}</button><button data-k="goster">Göster</button>${L?'<button data-k="kaldir">Kaldır</button>':''}</div></div>`}).join('');

@@ -162,6 +162,29 @@ def _lanes(pdf, d, bars_per_row=16, rows_per_page=2):
         plt.close(fig)
 
 
+def _kurgu(pdf, d):
+    k = d.get("kurgu")
+    if not k:
+        return
+    import textwrap
+    fig = _page(pdf, "Işık kurgusu / hikâye", "Rig: " + ", ".join(g["ad"] for g in k["rig"]))
+    y = 0.88
+    for b, h in zip(k["bolumler"], k["hikaye"]):
+        lines = textwrap.wrap(h, 150)
+        if y - 0.022 * len(lines) < 0.04:
+            pdf.savefig(fig)
+            plt.close(fig)
+            fig = _page(pdf, "Işık kurgusu / hikâye (devam)", "")
+            y = 0.88
+        fig.patches.append(Rectangle((0.03, y - 0.013), 0.008, 0.016, transform=fig.transFigure,
+                                     color=SEC_COL.get(b["rol"], "#999"), figure=fig))
+        for i, ln in enumerate(lines):
+            fig.text(0.045, y - i * 0.022, ln, fontsize=7.5, color=TX, va="center")
+        y -= 0.022 * len(lines) + 0.012
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
 def _image(pdf, path, title):
     if not os.path.isfile(path):
         return
@@ -183,6 +206,7 @@ def yaz(outdir):
     plt.rcParams["font.family"] = "DejaVu Sans"
     with PdfPages(path) as pdf:
         _summary(pdf, d, sj)
+        _kurgu(pdf, d)
         _lanes(pdf, d)
         _image(pdf, os.path.join(outdir, "harita.png"), "Analiz haritası (bloklar)")
         _image(pdf, os.path.join(outdir, "harita_vurus.png"), "Analiz haritası (vuruş vuruş)")

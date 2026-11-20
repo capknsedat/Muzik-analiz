@@ -265,6 +265,15 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         except Exception as e:
             log(f"kanallar yazılamadı: {e}")
     mo = ma3_opts or {}
+    try:  # ışık kurgusu: kullanıcının rig'i (fixture grupları) + bölümler -> hikâye, riff -> grup önerisi
+        import kurgu
+        sd["rig"] = mo.get("rig") or kurgu.VARSAYILAN_RIG
+        sd["kurgu"] = kurgu.kurgu(sd, sd["rig"])
+        for a in sd.get("adaylar", []):
+            a["grup"] = kurgu.riff_grubu(sd["rig"], a.get("kaynak"))
+        an["kurgu"] = sd["kurgu"]
+    except Exception as e:
+        log(f"ışık kurgusu atlandı: {e}")
     sd["ma3"].update({k: mo[k] for k in ("seq_base", "tc_no") if mo.get(k)})
     serit.kaydet(sd, os.path.join(outdir, "seritler.json"))
     log("Reaper projesi")
@@ -344,6 +353,11 @@ def make_report(an):
         for i in range(0, len(lv), 32):
             L.append(f"  {an['olculer'][i]['bar']:>4}: " + " ".join(
                 "".join(str(min(x, 9)) if x < 10 else "X" for x in lv[j:j + 8]) for j in range(i, min(i + 32, len(lv)), 8)))
+    if an.get("kurgu"):
+        L.append("")
+        L.append("IŞIK KURGUSU / HİKÂYE (rig: " + ", ".join(g["ad"] for g in an["kurgu"]["rig"]) + ")")
+        for h in an["kurgu"]["hikaye"]:
+            L.append("  " + h)
     L.append("")
     L.append("GEÇİŞLER")
     for tr in an["gecisler"]:
