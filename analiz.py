@@ -111,6 +111,32 @@ def loudness(y2, sr):
             "crest_db": round(float(20 * np.log10(peak / rms)), 1)}
 
 
+def _etiket_duzelt(sections):
+    """Bariz etiket hatalarını düzeltir (kısa ve alışılmadık yapılı parçalarda görülenler)."""
+    if not sections:
+        return sections
+    E = [s.get("enerji_seviye", 5) for s in sections]
+    mx = max(E)
+    var_drop = any(s["label"] == "drop" for s in sections)
+    for i, s in enumerate(sections):
+        n = s["end_bar"] - s["start_bar"]
+        onceki = sections[i - 1] if i else None
+        if i == 0 and E[i] <= 4 and s["label"] in ("build-up", "groove", "verse", "breakdown"):
+            s["label"] = "intro"  # şarkı sakin başlıyorsa ilk bölüm intro'dur
+        elif i > 0 and s["label"] == "intro" and (onceki["label"] != "intro" or E[i] > 4):
+            s["label"] = "verse" if s.get("has_vocal") else "groove"  # intro yalnız başta olur
+        elif s["label"] == "build-up" and onceki and onceki["label"] in ("drop", "nakarat") and n >= 6:
+            s["label"] = "breakdown"  # doruktan sonra uzun ve düşük bölüm: nefes
+        elif (var_drop and s["label"] in ("groove", "verse") and E[i] >= mx - 1 and onceki
+              and onceki["label"] in ("breakdown", "build-up")):
+            s["label"] = "drop"  # kırılmadan sonra en yüksek enerjiye dönüş
+    cnt = {}
+    for s in sections:
+        cnt[s["label"]] = cnt.get(s["label"], 0) + 1
+        s["ad"] = f"{s['label']} {cnt[s['label']]}"
+    return sections
+
+
 def analyze(path, outdir, log=print, ma3_opts=None):
     t_start = time.time()
     os.makedirs(outdir, exist_ok=True)
@@ -172,7 +198,26 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     bounds, nov, off = yapi.segment_v2(bars)
     bar_lab = None
     if ek and ek.get("aio"):  # All-In-One sınırları (intro / verse / chorus) varsa onlar kullanılır
+        own = bounds
         bounds, bar_lab = ekstra.bolum_sinirlari(ek["aio"], bars)
+        # AI kısa ya da alışılmadık parçalarda sınır kaçırabiliyor: enerjide belirgin sıçrama olan (önceki 2 ölçü
+        # ile sonraki 2 ölçünün ortalaması 3+ seviye farklı) kendi sınırlarımızı da ekle.
+        lv = np.array(levels, float)
+        sk = {i: abs(lv[i:i + 2].mean() - lv[i - 2:i].mean()) for i in range(2, len(lv) - 1)}
+        ek_b = []
+        for k in sorted(sk, key=lambda i: -sk[i]):  # en büyük sıçramadan başla
+            if sk[k] < 3:
+                break
+            # tam yer: k'nin bir öncesi/sonrası içinde tek ölçüde 2+ seviye değişen ilk ölçü
+            yon = np.sign(lv[k:k + 2].mean() - lv[k - 2:k].mean())
+            for j in (k - 1, k, k + 1):
+                if 1 <= j < len(lv) and (lv[j] - lv[j - 1]) * yon >= 2:
+                    k = j
+                    break
+            if all(abs(k - x) >= 2 for x in bounds + ek_b):
+                ek_b.append(k)
+        if ek_b:
+            bounds = sorted(set(bounds) | set(ek_b))
     sections = [{"start_bar": bounds[j], "end_bar": bounds[j + 1]} for j in range(len(bounds) - 1)]
     if bar_lab:
         for sc_ in sections:
@@ -184,6 +229,7 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     sections = yapi.pop_labels(sections, bars)
     if bar_lab:
         sections = ekstra.etiketle(sections, bar_lab)
+    sections = _etiket_duzelt(sections)
     sections = yapi.repetition_letters(sections, bars)
     sections = yapi.loops(sections, bars)
     tr_curves = {"high_db": (tt, curves["high_db"]), "mix_db": (tt, curves["mix_db"]),
@@ -275,7 +321,13 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     serit.kaydet(sd, os.path.join(outdir, "seritler.json"))
     log("Reaper projesi")
     reaper.yaz(sd, os.path.join(outdir, os.path.splitext(an["dosya"])[0] + ".rpp"))
-    an["ma3"] = ma3.write_spec(serit.ma3_spec(sd, exec_spec=mo.get("exec_spec")), outdir)
+    _spec = serit.ma3_spec(sd, exec_spec=mo.get("exec_spec"))
+    an["ma3"] = ma3.write_spec(_spec, outdir)
+    try:
+        import tc_gorsel
+        tc_gorsel.ciz(sd, _spec, os.path.join(outdir, "timecode_gorunum.png"), mp3=sd.get("mp3"))
+    except Exception as e:
+        log(f"timecode görünümü çizilemedi: {e}")
     report = make_report(an)
     open(os.path.join(outdir, "rapor.txt"), "w", encoding="utf-8").write(report + "\n")
     js = {k: v for k, v in an.items() if k not in ("olculer", "olaylar", "isik", "ma3", "derin")}

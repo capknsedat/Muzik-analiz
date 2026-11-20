@@ -19,7 +19,7 @@ for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collectio
 hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht",
            "models.bs_roformer", "models.bs_roformer.bs_roformer", "models.bs_roformer.attend",
            "models.bs_roformer.bs_conformer", "models.bs_roformer.mel_band_roformer", "models.bs_roformer.mel_band_conformer"]
-hidden += ["kurgu", "analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
+hidden += ["tc_gorsel", "kurgu", "analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
            "isik", "kural", "cikti", "harita", "oneri", "ayristir", "ekstra", "enstruman", "melodi", "coklu", "yaml", "tqdm", "tqdm.auto"]
 # vendor/aio (All-In-One + madmom_infer + demucs_infer): çalışırken sys.path'e eklenir
 for pkg in ("allin1_infer", "madmom_infer", "demucs_infer", "eat_mn"):

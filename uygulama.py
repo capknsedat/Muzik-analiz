@@ -139,6 +139,11 @@ def regenerate(job):
     shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", os.path.join(outdir, "grandma3"))
     reaper.yaz(data, os.path.join(outdir, os.path.splitext(os.path.basename(data["mp3"] or job["slug"]))[0] + ".rpp"))
     try:
+        import tc_gorsel
+        tc_gorsel.ciz(data, spec, os.path.join(outdir, "timecode_gorunum.png"), mp3=data.get("mp3"))
+    except Exception as e:
+        print("timecode görünümü çizilemedi:", e)
+    try:
         import pdf_rapor
         pdf_rapor.yaz(outdir)
     except ImportError:
@@ -400,7 +405,7 @@ function show(d){
     .map(([k,v])=>`<span class="chip">${k} <b>${v}</b></span>`).join('');
   $('#map').src=base+'harita.png';$('#mapl').href=base+'harita.png';
   const zip=d.dosyalar.find(f=>f.endsWith('_grandma3.zip'));
-  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','notalar.mid':'Notalar: vokal, bas, gitar, piyano, synth (MIDI)','sonuc.json':'Tüm sonuç (JSON)'};
+  const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','timecode_gorunum.png':'grandMA3 timecode görünümü (PNG)','notalar.mid':'Notalar: vokal, bas, gitar, piyano, synth (MIDI)','sonuc.json':'Tüm sonuç (JSON)'};
   const rpp=d.dosyalar.find(f=>f.endsWith('.rpp')),pdf=d.dosyalar.find(f=>f.endsWith('.pdf'));
   $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.rpp)</a>`:'')+
     `<a href="/duzenle/${d.id}" target="_blank">Şeritleri düzenle (cue, flash, temp)</a>`+
