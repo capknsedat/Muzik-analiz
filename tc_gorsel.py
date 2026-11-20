@@ -27,8 +27,8 @@ C_GREEN = (40, 255, 40)
 C_CURSOR = (30, 200, 30)
 C_NAVY = (14, 22, 92)
 C_OUT = (90, 20, 20)
-SEC_COL = {"intro": "#3f7fbf", "groove": "#b49a5a", "verse": "#3d8fd1", "nakarat": "#b49a5a", "breakdown": "#7a6ab0",
-           "build-up": "#c07a2c", "drop": "#b49a5a", "outro": "#3f7fbf"}
+SEC_COL = {"intro": "#4a78c8", "groove": "#3aa05a", "verse": "#3aa05a", "nakarat": "#e0c000", "breakdown": "#8a5ad0",
+           "build-up": "#e02a2a", "drop": "#e0c000", "outro": "#4a78c8"}
 
 
 def _rgb(h, varsay=(58, 91, 217)):
@@ -77,22 +77,26 @@ def _kisalt(d, s, f, w):
 
 
 def _token(d, kind, x, y, s):
-    """event tepesindeki yeşil token simgesi; (x, y) sol üst"""
+    """event tepesindeki token simgesi; (x, y) sol üst. MA3: Goto yeşil ok, Go+ yeşil bayrak,
+    Flash/Temp basış yeşil çizgili karo, bırakış turuncu daire-artı"""
     g = C_GREEN
     if kind == "goto":  # →
         d.line([(x, y + s * 0.5), (x + s * 0.8, y + s * 0.5)], fill=g, width=max(2, s // 5))
         d.polygon([(x + s * 0.55, y + s * 0.1), (x + s * 1.05, y + s * 0.5), (x + s * 0.55, y + s * 0.9)], fill=g)
-    elif kind == "go+":  # ▶
-        d.polygon([(x, y), (x + s * 0.95, y + s * 0.5), (x, y + s)], fill=g)
-    elif kind == "off":  # ■
-        d.rectangle([x, y + s * 0.1, x + s * 0.8, y + s * 0.9], fill=g)
-    else:  # flash / temp: çift eğik karo
-        for k in (0, 0.55):
-            ox = x + s * k
-            d.polygon([(ox, y + s * 0.55), (ox + s * 0.3, y + s * 0.1), (ox + s * 0.5, y + s * 0.3), (ox + s * 0.2, y + s * 0.8)],
-                      fill=g)
+    elif kind == "go+":  # bayrak
+        d.polygon([(x - 3, y - 1), (x + s, y + s * 0.4), (x - 3, y + s * 0.85)], fill=g)
+    elif kind == "birak":  # ⊕ turuncu
+        o = (235, 120, 20)
+        d.ellipse([x, y, x + s, y + s], outline=o, width=2)
+        d.line([(x + s / 2, y + 3), (x + s / 2, y + s - 3)], fill=o, width=2)
+        d.line([(x + 3, y + s / 2), (x + s - 3, y + s / 2)], fill=o, width=2)
+    else:  # flash / temp basış: çizgili karo
+        d.rectangle([x, y + 1, x + s * 1.1, y + s * 0.85], fill=g)
+        for k in range(-1, 4):
+            ox = x + k * s * 0.35
+            d.line([(ox, y + s * 0.85), (ox + s * 0.4, y + 1)], fill=(0, 90, 0), width=2)
         if kind == "temp":
-            d.line([(x, y + s), (x + s * 1.05, y + s)], fill=g, width=2)
+            d.line([(x, y + s + 1), (x + s * 1.1, y + s + 1)], fill=g, width=2)
 
 
 def _transport(d, cx, y, h):
@@ -230,7 +234,9 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
     d.line([(4, gy), (X1, gy)], fill=C_GOLD, width=2)
     d.line([(4, gy + GH), (X1, gy + GH)], fill=C_GOLD, width=2)
 
-    # --- sequence track'leri
+    # --- sequence track'leri: tablo + gri track
+    C_TRK = (88, 88, 92)
+    ea, eb = tx(max(t0, 0)), tx(min(dur, t1))
     for i, s in enumerate(seqs):
         ry = gy + GH + i * RH
         renk = _rgb(s.get("renk") or "#3a5bd9")
@@ -245,30 +251,46 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
         d.rectangle([828, ry + 15, 848, ry + 35], outline=renk, width=2)
         d.text((856, ry + 15), f"Sequence {s['no']}", fill=C_TX, font=f_s, anchor="lm")
         d.text((862, ry + 33), _kisalt(d, f"'{ad}'", f_s, 120), fill=C_TX, font=f_s, anchor="lm")
-        # track arka planı: yalnız timecode süresi boyunca renkli
-        ea = tx(max(t0, 0))
-        eb = tx(min(dur, t1))
         d.rectangle([X0, ry, X1, ry + RH], fill=(8, 8, 8))
-        d.rounded_rectangle([ea, ry + 3, eb, ry + RH - 3], radius=5, fill=renk)
-        d.line([(4, ry + RH), (X1, ry + RH)], fill=C_SEP, width=3)
-        # olaylar
+        d.rectangle([ea, ry + 2, eb, ry + RH - 2], fill=C_TRK)
+    # bölümler TimeRange gibi tüm track'lerin üstünü boyar
+    ty0, ty1 = gy + GH, gy + GH + n * RH
+    for sb in data.get("bolumler", []):
+        if sb["bit"] < t0 or sb["bas"] > t1:
+            continue
+        a_, b_ = int(tx(max(sb["bas"], t0))), int(tx(min(sb["bit"], t1, dur)))
+        if b_ - a_ < 2:
+            continue
+        renk = _rgb(SEC_COL.get(sb["etiket"].split()[0] if sb.get("etiket") else "", "#b49a5a"))
+        kutu = (a_, ty0, b_, ty1)
+        parca = im.crop(kutu)
+        im.paste(Image.blend(parca, Image.new("RGB", parca.size, renk), 0.42), kutu)
+        d.line([(a_, ty0), (a_, ty1)], fill=(200, 200, 200), width=1)
+    for i in range(n + 1):
+        d.line([(4, ty0 + i * RH), (X1, ty0 + i * RH)], fill=C_SEP, width=3)
+    # olaylar
+    for i, s in enumerate(seqs):
+        ry = gy + GH + i * RH
         evs = sorted((e for e in s["olaylar"] if t0 - 0.01 <= e[1] <= t1), key=lambda e: e[1])
         xs = [tx(e[1]) for e in evs]
         tsz = 13
-        dy = ry + RH * 0.44
+        dy = ry + RH * 0.46
         for j, e in enumerate(evs):
-            kind, t = e[0], e[1]
-            off = kind == "off" or (len(e) > 4 and e[4] == "Off")
+            kind = e[0]
+            birak = len(e) > 4 and e[4] == "Off"
             xx = xs[j]
+            if kind == "off":  # Off: elmassız kısa siyah çizgi
+                d.rectangle([xx - 6, dy - 2, xx + 6, dy + 2], fill=(0, 0, 0))
+                continue
             d.line([(xx, ry + 4), (xx, dy)], fill=(0, 0, 0), width=2)
             d.polygon([(xx - 9, dy), (xx, dy - 11), (xx + 9, dy), (xx, dy + 11)], fill=(0, 0, 0))
-            _token(d, "off" if off else kind, xx + 3, ry + 4, tsz)
-            if off or kind == "go+":
+            _token(d, "birak" if birak else kind, xx + 3, ry + 4, tsz)
+            if birak:
                 continue
             cue = e[2] if len(e) > 2 and e[2] is not None else ""
             nm = e[3] if len(e) > 3 and e[3] else (f"Cue {cue}" if cue != "" else "")
-            lab = f"{cue} {nm}".strip()
-            sonraki = next((xs[q] for q in range(j + 1, len(evs))), X1 + 40)
+            lab = f"{cue} {nm}".strip() if kind != "go+" else ""
+            sonraki = next((xs[q] for q in range(j + 1, len(evs)) if evs[q][0] != "off"), X1 + 40)
             yer = min(sonraki - 10, X1) - xx + 3
             if d.textlength(lab, font=f_k) > yer:
                 lab = str(cue) if d.textlength(str(cue), font=f_k) <= yer else ""
@@ -291,7 +313,7 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
     # alt şerit: transport
     _transport(d, (X0 + X1) // 2 - 200, bot + 18, 42)
     d.text((14, bot + FH / 2), f"{data.get('parca', '')} · {data.get('bpm')} BPM", fill=C_MUT, font=f_s, anchor="lm")
-    d.text((W - 14, bot + FH / 2), "Token: → Goto   ▶ Go+   ▰▰ Flash/Temp   ■ Off", fill=C_MUT, font=f_s, anchor="rm")
+    d.text((W - 14, bot + FH / 2), "→ Goto   bayrak Go+   çizgili karo Flash/Temp bas   ⊕ bırak   — Off", fill=C_MUT, font=f_s, anchor="rm")
     im.save(path)
     return path
 
