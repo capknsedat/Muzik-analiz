@@ -8,6 +8,7 @@
 - Art-Net: kendi zamanımızı OpTimeCode paketiyle ağa yollar (konsol LTC kablosuz alabilir).
 """
 import json
+import re
 import os
 import socket
 import struct
@@ -41,7 +42,7 @@ VARSAYILAN = {
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
-    "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999},
+    "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": ""},
 }
 
 
@@ -113,6 +114,18 @@ def artnet_coz(p):
 
 
 # ---------------- Parça ----------------
+
+def ma3_bpm_komutu(master, bpm):
+    """'3.1', 124 -> 'Master 3.1 At BPM 124'. Speed master 16 sesle BPM takip ettiği için kabul edilmez."""
+    m = re.fullmatch(r"\s*(?:3\.)?(\d{1,2})\s*", str(master or ""))
+    try:
+        b = float(bpm or 0)
+    except (TypeError, ValueError):
+        return None
+    if not m or not 1 <= int(m.group(1)) <= 15 or not 0 < b <= 225:
+        return None
+    return f"Master 3.{int(m.group(1))} At BPM {b:g}" if b == round(b, 2) else f"Master 3.{int(m.group(1))} At BPM {b:.2f}"
+
 
 class Parca:
     def __init__(self, dosya, sr):
@@ -202,7 +215,8 @@ class Motor:
                 continue
             temiz.append({"ad": str(p.get("ad") or os.path.basename(p["dosya"]))[:80], "dosya": str(p["dosya"]),
                           "tc": str(p.get("tc") or "01:00:00:00"), "sure": float(p.get("sure") or 0),
-                          "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0)})
+                          "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
+                          "bpm": float(p.get("bpm") or 0)})
         with self.kilit:
             self.setlist = {"ad": str(sl.get("ad") or "Setlist")[:40], "parcalar": temiz}
             self.surum = getattr(self, "surum", 0) + 1
@@ -407,6 +421,22 @@ class Motor:
             self.bitti = False
             self.durum = "caliyor" if cal else ("duraklat" if onceki in ("caliyor", "duraklat") and konum else "dur")
         threading.Thread(target=self._on_yukle, daemon=True).start()
+        self.bpm_yolla()
+
+    def bpm_yolla(self):
+        """Şarkının BPM'ini MA3 speed master'a yollar (ayar: ma3.bpm_master, ör. 3.1; boş = kapalı)."""
+        c = self.ayar["ma3"]
+        it = self._oge()
+        k = ma3_bpm_komutu(c.get("bpm_master"), (it or {}).get("bpm"))
+        if not k or not c.get("ip"):
+            return None
+        try:
+            import ma3_canli
+            ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3")).komut(k)
+        except Exception as e:
+            self.hata = f"MA3 BPM gönderilemedi: {e}"
+            return None
+        return k
 
     def komut(self, k, deger=None):
         if self.stream is None and k in ("oynat", "git") and not self.hata:

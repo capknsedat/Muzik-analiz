@@ -284,7 +284,7 @@ def canli_post(h, ad, q, body):
         data = json.load(open(fp, encoding="utf-8"))
         ses = os.path.join(job["outdir"], os.path.basename(data.get("mp3") or ""))
         return h.send(200, json.dumps({"dosya": ses, "ad": data.get("parca") or job["slug"], "sure": data.get("sure"),
-                                       "analiz": job["id"]}, ensure_ascii=False))
+                                       "bpm": data.get("bpm") or 0, "analiz": job["id"]}, ensure_ascii=False))
     else:
         return h.send(404, '{"hata":"yok"}')
     out = m.durum_json()
