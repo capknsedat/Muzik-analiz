@@ -44,6 +44,7 @@ SEKILLER = {
         "havai_fisek": "Havai fişek (rastgele yerlerde patlar, kıvılcımla söner)",
         "cift_kuyruklu": "Karşılıklı iki kuyruklu yıldız (ortada buluşur)",
     },
+    "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
     "pozisyon": {
         "daire": "Daire",
         "sekiz": "Sekiz",
@@ -159,10 +160,14 @@ def temizle(k):
         "eksen": "Y" if k.get("eksen") == "Y" else "X",
         "acik": k.get("acik", True) is not False,
         # piksel efektleri
-        "adim": int(_sayi(k.get("adim"), 20, 6, 32)),
+        "adim": int(_sayi(k.get("adim"), 24, 6, 48)),
         "renk4": k.get("renk4") if _renk_gecerli(k.get("renk4")) else "kirmizi",
         "uzunluk": int(_sayi(k.get("uzunluk"), 50, 10, 100)),
         "govde": int(_sayi(k.get("govde"), 20, 0, 80)),
+        # Kuyruklu yıldızın parçaları, döngünün yüzdesi olarak (panelde sürüklenen çubuk). Yoksa eski uzunluk/gövde'den.
+        "bas_u": _sayi(k.get("bas_u"), 5, 1, 50),
+        "govde_u": _sayi(k.get("govde_u"), _sayi(k.get("uzunluk"), 50, 10, 100) * _sayi(k.get("govde"), 20, 0, 80) / 100, 0, 90),
+        "kuyruk_u": _sayi(k.get("kuyruk_u"), _sayi(k.get("uzunluk"), 50, 10, 100) * (1 - _sayi(k.get("govde"), 20, 0, 80) / 100) - 5, 1, 95),
         "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)),
         "rastgele": k.get("rastgele", True) is not False,
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
@@ -249,7 +254,8 @@ def _adimlar(k):
     }[s]
 
 
-ATTR = {"dimmer": ["Dimmer"], "renk": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"], "pozisyon": ["Pan", "Tilt"]}
+ATTR = {"dimmer": ["Dimmer"], "renk": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"], "pozisyon": ["Pan", "Tilt"],
+        "piksel": ["Dimmer", "ColorRGB_R", "ColorRGB_G", "ColorRGB_B"]}
 
 
 def katman_komutlari(k, bpm, tek_attr=False):
@@ -299,10 +305,31 @@ def katman_komutlari(k, bpm, tek_attr=False):
     return out
 
 
+KOMBO_PARCA = (("dimmer", "dim_sekil", "dim_kat"), ("renk", "renk_sekil", "renk_kat"), ("pozisyon", "poz_sekil", "poz_kat"))
+
+
+def kombo_ac(k):
+    """Kombine katman -> aynı gruplara, aynı yayılımla dimmer / renk / pozisyon katmanları.
+    Her parçanın döngüsü ortak döngünün katı (ör. renk 4 kat yavaş)."""
+    if k.get("tur") != "kombo":
+        return [k]
+    out = []
+    for tur, alan, kat in KOMBO_PARCA:
+        sk = k.get(alan)
+        if sk and sk in SEKILLER[tur]:
+            try:
+                v = float(k.get("vurus") or 1) * float(k.get(kat) or 1)
+            except (TypeError, ValueError):
+                v = float(k.get("vurus") or 1)
+            out.append(dict(k, tur=tur, sekil=sk, vurus=v))
+    return out
+
+
 def komutlar(katmanlar, bpm, temiz_bas=True):
     """Tüm katmanlar → programmer. Panel her değişiklikte programmer'ı baştan kurar (tek doğru kaynak exe)."""
     out = ["ClearAll"] if temiz_bas else []
-    temiz = [temizle(k) for k in katmanlar[:24]]
+    acik = [x for k in katmanlar[:24] for x in kombo_ac(k)]
+    temiz = [temizle(k) for k in acik]
     say = {}
     for k in temiz:
         if k["acik"]:
@@ -448,29 +475,42 @@ def kuyruk_degeri(k, j, p, s_, rastgele):
     return int(max(0, min(100, round(taban * (0.55 + 0.45 * r2) if r < yogunluk else taban * 0.08))))
 
 
+def parcalar(k):
+    """(baş, gövde, kuyruk) adım sayıları; toplam adım sayısını aşmaz, en az 1 karanlık adım kalır."""
+    N = k["adim"]
+    H = max(1, round(N * k["bas_u"] / 100))
+    G = max(0, round(N * k["govde_u"] / 100))
+    T = max(1, round(N * k["kuyruk_u"] / 100))
+    while H + G + T > N - 1 and (G > 0 or T > 1):
+        if T >= G and T > 1:
+            T -= 1
+        else:
+            G -= 1
+    return H, G, T
+
+
 def piksel_tablosu(k, n=1):
     """Adım adım (parlaklık 0-100, renk). n>1 ve rastgele: kuyrukta piksel başına değerler de döner.
     Videodaki görüntü: kısa beyaz baş, arkasında düz parlak gövde (sarı/amber), sonra yerinde kalıp
     kıvılcım gibi titreyerek sönen kuyruk (turuncudan kırmızıya koyulaşır)."""
     N, y = k["adim"], k["yog"]
-    L = max(3, round(N * k["uzunluk"] / 100))          # izin (baş + gövde + kuyruk) kapladığı adım
-    G = min(L - 2, max(0, round(L * k["govde"] / 100)))  # gövde adımı
-    kuyruk = list(range(1 + G, L))
+    H, G, T = parcalar(k)
+    kuyruk = list(range(H + G, H + G + T))
     temel, ozel = [], {}
     for s_ in range(N):
-        if s_ == 0:
+        if s_ < H:
             temel.append((y, k["renk1"]))
-        elif s_ <= G:
-            temel.append((round(y * (0.9 - 0.1 * s_ / max(1, G))), k["renk2"]))
-        elif s_ < L:
-            j = (s_ - G) / (len(kuyruk) + 1)
+        elif s_ < H + G:
+            temel.append((round(y * (0.9 - 0.1 * (s_ - H + 1) / max(1, G))), k["renk2"]))
+        elif s_ < H + G + T:
+            j = (s_ - H - G + 1) / (T + 1)
             temel.append((kuyruk_degeri(k, j, 0, s_, False), _karisim(k["renk3"], k["renk4"], j)))
         else:
             temel.append((0, k["renk1"]))  # karanlıkta rengi başın rengine çek (sonraki turda baş temiz çıksın)
     if k["rastgele"] and n > 1 and k["titreme"] > 0:
         for p in range(n):
             for s_ in kuyruk:
-                ozel[(p, s_)] = kuyruk_degeri(k, (s_ - G) / (len(kuyruk) + 1), p, s_, True)
+                ozel[(p, s_)] = kuyruk_degeri(k, (s_ - H - G + 1) / (T + 1), p, s_, True)
     return temel, ozel, kuyruk
 
 
