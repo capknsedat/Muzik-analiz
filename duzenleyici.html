@@ -76,7 +76,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef .gtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:6px}
 #ef .gt{border:1px solid #2c2c2c;border-radius:3px;padding:4px 5px;cursor:pointer;background:#141414}#ef .gt:hover{border-color:var(--acc)}#ef .gt.on{border-color:#f9c74f}
 #ef .gt b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ef .gt span{display:block;font-size:10.5px;color:var(--mut)}
-#ef .gt canvas{position:static;width:100%;height:22px;border:0;margin-top:3px;background:#000}
+#ef .gt canvas{position:static;width:100%;height:22px;border:0;margin-top:3px;background:#000}#ef .gt canvas.poz{height:auto;aspect-ratio:160/70}
 #ef .gcip{display:flex;flex-wrap:wrap;gap:3px}#ef .gc{font-size:11px;padding:2px 7px}#ef .gc.on{background:var(--acc)!important;color:#10242b!important;border-color:var(--acc)!important}
 #ef .segb{display:flex;height:22px;border:1px solid #333;border-radius:3px;overflow:hidden;cursor:ew-resize;touch-action:none;margin-top:4px}
 #ef .segb i{display:block;height:100%;border-right:2px solid #000}
@@ -514,7 +514,7 @@ function hazirAttr(id){const f=HAZIR[id]||{};return f.kat==='mix'?(f.p||[]).flat
 // MA phaser gibi: adım süresi Width ile orantılı, Transition adımın sonundaki geçiş payı (0 = sert)
 function hazirDeger(k,faz,out){const f=HAZIR[k.sekil];if(!f||!f.s||!f.s.length)return;const n=f.s.length,o=(k.olcek??100)/100,y=k.yog??100,a=k.alt??0;
   const wd=f.s.map(st=>Math.max(1,st[0][1])),W=wd.reduce((s,v)=>s+v,0);let p=(((faz%1)+1)%1)*W,i=0;while(i<n-1&&p>=wd[i]){p-=wd[i];i++}const fr=Math.min(1,p/wd[i]);
-  const val=f.a.map((at,j)=>{const A=f.s[i][j][0],t=f.s[i][j][2],B=f.s[(i+1)%n][j][0],tt=t/100;if(n>1&&k.form)return A+(B-A)*formAg(k.form,i,n,fr);if(n===1||tt<=0||fr<1-tt)return A;const q=(fr-(1-tt))/tt;return A+(B-A)*(0.5-0.5*Math.cos(Math.PI*q))});
+  const val=f.a.map((at,j)=>{const A=f.s[i][j][0],t=f.s[i][j][2],B=f.s[(i+1)%n][j][0],tt=t/100;if(n>1&&k.form)return A+(B-A)*formAg(k.form,i,n,fr);if((at==='Pan'||at==='Tilt')&&n>=3&&tt>=.99)return herm(f.s[(i-1+n)%n][j][0],A,B,f.s[(i+2)%n][j][0],fr,egriM(n));if(n===1||tt<=0||fr<1-tt)return A;const q=(fr-(1-tt))/tt;return A+(B-A)*(0.5-0.5*Math.cos(Math.PI*q))});
   const g=at=>{const j=f.a.indexOf(at);return j<0?null:val[j]};
   if(g('Dimmer')!=null)out.dim=(a+(y-a)*g('Dimmer')/100)/100;
   if(g('ColorRGB_R')!=null)out.col=[g('ColorRGB_R'),g('ColorRGB_G'),g('ColorRGB_B')].map(v=>v/100);
@@ -610,6 +610,9 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     b.querySelector('.f_hizli').onclick=()=>{k.vurus=Math.max(0.125,(+k.vurus||1)/2);dirty=true;efCiz();efDegisti()};
     b.addEventListener('pointerdown',()=>{if(EF.aktif!==+b.dataset.i){EF.aktif=+b.dataset.i;EF.galKat=null;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',x===b));galeriCiz()}})});
   if(EF.aktif==null||EF.aktif>=L.length)EF.aktif=L.length-1;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===EF.aktif));galeriCiz()}
+// Adımlar arasından yumuşak eğri (Hermite). m: teğet çarpanı; n adımlı düzgün şekilde daireye yakın sonuç verir
+function egriM(n){return n>=3?(2*Math.PI/n)/Math.sin(2*Math.PI/n):1}
+function herm(P0,A,B,P3,u,m){const T1=m*(B-P0)/2,T2=m*(P3-A)/2,u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*A+(u3-2*u2+u)*T1+(-2*u3+3*u2)*B+(u3-u2)*T2}
 const FORM={'':'Şeklin kendi geçişi',snap:'Snap (sert)',fade:'Fade (doğrusal)',sinus:'Sinüs (yumuşak)',testere:'Testere (çıkar, sert düşer)'};
 // Adım i'den sonrakine geçişte ağırlık (0 = hâlâ A, 1 = B). f: adımın içindeki konum 0..1. null: şeklin kendi geçişi
 function formAg(form,i,n,f){if(form==='snap')return 0;if(form==='fade')return f;if(form==='sinus')return 0.5-0.5*Math.cos(Math.PI*f);if(form==='testere')return i<n-1?f:0;return null}
@@ -644,7 +647,11 @@ function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
   const b=(k.boyut??30)/90;return {daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil]}
 function efDeger(k,faz){const st=efAdim(k),n=st.length;if(n===1)return st[0];
   const sert=['chase','flas','renk_chase','havai'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
-  const w=formAg(k.form,i,n,f);if(w!=null)return A.map((v,j)=>v+(B[j]-v)*w);
+  const w=formAg(k.form,i,n,f);
+  // Pozisyon: konsol adımlar arasından eğriyle geçer (4 adımlı daire köşeli değil yuvarlak çıkar): Catmull-Rom
+  if(k.tur==='pozisyon'&&(w==null||k.form==='sinus'||k.form==='fade')){const P0=st[(i-1+n)%n],P3=st[(i+2)%n],u=w==null?f:w,m=egriM(n);
+    return A.map((v,j)=>herm(P0[j],v,B[j],P3[j],u,m))}
+  if(w!=null)return A.map((v,j)=>v+(B[j]-v)*w);
   return sert?A:A.map((v,j)=>v+(B[j]-v)*(0.5-0.5*Math.cos(Math.PI*f)))}
 const AD_RENK=[[/white|beyaz|ctw|cto|open/i,'beyaz'],[/amber/i,'amber'],[/orange|turuncu/i,'turuncu'],[/yellow|sar[ıi]|gold/i,'sari'],[/red|k[ıi]rm[ıi]z[ıi]/i,'kirmizi'],
   [/green|ye[şs]il|lime/i,'yesil'],[/cyan|cam|turq|aqua/i,'camgobegi'],[/blue|mavi|navy/i,'mavi'],[/magenta/i,'magenta'],[/pink|pembe|rose/i,'pembe'],[/purple|violet|mor|uv|lavender/i,'mor']];
@@ -710,8 +717,30 @@ function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar(
   el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;if(k.tur==='kombo'){Object.assign(k,KOMBO_SABLON[d.dataset.s][1]);k.ksablon=d.dataset.s}else k.sekil=d.dataset.s;k.yayilim=d.dataset.y;k.yon2d='';
     if(k.tur==='piksel'&&!k.renk4)Object.assign(k,PIKSEL_VARS,{sekil:d.dataset.s,yayilim:d.dataset.y});dirty=true;efCiz();efDegisti()})}
 const GAL_FX=Array.from({length:12},(_,i)=>({x:i,y:0}));
+function galK(k0,d){return k0.tur==='kombo'?{...k0,...KOMBO_SABLON[d.dataset.s][1],yayilim:d.dataset.y,yon2d:''}:k0.tur==='hazir'?{...k0,sekil:d.dataset.s,vurus:hazirVurus(d.dataset.s)}:{...k0,sekil:d.dataset.s,yayilim:d.dataset.y,yon2d:''}}
+// Katman pan/tilt üretiyor mu (hareket şeması çizilsin mi)
+function pozVar(k){for(const c of [0.13,0.41,0.77]){const o={};katmanCikti(k,null,0,c,0,o);if(o.pz)return true}return false}
+// Bir döngü boyunca 0. fikstürün pan/tilt izi (şemadaki gri çizgi)
+function pozIz(k,N=64){const K=k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1,iz=[];for(let s=0;s<=N;s++){const o={};katmanCikti(k,null,0,s/N*K,0,o);if(o.pz)iz.push(o.pz)}return iz}
+const PZK=v=>Math.max(-1.15,Math.min(1.15,v));
+// Galeri kutusu: solda pan/tilt pedi (iz + 12 fikstürün o anki noktası), sağda sahne önden (ışın yönleri)
+function izOlcek(iz){let m=0;for(const q of iz||[])m=Math.max(m,Math.abs(q[0]),Math.abs(q[1]));return 0.9/Math.max(m,0.2)}
+function pozKutu(x,c,k,ph,cyc,iz){const H=c.height,P=H-8,px=4,py=4,cxp=px+P/2,cyp=py+P/2,R=(P/2-3)*izOlcek(iz);
+  x.strokeStyle='#2a2a2a';x.lineWidth=1;x.strokeRect(px+.5,py+.5,P,P);x.beginPath();x.moveTo(cxp,py);x.lineTo(cxp,py+P);x.moveTo(px,cyp);x.lineTo(px+P,cyp);x.stroke();
+  x.fillStyle='#555';x.font='8px system-ui';x.fillText('P',px+P-7,cyp-2);x.fillText('T',cxp+2,py+8);
+  if(iz.length>1){x.strokeStyle='#5a5a5a';x.beginPath();iz.forEach((q,j)=>{const a=cxp+PZK(q[0])*R,b=cyp-PZK(q[1])*R;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
+  const sx=px+P+8,sw=c.width-sx-4,n=GAL_FX.length;x.fillStyle='#161616';x.fillRect(sx,H-7,sw,4);
+  GAL_FX.forEach((f,i)=>{const o={dim:1,col:null,pz:null,beam:null};katmanCikti(k,null,i,cyc,ph[i],o);if(!o.pz)return;const col=o.col||[1,.82,.4],d=Math.max(.25,o.dim);
+    const rgb=`rgb(${col.map(v=>Math.round(v*d*255)).join(',')})`;
+    const ax=sx+(i+.5)*sw/n,ay=6,ex=ax+PZK(o.pz[0])*sw/n*2.2,ey=ay+(H-14)*(.62-.38*PZK(o.pz[1]));
+    x.strokeStyle=rgb;x.globalAlpha=.55;x.lineWidth=2;x.beginPath();x.moveTo(ax,ay);x.lineTo(ex,ey);x.stroke();x.globalAlpha=1;x.lineWidth=1;
+    x.fillStyle='#777';x.fillRect(ax-2,ay-4,4,4);x.fillStyle=rgb;x.beginPath();x.arc(ex,ey,2.2,0,7);x.fill();
+    const a=cxp+PZK(o.pz[0])*R,b=cyp-PZK(o.pz[1])*R;x.fillStyle=i?rgb:'#ffd166';x.beginPath();x.arc(a,b,i?1.8:3,0,7);x.fill()})}
 function galeriAnim(t){const el=$('#ef_galeri');if(!el)return;const k0=efKatmanlar()[EF.aktif];if(!k0)return;
-  el.querySelectorAll('.gt').forEach(d=>{const c=d.querySelector('canvas'),x=c.getContext('2d'),k=k0.tur==='kombo'?{...k0,...KOMBO_SABLON[d.dataset.s][1],yayilim:d.dataset.y,yon2d:''}:k0.tur==='hazir'?{...k0,sekil:d.dataset.s,vurus:hazirVurus(d.dataset.s)}:{...k0,sekil:d.dataset.s,yayilim:d.dataset.y,yon2d:''};
+  el.querySelectorAll('.gt').forEach(d=>{const c=d.querySelector('canvas'),x=c.getContext('2d'),k=galK(k0,d);
+    if(d._poz===undefined){d._poz=pozVar(k);if(d._poz){c.height=70;c.classList.add('poz')}}
+    if(d._poz){const ak=JSON.stringify(k);if(d._izA!==ak){d._izA=ak;d._iz=pozIz(k)}}
+    if(d._poz){const ph=fazlar(k,GAL_FX),cyc=t*(D.bpm||120)/60/(+k.vurus||1);x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);pozKutu(x,c,k,ph,cyc,d._iz);return}
     const ph=fazlar(k,GAL_FX),tab=k.tur==='piksel'?pikselTablo(k):null,cyc=t*(D.bpm||120)/60/(+k.vurus||1),w=c.width/12;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
     GAL_FX.forEach((f,i)=>{const o={dim:1,col:null,pz:null,beam:null};katmanCikti(k,tab,i,cyc,ph[i],o);if(!o.col)o.col=o.pz&&o.dim===1?[.22,.22,.22]:[1,1,1];
       x.fillStyle=`rgb(${o.col.map(v=>Math.round(v*o.dim*255)).join(',')})`;if(o.beam!=null){const hh=4+18*o.beam;x.fillRect(i*w+1,13-hh/2,w-2,hh)}else x.fillRect(i*w+1,2,w-2,22);
@@ -724,11 +753,19 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
   const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
   const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(110,(c.width-20)/W,(c.height-20)/Hh);
   const pos=L.map(k=>[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]);
+  const izA=JSON.stringify([L,EF.onz]);if(EF._izA!==izA){EF._izA=izA;EF._kuy={};const pk=pos.filter(([k])=>pozVar(k));
+    EF._iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
+      for(let s=0;s<=N;s++){const o={};for(const [k,ph] of pk)katmanCikti(k,null,i,s/N*T/(+k.vurus||1),ph[i],o);if(o.pz)out.push(o.pz)}return out}):null;EF._izAll=(EF._iz||[]).flat()}
   fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};
     for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*(D.bpm||120)/60/(+k.vurus||1),ph[i],o);const {dim,col,pz}=o;
     const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
-    x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle='#444';x.stroke();
-    if(pz){x.strokeStyle='#ffd166';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+pz[0]*r*1.2,cy-pz[1]*r*1.2);x.stroke()}
+    if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle='#444';x.stroke()}
+    if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
+      const R2=cs*.44,S=R2*.85*izOlcek(EF._izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
+      const iz=EF._iz&&EF._iz[i];if(iz&&iz.length>1){x.strokeStyle='#555';x.beginPath();iz.forEach((q,j)=>{const a=cx+PZK(q[0])*S,b=cy-PZK(q[1])*S;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
+      const kuy=(EF._kuy=EF._kuy||{})[i]=(EF._kuy[i]||[]).concat([pz]).slice(-14);
+      kuy.forEach((q,j)=>{x.globalAlpha=(j+1)/kuy.length*.5;x.fillStyle='#ffd166';x.beginPath();x.arc(cx+PZK(q[0])*S,cy-PZK(q[1])*S,2,0,7);x.fill()});x.globalAlpha=1;
+      const a=cx+PZK(pz[0])*S,b=cy-PZK(pz[1])*S;x.fillStyle=`rgb(${col.map(v=>Math.round(v*Math.max(dim,.3)*255)).join(',')})`;x.beginPath();x.arc(a,b,Math.max(4,cs*.09),0,7);x.fill();x.strokeStyle='#ffd166';x.lineWidth=2;x.stroke();x.lineWidth=1}
     if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:{},mesgul:false};
