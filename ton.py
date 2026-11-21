@@ -49,54 +49,70 @@ def _bass_chroma(y, sr):
     return v / (v.max() + 1e-9)
 
 
+def _madmom_key(audio):
+    """madmom CNN ton modeli (Korzeniowski 2018): 24 tonun olasılıkları {(key, scale): p}."""
+    from madmom.audio.signal import Signal
+    from madmom.features.key import KEY_LABELS, CNNKeyRecognitionProcessor
+    p = CNNKeyRecognitionProcessor()(Signal(audio, sample_rate=44100, num_channels=1))[0]
+    out = {}
+    for lab, v in zip(KEY_LABELS, p):
+        k, sc = lab.split()
+        out[(_norm(k), sc)] = float(v)
+    return out
+
+
 def detect_key(y, sr):
-    """Dönüş: {key, scale, strength, camelot, ad, alternatifler, yontem}"""
+    """Dönüş: {key, scale, strength, camelot, ad, alternatifler, yontem}
+
+    Her yöntem bağımsız: madmom CNN (Windows exe'de de var), essentia (isteğe bağlı), librosa profili.
+    """
     votes = {}
+    yontem = []
+    audio = y.astype(np.float32)
+    if sr != 44100:
+        import librosa
+        audio = librosa.resample(y, orig_sr=sr, target_sr=44100).astype(np.float32)
     try:
         import essentia
         import essentia.standard as es
         essentia.log.infoActive = False
-        audio = y.astype(np.float32)
-        if sr != 44100:
-            import librosa
-            audio = librosa.resample(y, orig_sr=sr, target_sr=44100).astype(np.float32)
         for prof, w in (("edma", 1.2), ("bgate", 1.0), ("temperley", 0.8), ("krumhansl", 0.8)):
             k, s, st = es.KeyExtractor(profileType=prof, sampleRate=44100)(audio)
             key = (_norm(k), s)
             votes[key] = votes.get(key, 0) + w * float(st)
-        method = "essentia"
-        # madmom CNN ton modeli (elektronik müzik üzerinde eğitilmiş, Korzeniowski 2018)
-        try:
-            from madmom.audio.signal import Signal
-            from madmom.features.key import CNNKeyRecognitionProcessor, key_prediction_to_label
-            sig = Signal(audio, sample_rate=44100, num_channels=1)
-            lab = key_prediction_to_label(CNNKeyRecognitionProcessor()(sig))
-            k, s = lab.split()
-            key = (_norm(k), "minor" if s.startswith("min") else "major")
-            votes[key] = votes.get(key, 0) + 1.5
-            method = "essentia + madmom"
-        except Exception:
-            pass
+        yontem.append("essentia")
     except Exception:
-        for r, k, s in _librosa_key(y, sr)[:3]:
-            votes[(k, s)] = votes.get((k, s), 0) + float(r)
-        method = "librosa"
-    # Beşli (dominant) karışıklığını çözmek için bas notalarına bak: tonik
-    # genelde basta en çok çalınan / ölçü başlarında duran notadır.
+        pass
+    mm = {}
+    try:
+        mm = _madmom_key(audio)
+        for key, v in mm.items():
+            votes[key] = votes.get(key, 0) + 2.5 * v
+        yontem.append("madmom")
+    except Exception:
+        pass
+    # Krumhansl profili her zaman küçük bir oy verir (CNN iki ton arasında kararsızsa bozar)
+    w = 0.6 if yontem else 1.0
+    for r, k, s in _librosa_key(y, sr)[:3]:
+        votes[(k, s)] = votes.get((k, s), 0) + w * max(0.0, float(r))
+    yontem.append("librosa")
+    method = " + ".join(yontem)
+    # Beşli (dominant) karışıklığını çözmek için bas notalarına bak: tonik genelde basta en çok
+    # çalınan notadır. Bas kromasının farkları küçük olduğundan, CNN güvenliyse etkisi azaltılır.
     bass = _bass_chroma(y, sr)
-    total = sum(votes.values())
+    bass = (bass - bass.min()) / (bass.max() - bass.min() + 1e-9)
+    bw = 0.25 if mm and max(mm.values()) >= 0.5 else 0.6
+    total = sum(votes.values()) or 1.0
     rescored = {}
     for (k, s), v in votes.items():
-        root = NOTES.index(k)
-        tonic_w = bass[root] if s == "major" else bass[root]
-        rescored[(k, s)] = v / total + 0.6 * tonic_w
+        rescored[(k, s)] = v / total + bw * bass[NOTES.index(k)]
     # Göreli majör/minör ve beşli adayları da değerlendirmeye kat
     for (k, s), v in list(votes.items()):
         i = NOTES.index(k)
         for j in ((i + 7) % 12, (i + 5) % 12):
             cand = (NOTES[j], s)
             if cand not in rescored:
-                rescored[cand] = 0.5 * v / total + 0.6 * bass[j]
+                rescored[cand] = 0.5 * v / total + bw * bass[j]
     ranked = sorted(rescored.items(), key=lambda kv: -kv[1])
     (key, scale), score = ranked[0]
     total = sum(v for _, v in ranked)
