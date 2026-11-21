@@ -145,7 +145,8 @@ def temizle(k):
         "eksen": "Y" if k.get("eksen") == "Y" else "X",
         "acik": k.get("acik", True) is not False,
         # piksel efektleri
-        "adim": int(_sayi(k.get("adim"), 16, 6, 32)),
+        "adim": int(_sayi(k.get("adim"), 20, 6, 32)),
+        "renk4": k.get("renk4") if k.get("renk4") in RGB or _hex(k.get("renk4")) else "kirmizi",
         "uzunluk": int(_sayi(k.get("uzunluk"), 50, 10, 100)),
         "govde": int(_sayi(k.get("govde"), 20, 0, 80)),
         "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)),
@@ -304,8 +305,8 @@ ROL_ONERI = {
         "_": [{"tur": "dimmer", "sekil": "sabit", "yog": 0}],
     },
     "pixel": {
-        "drop": [{"tur": "piksel", "sekil": "kuyruklu", "yog": 100, "renk1": "beyaz", "renk2": "kirmizi", "renk3": "turuncu",
-                  "uzunluk": 50, "govde": 20, "titreme": 70, "vurus": 2, "tekrar": 1}],
+        "drop": [{"tur": "piksel", "sekil": "kuyruklu", "yog": 100, "renk1": "beyaz", "renk2": "amber", "renk3": "turuncu",
+                  "renk4": "kirmizi", "uzunluk": 70, "govde": 40, "titreme": 70, "vurus": 4, "tekrar": 1, "sablon": "ates"}],
         "nakarat": [{"tur": "piksel", "sekil": "havai_fisek", "yog": 100, "renk1": "beyaz", "renk2": "sari", "renk3": "turuncu",
                      "uzunluk": 60, "govde": 10, "titreme": 80, "vurus": 4}],
         "build-up": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 10, "vurus": 2, "faz": 360},
@@ -367,37 +368,53 @@ _PM = 2147483647
 def rnd(tohum, p, s):
     """Python ve önizleme (JS) aynı sayıyı üretsin: Park-Miller, tek adım."""
     x = (tohum * 1000003 + p * 7919 + s * 104729) % (_PM - 1) + 1
-    return (x * 16807 % _PM) / _PM
+    for _ in range(4):  # birkaç tur: yan yana piksellerin sayıları birbirine benzemesin
+        x = x * 16807 % _PM
+        x = (x ^ (x >> 13)) % (_PM - 1) + 1
+    return x / _PM
+
+
+def _karisim(a, b, t):
+    """İki rengin arası (kuyruk boyunca Renk 3 -> Renk 4) -> '#rrggbb'."""
+    ca, cb = renk_degeri(a), renk_degeri(b)
+    return "#" + "".join("%02x" % round((x + (y - x) * t) * 2.55) for x, y in zip(ca, cb))
+
+
+def kuyruk_degeri(k, j, p, s_, rastgele):
+    """Kuyruk adımında bir pikselin parlaklığı. j: 0 (gövdenin hemen arkası) -> 1 (kuyruğun ucu).
+    Rastgele: piksel kimi adımda kıvılcım gibi parlar, kimi adımda neredeyse söner (seyreldikçe söner)."""
+    y, tit = k["yog"], k["titreme"] / 100
+    taban = y * 0.8 * (1 - j) ** 1.2
+    if not rastgele:
+        return round(taban * (1 - tit * (0.8 if s_ % 2 else 0)))
+    r, r2 = rnd(k["tohum"], p, s_), rnd(k["tohum"], p, s_ + 500)
+    yogunluk = 1 - tit * (0.35 + 0.55 * j)
+    return int(max(0, min(100, round(taban * (0.55 + 0.45 * r2) if r < yogunluk else taban * 0.08))))
 
 
 def piksel_tablosu(k, n=1):
-    """Adım adım (parlaklık 0-100, renk adı). n>1 ve rastgele: piksel başına kuyruk değerleri de döner."""
+    """Adım adım (parlaklık 0-100, renk). n>1 ve rastgele: kuyrukta piksel başına değerler de döner.
+    Videodaki görüntü: kısa beyaz baş, arkasında düz parlak gövde (sarı/amber), sonra yerinde kalıp
+    kıvılcım gibi titreyerek sönen kuyruk (turuncudan kırmızıya koyulaşır)."""
     N, y = k["adim"], k["yog"]
-    L = max(2, round(N * k["uzunluk"] / 100))          # izin (baş + gövde + kuyruk) kapladığı adım
-    G = min(L - 1, round(L * k["govde"] / 100))         # gövde adımı
+    L = max(3, round(N * k["uzunluk"] / 100))          # izin (baş + gövde + kuyruk) kapladığı adım
+    G = min(L - 2, max(0, round(L * k["govde"] / 100)))  # gövde adımı
     kuyruk = list(range(1 + G, L))
     temel, ozel = [], {}
     for s_ in range(N):
         if s_ == 0:
             temel.append((y, k["renk1"]))
         elif s_ <= G:
-            temel.append((round(y * (1 - 0.15 * s_ / max(1, G))), k["renk2"]))
+            temel.append((round(y * (0.9 - 0.1 * s_ / max(1, G))), k["renk2"]))
         elif s_ < L:
-            j = (s_ - G) / (len(kuyruk) + 1)              # 0 → 1 kuyruk boyunca
-            taban = y * 0.75 * (1 - j) ** 1.4
-            dus = k["titreme"] / 100
-            # rastgele değilse tek-çift adım titremesi
-            temel.append((round(taban * (1 - dus * (0.75 if s_ % 2 else 0))), k["renk3"]))
+            j = (s_ - G) / (len(kuyruk) + 1)
+            temel.append((kuyruk_degeri(k, j, 0, s_, False), _karisim(k["renk3"], k["renk4"], j)))
         else:
             temel.append((0, k["renk1"]))  # karanlıkta rengi başın rengine çek (sonraki turda baş temiz çıksın)
     if k["rastgele"] and n > 1 and k["titreme"] > 0:
         for p in range(n):
             for s_ in kuyruk:
-                j = (s_ - G) / (len(kuyruk) + 1)
-                taban = y * 0.75 * (1 - j) ** 1.4
-                r = rnd(k["tohum"], p, s_)
-                v = taban * (1 - k["titreme"] / 100 * r) * (1.25 if r < 0.12 else 1)  # ara ara kıvılcım parlaması
-                ozel[(p, s_)] = int(max(0, min(100, round(v))))
+                ozel[(p, s_)] = kuyruk_degeri(k, (s_ - G) / (len(kuyruk) + 1), p, s_, True)
     return temel, ozel, kuyruk
 
 
