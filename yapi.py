@@ -646,7 +646,24 @@ def dj_cues(sections, bars, max_n=8):
     return [{"no": i + 1, "zaman": round(t, 3), "ad": ad} for i, (_, t, ad) in enumerate(c)]
 
 
-def pop_labels(sections, bars, four_floor_kick=3.5):
+DANS_TURLERI = {"Techno", "House music", "Electronic dance music", "Trance music", "Dubstep", "Drum and bass",
+                "Electronica", "Dance music", "Electronic music", "Ambient music"}
+
+
+def dans_mi(turler, esik=0.08):
+    """AI tür olasılıklarından (enstruman.turler) dans müziği mi. True / False / None (emin değil).
+    Funk, disco, pop, rock gibi kıta-nakarat yapılı türler belirgin önde ise False: four-on-the-floor kick
+    olsa bile EDM etiketleri (drop / groove) yerine kıta / nakarat kullanılır."""
+    if not turler:
+        return None
+    dans = sum(p for t, p in turler if t in DANS_TURLERI)
+    diger = sum(p for t, p in turler if t not in DANS_TURLERI)
+    if turler[0][0] not in DANS_TURLERI and turler[0][1] >= esik and diger > 1.5 * dans:
+        return False
+    return True if dans >= esik and dans > diger else None
+
+
+def pop_labels(sections, bars, four_floor_kick=3.5, dans=None):
     """Dans müziği değilse (her vuruşta kick yok) 'drop / groove' yerine kıta ve nakarat.
     Enerjili bölümler kroma + desen benzerliğine göre kümelenir; ortalama enerjisi ve tekrar
     sayısı en yüksek küme nakarat, diğerleri kıta. Intro / outro / breakdown / build-up korunur."""
@@ -654,8 +671,8 @@ def pop_labels(sections, bars, four_floor_kick=3.5):
     if not kick_secs:
         return sections
     kick_rate = float(np.mean([s["kick"] for s in kick_secs]))
-    if kick_rate >= four_floor_kick:
-        return sections  # four-on-the-floor: EDM etiketleri kalsın
+    if kick_rate >= four_floor_kick and dans is not False:
+        return sections  # four-on-the-floor dans müziği: EDM etiketleri kalsın
     body = [i for i, s in enumerate(sections) if s["label"] in ("drop", "groove", "verse")]
     if not body:
         return sections

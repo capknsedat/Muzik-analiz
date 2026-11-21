@@ -283,6 +283,8 @@ def etiketle(sections, bar_lab):
         s["aio"] = a
         if s["label"] in ("build-up", "drop"):
             continue
+        if s["label"] in ("intro", "outro") and s.get("enerji_seviye", 5) <= 4:
+            continue  # sakin baş / son: AI'nın "chorus" demesi (son akorun yankısı vb.) ezmesin
         if s["label"] == "breakdown" and a not in ("chorus",):
             continue
         m = AIO_ETIKET.get(a)

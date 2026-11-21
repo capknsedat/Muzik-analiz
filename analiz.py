@@ -225,10 +225,18 @@ def analyze(path, outdir, log=print, ma3_opts=None):
         for sc_ in sections:
             ls = bar_lab[sc_["start_bar"]:sc_["end_bar"]]
             sc_["aio_k"] = max(set(ls), key=ls.count) if ls else ""
+    turler = None
+    if ek:
+        try:  # tür (AudioSet): funk / pop / rock ise four-on-the-floor olsa da kıta / nakarat etiketleri
+            import enstruman
+            log("tür tanıma (AudioSet)")
+            turler = enstruman.turler(y, SR)
+        except Exception as e:
+            ek["hatalar"].append(f"tür tanıma: {type(e).__name__}: {e}")
     sections = yapi.label(sections, bars)
     sections = yapi.section_energy(sections, levels)
     sections = yapi.relabel_v2(sections, bars)
-    sections = yapi.pop_labels(sections, bars)
+    sections = yapi.pop_labels(sections, bars, dans=yapi.dans_mi(turler))
     if bar_lab:
         sections = ekstra.etiketle(sections, bar_lab)
     sections = _etiket_duzelt(sections)
@@ -260,7 +268,7 @@ def analyze(path, outdir, log=print, ma3_opts=None):
             import enstruman
             log("enstrüman tanıma (AudioSet)")
             an["derin"]["enstrumanlar"] = enstruman.tani(ek["stems"], bars, log=log)
-            an["derin"]["turler"] = enstruman.turler(y, SR)
+            an["derin"]["turler"] = turler if turler is not None else enstruman.turler(y, SR)
         except Exception as e:
             ek["hatalar"].append(f"enstrüman tanıma: {type(e).__name__}: {e}")
             log(f"enstrüman tanıma atlandı: {e}")
