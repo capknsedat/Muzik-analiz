@@ -195,7 +195,12 @@ def rig_oku_lua(osc_satir=2, en_cok=60):
         "local function T(s) s=tostring(s or '') s=s:gsub('[,;|%c]',' ') return s:gsub(Q,'') end "
         f"local function S(a,v) Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) end "
         "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end "
-        "local ok,e=pcall(function() local gs=DataPool().Groups:Children() local n=0 "
+        "local ok,e=pcall(function() "
+        "for _,pn in ipairs({4,1}) do pcall(function() local m=0 "
+        "for _,pr in ipairs(DataPool().PresetPools[pn]:Children()) do m=m+1 if m>250 then break end "
+        "local pno=P(function() return pr.no end) or P(function() return pr.index end) "
+        "if pno then S('p',pn..';'..pno..';'..T(pr.name)) end end end) end "
+        "local gs=DataPool().Groups:Children() local n=0 "
         "for _,g in ipairs(gs) do "
         f"if n>={int(en_cok)} then break end "
         "local no=P(function() return g.no end) or P(function() return g.index end) "
@@ -237,16 +242,17 @@ def rol_tahmin(grup_ad, tipler):
 
 
 def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
-    """Komutu yollar, cevapları bekler. Dönüş: [{no, ad, rol, fikstur: [{sira, x, y, z, fid, tip, ad}]}], hata."""
+    """Komutu yollar, cevapları bekler. Dönüş: gruplar [{no, ad, rol, fikstur: [{sira, x, y, z, fid, tip, ad}]}], hata,
+    presetler [{havuz (4 renk, 1 dimmer), no, ad}]."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("0.0.0.0", int(dinle_port)))
     except OSError as e:
-        return [], f"{dinle_port} portu dinlenemedi: {e}"
+        return [], f"{dinle_port} portu dinlenemedi: {e}", []
     s.settimeout(0.5)
     baglanti.komut(rig_oku_lua(osc_satir))
-    gruplar, son, bitis = {}, None, time.monotonic() + sure
+    gruplar, son, bitis, presetler = {}, None, time.monotonic() + sure, []
     while time.monotonic() < bitis:
         try:
             p, _ = s.recvfrom(65535)
@@ -269,6 +275,11 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                                      "fid": p8[5].strip(), "tip": p8[6].strip(), "ad": p8[7].strip()})
             except ValueError:
                 pass
+        elif adres.endswith("/muzik/p"):
+            p3 = (v.split(";") + ["", "", ""])[:3]
+            if p3[0].strip().isdigit() and p3[1].strip().isdigit():
+                presetler.append({"havuz": int(p3[0]), "no": int(p3[1]), "ad": p3[2].strip()})
+            bitis = max(bitis, time.monotonic() + 2)
         elif adres.endswith("/muzik/son"):
             son = v
             break
@@ -279,7 +290,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         out.append(g)
     if son is None and not out:
         return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send açık mı, IP bu bilgisayar mı, "
-                    f"port {dinle_port} mi? (Ayrıca bilgisayarın güvenlik duvarı UDP {dinle_port}'e izin vermeli.)")
+                    f"port {dinle_port} mi? (Ayrıca bilgisayarın güvenlik duvarı UDP {dinle_port}'e izin vermeli.)"), []
     if son and son.startswith("hata"):
-        return out, "Konsolda hata: " + son[5:]
-    return out, ""
+        return out, "Konsolda hata: " + son[5:], presetler
+    return out, "", presetler

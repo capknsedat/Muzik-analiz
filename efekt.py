@@ -113,6 +113,15 @@ def _hex(ad):
     return isinstance(ad, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", ad) is not None
 
 
+def _preset(ad):
+    """Konsoldaki preset: 'P4.12' (renk havuzu 4, preset 12)."""
+    return isinstance(ad, str) and re.fullmatch(r"P\d{1,2}\.\d{1,4}", ad) is not None
+
+
+def _renk_gecerli(ad):
+    return ad in RGB or _hex(ad) or _preset(ad)
+
+
 def renk_degeri(ad):
     """Hazır renk adı ya da renk seçiciden '#rrggbb' -> (R, G, B) 0-100."""
     if _hex(ad):
@@ -121,6 +130,8 @@ def renk_degeri(ad):
 
 
 def _rgb(ad):
+    if _preset(ad):
+        return [f"At Preset {ad[1:]}"]
     r, g, b = renk_degeri(ad)
     return [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g}', f'Attribute "ColorRGB_B" At {b}']
 
@@ -133,9 +144,9 @@ def temizle(k):
     return {
         "tur": tur, "sekil": sekil, "gruplar": gruplar,
         "yog": int(_sayi(k.get("yog"), 100, 0, 100)), "alt": int(_sayi(k.get("alt"), 0, 0, 100)),
-        "renk1": k.get("renk1") if k.get("renk1") in RGB or _hex(k.get("renk1")) else "beyaz",
-        "renk2": k.get("renk2") if k.get("renk2") in RGB or _hex(k.get("renk2")) else "kirmizi",
-        "renk3": k.get("renk3") if k.get("renk3") in RGB or _hex(k.get("renk3")) else ("turuncu" if tur == "piksel" else "mavi"),
+        "renk1": k.get("renk1") if _renk_gecerli(k.get("renk1")) else "beyaz",
+        "renk2": k.get("renk2") if _renk_gecerli(k.get("renk2")) else "kirmizi",
+        "renk3": k.get("renk3") if _renk_gecerli(k.get("renk3")) else ("turuncu" if tur == "piksel" else "mavi"),
         "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
         "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
         "yon": k.get("yon") if k.get("yon") in ("ileri", "geri", "ayna") else "ileri",
@@ -146,7 +157,7 @@ def temizle(k):
         "acik": k.get("acik", True) is not False,
         # piksel efektleri
         "adim": int(_sayi(k.get("adim"), 20, 6, 32)),
-        "renk4": k.get("renk4") if k.get("renk4") in RGB or _hex(k.get("renk4")) else "kirmizi",
+        "renk4": k.get("renk4") if _renk_gecerli(k.get("renk4")) else "kirmizi",
         "uzunluk": int(_sayi(k.get("uzunluk"), 50, 10, 100)),
         "govde": int(_sayi(k.get("govde"), 20, 0, 80)),
         "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)),
@@ -376,6 +387,8 @@ def rnd(tohum, p, s):
 
 def _karisim(a, b, t):
     """İki rengin arası (kuyruk boyunca Renk 3 -> Renk 4) -> '#rrggbb'."""
+    if _preset(a) or _preset(b):  # presetler karıştırılamaz: kuyruğun ilk yarısı Renk 3, sonrası Renk 4
+        return a if t < 0.5 else b
     ca, cb = renk_degeri(a), renk_degeri(b)
     return "#" + "".join("%02x" % round((x + (y - x) * t) * 2.55) for x, y in zip(ca, cb))
 

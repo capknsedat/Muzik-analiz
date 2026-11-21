@@ -324,11 +324,13 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                       ensure_ascii=False))
     import efekt
     if islem == "oku":
-        gruplar, hata = ma3_canli.rig_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
+        gruplar, hata, presetler = ma3_canli.rig_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
         if gruplar:
             os.makedirs(os.path.dirname(_rig_yol()), exist_ok=True)
-            json.dump({"gruplar": gruplar, "zaman": time.time()}, open(_rig_yol(), "w", encoding="utf-8"), ensure_ascii=False)
-        return h.send(200 if gruplar else 502, json.dumps({"gruplar": gruplar, "hata": hata}, ensure_ascii=False))
+            json.dump({"gruplar": gruplar, "presetler": presetler, "zaman": time.time()}, open(_rig_yol(), "w", encoding="utf-8"),
+                      ensure_ascii=False)
+        return h.send(200 if gruplar else 502, json.dumps({"gruplar": gruplar, "presetler": presetler, "hata": hata},
+                                                          ensure_ascii=False))
     if islem == "oner":
         return h.send(200, json.dumps({"katmanlar": efekt.oner(str(j.get("bolum") or ""), j.get("gruplar") or [])},
                                       ensure_ascii=False))
