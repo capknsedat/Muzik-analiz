@@ -200,7 +200,8 @@ def temizle(k):
         "bas_u": _sayi(k.get("bas_u"), 5, 1, 50),
         "govde_u": _sayi(k.get("govde_u"), _sayi(k.get("uzunluk"), 50, 10, 100) * _sayi(k.get("govde"), 20, 0, 80) / 100, 0, 90),
         "kuyruk_u": _sayi(k.get("kuyruk_u"), _sayi(k.get("uzunluk"), 50, 10, 100) * (1 - _sayi(k.get("govde"), 20, 0, 80) / 100) - 5, 1, 95),
-        "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)),
+        # Titreme kutusu kapalıysa kuyruk düz söner (titreme 0)
+        "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)) if k.get("titreme_acik", True) is not False else 0,
         "rastgele": k.get("rastgele", True) is not False,
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
@@ -761,7 +762,8 @@ def piksel_tablosu(k, n=1):
             temel.append((round(y * (0.9 - 0.1 * (s_ - H + 1) / max(1, G))), k["renk2"]))
         elif s_ < H + G + T:
             j = (s_ - H - G + 1) / (T + 1)
-            temel.append((kuyruk_degeri(k, j, 0, s_, False), _karisim(k["renk3"], k["renk4"], j)))
+            # rastgele: titreme adım adım rastgele (her piksel fazı yüzünden farklı adımda -> farklı titrer); pikseller tek tek yazılmaz
+            temel.append((kuyruk_degeri(k, j, 0, s_, k["rastgele"] and k["titreme"] > 0), _karisim(k["renk3"], k["renk4"], j)))
         else:
             temel.append((0, k["renk1"]))  # karanlıkta rengi başın rengine çek (sonraki turda baş temiz çıksın)
     if k["rastgele"] and n > 1 and k["titreme"] > 0:
@@ -773,8 +775,8 @@ def piksel_tablosu(k, n=1):
 
 def piksel_komutlari(k, bpm):
     out = []
-    n = k["adet"] if k["rastgele"] else 0
-    temel, ozel, kuyruk = piksel_tablosu(k, n)
+    temel, ozel, kuyruk = piksel_tablosu(k, 0)  # rastgelelik adımlarda; Next ile piksel piksel yazım yok
+    n = 0
     for g in k["gruplar"]:
         gk = _grup_komutu(g)
         if not gk:

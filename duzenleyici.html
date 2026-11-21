@@ -579,8 +579,8 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     if(t==='adim')p=adimTablo(k,rp);
     if(t==='piksel')p=`<label>Şablon<select class="f_sablon">${Object.entries(PIKSEL_SABLON).map(([a,b])=>`<option value="${a}"${a===k.sablon?' selected':''}>${b[0]}</option>`).join('')}</select></label>`
       +`<label>Baş${rs('renk1')}</label><label>Gövde${rs('renk2')}</label><label>Kuyruk başı${rs('renk3')}</label><label>Kuyruk ucu${rs('renk4')}</label>`+num('yog','Parlaklık',100,0,100)
-      +segBar(k)+num('titreme','Titreme %',60,0,100,5)
-      +`<label><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Piksel piksel rastgele</label>`
+      +segBar(k)+`<label title="Kapalı: kuyruk titremeden, düz söner"><input type="checkbox" class="f_titreme_acik"${k.titreme_acik===false?'':' checked'}> Titreme</label>`+num('titreme','Titreme %',60,0,100,5)
+      +`<label title="Açık: kuyruktaki titreme adım adım rastgele (her piksel farklı anda kıvılcımlanır). Kapalı: düzenli yanıp sönme."><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Rastgele</label>`
       +num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',20,6,32)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
       <select class="f_tur">${['dimmer','renk','pozisyon','piksel','kombo','hazir','adim'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x==='adim'?'adım adım':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
@@ -705,7 +705,7 @@ function rgbHex(v){return '#'+rgbOf(v).map(c=>Math.round(c*2.55).toString(16).pa
 const PM=2147483647;
 function rnd(t,p,s){let x=(t*1000003+p*7919+s*104729)%(PM-1)+1;for(let i=0;i<4;i++){x=x*16807%PM;x=(x^Math.floor(x/8192))%(PM-1)+1}return x/PM}
 function karisim(a,b,t){if(/^P/.test(a||'')||/^P/.test(b||''))return t<.5?a:b;const A=rgbOf(a),B=rgbOf(b);return '#'+A.map((x,i)=>Math.round((x+(B[i]-x)*t)*2.55).toString(16).padStart(2,'0')).join('')}
-function kuyrukDeger(k,j,p,s,rast){const y=k.yog??100,tit=(k.titreme??60)/100,taban=y*.8*Math.pow(1-j,1.2);
+function kuyrukDeger(k,j,p,s,rast){const y=k.yog??100,tit=k.titreme_acik===false?0:(k.titreme??60)/100,taban=y*.8*Math.pow(1-j,1.2);
   if(!rast)return Math.round(taban*(1-tit*(s%2?.8:0)));const r=rnd(k.tohum||7,p,s),r2=rnd(k.tohum||7,p,s+500),yg=1-tit*(.35+.55*j);
   return Math.max(0,Math.min(100,Math.round(r<yg?taban*(.55+.45*r2):taban*.08)))}
 // efekt.py piksel_tablosu ile aynı hesap
@@ -714,10 +714,10 @@ function parcalarJS(k){const N=k.adim||24,[a,b,c]=segOf(k);let H=Math.max(1,Math
 // efekt.py piksel_tablosu ile aynı hesap
 function pikselTablo(k){const N=k.adim||24,y=k.yog??100,[H,G,Tn]=parcalarJS(k),T=[];
   for(let s=0;s<N;s++){if(s<H)T.push([y,k.renk1]);else if(s<H+G)T.push([Math.round(y*(.9-.1*(s-H+1)/Math.max(1,G))),k.renk2]);
-    else if(s<H+G+Tn){const j=(s-H-G+1)/(Tn+1);T.push([kuyrukDeger(k,j,0,s,false),karisim(k.renk3,k.renk4||'kirmizi',j),j])}else T.push([0,k.renk1])}
+    else if(s<H+G+Tn){const j=(s-H-G+1)/(Tn+1);T.push([kuyrukDeger(k,j,0,s,k.rastgele!==false&&(k.titreme??60)>0),karisim(k.renk3,k.renk4||'kirmizi',j),j])}else T.push([0,k.renk1])}
   return {T,G:H+G-1,L:H+G+Tn}}
 function pikselDeger(k,tab,p,faz){const N=tab.T.length,s=Math.floor((((faz%1)+1)%1)*N),st=tab.T[s];let v=st[0];
-  if(k.rastgele!==false&&s>tab.G&&s<tab.L&&(k.titreme??60)>0)v=kuyrukDeger(k,st[2],p,s,true);
+
   return [v/100,rgbOf(st[1]).map(c=>c/100)]}
 // Her fikstürün döngüdeki gecikmesi (0..faz/360). efekt.py yayilim_komutlari ile aynı mantık.
 function fazlar(k,fx){let F=+k.faz||0,y=yayOf(k);
@@ -747,7 +747,7 @@ function efPoz(k,g){return fazlar(k,g.fikstur||[])}
 function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
   if(k.tur==='hazir'){const qs=hazirAc(k);if(qs.length===1&&qs[0]===k)hazirDeger(k,cycB-ph,out);else for(const q of qs)katmanCikti(q,null,i,cycB*(+k.vurus||1)/(+q.vurus||1),ph,out);return}
   if(k.tur==='adim'){adimDeger(k,cycB-ph,out);return}
-  const cyc=cycB-ph;if(k.tur==='piksel'){const pv=pikselDeger(k,tab,i,cyc);out.dim=pv[0];out.col=pv[1];return}
+  const cyc=cycB-ph;if(k.tur==='piksel'){const pv=pikselDeger(k,tab||pikselTablo(k),i,cyc);out.dim=pv[0];out.col=pv[1];return}
   const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=v}
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----
 const GAL_YAY=['sag','sol','merkez','dis','rastgele'];
