@@ -58,6 +58,15 @@ class Baglanti:
     def komut(self, k):
         self.s.sendto(osc(self.adres, k), self.hedef)
 
+    def paket(self, liste, ara=0.02, sinir=1200):
+        """Komutları birkaç Lua paketinde gönderir: konsol Cmd()'leri kendi içinde sırayla, beklemeden çalıştırır.
+        Yüzlerce satırlık (piksel piksel) efektlerde OSC'yi boğmaz. Döner: (komut sayısı, paket sayısı)."""
+        pk = lua_paketle(liste, sinir)
+        for k in pk:
+            self.komut(k)
+            time.sleep(ara)
+        return len(liste), len(pk)
+
     def komutlar(self, liste, ara=0.06, log=None):
         for k in liste:
             self.komut(k)
@@ -65,6 +74,25 @@ class Baglanti:
                 log(k)
             time.sleep(ara)  # konsol komutları sırayla işlesin
         return len(liste)
+
+
+def _lua_cmd(k):
+    """Tek komut -> Lua Cmd('...'). Çift tırnak \\34 olur (dıştaki Lua "..." bozulmasın)."""
+    return "Cmd('" + str(k).replace("\\", "\\\\").replace("'", "\\'").replace('"', "\\34") + "')"
+
+
+def lua_paketle(liste, sinir=1200):
+    """Komut listesi -> en çok ~sinir karakterlik Lua "..." komutları."""
+    out, cur = [], []
+    for k in liste:
+        c = _lua_cmd(k)
+        if cur and sum(len(x) + 1 for x in cur) + len(c) > sinir:
+            out.append(_lua(" ".join(cur)))
+            cur = []
+        cur.append(c)
+    if cur:
+        out.append(_lua(" ".join(cur)))
+    return out
 
 
 def _lua(kod):

@@ -348,12 +348,17 @@ def ma3_efekt_post(h, kind, job, fp, j):
         tur = str(j.get("tur") or "dimmer")
         kl = efekt.form_preset_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), tur, int(j.get("no") or 1),
                                          str(j.get("ad") or ""), speed_master=j.get("speed_master"))
-        bg.komutlar(kl, ara=0.006)
+        (bg.paket(kl) if j.get("paket", True) else bg.komutlar(kl, ara=0.006))
         mk = efekt.form_makro_satirlari(tur, str(j.get("ad") or ""), j.get("seq"), j.get("cue"))
         return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "makro": mk, "adres": hedef}, ensure_ascii=False))
     else:
         return h.send(400, '{"hata":"islem?"}')
-    bg.komutlar(kl, ara=0.006)  # piksel piksel efektlerde yüzlerce satır olabiliyor
+    # piksel piksel efektlerde yüzlerce satır olabiliyor: varsayılan tek tek değil, Lua paketleriyle (konsol kendi içinde çalıştırır)
+    if j.get("paket", True):
+        _, npk = bg.paket(kl)
+        hedef += f" ({npk} Lua paketi)"
+    else:
+        bg.komutlar(kl, ara=0.006)
     return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef}, ensure_ascii=False))
 
 
