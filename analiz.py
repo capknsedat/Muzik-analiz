@@ -145,6 +145,8 @@ AYNI = {("verse", "kıta"), ("nakarat", "nakarat"), ("intro", "intro"), ("outro"
 def _ai_adi_ekle(sections):
     """Enerji etiketi (drop / build-up / breakdown ...) kalır; AI bölüm modelinin dediği farklıysa yanına eklenir:
     'drop 2 (nakarat)', 'groove 1 (solo)'. Böylece hem ışık mantığı hem şarkı yapısı görünür."""
+    if len({s.get("aio") for s in sections if s.get("aio")}) <= 1:
+        return sections  # AI her yere aynı şeyi dediyse (kısa parçalarda olur) bilgi taşımaz
     for s in sections:
         a = AI_AD.get(s.get("aio") or "")
         if a and s["label"] not in ("intro", "outro") and (s["label"], a) not in AYNI:
