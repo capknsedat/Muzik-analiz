@@ -25,6 +25,20 @@ BOLUM_RENK = {"intro": "#9db4c0", "groove": "#90be6d", "verse": "#52b788", "naka
               "build-up": "#f8961e", "drop": "#f94144", "outro": "#9db4c0"}
 
 
+def cue_notu(data, t):
+    """MA3 cue Note alanı: bölüm adı, ölçü, şarkıdaki zaman, BPM (ör. 'drop 2 (nakarat) · ölçü 65 · 2:13.9 · 115 BPM')."""
+    ad = next((b["ad"] for b in data.get("bolumler", []) if b["bas"] - 0.05 <= t < b["bit"]), "")
+    ob = data.get("olcu_baslari") or []
+    olcu = sum(1 for x in ob if x <= t + 0.05)
+    parca = [ad] if ad else []
+    if olcu:
+        parca.append(f"ölçü {olcu}")
+    parca.append(f"{int(t // 60)}:{t % 60:04.1f}")
+    if data.get("bpm"):
+        parca.append(f"{float(data['bpm']):g} BPM")
+    return " · ".join(parca)
+
+
 def bolum_at(data, t):
     for b in data.get("bolumler", []):
         if b["bas"] - 0.05 <= t < b["bit"]:
@@ -433,7 +447,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 cues.append({"no": e["cue"], "ad": lab, "fade": e.get("fade", 0.0),
                              "gecikme": e.get("gecikme", 0.0), "komut": e.get("komut", ""),
                              "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"]),
-                             "look": e.get("look")})
+                             "look": e.get("look"), "not": cue_notu(data, e["bas"])})
                 ev.append(("goto", e["bas"], e["cue"], lab))
             tur = "ana"
         elif L["tur"] == "gop":

@@ -58,6 +58,13 @@ def clean(s, maxlen=40):
     return re.sub(r"\s+", " ", s).strip()[:maxlen].strip()
 
 
+def not_temiz(s, maxlen=120):
+    """Cue Note metni: tırnak içinde gittiği için ':' '.' '(' ')' '/' kalabilir; tırnak ve ters bölü çıkar."""
+    s = unicodedata.normalize("NFKD", (s or "").replace("·", "/").translate(_TR)).encode("ascii", "ignore").decode()
+    s = re.sub(r"[^A-Za-z0-9 \-:.()/]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()[:maxlen].strip()
+
+
 def guid():
     return " ".join(f"{b:02X}" for b in uuid.uuid4().bytes)
 
@@ -259,6 +266,8 @@ def macro_lines(spec, tc_files):
             L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "CueInFade" {c["fade"]:.2f}')
         if c.get("gecikme"):
             L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "CueInDelay" {c["gecikme"]:.2f}')
+        if c.get("not"):
+            L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "Note" "{not_temiz(c["not"])}"')
         if c.get("komut"):
             L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "Command" "{komut_temiz(c["komut"])}"')
     for s in spec["sequenceler"][1:]:
@@ -386,6 +395,9 @@ local function komutlar(seq0, tc, sayfa, ex0)
         end
         if c.gecikme and c.gecikme > 0 then
           o[#o + 1] = string.format('Set Sequence %d Cue %d Property "CueInDelay" %.2f', n, c.no, c.gecikme)
+        end
+        if c.nt and c.nt ~= "" then
+          o[#o + 1] = string.format('Set Sequence %d Cue %d Property "Note" "%s"', n, c.no, c.nt)
         end
         if c.komut and c.komut ~= "" then
           o[#o + 1] = string.format('Set Sequence %d Cue %d Property "Command" "%s"', n, c.no, c.komut)
@@ -680,10 +692,10 @@ def plugin_files(spec, tc_files, slug):
     """Plugin için (xml_metni, lua_metni). Numaralar konsolda kutuda değiştirilebilir."""
     seqler = []
     for s in spec["sequenceler"]:
-        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, gecikme = %.2f, komut = %s, renk = %s, bolum = %s%s}"
+        cues = ", ".join("{no = %d, ad = %s, fade = %.2f, gecikme = %.2f, komut = %s, renk = %s, bolum = %s, nt = %s%s}"
                          % (c["no"], lua_str(c["ad"]), c["fade"] or 0, c.get("gecikme") or 0,
                             lua_str(komut_temiz(c.get("komut"))), lua_str(c.get("renk", "")),
-                            lua_str(c.get("bolum", "")), _look_lua(c.get("look")))
+                            lua_str(c.get("bolum", "")), lua_str(not_temiz(c.get("not"))), _look_lua(c.get("look")))
                          for c in s["cues"])
         seqler.append("    {ad = %s, satir = %s, tur = %s, renk = %s, restart = %s, cues = {%s},\n     ev = {%s}}"
                       % (lua_str(s["ad"]), lua_str(s.get("satir") or s["ad"]), lua_str(s["tur"]),
