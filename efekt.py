@@ -210,6 +210,9 @@ def temizle(k):
         "form": k.get("form") if k.get("form") in FORMLAR else "",
         # pozisyon efektleri varsayılan göreli (At Relative): pozisyon preset'i / cue neredeyse onun etrafında döner
         "rel": k.get("rel") is not False,
+        # dimmer göreli (varsayılan kapalı): Üst -> Relative (üst-100), Alt -> Relative (alt-100).
+        # Üst 100 / Alt 0 = Relative 0 ... -100: efekt cue'daki (absolute) değer ile 0 arasında gider.
+        "dimrel": k.get("dimrel") is True,
         **ileri_temizle(k),
     }
 
@@ -310,16 +313,24 @@ def _hazir_adimlar(k):
     fx = HAZIR[k["sekil"]]
     y, a, o = k["yog"], k["alt"], k["olcek"] / 100
     out = []
+    # beam göreli (varsayılan): değerler adımların ortası etrafında +/- (cue'daki zoom / iris'in etrafında nefes alır)
+    orta = {}
+    for j, at in enumerate(fx["a"]):
+        vs = [st[j][0] for st in fx["s"]]
+        orta[at] = (min(vs) + max(vs)) / 2
     for st in fx["s"]:
         cmds = []
         for at, (v, w, t) in zip(fx["a"], st):
             if at == "Dimmer":
-                val = "%g" % round(a + (y - a) * v / 100, 1)
+                lv = round(a + (y - a) * v / 100, 1)
+                val = ("Relative %g" % (lv - 100)) if k.get("dimrel") else "%g" % lv
             elif at in ("Pan", "Tilt"):
-                val = ("Relative %g" if fx.get("rel") else "%g") % (round(v * o, 1) + 0.0)
+                val = ("Relative %g" if fx.get("rel") and k.get("rel", True) else "%g") % (round(v * o, 1) + 0.0)
             elif at.startswith("ColorRGB"):
                 val = "%g" % v
-            else:  # beam: 0..100, ölçek genliği değiştirir
+            elif k.get("rel", True):  # beam göreli: ortanın etrafında, ölçek genliği değiştirir
+                val = "Relative %g" % (round((v - orta[at]) * o, 1) + 0.0)
+            else:  # beam mutlak: 0..100
                 val = "%g" % round(max(0, min(100, v * o)), 1)
             cmds += [f'Attribute "{at}" At {val}', f'Attribute "{at}" At Width {w:g}', f'Attribute "{at}" At Transition {t:g}']
         out.append(cmds)
@@ -350,7 +361,8 @@ def _adimlar(k):
     t, s, y, a = k["tur"], k["sekil"], k["yog"], k["alt"]
     if t == "hazir":
         return _hazir_adimlar(k)
-    D = lambda v: [f'Attribute "Dimmer" At {int(v)}']
+    D = (lambda v: [f'Attribute "Dimmer" At Relative {int(v) - 100}']) if k.get("dimrel") else \
+        (lambda v: [f'Attribute "Dimmer" At {int(v)}'])
     if t == "dimmer":
         return {
             "dalga": ([D(a), D(y)], None, None),
