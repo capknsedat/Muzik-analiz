@@ -586,6 +586,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
       <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?'':num('faz0','Faz başı°',0,-720,720,15)+num('faz','Faz°',360,0,1440,15)}
       ${t==='piksel'?'':`<label title="Adımlar arası geçiş. Snap ve Fade halini aşağıdan iki preset'e kaydedip masada makroyla değiştirebilirsin.">Dalga<select class="f_form">${Object.entries(FORM).map(([a,b])=>`<option value="${a}"${a===(k.form||'')?' selected':''}>${b}</option>`).join('')}</select></label>`}
+      ${t==='pozisyon'||(t==='kombo'&&k.poz_sekil)?`<label title="Açık (varsayılan): At Relative, efekt pozisyon preset'inin / cue'nun etrafında döner. Kapalı: mutlak Pan/Tilt değerleri."><input type="checkbox" class="f_rel"${k.rel===false?'':' checked'}> Relative</label>`:''}
       <button class="f_yavas" title="Yarı hız">/2</button><button class="f_hizli" title="İki kat hız">x2</button>
       <label>Yayılım<select class="f_yayilim">${Object.entries(YAYILIM).map(([a,b])=>`<option value="${a}"${a===yayOf(k)?' selected':''}>${b}</option>`).join('')}</select></label>
       <label title="Grid'e göre yön (2 boyutlu dizilimde). Seçilirse yayılımın yerine geçer.">Grid yönü<select class="f_yon2d">${Object.entries(YON2D).map(([a,b])=>`<option value="${a}"${a===(k.yon2d||'')?' selected':''}>${b}</option>`).join('')}</select></label>

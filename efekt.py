@@ -208,6 +208,8 @@ def temizle(k):
         # hazır efektler: hareket / beam büyüklüğü (%), dimmer'da üst-alt yog/alt ile
         "olcek": int(_sayi(k.get("olcek"), 100, 5, 300)),
         "form": k.get("form") if k.get("form") in FORMLAR else "",
+        # pozisyon efektleri varsayılan göreli (At Relative): pozisyon preset'i / cue neredeyse onun etrafında döner
+        "rel": k.get("rel") is not False,
         **ileri_temizle(k),
     }
 
@@ -368,8 +370,9 @@ def _adimlar(k):
             "sabit": ([r1], None, None),
         }[s]
     b = k["boyut"]
-    P = lambda p, tl: ([f'Attribute "Pan" At {int(p)}'] if p is not None else []) + \
-                      ([f'Attribute "Tilt" At {int(tl)}'] if tl is not None else [])
+    r = "Relative " if k.get("rel", True) else ""
+    P = lambda p, tl: ([f'Attribute "Pan" At {r}{int(p)}'] if p is not None else []) + \
+                      ([f'Attribute "Tilt" At {r}{int(tl)}'] if tl is not None else [])
     return {
         "daire": ([P(0, b), P(b, 0), P(0, -b), P(-b, 0)], None, None),
         "sekiz": ([P(-b, b / 2), P(0, -b / 2), P(b, b / 2), P(0, -b / 2)], None, None),
