@@ -208,7 +208,54 @@ def temizle(k):
         # hazır efektler: hareket / beam büyüklüğü (%), dimmer'da üst-alt yog/alt ile
         "olcek": int(_sayi(k.get("olcek"), 100, 5, 300)),
         "form": k.get("form") if k.get("form") in FORMLAR else "",
+        **ileri_temizle(k),
     }
+
+
+# ---- Gelişmiş (MA3'teki gibi): MAtricks X/Y/Z ve phaser katman değerleri. Boş = otomatik (panelin kendi hesabı) ----
+MX_OZ = ("Group", "Block", "Wings", "Width", "Shuffle", "Shift", "PhaseFrom", "PhaseTo")
+PX_OZ = ("Accel", "Decel", "Transition", "Width")
+_ILERI_ARALIK = {"Group": (0, 64), "Block": (0, 64), "Wings": (0, 64), "Width": (0, 64), "Shuffle": (0, 9999),
+                 "Shift": (-64, 64), "PhaseFrom": (-3600, 3600), "PhaseTo": (-3600, 3600)}
+_PX_ARALIK = {"Accel": (-100, 100), "Decel": (-100, 100), "Transition": (0, 100), "Width": (0, 100)}
+
+
+def _bos_degil(v):
+    try:
+        return float(v) if v is not None and str(v).strip() != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def ileri_temizle(k):
+    out = {}
+    for ax in "XYZ":
+        for oz in MX_OZ:
+            v = _bos_degil(k.get(f"mx_{ax}_{oz}"))
+            if v is not None:
+                lo, hi = _ILERI_ARALIK[oz]
+                out[f"mx_{ax}_{oz}"] = max(lo, min(hi, v))
+    for oz in PX_OZ:
+        v = _bos_degil(k.get(f"px_{oz}"))
+        if v is not None:
+            lo, hi = _PX_ARALIK[oz]
+            out[f"px_{oz}"] = max(lo, min(hi, v))
+    return out
+
+
+def mx_komutlari(k):
+    """Gelişmiş MAtricks -> (komutlar, faz MAtricks'ten mi). Panelin kendi MAtricks satırlarından SONRA yazılır (üstüne yazar)."""
+    out, faz = [], False
+    for ax in "XYZ":
+        for oz in MX_OZ[:6]:
+            v = k.get(f"mx_{ax}_{oz}")
+            if v is not None:
+                out.append(f'Set Selection MAtricks "{ax}{oz}" {v:g}')
+        a, b = k.get(f"mx_{ax}_PhaseFrom"), k.get(f"mx_{ax}_PhaseTo")
+        if a is not None or b is not None:
+            out += [f'Set Selection MAtricks "PhaseFrom{ax}" {(a or 0):g}', f'Set Selection MAtricks "PhaseTo{ax}" {(b or 0):g}']
+            faz = True
+    return out, faz
 
 
 YAYILIM = {"sag": "Soldan sağa", "sol": "Sağdan sola", "merkez": "Merkezden dışa", "dis": "Dıştan içe",
@@ -360,19 +407,28 @@ def katman_komutlari(k, bpm, tek_attr=False):
             out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
         if k["groups"]:
             out.append(f'Set Selection MAtricks "{e}Group" {k["groups"]}')
+        mx, mx_faz = mx_komutlari(k)
+        out += mx
+        if mx_faz:
+            faz_katman = None  # faz MAtricks'ten geliyor
+        px = [(oz, k[f"px_{oz}"]) for oz in PX_OZ if k.get(f"px_{oz}") is not None]
         n = len(adimlar)
         for i, cmds in enumerate(adimlar, 1):
             if n > 1 or i > 1:
                 out.append(_adim(i))
             out += cmds
-            if n > 1 and k["form"]:
-                for ozl, d in form_adim(k["form"], i, n):
+            if n > 1 and (k["form"] or px):
+                ad_ = dict(form_adim(k["form"], i, n))
+                ad_.update(px)  # elle girilen değer şeklin / dalganın değerini ezer
+                for ozl, d in ad_.items():
                     if tek_attr or k.get("_sm"):
-                        out += [f'Attribute "{a}" At {ozl} {d}' for a in _attrs(k)]
+                        out += [f'Attribute "{a}" At {ozl} {d:g}' for a in _attrs(k)]
                     else:
-                        out.append(f"At {ozl} {d}")
-        if n > 1 and k["form"]:
+                        out.append(f"At {ozl} {d:g}")
+        if n > 1 and (k["form"] or any(o == "Transition" for o, _ in px)):
             gecis = None  # adım adım yazıldı
+        if any(o == "Width" for o, _ in px):
+            genislik = None
         if len(adimlar) > 1:
             sm = k.get("_sm")
             # Speed master'a bağlıysa: hız masterdan (canlı modda şarkının BPM'i), döngü uzunluğu Measure (vuruş)
@@ -674,6 +730,10 @@ def piksel_komutlari(k, bpm):
             out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
         if k["kayma"]:
             out.append(f'Set Selection MAtricks "{e}Shift" {k["kayma"]}')
+        mx, mx_faz = mx_komutlari(k)
+        out += mx
+        if mx_faz:
+            faz_katman = None
         if k.get("_hizyok"):
             out += ["At Measure %g" % k["vurus"], "At Transition 0"]
         elif k.get("_sm"):
