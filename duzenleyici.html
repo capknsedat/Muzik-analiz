@@ -602,7 +602,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       dirty=true;efCiz();efDegisti()});
     b.querySelectorAll('input,select').forEach(inp=>inp.dataset.s!=null||inp.addEventListener(inp.type==='number'||inp.tagName==='INPUT'&&inp.type!=='checkbox'?'input':'change',()=>{
       const n=inp.className.replace('f_','');const v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
-      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti()}));
+      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti()}));
     b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti()};
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
       dt.querySelector('.f_ileri_sil').onclick=()=>{for(const a of Object.keys(k))if(/^(mx|px)_/.test(a))delete k[a];dirty=true;efCiz();efDegisti()}}
@@ -660,17 +660,26 @@ function ileriHTML(k,i){const inp=(n,ph)=>`<input class="f_${n}" type="text" inp
   <div class="note">Boş bırakılan otomatik kalır. Doldurduğun değer panelin kendi hesabının üstüne yazılır. Phase from/to girilirse faz MAtricks'ten gelir.</div></details>`}
 // ---- Adım adım katman: MA3 phaser editörü gibi, her adımda Dimmer / Pan / Tilt / Renk / Zoom + Transition / Width ----
 const ADIM_VARS=[{dim:100,pan:-30,tilt:15,renk:'kirmizi',zoom:20},{dim:30,pan:0,tilt:35,renk:'magenta',zoom:0},{dim:100,pan:30,tilt:15,renk:'mavi',zoom:-20},{dim:30,pan:0,tilt:-5,renk:'camgobegi',zoom:0}];
-const ADIM_K=[['dim','Dimmer'],['pan','Pan°'],['tilt','Tilt°'],['renk','Renk'],['zoom','Zoom'],['tr','Trans %'],['w','Width %']];
+const ADIM_K=[['dim','Dimmer'],['pan','Pan°'],['tilt','Tilt°'],['renk','Renk'],['zoom','Zoom'],['preset','Preset'],['tr','Trans %'],['w','Width %']];
+// Adım şablonları: [ad, adımlar, katmana uygulanacak ayarlar]
+const ADIM_SABLON={
+  renkli:['Renkli 4 adım (dimmer, pan, tilt, renk, zoom)',ADIM_VARS,{}],
+  dalis:['Dalış: tilt aşağı inerken söner, yarısı sırayla (biri inerken öbürü çıkar)',[{dim:100,tilt:0},{dim:100,tilt:0},{dim:0,tilt:-60},{dim:0,tilt:-60}],{yayilim:'tekcift',faz:360,vurus:4}],
+  dalis_dalga:['Dalış dalgası: soldan sağa sırayla aşağı inip söner',[{dim:100,tilt:0},{dim:100,tilt:0},{dim:0,tilt:-60},{dim:0,tilt:-60}],{yayilim:'sag',faz:360,vurus:4}],
+  tarama:['Tarama: pan sağa sola, ortadan geçerken yanar',[{pan:-40,dim:0},{pan:0,dim:100},{pan:40,dim:0},{pan:0,dim:100}],{yayilim:'sag',faz:180,vurus:4}],
+  fisek_gen:["Havai fişek (MA3 Random generator preset'iyle)",[{dim:100,w:20,tr:0},{preset:'1.99',tr:0},{dim:0,tr:40}],{yayilim:'sag',faz:360,vurus:2,dimrel:false}]};
 function adimTablo(k,rp){const L=k.adimlar||[],cell=(j,f,v)=>`<input data-s="${j}" data-f="${f}" type="text" inputmode="decimal" value="${v??''}" placeholder="—" style="width:100%;box-sizing:border-box;padding:2px 3px">`;
   const rsel=(j,v)=>`<select data-s="${j}" data-f="renk" style="width:100%"><option value="">—</option>${rp.length?`<optgroup label="Konsoldaki renk presetleri">${rp.map(p=>`<option value="P4.${p.no}"${'P4.'+p.no===v?' selected':''}>4.${p.no} ${p.ad}</option>`).join('')}</optgroup>`:''}<optgroup label="RGB">${Object.keys(RENK).map(r=>`<option${r===v?' selected':''}>${r}</option>`).join('')}</optgroup></select>`;
-  return `<div style="width:100%"><table style="width:100%;font-size:11.5px;border-collapse:collapse;table-layout:fixed"><col style="width:22px"><col span="3"><col style="width:22%"><col span="3"><col style="width:66px">
+  return `<div style="width:100%"><div class="row"><label>Şablon<select class="f_adsablon"><option value="">— seç —</option>${Object.entries(ADIM_SABLON).map(([a,b])=>`<option value="${a}"${a===k.adsablon?' selected':''}>${b[0]}</option>`).join('')}</select></label></div>
+    ${L.some(st=>st.preset)?`<div class="note">Preset sütunu: o adıma bir preset koyar (ör. 1.99). Havai fişek için masada bir dimmer preset'ine <b>Random generator</b> koy, numarasını buraya yaz.</div>`:''}
+    <table style="width:100%;font-size:11.5px;border-collapse:collapse;table-layout:fixed"><col style="width:22px"><col span="3"><col style="width:19%"><col span="4"><col style="width:66px">
     <tr><th>#</th>${ADIM_K.map(([,a])=>`<th style="font-weight:500">${a}</th>`).join('')}<th></th></tr>
     ${L.map((st,j)=>`<tr><td style="text-align:center">${j+1}</td>${ADIM_K.map(([f])=>`<td>${f==='renk'?rsel(j,st.renk):cell(j,f,st[f])}</td>`).join('')}<td style="white-space:nowrap"><button data-adim="yukari" data-j="${j}" title="Yukarı" style="padding:0 4px">↑</button><button data-adim="kopya" data-j="${j}" title="Kopyala" style="padding:0 4px">⧉</button><button data-adim="sil" data-j="${j}" title="Sil" style="padding:0 4px">✕</button></td></tr>`).join('')}</table>
     <div class="row" style="margin-top:3px"><button data-adim="ekle">+ Adım</button><span class="mut" style="font-size:11.5px">Boş hücre: o attribute o adımda yok. Pan / Tilt / Zoom "Relative" açıkken göreli. Trans boşsa 100 (yumuşak), 0 = sert.</span></div></div>`}
 // Önizleme: adım adım katmanın bir fikstürdeki değeri
-function adimDeger(k,faz,out){const L=(k.adimlar||[]).filter(st=>['dim','pan','tilt','renk','zoom'].some(f=>st[f]!=null&&String(st[f]).trim()!==''));const n=L.length;if(!n)return;
+function adimDeger(k,faz,out,fi){const L=(k.adimlar||[]).filter(st=>['dim','pan','tilt','renk','zoom','preset'].some(f=>st[f]!=null&&String(st[f]).trim()!==''));const n=L.length;if(!n)return;
   const p=(((faz%1)+1)%1)*n,i=Math.floor(p),fr=p-i,num=v=>v==null||String(v).trim()===''?null:+v;
-  const val=(f,j)=>{for(let d=0;d<n;d++){const st=L[((j-d)%n+n)%n];if(f==='renk'?st.renk:num(st[f])!=null)return f==='renk'?st.renk:num(st[f])}return null};
+  const val=(f,j)=>{for(let d=0;d<n;d++){const st=L[((j-d)%n+n)%n];if(f==='dim'&&st.preset&&num(st.dim)==null)return 100*rnd(7,fi||0,Math.floor(faz)*31+((j%n)+n)%n);if(f==='renk'?st.renk:num(st[f])!=null)return f==='renk'?st.renk:num(st[f])}return null};
   const st=L[i],tt=num(st.tr)==null?1:Math.max(0,Math.min(1,num(st.tr)/100)),q=n===1||tt<=0||fr<1-tt?0:(fr-(1-tt))/tt,e=0.5-0.5*Math.cos(Math.PI*q);
   const mix=f=>{const A=val(f,i),B=val(f,i+1);if(A==null)return null;if(B==null||n===1)return A;
     if((f==='pan'||f==='tilt')&&n>=3&&tt>=.99)return herm(val(f,i-1)??A,A,B,val(f,i+2)??B,fr,egriM(n));return A+(B-A)*e};
@@ -746,7 +755,7 @@ function efPoz(k,g){return fazlar(k,g.fikstur||[])}
 // Bir katmanın bir fikstürdeki çıktısı: {dim, col, pz}
 function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
   if(k.tur==='hazir'){const qs=hazirAc(k);if(qs.length===1&&qs[0]===k)hazirDeger(k,cycB-ph,out);else for(const q of qs)katmanCikti(q,null,i,cycB*(+k.vurus||1)/(+q.vurus||1),ph,out);return}
-  if(k.tur==='adim'){adimDeger(k,cycB-ph,out);return}
+  if(k.tur==='adim'){adimDeger(k,cycB-ph,out,i);return}
   const cyc=cycB-ph;if(k.tur==='piksel'){const pv=pikselDeger(k,tab||pikselTablo(k),i,cyc);out.dim=pv[0];out.col=pv[1];return}
   const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=v}
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----

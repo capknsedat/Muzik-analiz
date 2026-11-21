@@ -269,6 +269,9 @@ def adimlar_temizle(L):
                 d[a] = max(lo2, min(hi, v))
         if _renk_gecerli(st.get("renk")):
             d["renk"] = st["renk"]
+        pr = str(st.get("preset") or "").strip().upper().lstrip("P")
+        if re.fullmatch(r"\d{1,2}\.\d{1,4}", pr):  # herhangi bir preset (ör. içinde Random generator olan dimmer preset'i)
+            d["preset"] = pr
         out.append(d)
     return out
 
@@ -287,12 +290,14 @@ def _adim_tablo(k):
             if a in st:
                 c.append(f'Attribute "{at}" At {r}{st[a]:g}' if (r or a != "zoom") else f'Attribute "{at}" At {max(0, st[a]):g}')
                 ats.append(at)
+        if "preset" in st:
+            c.append(f"At Preset {st['preset']}")
         if "renk" in st:
             c += _rgb(st["renk"])
             ats += ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"] if not _preset(st["renk"]) else []
         for a, oz in (("tr", "Transition"), ("w", "Width")):
             if a in st:
-                c += [f'Attribute "{at}" At {oz} {st[a]:g}' for at in ats]
+                c += [f'Attribute "{at}" At {oz} {st[a]:g}' for at in ats] if ats else [f"At {oz} {st[a]:g}"]
         if c:  # tamamen boş satır atlanır
             out.append(c)
     if not out:
