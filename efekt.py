@@ -48,6 +48,7 @@ SEKILLER = {
         "cift_kuyruklu": "Karşılıklı iki kuyruklu yıldız (ortada buluşur)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
+    "adim": {"ozel": "Adım adım (phaser editörü gibi)"},
     "hazir": {k: v["ad"] for k, v in HAZIR.items()},
     "pozisyon": {
         "daire": "Daire",
@@ -214,6 +215,7 @@ def temizle(k):
         # Üst 100 / Alt 0 = Relative 0 ... -100: efekt cue'daki (absolute) değer ile 0 arasında gider.
         "dimrel": k.get("dimrel") is True,
         **ileri_temizle(k),
+        "adimlar": adimlar_temizle(k.get("adimlar")) if tur == "adim" else [],
     }
 
 
@@ -246,6 +248,55 @@ def ileri_temizle(k):
             lo, hi = _PX_ARALIK[oz]
             out[f"px_{oz}"] = max(lo, min(hi, v))
     return out
+
+
+ADIM_ALAN = {"dim": ("Dimmer", 0, 100), "pan": ("Pan", -540, 540), "tilt": ("Tilt", -270, 270),
+             "zoom": ("Zoom", -100, 100), "tr": (None, 0, 100), "w": (None, 0, 100)}
+
+
+def adimlar_temizle(L):
+    """Adım tablosu: her adımda boş = o attribute bu adımda yok. En çok 32 adım."""
+    out = []
+    for st in (L if isinstance(L, list) else [])[:32]:
+        if not isinstance(st, dict):
+            continue
+        d = {}
+        for a, (_, lo, hi) in ADIM_ALAN.items():
+            v = _bos_degil(st.get(a))
+            if v is not None:
+                lo2 = -100 if a == "dim" else lo  # dimmer relative: -100..0
+                d[a] = max(lo2, min(hi, v))
+        if _renk_gecerli(st.get("renk")):
+            d["renk"] = st["renk"]
+        out.append(d)
+    return out
+
+
+def _adim_tablo(k):
+    """Adım adım katman -> adımlar. Transition / Width yalnız o adımdaki attribute'lara yazılır."""
+    r = "Relative " if k.get("rel", True) else ""
+    out = []
+    for st in k["adimlar"]:
+        c, ats = [], []
+        if "dim" in st:
+            v = st["dim"]
+            c.append(f'Attribute "Dimmer" At Relative {v - 100:g}' if k.get("dimrel") else f'Attribute "Dimmer" At {max(0, v):g}')
+            ats.append("Dimmer")
+        for a, at in (("pan", "Pan"), ("tilt", "Tilt"), ("zoom", "Zoom")):
+            if a in st:
+                c.append(f'Attribute "{at}" At {r}{st[a]:g}' if (r or a != "zoom") else f'Attribute "{at}" At {max(0, st[a]):g}')
+                ats.append(at)
+        if "renk" in st:
+            c += _rgb(st["renk"])
+            ats += ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"] if not _preset(st["renk"]) else []
+        for a, oz in (("tr", "Transition"), ("w", "Width")):
+            if a in st:
+                c += [f'Attribute "{at}" At {oz} {st[a]:g}' for at in ats]
+        if c:  # tamamen boş satır atlanır
+            out.append(c)
+    if not out:
+        out = [['Attribute "Dimmer" At 0']]
+    return out, None, None
 
 
 def mx_komutlari(k):
@@ -338,6 +389,12 @@ def _hazir_adimlar(k):
 
 
 def _attrs(k):
+    if k["tur"] == "adim":
+        a = []
+        for st in k["adimlar"]:
+            a += (["Dimmer"] if "dim" in st else []) + (["Pan"] if "pan" in st else []) + (["Tilt"] if "tilt" in st else []) + \
+                 (["Zoom"] if "zoom" in st else []) + (["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"] if "renk" in st else [])
+        return list(dict.fromkeys(a)) or ["Dimmer"]
     return HAZIR[k["sekil"]]["a"] if k["tur"] == "hazir" else ATTR[k["tur"]]
 
 
@@ -361,6 +418,8 @@ def _adimlar(k):
     t, s, y, a = k["tur"], k["sekil"], k["yog"], k["alt"]
     if t == "hazir":
         return _hazir_adimlar(k)
+    if t == "adim":
+        return _adim_tablo(k)
     D = (lambda v: [f'Attribute "Dimmer" At Relative {int(v) - 100}']) if k.get("dimrel") else \
         (lambda v: [f'Attribute "Dimmer" At {int(v)}'])
     if t == "dimmer":
