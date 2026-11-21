@@ -343,7 +343,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         kl = efekt.preset_komutlari(str(j.get("tur") or "dimmer"), int(j.get("no") or 1), str(j.get("ad") or ""))
     else:
         return h.send(400, '{"hata":"islem?"}')
-    bg.komutlar(kl, ara=0.015)
+    bg.komutlar(kl, ara=0.006)  # piksel piksel efektlerde yüzlerce satır olabiliyor
     return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef}, ensure_ascii=False))
 
 

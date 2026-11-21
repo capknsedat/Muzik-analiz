@@ -150,6 +150,9 @@ def temizle(k):
         "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
         "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
         "yon": k.get("yon") if k.get("yon") in ("ileri", "geri", "ayna") else "ileri",
+        "yayilim": k.get("yayilim") if k.get("yayilim") in YAYILIM else
+                   {"geri": "sol", "ayna": "dis"}.get(k.get("yon"), "sag"),
+        "yon2d": k.get("yon2d") if k.get("yon2d") in YON2D else "",
         "wings": int(_sayi(k.get("wings"), 0, 0, 8)), "blocks": int(_sayi(k.get("blocks"), 0, 0, 8)),
         "groups": int(_sayi(k.get("groups"), 0, 0, 8)),
         "vurus": _sayi(k.get("vurus"), 1, 0.125, 32),
@@ -167,6 +170,44 @@ def temizle(k):
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
     }
+
+
+YAYILIM = {"sag": "Soldan sağa", "sol": "Sağdan sola", "merkez": "Merkezden dışa", "dis": "Dıştan içe",
+           "rastgele": "Rastgele", "tekcift": "Tek / çift", "hepsi": "Hepsi birlikte"}
+# 2D grid yönleri: (X yönü, Y yönü); MA3'te MAtricks X/Y faz (PhaseFromX/ToX, PhaseFromY/ToY) ile
+YON2D = {"sag": (1, 0), "sol": (-1, 0), "asagi": (0, 1), "yukari": (0, -1),
+         "sag_asagi": (1, 1), "sol_asagi": (-1, 1), "sag_yukari": (1, -1), "sol_yukari": (-1, -1)}
+
+
+def _faz_aralik(a, b):
+    return f"Phase {a} Thru {b}" if a != b else f"Phase {a}"
+
+
+def yayilim_komutlari(k, faz, e):
+    """Fikstürler arası faz dağılımı -> (MAtricks komutları, programmer faz katmanı ya da None)."""
+    m = []
+    if k.get("yon2d"):  # grid'e göre yön: faz MAtricks'in X / Y ekseninde
+        dx, dy = YON2D[k["yon2d"]]
+        pay = faz / (2 if dx and dy else 1)
+        for ax, d in (("X", dx), ("Y", dy)):
+            a, b = (0, pay) if d > 0 else (pay, 0) if d < 0 else (0, 0)
+            m += [f'Set Selection MAtricks "PhaseFrom{ax}" {round(a)}', f'Set Selection MAtricks "PhaseTo{ax}" {round(b)}']
+        return m, None
+    y = k.get("yayilim", "sag")
+    if not faz or y == "hepsi":
+        return m, "Phase 0"
+    if y == "sol":
+        return m, _faz_aralik(faz, 0)
+    if y in ("dis", "merkez"):
+        m.append(f'Set Selection MAtricks "{e}Wings" 2')
+        return m, _faz_aralik(0, faz) if y == "dis" else _faz_aralik(faz, 0)
+    if y == "rastgele":
+        m.append(f'Set Selection MAtricks "{e}Shuffle" {k.get("tohum") or 7}')
+        return m, _faz_aralik(0, faz)
+    if y == "tekcift":
+        m.append(f'Set Selection MAtricks "{e}Group" 2')
+        return m, _faz_aralik(0, 180)
+    return m, _faz_aralik(0, faz)
 
 
 def hz(bpm, vurus):
@@ -225,8 +266,10 @@ def katman_komutlari(k, bpm, tek_attr=False):
             continue
         out += ["ClearSelection", "MAtricksReset", gk]
         e = k["eksen"]
-        wings = k["wings"] or (2 if k["yon"] == "ayna" or k["sekil"] == "fan" else 0)
+        ym, faz_katman = yayilim_komutlari(k, k["faz"], e)
+        wings = k["wings"] or (2 if k["sekil"] == "fan" and not any("Wings" in x for x in ym) else 0)
         # MA kılavuzundaki biçim: Set Selection MAtricks "<özellik>" <değer> (XWings, XBlock, XGroup; Y ekseni için Y...)
+        out += ym
         if wings:
             out.append(f'Set Selection MAtricks "{e}Wings" {wings}')
         if k["blocks"]:
@@ -238,13 +281,13 @@ def katman_komutlari(k, bpm, tek_attr=False):
                 out.append(_adim(i))
             out += cmds
         if len(adimlar) > 1:
-            f = k["faz"]
             katman = ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
             if gecis is not None:
                 katman.append(f"Transition {gecis}")
             if genislik is not None:
                 katman.append(f"Width {genislik}")
-            katman.append((f"Phase {f} Thru 0" if k["yon"] == "geri" else f"Phase 0 Thru {f}") if f else "Phase 0")
+            if faz_katman:
+                katman.append(faz_katman)
             # Aynı grupta başka katman da varsa hız / faz yalnız bu katmanın attribute'larına verilir
             # (yoksa "At Speed" gruptaki diğer katmanın hızını da değiştirir). Konsolda denenecek.
             if tek_attr:
@@ -451,17 +494,18 @@ def piksel_komutlari(k, bpm):
                     out += [_adim(s_ + 1), f'Attribute "Dimmer" At {ozel[(p, s_)]}']
             out += ["ClearSelection", "MAtricksReset", gk]
         e = k["eksen"]
+        faz = 360 * k["tekrar"]
         if k["sekil"] == "cift_kuyruklu":
-            out.append(f'Set Selection MAtricks "{e}Wings" 2')
-        elif k["wings"]:
+            k = dict(k, yayilim="dis" if k["yayilim"] != "merkez" else "merkez")
+        elif k["sekil"] == "havai_fisek":
+            k = dict(k, yayilim="rastgele")
+        ym, faz_katman = yayilim_komutlari(k, faz, e)
+        out += ym
+        if k["wings"] and not any("Wings" in x for x in ym):
             out.append(f'Set Selection MAtricks "{e}Wings" {k["wings"]}')
         if k["blocks"]:
             out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
-        if k["sekil"] == "havai_fisek":
-            out.append(f'Set Selection MAtricks "{e}Shuffle" {k["tohum"]}')
         if k["kayma"]:
             out.append(f'Set Selection MAtricks "{e}Shift" {k["kayma"]}')
-        faz = 360 * k["tekrar"]
-        out += ["At Speed Hz %.3f" % hz(bpm, k["vurus"]), "At Transition 0",
-                f"At Phase {faz} Thru 0" if k["yon"] == "geri" else f"At Phase 0 Thru {faz}", _adim(1)]
+        out += ["At Speed Hz %.3f" % hz(bpm, k["vurus"]), "At Transition 0"] + ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
     return out
