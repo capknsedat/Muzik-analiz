@@ -784,6 +784,16 @@ def guide(spec, macro_name, tc_files, slug="parca"):
         "   gönderiyorsa timecode'un kaynağını ona ayarlayın; yoksa timecode'u müzikle aynı anda",
         "   iç saatle başlatın.",
         "",
+        "6) Bilinmesi iyi olanlar (MA3 kılavuzu ve forumlardan)",
+        "   - LTC yalnız 24 / 25 / 30 kare; 29.97 MA3'te 30 sayılır. Müzik cihazıyla aynı kare hızını seçin.",
+        "   - Birden çok şarkı: her şarkıya ayrı timecode, TC Slot'ta Offset = şarkının saati (1h, 2h...).",
+        "     Auto Start / Auto Stop açık; Switch Off = Playbacks Off şarkı bitince ışıkları kapatır.",
+        "   - Slot ayarları (Pre Roll / After Roll) şov dosyasına kaydedilmez, her konsolda kontrol edin.",
+        "   - Look'larınıza Follow / Time tetikli cue eklerseniz timecode çalarken tetiklenmeyebilir:",
+        "     Timecode ayarlarında 'Ignore Follow' açın (bu eklentinin kendi cue'ları Follow kullanmaz).",
+        "   - BPM: canlı modda şarkı değişince 'Master 3.x At BPM ...' gönderilebilir; 16. speed master'ı",
+        "     kullanmayın, o sesten BPM takip eder.",
+        "",
         "SEQUENCE'LAR",
     ]
     for s in seqs:
