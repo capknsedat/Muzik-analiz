@@ -131,6 +131,8 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <div class="row"><label title="Açıkken efektin hızı bir speed master'dan gelir; canlı modda şarkının BPM'i bu mastera gider. Döngü (vuruş) = Measure."><input type="checkbox" id="ef_sm"> Hızı speed master'a bağla</label><label>Master 3.<input id="ef_smno" type="number" min="1" max="16" value="1"></label></div>
       <div class="row"><label>Preset<select id="ef_ptur"><option value="dimmer">Dimmer (1)</option><option value="renk">Renk (4)</option><option value="pozisyon">Pozisyon (2)</option><option value="beam">Beam / Mix (21)</option></select></label>
         <label>No<input id="ef_pno" type="number" min="1" value="101"></label><input id="ef_pad" placeholder="ad" style="width:110px"><button id="ef_preset">Preset'e kaydet</button></div>
+      <div class="row" title="Aynı efektin Snap (sert) ve Fade halini No ve No+1'e kaydeder. Cue'lara dokunmaz; makro satırlarını masada sen çalıştırırsın."><button id="ef_formpreset">Snap + Fade iki preset</button>
+        <label>Makro için seq<input id="ef_fseq" placeholder="ColorFX" style="width:90px"></label><label>Cue<input id="ef_fcue" value="1" style="width:44px"></label></div>
       <pre id="ef_log" style="display:none"></pre></div>
   </div></div>
 <div id="msg"></div>
@@ -512,7 +514,7 @@ function hazirAttr(id){const f=HAZIR[id]||{};return f.kat==='mix'?(f.p||[]).flat
 // MA phaser gibi: adım süresi Width ile orantılı, Transition adımın sonundaki geçiş payı (0 = sert)
 function hazirDeger(k,faz,out){const f=HAZIR[k.sekil];if(!f||!f.s||!f.s.length)return;const n=f.s.length,o=(k.olcek??100)/100,y=k.yog??100,a=k.alt??0;
   const wd=f.s.map(st=>Math.max(1,st[0][1])),W=wd.reduce((s,v)=>s+v,0);let p=(((faz%1)+1)%1)*W,i=0;while(i<n-1&&p>=wd[i]){p-=wd[i];i++}const fr=Math.min(1,p/wd[i]);
-  const val=f.a.map((at,j)=>{const A=f.s[i][j][0],t=f.s[i][j][2],B=f.s[(i+1)%n][j][0],tt=t/100;if(n===1||tt<=0||fr<1-tt)return A;const q=(fr-(1-tt))/tt;return A+(B-A)*(0.5-0.5*Math.cos(Math.PI*q))});
+  const val=f.a.map((at,j)=>{const A=f.s[i][j][0],t=f.s[i][j][2],B=f.s[(i+1)%n][j][0],tt=t/100;if(n>1&&k.form)return A+(B-A)*formAg(k.form,i,n,fr);if(n===1||tt<=0||fr<1-tt)return A;const q=(fr-(1-tt))/tt;return A+(B-A)*(0.5-0.5*Math.cos(Math.PI*q))});
   const g=at=>{const j=f.a.indexOf(at);return j<0?null:val[j]};
   if(g('Dimmer')!=null)out.dim=(a+(y-a)*g('Dimmer')/100)/100;
   if(g('ColorRGB_R')!=null)out.col=[g('ColorRGB_R'),g('ColorRGB_G'),g('ColorRGB_B')].map(v=>v/100);
@@ -583,6 +585,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       <select class="f_tur">${['dimmer','renk','pozisyon','piksel','kombo','hazir'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
       <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?'':num('faz','Faz°',360,0,1440,15)}
+      ${t==='piksel'?'':`<label title="Adımlar arası geçiş. Snap ve Fade halini aşağıdan iki preset'e kaydedip masada makroyla değiştirebilirsin.">Dalga<select class="f_form">${Object.entries(FORM).map(([a,b])=>`<option value="${a}"${a===(k.form||'')?' selected':''}>${b}</option>`).join('')}</select></label>`}
       <button class="f_yavas" title="Yarı hız">/2</button><button class="f_hizli" title="İki kat hız">x2</button>
       <label>Yayılım<select class="f_yayilim">${Object.entries(YAYILIM).map(([a,b])=>`<option value="${a}"${a===yayOf(k)?' selected':''}>${b}</option>`).join('')}</select></label>
       <label title="Grid'e göre yön (2 boyutlu dizilimde). Seçilirse yayılımın yerine geçer.">Grid yönü<select class="f_yon2d">${Object.entries(YON2D).map(([a,b])=>`<option value="${a}"${a===(k.yon2d||'')?' selected':''}>${b}</option>`).join('')}</select></label>
@@ -607,6 +610,9 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     b.querySelector('.f_hizli').onclick=()=>{k.vurus=Math.max(0.125,(+k.vurus||1)/2);dirty=true;efCiz();efDegisti()};
     b.addEventListener('pointerdown',()=>{if(EF.aktif!==+b.dataset.i){EF.aktif=+b.dataset.i;EF.galKat=null;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',x===b));galeriCiz()}})});
   if(EF.aktif==null||EF.aktif>=L.length)EF.aktif=L.length-1;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===EF.aktif));galeriCiz()}
+const FORM={'':'Şeklin kendi geçişi',snap:'Snap (sert)',fade:'Fade (doğrusal)',sinus:'Sinüs (yumuşak)',testere:'Testere (çıkar, sert düşer)'};
+// Adım i'den sonrakine geçişte ağırlık (0 = hâlâ A, 1 = B). f: adımın içindeki konum 0..1. null: şeklin kendi geçişi
+function formAg(form,i,n,f){if(form==='snap')return 0;if(form==='fade')return f;if(form==='sinus')return 0.5-0.5*Math.cos(Math.PI*f);if(form==='testere')return i<n-1?f:0;return null}
 const YAYILIM={sag:'Soldan sağa',sol:'Sağdan sola',merkez:'Merkezden dışa',dis:'Dıştan içe',rastgele:'Rastgele',tekcift:'Tek / çift',hepsi:'Hepsi birlikte'};
 const YON2D={'':'—',sag:'→ sağ',sol:'← sol',asagi:'↓ aşağı',yukari:'↑ yukarı',sag_asagi:'↘',sol_asagi:'↙',sag_yukari:'↗',sol_yukari:'↖'};
 const Y2V={sag:[1,0],sol:[-1,0],asagi:[0,1],yukari:[0,-1],sag_asagi:[1,1],sol_asagi:[-1,1],sag_yukari:[1,-1],sol_yukari:[-1,-1]};
@@ -625,6 +631,10 @@ $('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').c
 $('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});efLog(ok?'ClearAll gönderildi':(j.hata||'hata'))};
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
   efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};
+$('#ef_formpreset').onclick=async()=>{const ad=$('#ef_pad').value||$('#ef_bolum').value,no=+$('#ef_pno').value;
+  const {ok,j}=await efPost('efekt',{islem:'form_preset',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:$('#ef_sm').checked?+$('#ef_smno').value:null,tur:$('#ef_ptur').value,no,ad,seq:$('#ef_fseq').value,cue:$('#ef_fcue').value});
+  if(!ok){efLog(j.hata||'hata');return}
+  efLog('Snap → preset '+no+', Fade → preset '+(no+1)+' kaydedildi ('+j.adet+' komut). Programmer temizlendi.\n\nMasada iki makro yap (cue\'daki recipe satırlarının preset\'ini değiştirir):\n  Snap: '+j.makro.snap+'\n  Fade: '+j.makro.fade)};
 $('#ef_sm').onchange=$('#ef_smno').onchange=()=>efDegisti();
 $('#ef_onz').onchange=()=>{EF.onz=+$('#ef_onz').value};
 // Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
@@ -634,6 +644,7 @@ function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
   const b=(k.boyut??30)/90;return {daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil]}
 function efDeger(k,faz){const st=efAdim(k),n=st.length;if(n===1)return st[0];
   const sert=['chase','flas','renk_chase','havai'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
+  const w=formAg(k.form,i,n,f);if(w!=null)return A.map((v,j)=>v+(B[j]-v)*w);
   return sert?A:A.map((v,j)=>v+(B[j]-v)*(0.5-0.5*Math.cos(Math.PI*f)))}
 const AD_RENK=[[/white|beyaz|ctw|cto|open/i,'beyaz'],[/amber/i,'amber'],[/orange|turuncu/i,'turuncu'],[/yellow|sar[ıi]|gold/i,'sari'],[/red|k[ıi]rm[ıi]z[ıi]/i,'kirmizi'],
   [/green|ye[şs]il|lime/i,'yesil'],[/cyan|cam|turq|aqua/i,'camgobegi'],[/blue|mavi|navy/i,'mavi'],[/magenta/i,'magenta'],[/pink|pembe|rose/i,'pembe'],[/purple|violet|mor|uv|lavender/i,'mor']];

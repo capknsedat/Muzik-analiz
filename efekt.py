@@ -58,6 +58,31 @@ SEKILLER = {
     },
 }
 
+# Dalga şekli (adımlar arası geçiş). Her adıma ayrı yazılır: adımın Transition'ı o adımdan sonrakine geçişi belirler.
+# Aynı efektin Snap ve Fade hali iki preset'e kaydedilip masada makroyla değiştirilebilir:
+#   Assign Preset 4."Ad Fade" At Sequence "X" Cue 1 Part 0.*
+FORMLAR = {
+    "": "Şeklin kendi geçişi",
+    "snap": "Snap (sert, Transition 0)",
+    "fade": "Fade (doğrusal)",
+    "sinus": "Sinüs (yumuşak, Accel/Decel)",
+    "testere": "Testere (yavaş çıkar, sert düşer)",
+}
+
+
+def form_adim(form, i, n):
+    """Bir adımın geçiş değerleri: [(özellik, değer)]. i: 1..n."""
+    if form == "snap":
+        return [("Transition", 0)]
+    if form == "fade":
+        return [("Transition", 100), ("Accel", 0), ("Decel", 0)]
+    if form == "sinus":
+        return [("Transition", 100), ("Accel", 50), ("Decel", 50)]
+    if form == "testere":
+        return [("Transition", 0 if i == n else 100), ("Accel", 0), ("Decel", 0)]
+    return []
+
+
 PRESET_HAVUZ = {"dimmer": 1, "pozisyon": 2, "renk": 4, "piksel": 1, "beam": 21, "hazir": 21}
 HAZIR_HAVUZ = {"dim": 1, "mov": 2, "col": 4, "beam": 21, "mix": 21}
 
@@ -181,6 +206,7 @@ def temizle(k):
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
         # hazır efektler: hareket / beam büyüklüğü (%), dimmer'da üst-alt yog/alt ile
         "olcek": int(_sayi(k.get("olcek"), 100, 5, 300)),
+        "form": k.get("form") if k.get("form") in FORMLAR else "",
     }
 
 
@@ -331,10 +357,19 @@ def katman_komutlari(k, bpm, tek_attr=False):
             out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
         if k["groups"]:
             out.append(f'Set Selection MAtricks "{e}Group" {k["groups"]}')
+        n = len(adimlar)
         for i, cmds in enumerate(adimlar, 1):
-            if len(adimlar) > 1 or i > 1:
+            if n > 1 or i > 1:
                 out.append(_adim(i))
             out += cmds
+            if n > 1 and k["form"]:
+                for ozl, d in form_adim(k["form"], i, n):
+                    if tek_attr or k.get("_sm"):
+                        out += [f'Attribute "{a}" At {ozl} {d}' for a in _attrs(k)]
+                    else:
+                        out.append(f"At {ozl} {d}")
+        if n > 1 and k["form"]:
+            gecis = None  # adım adım yazıldı
         if len(adimlar) > 1:
             sm = k.get("_sm")
             # Speed master'a bağlıysa: hız masterdan (canlı modda şarkının BPM'i), döngü uzunluğu Measure (vuruş)
@@ -409,6 +444,28 @@ def preset_komutlari(tur, no, ad=""):
     if ad:
         out.append(f'Label Preset {havuz}.{no} "{ad}"')
     return out
+
+
+def form_preset_komutlari(katmanlar, bpm, tur, no, ad="", speed_master=None, formlar=("snap", "fade")):
+    """Aynı efektin Snap ve Fade halini yan yana iki preset'e yazar (no, no+1). Cue'lara dokunmaz."""
+    ad = str(ad or "efekt").replace('"', "").strip()[:22] or "efekt"
+    out = []
+    for j, f in enumerate(formlar):
+        kl = [dict(k, form=f) for k in katmanlar]
+        out += komutlar(kl, bpm, speed_master=speed_master)[:-1]  # son ClearSelection: Store seçimle olsun
+        out += preset_komutlari(tur, int(no) + j, f"{ad} {f.capitalize()}")
+    out.append("ClearAll")
+    return out
+
+
+def form_makro_satirlari(tur, ad, seq, cue="1", formlar=("snap", "fade")):
+    """Masada makroya yapıştırılacak satırlar: cue'daki recipe satırlarının preset'ini değiştirir."""
+    havuz = PRESET_HAVUZ.get(tur, 1)
+    ad = str(ad or "efekt").replace('"', "").strip()[:22] or "efekt"
+    seq = str(seq or "").replace('"', "").strip()
+    sq = f"Sequence {seq}" if seq.replace(".", "").isdigit() else f'Sequence "{seq or "Seq adı"}"'
+    cue = str(cue or "1").replace('"', "").strip() or "1"
+    return {f: f'Assign Preset {havuz}."{ad} {f.capitalize()}" At {sq} Cue {cue} Part 0.*' for f in formlar}
 
 
 def _bolum_anahtar(bolum_ad):

@@ -344,6 +344,13 @@ def ma3_efekt_post(h, kind, job, fp, j):
         kl = ["ClearAll"]
     elif islem == "preset":
         kl = efekt.preset_komutlari(str(j.get("tur") or "dimmer"), int(j.get("no") or 1), str(j.get("ad") or ""))
+    elif islem == "form_preset":
+        tur = str(j.get("tur") or "dimmer")
+        kl = efekt.form_preset_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), tur, int(j.get("no") or 1),
+                                         str(j.get("ad") or ""), speed_master=j.get("speed_master"))
+        bg.komutlar(kl, ara=0.006)
+        mk = efekt.form_makro_satirlari(tur, str(j.get("ad") or ""), j.get("seq"), j.get("cue"))
+        return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "makro": mk, "adres": hedef}, ensure_ascii=False))
     else:
         return h.send(400, '{"hata":"islem?"}')
     bg.komutlar(kl, ara=0.006)  # piksel piksel efektlerde yüzlerce satır olabiliyor
