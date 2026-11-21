@@ -465,7 +465,9 @@ $('#rpp').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(dirty&&!c
 const EF={rig:[],seqler:{},tc:null,live:false,t:null,onz:0};
 const SEK={dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Havai fişek',kuyruk:'Uzun kuyruk',sabit:'Sabit'},
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
-  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan'}};
+  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan'},
+  piksel:{kuyruklu:'Kuyruklu yıldız (comet)',havai_fisek:'Havai fişek (rastgele patlama)',cift_kuyruklu:'Karşılıklı iki kuyruklu'}};
+const PIKSEL_VARS={renk1:'beyaz',renk2:'kirmizi',renk3:'turuncu',yog:100,uzunluk:50,govde:20,titreme:60,rastgele:true,tekrar:1,kayma:0,adim:16,vurus:2,tohum:7};
 const RENK={beyaz:[100,100,100],kirmizi:[100,0,0],turuncu:[100,45,0],amber:[100,65,0],sari:[100,90,0],yesil:[0,100,20],camgobegi:[0,100,100],mavi:[0,20,100],mor:[55,0,100],magenta:[100,0,80],pembe:[100,30,60],siyah:[0,0,0]};
 const ROLAD={wash:'Wash',spot:'Spot',beam:'Beam',strobe:'Strobe',pixel:'Pixel',blinder:'Blinder',diger:'Diğer'};
 const efPost=async(kind,b)=>{const r=await fetch('/api/'+kind+'/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
@@ -498,23 +500,27 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
   if(!document.getElementById('ef_gl')){const dl=document.createElement('datalist');dl.id='ef_gl';document.body.appendChild(dl)}
   $('#ef_gl').innerHTML=EF.rig.map(g=>`<option value="${g.ad}">`).join('');
   el.innerHTML=L.map((k,i)=>{const t=k.tur||'dimmer',so=Object.entries(SEK[t]).map(([a,b])=>`<option value="${a}"${a===k.sekil?' selected':''}>${b}</option>`).join('');
-    const rs=(n)=>`<select class="f_${n}">${Object.keys(RENK).map(r=>`<option${r===(k[n]||'')?' selected':''}>${r}</option>`).join('')}</select>`;
+    const rs=(n)=>{const v=k[n]||'beyaz',hx=/^#/.test(v);return `<select class="f_${n}">${hx?`<option value="${v}" selected>özel</option>`:''}${Object.keys(RENK).map(r=>`<option${r===v?' selected':''}>${r}</option>`).join('')}</select><input type="color" class="f_${n}" value="${rgbHex(v)}" title="İstediğin rengi seç" style="width:30px;padding:0 2px;height:24px">`};
     const num=(n,lab,v,mn,mx,st)=>`<label>${lab}<input class="f_${n}" type="number" value="${k[n]??v}" min="${mn}" max="${mx}" step="${st||1}"></label>`;
     let p='';
     if(t==='dimmer')p=num('yog','Üst',100,0,100)+num('alt','Alt',0,0,100);
     if(t==='renk')p=rs('renk1')+rs('renk2')+(k.sekil==='uc_renk'?rs('renk3'):'');
     if(t==='pozisyon')p=num('boyut','Boyut°',30,1,90);
+    if(t==='piksel')p=`<label>Baş${rs('renk1')}</label><label>Gövde${rs('renk2')}</label><label>Kuyruk${rs('renk3')}</label>`+num('yog','Parlaklık',100,0,100)
+      +num('uzunluk','Uzunluk %',50,10,100,5)+num('govde','Gövde %',20,0,80,5)+num('titreme','Titreme %',60,0,100,5)
+      +`<label><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Piksel piksel rastgele</label>`
+      +num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',16,6,32)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}
-      <select class="f_tur">${['dimmer','renk','pozisyon'].map(x=>`<option${x===t?' selected':''}>${x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
+      <select class="f_tur">${['dimmer','renk','pozisyon','piksel'].map(x=>`<option${x===t?' selected':''}>${x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
-      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${num('faz','Faz°',360,0,1440,15)}
+      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?'':num('faz','Faz°',360,0,1440,15)}
       <select class="f_yon">${['ileri','geri','ayna'].map(x=>`<option${x===(k.yon||'ileri')?' selected':''}>${x}</option>`).join('')}</select>
       <select class="f_eksen">${['X','Y'].map(x=>`<option${x===(k.eksen||'X')?' selected':''}>${x}</option>`).join('')}</select>
       ${num('wings','Wings',0,0,8)}${num('blocks','Blocks',0,0,8)}${num('groups','Groups',0,0,8)}</div></div>`}).join('')||'<div class="note">Bu bölümde katman yok. "Öner" ya da "+ Katman".</div>';
   el.querySelectorAll('.box.k').forEach(b=>{const k=L[+b.dataset.i];
     b.querySelectorAll('input,select').forEach(inp=>inp.addEventListener(inp.type==='number'||inp.tagName==='INPUT'&&inp.type!=='checkbox'?'input':'change',()=>{
       const n=inp.className.replace('f_','');const v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
-      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0]}dirty=true;if(n==='tur'||n==='sekil'||n==='acik')efCiz();efDegisti()}));
+      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS)}dirty=true;if(n==='tur'||n==='sekil'||n==='acik'||inp.type==='color')efCiz();efDegisti()}));
     b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti()}})}
 $('#ef_bolum').onchange=()=>{efCiz();efDegisti()};
 $('#ef_ekle').onclick=()=>{efKatmanlar().push({grup:EF.rig[0]?.ad||'',tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360});dirty=true;efCiz();efDegisti()};
@@ -522,7 +528,8 @@ $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Kons
   const {ok,j}=await efPost('efekt',{islem:'oner',bolum:$('#ef_bolum').value,gruplar:EF.rig});if(!ok)return;
   D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti();msg(j.katmanlar.length+' katman önerildi')};
 function efDegisti(){if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
-async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar(),bpm:D.bpm});
+function efAdet(k){const g=EF.rig.find(g=>String(k.grup).split(',')[0].trim()===g.ad||String(k.grup).split(',')[0].trim()===String(g.no));return g?(g.fikstur||[]).length:0}
+async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm});
   if(!ok){efLog(j.hata||'gönderilemedi');return}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}
 $('#ef_gonder').onclick=efGonder;
 $('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').checked);if($('#ef_live').checked)efGonder()};
@@ -533,25 +540,38 @@ $('#ef_onz').onchange=()=>{EF.onz=+$('#ef_onz').value};
 // Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
 function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
   if(k.tur==='dimmer')return {dalga:[[a],[y]],chase:[[y],[a],[a],[a]],nabiz:[[y],[Math.max(a,y*.35)]],flas:[[y],[a]],havai:[[y],[Math.max(a,y*.4)],[a]],kuyruk:[[y],[a+(y-a)*.5],[a+(y-a)*.2],[a]],sabit:[[y]]}[k.sekil]||[[y]];
-  if(k.tur==='renk'){const c=n=>(RENK[k[n]]||RENK.beyaz).map(v=>v/100);return {iki_renk:[c('renk1'),c('renk2')],uc_renk:[c('renk1'),c('renk2'),c('renk3')],renk_chase:[c('renk1'),c('renk2'),c('renk2'),c('renk2')],sabit:[c('renk1')]}[k.sekil]}
+  if(k.tur==='renk'){const c=n=>rgbOf(k[n]).map(v=>v/100);return {iki_renk:[c('renk1'),c('renk2')],uc_renk:[c('renk1'),c('renk2'),c('renk3')],renk_chase:[c('renk1'),c('renk2'),c('renk2'),c('renk2')],sabit:[c('renk1')]}[k.sekil]}
   const b=(k.boyut??30)/90;return {daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil]}
 function efDeger(k,faz){const st=efAdim(k),n=st.length;if(n===1)return st[0];
   const sert=['chase','flas','renk_chase','havai'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
   return sert?A:A.map((v,j)=>v+(B[j]-v)*(0.5-0.5*Math.cos(Math.PI*f)))}
-function efPoz(k,g){const fx=(g.fikstur||[]).slice(),ax=k.eksen==='Y'?'y':'x';const vals=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b);
+function rgbOf(v){if(/^#[0-9a-f]{6}$/i.test(v||''))return [1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/2.55);return RENK[v]||RENK.beyaz}
+function rgbHex(v){return '#'+rgbOf(v).map(c=>Math.round(c*2.55).toString(16).padStart(2,'0')).join('')}
+const PM=2147483647;
+function rnd(t,p,s){const x=(t*1000003+p*7919+s*104729)%(PM-1)+1;return (x*16807%PM)/PM}
+function pikselTablo(k){const N=k.adim||16,y=k.yog??100,L=Math.max(2,Math.round(N*(k.uzunluk??50)/100)),G=Math.min(L-1,Math.round(L*(k.govde??20)/100));
+  const nk=L-1-G,tit=(k.titreme??60)/100,T=[];
+  for(let s=0;s<N;s++){if(s===0)T.push([y,k.renk1]);else if(s<=G)T.push([Math.round(y*(1-0.15*s/Math.max(1,G))),k.renk2]);
+    else if(s<L){const j=(s-G)/(nk+1),b=y*.75*Math.pow(1-j,1.4);T.push([Math.round(b*(1-tit*(s%2?.75:0))),k.renk3,b])}else T.push([0,k.renk1])}
+  return {T,G,L}}
+function pikselDeger(k,tab,p,faz){const N=tab.T.length,s=Math.floor((((faz%1)+1)%1)*N),st=tab.T[s];let v=st[0];
+  if(k.rastgele!==false&&s>tab.G&&s<tab.L&&(k.titreme??60)>0){const r=rnd(k.tohum||7,p,s);v=Math.min(100,st[2]*(1-(k.titreme??60)/100*r)*(r<.12?1.25:1))}
+  return [v/100,rgbOf(st[1]).map(c=>c/100)]}
+function efPoz(k,g){if(k.tur==='piksel')k={...k,faz:360*(k.tekrar||1),wings:k.sekil==='cift_kuyruklu'?2:k.wings};const fx=(g.fikstur||[]).slice(),ax=k.eksen==='Y'?'y':'x';const vals=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b);
   const m0=vals.length,w=(+k.wings)||(k.yon==='ayna'||k.sekil==='fan'?2:0),bl=Math.max(1,+k.blocks||1);
   return fx.map(f=>{let i=Math.floor(vals.indexOf(f[ax])/bl),n=Math.ceil(m0/bl);if(w>1){const m=Math.ceil(n/w),wi=Math.floor(i/m);i=i%m;if(wi%2)i=m-1-i;n=m}
-    let p=n>1?i/(n-1):0;if(k.yon==='geri')p=1-p;return p*(+k.faz||0)/360})}
+    let p=n>1?i/n:0;if(k.yon==='geri')p=1-p;return p*(+k.faz||0)/360})
+    .map((v,i,a)=>{if(k.tur!=='piksel')return v;let q=v;if(k.sekil==='havai_fisek'){q=rnd(k.tohum||7,i,999)*(k.tekrar||1)}return q+(+k.kayma||0)/(fx.length||1)})}
 function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFrame(efAnim);
   const c=$('#ef_cv'),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);const g=EF.rig[EF.onz];
   if(!g||!(g.fikstur||[]).length){x.fillStyle='#777';x.font='26px system-ui';x.fillText('Konsoldan grup okununca grid burada görünür',30,150);return}
   const L=efKatmanlar().filter(k=>k.acik!==false&&String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));
   const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
   const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(110,(c.width-20)/W,(c.height-20)/Hh);
-  const pos={};L.forEach(k=>pos[k.tur]=[k,efPoz(k,g)]);
+  const pos={};L.forEach(k=>pos[k.tur]=[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]);
   fx.forEach((f,i)=>{let dim=1,col=[1,1,1],pz=null;
-    for(const tur in pos){const [k,ph]=pos[tur],cyc=t*(D.bpm||120)/60/(+k.vurus||1),v=efDeger(k,cyc-ph[i]);
-      if(tur==='dimmer')dim=v[0];else if(tur==='renk')col=v;else pz=v}
+    for(const tur in pos){const [k,ph]=pos[tur],cyc=t*(D.bpm||120)/60/(+k.vurus||1),v=tur==='piksel'?null:efDeger(k,cyc-ph[i]);
+      if(tur==='dimmer')dim=v[0];else if(tur==='renk')col=v;else if(tur==='piksel'){const pv=pikselDeger(k,pos.piksel[2],i,cyc-ph[i]);dim=pv[0];col=pv[1]}else pz=v}
     const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38;
     x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle='#444';x.stroke();
     if(pz){x.strokeStyle='#ffd166';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+pz[0]*r*1.2,cy-pz[1]*r*1.2);x.stroke()}

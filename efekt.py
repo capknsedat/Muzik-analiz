@@ -15,6 +15,7 @@ Bir katman:
   wings, blocks, groups   MAtricks (eksen: X ya da Y, konsoldaki selection grid'e göre)
   vurus    bir tam döngü kaç vuruş sürer (0.25 - 32); hız şarkının BPM'inden hesaplanır
 """
+import re
 
 RGB = {
     "beyaz": (100, 100, 100), "kirmizi": (100, 0, 0), "turuncu": (100, 45, 0), "amber": (100, 65, 0),
@@ -38,6 +39,11 @@ SEKILLER = {
         "renk_chase": "Renk 1 koşar, gerisi Renk 2",
         "sabit": "Sabit renk",
     },
+    "piksel": {
+        "kuyruklu": "Kuyruklu yıldız / comet (baş, gövde, titreyen kuyruk)",
+        "havai_fisek": "Havai fişek (rastgele yerlerde patlar, kıvılcımla söner)",
+        "cift_kuyruklu": "Karşılıklı iki kuyruklu yıldız (ortada buluşur)",
+    },
     "pozisyon": {
         "daire": "Daire",
         "sekiz": "Sekiz",
@@ -47,7 +53,7 @@ SEKILLER = {
     },
 }
 
-PRESET_HAVUZ = {"dimmer": 1, "pozisyon": 2, "renk": 4}
+PRESET_HAVUZ = {"dimmer": 1, "pozisyon": 2, "renk": 4, "piksel": 1}
 
 # Bölüme göre öneri: (bölüm anahtarı) -> katmanlar. Kullanıcı panelde değiştirir.
 ONERILER = {
@@ -103,8 +109,19 @@ def _adim(n):
     return f"Step {n}"
 
 
+def _hex(ad):
+    return isinstance(ad, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", ad) is not None
+
+
+def renk_degeri(ad):
+    """Hazır renk adı ya da renk seçiciden '#rrggbb' -> (R, G, B) 0-100."""
+    if _hex(ad):
+        return tuple(round(int(ad[i:i + 2], 16) / 2.55) for i in (1, 3, 5))
+    return RGB.get(ad, RGB["beyaz"])
+
+
 def _rgb(ad):
-    r, g, b = RGB.get(ad, RGB["beyaz"])
+    r, g, b = renk_degeri(ad)
     return [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g}', f'Attribute "ColorRGB_B" At {b}']
 
 
@@ -116,9 +133,9 @@ def temizle(k):
     return {
         "tur": tur, "sekil": sekil, "gruplar": gruplar,
         "yog": int(_sayi(k.get("yog"), 100, 0, 100)), "alt": int(_sayi(k.get("alt"), 0, 0, 100)),
-        "renk1": k.get("renk1") if k.get("renk1") in RGB else "beyaz",
-        "renk2": k.get("renk2") if k.get("renk2") in RGB else "kirmizi",
-        "renk3": k.get("renk3") if k.get("renk3") in RGB else "mavi",
+        "renk1": k.get("renk1") if k.get("renk1") in RGB or _hex(k.get("renk1")) else "beyaz",
+        "renk2": k.get("renk2") if k.get("renk2") in RGB or _hex(k.get("renk2")) else "kirmizi",
+        "renk3": k.get("renk3") if k.get("renk3") in RGB or _hex(k.get("renk3")) else ("turuncu" if tur == "piksel" else "mavi"),
         "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
         "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
         "yon": k.get("yon") if k.get("yon") in ("ileri", "geri", "ayna") else "ileri",
@@ -127,6 +144,16 @@ def temizle(k):
         "vurus": _sayi(k.get("vurus"), 1, 0.125, 32),
         "eksen": "Y" if k.get("eksen") == "Y" else "X",
         "acik": k.get("acik", True) is not False,
+        # piksel efektleri
+        "adim": int(_sayi(k.get("adim"), 16, 6, 32)),
+        "uzunluk": int(_sayi(k.get("uzunluk"), 50, 10, 100)),
+        "govde": int(_sayi(k.get("govde"), 20, 0, 80)),
+        "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)),
+        "rastgele": k.get("rastgele", True) is not False,
+        "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
+        "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
+        "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
+        "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
     }
 
 
@@ -176,6 +203,8 @@ def katman_komutlari(k, bpm, tek_attr=False):
     k = temizle(k) if "gruplar" not in k else k
     if not k["acik"] or not k["gruplar"]:
         return []
+    if k["tur"] == "piksel":
+        return piksel_komutlari(k, bpm)
     adimlar, gecis, genislik = _adimlar(k)
     out = []
     for g in k["gruplar"]:
@@ -275,8 +304,10 @@ ROL_ONERI = {
         "_": [{"tur": "dimmer", "sekil": "sabit", "yog": 0}],
     },
     "pixel": {
-        "drop": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 0, "vurus": 1, "faz": 360},
-                 {"tur": "renk", "sekil": "renk_chase", "renk1": "beyaz", "renk2": "kirmizi", "vurus": 2, "faz": 360}],
+        "drop": [{"tur": "piksel", "sekil": "kuyruklu", "yog": 100, "renk1": "beyaz", "renk2": "kirmizi", "renk3": "turuncu",
+                  "uzunluk": 50, "govde": 20, "titreme": 70, "vurus": 2, "tekrar": 1}],
+        "nakarat": [{"tur": "piksel", "sekil": "havai_fisek", "yog": 100, "renk1": "beyaz", "renk2": "sari", "renk3": "turuncu",
+                     "uzunluk": 60, "govde": 10, "titreme": 80, "vurus": 4}],
         "build-up": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 10, "vurus": 2, "faz": 360},
                      {"tur": "renk", "sekil": "sabit", "renk1": "beyaz"}],
         "breakdown": [{"tur": "dimmer", "sekil": "dalga", "yog": 50, "alt": 5, "vurus": 8, "faz": 720},
@@ -316,4 +347,91 @@ def oner(bolum_ad, gruplar):
             elif gi["yukseklik"] > 1 and gi["genislik"] > 1 and k.get("faz"):
                 k.setdefault("wings", 0)  # 2 boyutlu grid: faz X ekseninde yayılır, satırlar birlikte
             out.append(k)
+    return out
+
+
+# ---------------- Piksel efektleri: kuyruklu yıldız (comet) / havai fişek ----------------
+# MA3 phaser'ında adımlar her fikstürde aynı sırayla döner, faz yayılımı (Phase 0 Thru 360) her pikseli
+# döngüde biraz geriden başlatır. Böylece adım tablosu "zamanda" ne çiziyorsa çizgide "uzayda" o görünür:
+#   adım 1        baş: tam parlak, Renk 1 (ör. beyaz)
+#   sonraki birkaç gövde: parlak, Renk 2 (ör. kırmızı)
+#   sonrası       kuyruk: Renk 3 (ör. turuncu), sönerek ve titreyerek (her pikselde farklı rastgele)
+#   kalan adımlar karanlık
+# Adımlar arası geçiş sert (Transition 0): titreme kıvılcım gibi görünür.
+# Rastgele açıksa kuyruk değerleri piksel piksel yazılır (Next ile seçimde tek tek gezilir); kapalıysa
+# bütün piksellerde aynı sönüp-yanan desen olur (komut sayısı az, LIVE'da hızlı).
+
+_PM = 2147483647
+
+
+def rnd(tohum, p, s):
+    """Python ve önizleme (JS) aynı sayıyı üretsin: Park-Miller, tek adım."""
+    x = (tohum * 1000003 + p * 7919 + s * 104729) % (_PM - 1) + 1
+    return (x * 16807 % _PM) / _PM
+
+
+def piksel_tablosu(k, n=1):
+    """Adım adım (parlaklık 0-100, renk adı). n>1 ve rastgele: piksel başına kuyruk değerleri de döner."""
+    N, y = k["adim"], k["yog"]
+    L = max(2, round(N * k["uzunluk"] / 100))          # izin (baş + gövde + kuyruk) kapladığı adım
+    G = min(L - 1, round(L * k["govde"] / 100))         # gövde adımı
+    kuyruk = list(range(1 + G, L))
+    temel, ozel = [], {}
+    for s_ in range(N):
+        if s_ == 0:
+            temel.append((y, k["renk1"]))
+        elif s_ <= G:
+            temel.append((round(y * (1 - 0.15 * s_ / max(1, G))), k["renk2"]))
+        elif s_ < L:
+            j = (s_ - G) / (len(kuyruk) + 1)              # 0 → 1 kuyruk boyunca
+            taban = y * 0.75 * (1 - j) ** 1.4
+            dus = k["titreme"] / 100
+            # rastgele değilse tek-çift adım titremesi
+            temel.append((round(taban * (1 - dus * (0.75 if s_ % 2 else 0))), k["renk3"]))
+        else:
+            temel.append((0, k["renk1"]))  # karanlıkta rengi başın rengine çek (sonraki turda baş temiz çıksın)
+    if k["rastgele"] and n > 1 and k["titreme"] > 0:
+        for p in range(n):
+            for s_ in kuyruk:
+                j = (s_ - G) / (len(kuyruk) + 1)
+                taban = y * 0.75 * (1 - j) ** 1.4
+                r = rnd(k["tohum"], p, s_)
+                v = taban * (1 - k["titreme"] / 100 * r) * (1.25 if r < 0.12 else 1)  # ara ara kıvılcım parlaması
+                ozel[(p, s_)] = int(max(0, min(100, round(v))))
+    return temel, ozel, kuyruk
+
+
+def piksel_komutlari(k, bpm):
+    out = []
+    n = k["adet"] if k["rastgele"] else 0
+    temel, ozel, kuyruk = piksel_tablosu(k, n)
+    for g in k["gruplar"]:
+        gk = _grup_komutu(g)
+        if not gk:
+            continue
+        out += ["ClearSelection", "MAtricksReset", gk]
+        for i, (v, r) in enumerate(temel, 1):
+            out.append(_adim(i))
+            out.append(f'Attribute "Dimmer" At {v}')
+            out += _rgb(r)
+        if ozel:  # kuyruğu piksel piksel: Next ile seçimde tek tek
+            for p in range(n):
+                out.append("Next")
+                for s_ in kuyruk:
+                    out += [_adim(s_ + 1), f'Attribute "Dimmer" At {ozel[(p, s_)]}']
+            out += ["ClearSelection", "MAtricksReset", gk]
+        e = k["eksen"]
+        if k["sekil"] == "cift_kuyruklu":
+            out.append(f'Set Selection MAtricks "{e}Wings" 2')
+        elif k["wings"]:
+            out.append(f'Set Selection MAtricks "{e}Wings" {k["wings"]}')
+        if k["blocks"]:
+            out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
+        if k["sekil"] == "havai_fisek":
+            out.append(f'Set Selection MAtricks "{e}Shuffle" {k["tohum"]}')
+        if k["kayma"]:
+            out.append(f'Set Selection MAtricks "{e}Shift" {k["kayma"]}')
+        faz = 360 * k["tekrar"]
+        out += ["At Speed Hz %.3f" % hz(bpm, k["vurus"]), "At Transition 0",
+                f"At Phase {faz} Thru 0" if k["yon"] == "geri" else f"At Phase 0 Thru {faz}", _adim(1)]
     return out
