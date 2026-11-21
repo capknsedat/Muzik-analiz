@@ -17,11 +17,14 @@ Bir katman:
 """
 import re
 
+from efekt_hazir import HAZIR, RENK_CS
+
 RGB = {
     "beyaz": (100, 100, 100), "kirmizi": (100, 0, 0), "turuncu": (100, 45, 0), "amber": (100, 65, 0),
     "sari": (100, 90, 0), "yesil": (0, 100, 20), "camgobegi": (0, 100, 100), "mavi": (0, 20, 100),
     "mor": (55, 0, 100), "magenta": (100, 0, 80), "pembe": (100, 30, 60), "siyah": (0, 0, 0),
 }
+RGB.update({k: tuple(v) for k, v in RENK_CS.items()})  # hazır paketin 60 rengi (İngilizce adlarıyla)
 
 SEKILLER = {
     "dimmer": {
@@ -45,6 +48,7 @@ SEKILLER = {
         "cift_kuyruklu": "Karşılıklı iki kuyruklu yıldız (ortada buluşur)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
+    "hazir": {k: v["ad"] for k, v in HAZIR.items()},
     "pozisyon": {
         "daire": "Daire",
         "sekiz": "Sekiz",
@@ -54,7 +58,8 @@ SEKILLER = {
     },
 }
 
-PRESET_HAVUZ = {"dimmer": 1, "pozisyon": 2, "renk": 4, "piksel": 1}
+PRESET_HAVUZ = {"dimmer": 1, "pozisyon": 2, "renk": 4, "piksel": 1, "beam": 21, "hazir": 21}
+HAZIR_HAVUZ = {"dim": 1, "mov": 2, "col": 4, "beam": 21, "mix": 21}
 
 # Bölüme göre öneri: (bölüm anahtarı) -> katmanlar. Kullanıcı panelde değiştirir.
 ONERILER = {
@@ -174,6 +179,8 @@ def temizle(k):
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
+        # hazır efektler: hareket / beam büyüklüğü (%), dimmer'da üst-alt yog/alt ile
+        "olcek": int(_sayi(k.get("olcek"), 100, 5, 300)),
     }
 
 
@@ -220,9 +227,51 @@ def hz(bpm, vurus):
     return max(0.01, (bpm or 120) / 60.0 / vurus)
 
 
+def _hazir_adimlar(k):
+    """Hazır efekt -> adımlar. Width ve Transition her adımda, her attribute için ayrı (paketteki gibi)."""
+    fx = HAZIR[k["sekil"]]
+    y, a, o = k["yog"], k["alt"], k["olcek"] / 100
+    out = []
+    for st in fx["s"]:
+        cmds = []
+        for at, (v, w, t) in zip(fx["a"], st):
+            if at == "Dimmer":
+                val = "%g" % round(a + (y - a) * v / 100, 1)
+            elif at in ("Pan", "Tilt"):
+                val = ("Relative %g" if fx.get("rel") else "%g") % (round(v * o, 1) + 0.0)
+            elif at.startswith("ColorRGB"):
+                val = "%g" % v
+            else:  # beam: 0..100, ölçek genliği değiştirir
+                val = "%g" % round(max(0, min(100, v * o)), 1)
+            cmds += [f'Attribute "{at}" At {val}', f'Attribute "{at}" At Width {w:g}', f'Attribute "{at}" At Transition {t:g}']
+        out.append(cmds)
+    return out, None, None
+
+
+def _attrs(k):
+    return HAZIR[k["sekil"]]["a"] if k["tur"] == "hazir" else ATTR[k["tur"]]
+
+
+def hazir_ac(k):
+    """Hazır 'mix' efekti -> parça efektleri (aynı gruplar, aynı yayılım). Parçaların döngü oranı paketteki gibi."""
+    if k.get("tur") != "hazir" or HAZIR.get(k.get("sekil"), {}).get("kat") != "mix":
+        return [k]
+    p = [x for x in HAZIR[k["sekil"]]["p"] if x in HAZIR]
+    if not p:
+        return []
+    m0 = HAZIR[p[0]]["m"] or 1
+    try:
+        v = float(k.get("vurus") or m0)
+    except (TypeError, ValueError):
+        v = m0
+    return [dict(k, sekil=x, vurus=v * (HAZIR[x]["m"] or 1) / m0) for x in p]
+
+
 def _adimlar(k):
     """Katmanın adımları: her adım bir komut listesi. Ayrıca adım geçişi (yumuşak/sert) ve genişlik."""
     t, s, y, a = k["tur"], k["sekil"], k["yog"], k["alt"]
+    if t == "hazir":
+        return _hazir_adimlar(k)
     D = lambda v: [f'Attribute "Dimmer" At {int(v)}']
     if t == "dimmer":
         return {
@@ -300,7 +349,7 @@ def katman_komutlari(k, bpm, tek_attr=False):
             # Aynı grupta başka katman da varsa hız / faz yalnız bu katmanın attribute'larına verilir
             # (yoksa "At Speed" gruptaki diğer katmanın hızını da değiştirir). Konsolda denenecek.
             if tek_attr:
-                for a in ATTR[k["tur"]]:
+                for a in _attrs(k):
                     out += [f'Attribute "{a}" At {x}' for x in katman]
             else:
                 out += [f"At {x}" for x in katman]
@@ -331,7 +380,7 @@ def kombo_ac(k):
 def komutlar(katmanlar, bpm, temiz_bas=True, speed_master=None):
     """Tüm katmanlar → programmer. Panel her değişiklikte programmer'ı baştan kurar (tek doğru kaynak exe)."""
     out = ["ClearAll"] if temiz_bas else []
-    acik = [x for k in katmanlar[:24] for x in kombo_ac(k)]
+    acik = [y for k in katmanlar[:24] for x in kombo_ac(k) for y in hazir_ac(x)]
     temiz = [temizle(k) for k in acik]
     sm = None
     try:

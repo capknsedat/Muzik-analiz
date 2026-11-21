@@ -299,6 +299,8 @@ def _rig_yol():
 def ma3_efekt_post(h, kind, job, fp, j):
     """Düzenleyiciden MA3'e canlı: efekt (programmer), konsoldan grup okuma, değişen şeritleri timecode'a yazma."""
     import ma3_canli
+    import efekt
+    import efekt_hazir
     c = motor().ayar["ma3"]
     islem = str(j.get("islem") or "")
     if kind == "efekt" and islem == "rig":  # kayıtlı grup bilgisi (konsola gitmez)
@@ -309,7 +311,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
         import serit
         spec = serit.ma3_spec(serit.yukle(fp))
         seqler = {(q.get("satir") or q["ad"]): q["no"] for q in spec["sequenceler"]}
-        return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"]),
+        return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
+                                                hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
     if not c.get("ip"):
         return h.send(400, json.dumps({"hata": "Canlı sayfası > Ayarlar > grandMA3: konsolun IP adresini gir"}, ensure_ascii=False))
