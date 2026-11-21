@@ -137,6 +137,21 @@ def _etiket_duzelt(sections):
     return sections
 
 
+AI_AD = {"intro": "intro", "outro": "outro", "verse": "kıta", "chorus": "nakarat", "bridge": "köprü",
+         "inst": "enstrümantal", "solo": "solo", "break": "break"}
+AYNI = {("verse", "kıta"), ("nakarat", "nakarat"), ("intro", "intro"), ("outro", "outro"), ("breakdown", "break")}
+
+
+def _ai_adi_ekle(sections):
+    """Enerji etiketi (drop / build-up / breakdown ...) kalır; AI bölüm modelinin dediği farklıysa yanına eklenir:
+    'drop 2 (nakarat)', 'groove 1 (solo)'. Böylece hem ışık mantığı hem şarkı yapısı görünür."""
+    for s in sections:
+        a = AI_AD.get(s.get("aio") or "")
+        if a and s["label"] not in ("intro", "outro") and (s["label"], a) not in AYNI:
+            s["ad"] = f"{s['ad']} ({a})"
+    return sections
+
+
 def analyze(path, outdir, log=print, ma3_opts=None):
     t_start = time.time()
     os.makedirs(outdir, exist_ok=True)
@@ -236,10 +251,11 @@ def analyze(path, outdir, log=print, ma3_opts=None):
     sections = yapi.label(sections, bars)
     sections = yapi.section_energy(sections, levels)
     sections = yapi.relabel_v2(sections, bars)
-    sections = yapi.pop_labels(sections, bars, dans=yapi.dans_mi(turler))
+    sections = yapi.pop_labels(sections, bars)
     if bar_lab:
         sections = ekstra.etiketle(sections, bar_lab)
     sections = _etiket_duzelt(sections)
+    sections = _ai_adi_ekle(sections)
     sections = yapi.repetition_letters(sections, bars)
     sections = yapi.loops(sections, bars)
     tr_curves = {"high_db": (tt, curves["high_db"]), "mix_db": (tt, curves["mix_db"]),
@@ -380,10 +396,11 @@ def make_report(an):
         L.append("TÜR (tahmin): " + " / ".join(f"{c['tur']} ({c['neden']})" for c in t))
     L.append("")
     L.append("YAPI")
-    L.append(f"{'bölüm':<14}{'tekrar':<7}{'ölçü':<10}{'zaman':<20}{'enerji':<8}{'sev':<4}{'döngü':<8}"
+    gen = max([14] + [len(s_['ad']) + 2 for s_ in an["bolumler"]])
+    L.append(f"{'bölüm':<{gen}}{'tekrar':<7}{'ölçü':<10}{'zaman':<20}{'enerji':<8}{'sev':<4}{'döngü':<8}"
              f"{'kick':>5}{'snr':>5}{'clap':>5}{'hat':>5}{'shk':>5}  bas vokal")
     for s in an["bolumler"]:
-        L.append(f"{s['ad']:<14}{s.get('tekrar',''):<7}{s['ilk_olcu']:>3}-{s['son_olcu']:<6}"
+        L.append(f"{s['ad']:<{gen}}{s.get('tekrar',''):<7}{s['ilk_olcu']:>3}-{s['son_olcu']:<6}"
                  f"{fmt(s['start'])}-{fmt(s['end']):<10}{s['energy']:<8.2f}{s.get('enerji_seviye', 0):<4}"
                  f"{(str(s['dongu_olcu'])+' ölçü') if s.get('dongu_olcu') else '-':<8}"
                  f"{s['kick']:>5.1f}{s['snare']:>5.1f}{s['clap']:>5.1f}{s['hat']:>5.1f}{s['shaker']:>5.1f}  "
