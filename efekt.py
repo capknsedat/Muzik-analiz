@@ -180,6 +180,7 @@ def temizle(k):
         "renk3": k.get("renk3") if _renk_gecerli(k.get("renk3")) else ("turuncu" if tur == "piksel" else "mavi"),
         "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
         "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
+        "faz0": int(_sayi(k.get("faz0"), 0, -720, 720)),
         "yon": k.get("yon") if k.get("yon") in ("ileri", "geri", "ayna") else "ileri",
         "yayilim": k.get("yayilim") if k.get("yayilim") in YAYILIM else
                    {"geri": "sol", "ayna": "dis"}.get(k.get("yon"), "sag"),
@@ -231,21 +232,23 @@ def yayilim_komutlari(k, faz, e):
             a, b = (0, pay) if d > 0 else (pay, 0) if d < 0 else (0, 0)
             m += [f'Set Selection MAtricks "PhaseFrom{ax}" {round(a)}', f'Set Selection MAtricks "PhaseTo{ax}" {round(b)}']
         return m, None
+    f0 = int(k.get("faz0") or 0)  # faz başı: Phase f0 Thru f0+faz
+    _fa = lambda a, b: _faz_aralik(a + f0, b + f0)
     y = k.get("yayilim", "sag")
     if not faz or y == "hepsi":
-        return m, "Phase 0"
+        return m, f"Phase {f0}"
     if y == "sol":
-        return m, _faz_aralik(faz, 0)
+        return m, _fa(faz, 0)
     if y in ("dis", "merkez"):
         m.append(f'Set Selection MAtricks "{e}Wings" 2')
-        return m, _faz_aralik(0, faz) if y == "dis" else _faz_aralik(faz, 0)
+        return m, _fa(0, faz) if y == "dis" else _fa(faz, 0)
     if y == "rastgele":
         m.append(f'Set Selection MAtricks "{e}Shuffle" {k.get("tohum") or 7}')
-        return m, _faz_aralik(0, faz)
+        return m, _fa(0, faz)
     if y == "tekcift":
         m.append(f'Set Selection MAtricks "{e}Group" 2')
-        return m, _faz_aralik(0, 180)
-    return m, _faz_aralik(0, faz)
+        return m, _fa(0, 180)
+    return m, _fa(0, faz)
 
 
 def hz(bpm, vurus):
@@ -373,7 +376,12 @@ def katman_komutlari(k, bpm, tek_attr=False):
         if len(adimlar) > 1:
             sm = k.get("_sm")
             # Speed master'a bağlıysa: hız masterdan (canlı modda şarkının BPM'i), döngü uzunluğu Measure (vuruş)
-            katman = [f"SpeedMaster {sm}", "Measure %g" % k["vurus"]] if sm else ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
+            if k.get("_hizyok"):  # hız / speed master yazılmaz; kullanıcı masada bağlar. Measure döngü uzunluğu için kalır
+                katman = ["Measure %g" % k["vurus"]]
+            elif sm:
+                katman = [f"SpeedMaster {sm}", "Measure %g" % k["vurus"]]
+            else:
+                katman = ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
             tek_attr = tek_attr or bool(sm)
             if gecis is not None:
                 katman.append(f"Transition {gecis}")
@@ -417,13 +425,16 @@ def komutlar(katmanlar, bpm, temiz_bas=True, speed_master=None):
     out = ["ClearAll"] if temiz_bas else []
     acik = [y for k in katmanlar[:24] for x in kombo_ac(k) for y in hazir_ac(x)]
     temiz = [temizle(k) for k in acik]
-    sm = None
-    try:
-        sm = int(speed_master) if speed_master and 1 <= int(speed_master) <= 16 else None
-    except (TypeError, ValueError):
-        sm = None
+    # speed_master: 1-16 -> o mastera bağla; "yok" -> hız yazma (kullanıcı masada bağlar); boş -> BPM'den sabit Hz
+    sm, yok = None, str(speed_master or "").strip().lower() == "yok"
+    if not yok:
+        try:
+            sm = int(speed_master) if speed_master and 1 <= int(speed_master) <= 16 else None
+        except (TypeError, ValueError):
+            sm = None
     for k in temiz:
         k["_sm"] = sm
+        k["_hizyok"] = yok
     say = {}
     for k in temiz:
         if k["acik"]:
@@ -663,7 +674,9 @@ def piksel_komutlari(k, bpm):
             out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
         if k["kayma"]:
             out.append(f'Set Selection MAtricks "{e}Shift" {k["kayma"]}')
-        if k.get("_sm"):
+        if k.get("_hizyok"):
+            out += ["At Measure %g" % k["vurus"], "At Transition 0"]
+        elif k.get("_sm"):
             for a in ATTR["piksel"]:
                 out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}', f'Attribute "{a}" At Measure %g' % k["vurus"]]
             out.append("At Transition 0")

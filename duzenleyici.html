@@ -128,7 +128,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <div class="note">Gridde fikstürler konsoldaki selection grid konumlarıyla çizilir; faz, wings ve yön burada görünür.</div></div>
     <div class="box"><h4>MA3</h4>
       <div class="row"><label class="btn canli" id="ef_livel"><input type="checkbox" id="ef_live"> LIVE</label><button id="ef_gonder" class="main">Programmer'a gönder</button><button id="ef_temizle">Programmer'ı temizle</button></div>
-      <div class="row"><label title="Açıkken efektin hızı bir speed master'dan gelir; canlı modda şarkının BPM'i bu mastera gider. Döngü (vuruş) = Measure."><input type="checkbox" id="ef_sm"> Hızı speed master'a bağla</label><label>Master 3.<input id="ef_smno" type="number" min="1" max="16" value="1"></label></div>
+      <div class="row"><label title="Varsayılan: hız yazılmaz, speed master'ı masada sen bağlarsın (Döngü (vuruş) Measure olarak gider). İstersen BPM'den sabit hız ya da seçtiğin bir speed master.">Hız<select id="ef_hiz"><option value="yok">Yazma, masada bağlarım</option><option value="bpm">BPM'den sabit hız</option><option value="sm">Speed master'a bağla</option></select></label><label>Master 3.<input id="ef_smno" type="number" min="1" max="16" value="1"></label></div>
       <div class="row"><label>Preset<select id="ef_ptur"><option value="dimmer">Dimmer (1)</option><option value="renk">Renk (4)</option><option value="pozisyon">Pozisyon (2)</option><option value="beam">Beam / Mix (21)</option></select></label>
         <label>No<input id="ef_pno" type="number" min="1" value="101"></label><input id="ef_pad" placeholder="ad" style="width:110px"><button id="ef_preset">Preset'e kaydet</button></div>
       <div class="row" title="Aynı efektin Snap (sert) ve Fade halini No ve No+1'e kaydeder. Cue'lara dokunmaz; makro satırlarını masada sen çalıştırırsın."><button id="ef_formpreset">Snap + Fade iki preset</button>
@@ -529,7 +529,7 @@ const efLog=(t)=>{const p=$('#ef_log');p.style.display='block';p.textContent=t};
 function efBolumler(){return (D.bolumler||[]).map(b=>b.ad)}
 function efKatmanlar(){D.efektler=D.efektler||{};const b=$('#ef_bolum').value;return D.efektler[b]=D.efektler[b]||[]}
 async function efAc(){$('#ef').style.display='flex';
-  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.presetler=j.presetler||[];const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm){$('#ef_sm').checked=true;$('#ef_smno').value=bm[1]}EF.seqler=j.seqler||{};EF.tc=j.tc_no;HAZIR=j.hazir||{};Object.assign(RENK,j.renk_cs||{});SEK.hazir=Object.fromEntries(Object.entries(HAZIR).map(([a,b])=>[a,b.ad]));if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
+  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.presetler=j.presetler||[];const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm)$('#ef_smno').value=bm[1];EF.seqler=j.seqler||{};EF.tc=j.tc_no;HAZIR=j.hazir||{};Object.assign(RENK,j.renk_cs||{});SEK.hazir=Object.fromEntries(Object.entries(HAZIR).map(([a,b])=>[a,b.ad]));if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
   const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
   efGrupCiz();efCiz();efAnim()}
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
@@ -584,7 +584,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
       <select class="f_tur">${['dimmer','renk','pozisyon','piksel','kombo','hazir'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
-      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?'':num('faz','Faz°',360,0,1440,15)}
+      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?'':num('faz0','Faz başı°',0,-720,720,15)+num('faz','Faz°',360,0,1440,15)}
       ${t==='piksel'?'':`<label title="Adımlar arası geçiş. Snap ve Fade halini aşağıdan iki preset'e kaydedip masada makroyla değiştirebilirsin.">Dalga<select class="f_form">${Object.entries(FORM).map(([a,b])=>`<option value="${a}"${a===(k.form||'')?' selected':''}>${b}</option>`).join('')}</select></label>`}
       <button class="f_yavas" title="Yarı hız">/2</button><button class="f_hizli" title="İki kat hız">x2</button>
       <label>Yayılım<select class="f_yayilim">${Object.entries(YAYILIM).map(([a,b])=>`<option value="${a}"${a===yayOf(k)?' selected':''}>${b}</option>`).join('')}</select></label>
@@ -627,7 +627,7 @@ $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Kons
   D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti();msg(j.katmanlar.length+' katman önerildi')};
 function efDegisti(){if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
 function efAdet(k){const g=EF.rig.find(g=>String(k.grup).split(',')[0].trim()===g.ad||String(k.grup).split(',')[0].trim()===String(g.no));return g?(g.fikstur||[]).length:0}
-async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:$('#ef_sm').checked?+$('#ef_smno').value:null});
+async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam()});
   if(!ok){efLog(j.hata||'gönderilemedi');return}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}
 $('#ef_gonder').onclick=efGonder;
 $('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').checked);if($('#ef_live').checked)efGonder()};
@@ -635,10 +635,11 @@ $('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'tem
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
   efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};
 $('#ef_formpreset').onclick=async()=>{const ad=$('#ef_pad').value||$('#ef_bolum').value,no=+$('#ef_pno').value;
-  const {ok,j}=await efPost('efekt',{islem:'form_preset',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:$('#ef_sm').checked?+$('#ef_smno').value:null,tur:$('#ef_ptur').value,no,ad,seq:$('#ef_fseq').value,cue:$('#ef_fcue').value});
+  const {ok,j}=await efPost('efekt',{islem:'form_preset',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam(),tur:$('#ef_ptur').value,no,ad,seq:$('#ef_fseq').value,cue:$('#ef_fcue').value});
   if(!ok){efLog(j.hata||'hata');return}
   efLog('Snap → preset '+no+', Fade → preset '+(no+1)+' kaydedildi ('+j.adet+' komut). Programmer temizlendi.\n\nMasada iki makro yap (cue\'daki recipe satırlarının preset\'ini değiştirir):\n  Snap: '+j.makro.snap+'\n  Fade: '+j.makro.fade)};
-$('#ef_sm').onchange=$('#ef_smno').onchange=()=>efDegisti();
+function hizParam(){const v=$('#ef_hiz').value;return v==='sm'?+$('#ef_smno').value:v==='yok'?'yok':null}
+$('#ef_hiz').onchange=$('#ef_smno').onchange=()=>efDegisti();
 $('#ef_onz').onchange=()=>{EF.onz=+$('#ef_onz').value};
 // Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
 function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
@@ -692,7 +693,7 @@ function fazlar(k,fx){let F=+k.faz||0,y=yayOf(k);
     else if(y==='rastgele')p=rnd(k.tohum||7,j,999);
     else if(y==='tekcift')return (i%2)*0.5+(+k.kayma||0)/fx.length;
     else p=n2>1?i/n2:0;
-    return p*F/360+(+k.kayma||0)/fx.length})}
+    return p*F/360+(+k.kayma||0)/fx.length+(+k.faz0||0)/360})}
 function efPoz(k,g){return fazlar(k,g.fikstur||[])}
 // Bir katmanın bir fikstürdeki çıktısı: {dim, col, pz}
 function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
