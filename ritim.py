@@ -106,6 +106,11 @@ def track(y, sr):
             deg = np.zeros(bpb)
         skor = 0.5 * oy + deg
         phase = int(skor.argmax())
+        # Değişim ipucu tek bir fazda açıkça toplanmışsa (yarıdan fazlası ve takipçinin fazından 1.6 kat güçlü) takipçinin oyundan baskındır:
+        # takipçi build-up / kick'siz girişlerde "1"i bütünüyle yanlış vuruşa koyabiliyor.
+        tp = int(oy.argmax())
+        if deg.max() >= 0.5 and deg.max() >= 1.6 * deg[tp]:
+            phase = int(deg.argmax())
         res["olcu_fazi"] = {"takipci": [round(float(v), 2) for v in oy], "degisim": [round(float(v), 2) for v in deg]}
         gpos = ((np.arange(len(grid)) - phase) % bpb) + 1
         res.update(bpm=float(round(bpm, 2)), sabit_tempo=True, izgara_uyumu=round(fit, 2),
