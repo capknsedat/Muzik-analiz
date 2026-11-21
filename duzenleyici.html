@@ -128,6 +128,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <div class="note">Gridde fikstürler konsoldaki selection grid konumlarıyla çizilir; faz, wings ve yön burada görünür.</div></div>
     <div class="box"><h4>MA3</h4>
       <div class="row"><label class="btn canli" id="ef_livel"><input type="checkbox" id="ef_live"> LIVE</label><button id="ef_gonder" class="main">Programmer'a gönder</button><button id="ef_temizle">Programmer'ı temizle</button></div>
+      <div class="row"><label title="Açıkken efektin hızı bir speed master'dan gelir; canlı modda şarkının BPM'i bu mastera gider. Döngü (vuruş) = Measure."><input type="checkbox" id="ef_sm"> Hızı speed master'a bağla</label><label>Master 3.<input id="ef_smno" type="number" min="1" max="16" value="1"></label></div>
       <div class="row"><label>Preset<select id="ef_ptur"><option value="dimmer">Dimmer (1)</option><option value="renk">Renk (4)</option><option value="pozisyon">Pozisyon (2)</option></select></label>
         <label>No<input id="ef_pno" type="number" min="1" value="101"></label><input id="ef_pad" placeholder="ad" style="width:110px"><button id="ef_preset">Preset'e kaydet</button></div>
       <pre id="ef_log" style="display:none"></pre></div>
@@ -510,7 +511,7 @@ const efLog=(t)=>{const p=$('#ef_log');p.style.display='block';p.textContent=t};
 function efBolumler(){return (D.bolumler||[]).map(b=>b.ad)}
 function efKatmanlar(){D.efektler=D.efektler||{};const b=$('#ef_bolum').value;return D.efektler[b]=D.efektler[b]||[]}
 async function efAc(){$('#ef').style.display='flex';
-  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.presetler=j.presetler||[];EF.seqler=j.seqler||{};EF.tc=j.tc_no;if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
+  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.presetler=j.presetler||[];const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm){$('#ef_sm').checked=true;$('#ef_smno').value=bm[1]}EF.seqler=j.seqler||{};EF.tc=j.tc_no;if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
   const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
   efGrupCiz();efCiz();efAnim()}
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
@@ -598,13 +599,14 @@ $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Kons
   D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti();msg(j.katmanlar.length+' katman önerildi')};
 function efDegisti(){if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
 function efAdet(k){const g=EF.rig.find(g=>String(k.grup).split(',')[0].trim()===g.ad||String(k.grup).split(',')[0].trim()===String(g.no));return g?(g.fikstur||[]).length:0}
-async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm});
+async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:$('#ef_sm').checked?+$('#ef_smno').value:null});
   if(!ok){efLog(j.hata||'gönderilemedi');return}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}
 $('#ef_gonder').onclick=efGonder;
 $('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').checked);if($('#ef_live').checked)efGonder()};
 $('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});efLog(ok?'ClearAll gönderildi':(j.hata||'hata'))};
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
   efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};
+$('#ef_sm').onchange=$('#ef_smno').onchange=()=>efDegisti();
 $('#ef_onz').onchange=()=>{EF.onz=+$('#ef_onz').value};
 // Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
 function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;

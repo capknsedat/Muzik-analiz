@@ -309,7 +309,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         import serit
         spec = serit.ma3_spec(serit.yukle(fp))
         seqler = {(q.get("satir") or q["ad"]): q["no"] for q in spec["sequenceler"]}
-        return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, tc_no=c.get("tc_no") or spec["tc_no"]),
+        return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"]),
                                       ensure_ascii=False))
     if not c.get("ip"):
         return h.send(400, json.dumps({"hata": "Canlı sayfası > Ayarlar > grandMA3: konsolun IP adresini gir"}, ensure_ascii=False))
@@ -336,7 +336,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                       ensure_ascii=False))
     bpm = float(json.load(open(fp, encoding="utf-8")).get("bpm") or 120)
     if islem == "gonder":
-        kl = efekt.komutlar(j.get("katmanlar") or [], float(j.get("bpm") or bpm))
+        kl = efekt.komutlar(j.get("katmanlar") or [], float(j.get("bpm") or bpm), speed_master=j.get("speed_master"))
     elif islem == "temizle":
         kl = ["ClearAll"]
     elif islem == "preset":

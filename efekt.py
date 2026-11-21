@@ -287,7 +287,10 @@ def katman_komutlari(k, bpm, tek_attr=False):
                 out.append(_adim(i))
             out += cmds
         if len(adimlar) > 1:
-            katman = ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
+            sm = k.get("_sm")
+            # Speed master'a bağlıysa: hız masterdan (canlı modda şarkının BPM'i), döngü uzunluğu Measure (vuruş)
+            katman = [f"SpeedMaster {sm}", "Measure %g" % k["vurus"]] if sm else ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
+            tek_attr = tek_attr or bool(sm)
             if gecis is not None:
                 katman.append(f"Transition {gecis}")
             if genislik is not None:
@@ -325,11 +328,18 @@ def kombo_ac(k):
     return out
 
 
-def komutlar(katmanlar, bpm, temiz_bas=True):
+def komutlar(katmanlar, bpm, temiz_bas=True, speed_master=None):
     """Tüm katmanlar → programmer. Panel her değişiklikte programmer'ı baştan kurar (tek doğru kaynak exe)."""
     out = ["ClearAll"] if temiz_bas else []
     acik = [x for k in katmanlar[:24] for x in kombo_ac(k)]
     temiz = [temizle(k) for k in acik]
+    sm = None
+    try:
+        sm = int(speed_master) if speed_master and 1 <= int(speed_master) <= 16 else None
+    except (TypeError, ValueError):
+        sm = None
+    for k in temiz:
+        k["_sm"] = sm
     say = {}
     for k in temiz:
         if k["acik"]:
@@ -547,5 +557,11 @@ def piksel_komutlari(k, bpm):
             out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
         if k["kayma"]:
             out.append(f'Set Selection MAtricks "{e}Shift" {k["kayma"]}')
-        out += ["At Speed Hz %.3f" % hz(bpm, k["vurus"]), "At Transition 0"] + ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
+        if k.get("_sm"):
+            for a in ATTR["piksel"]:
+                out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}', f'Attribute "{a}" At Measure %g' % k["vurus"]]
+            out.append("At Transition 0")
+        else:
+            out += ["At Speed Hz %.3f" % hz(bpm, k["vurus"]), "At Transition 0"]
+        out += ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
     return out
