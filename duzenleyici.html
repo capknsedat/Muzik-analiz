@@ -58,6 +58,21 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #sq .it.hl{border-color:var(--ma-gold)!important}#sq .it.done{border-left:4px solid var(--ma-green)!important}
 #sq img{border-radius:2px!important}
 #labels .ms b.on.s{background:var(--ma-gold)!important;border-color:var(--ma-gold)!important}
+#ef{position:fixed;right:14px;top:64px;bottom:14px;width:470px;max-width:calc(100vw - 28px);background:#111;border:1px solid #2c2c2c;border-radius:3px;display:none;flex-direction:column;z-index:8;box-shadow:0 6px 24px #000a}
+#ef header{position:static;background:linear-gradient(#6a6a6a,#555)!important;color:#fff}
+#ef .body{overflow-y:auto;padding:10px 12px;flex:1;user-select:text}
+#ef .box{border:1px solid #2c2c2c;background:#1a1a1a;border-radius:3px;padding:8px 9px;margin-bottom:8px}
+#ef .box h4{margin:0 0 6px;font-size:13px;display:flex;gap:6px;align-items:center}
+#ef .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
+#ef select,#ef input{font-size:12px;padding:3px 6px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:5px}
+#ef input[type=number]{width:56px}#ef label{font-size:11.5px;color:var(--mut);display:flex;gap:4px;align-items:center}
+#ef .grp{display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #222;font-size:12px}
+#ef .grp b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ef .k{border-left:3px solid var(--acc)}#ef .k.off{opacity:.45}
+#ef canvas{position:static;background:#000;border:1px solid #2c2c2c;width:100%;height:150px}
+#ef .note{color:var(--mut);font-size:11.5px;margin:4px 0}
+#ef pre{max-height:110px;overflow:auto;background:#000;border:1px solid #333;padding:5px;font-size:10.5px;color:#bbb;white-space:pre-wrap;margin:4px 0 0}
+label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:var(--ok);color:var(--ok)}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -73,6 +88,8 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
   <button id="save">Kaydet</button>
   <button id="sqb" title="Bulunan riff, desen ve break bloklarına karar ver">Bloklar</button>
   <button id="addl" title="Elle yeni şerit ekle">+ Şerit</button>
+  <button id="efb" title="Grup seç, phaser kur, canlı olarak MA3 programmer'ına gönder">Efekt</button>
+  <label class="btn canli" id="canlil" title="Açıkken şeritte yaptığın her değişiklik kaydedilir ve konsoldaki timecode'a hemen yazılır"><input type="checkbox" id="canli"> Canlı → MA3</label>
   <button id="gen" class="main">grandMA3 + Reaper dosyalarını üret</button>
   <button id="yardim" title="Kısayollar ve kullanım">?</button>
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
@@ -88,6 +105,22 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 </div>
 <div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
+<div id="ef"><header><b>Efekt</b><span class="mut" style="font-size:12px">programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="efx" style="margin-left:auto">Kapat</button></header>
+  <div class="body">
+    <div class="box"><h4>Konsoldaki gruplar <button id="ef_oku" style="margin-left:auto">Konsoldan oku</button></h4>
+      <div id="ef_gruplar" class="note">Henüz okunmadı. "Konsoldan oku" grupları, grid dizilimini ve fikstür tiplerini getirir.</div></div>
+    <div class="box"><h4>Bölüm</h4>
+      <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" title="Bölüme ve grupların tipine göre efekt öner">Öner</button><button id="ef_ekle">+ Katman</button></div>
+      <div id="ef_hedef" class="note"></div></div>
+    <div id="ef_katmanlar"></div>
+    <div class="box"><h4>Önizleme <select id="ef_onz" style="margin-left:auto"></select></h4><canvas id="ef_cv" width="900" height="300"></canvas>
+      <div class="note">Gridde fikstürler konsoldaki selection grid konumlarıyla çizilir; faz, wings ve yön burada görünür.</div></div>
+    <div class="box"><h4>MA3</h4>
+      <div class="row"><label class="btn canli" id="ef_livel"><input type="checkbox" id="ef_live"> LIVE</label><button id="ef_gonder" class="main">Programmer'a gönder</button><button id="ef_temizle">Programmer'ı temizle</button></div>
+      <div class="row"><label>Preset<select id="ef_ptur"><option value="dimmer">Dimmer (1)</option><option value="renk">Renk (4)</option><option value="pozisyon">Pozisyon (2)</option></select></label>
+        <label>No<input id="ef_pno" type="number" min="1" value="101"></label><input id="ef_pad" placeholder="ad" style="width:110px"><button id="ef_preset">Preset'e kaydet</button></div>
+      <pre id="ef_log" style="display:none"></pre></div>
+  </div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
 <script>
@@ -404,7 +437,7 @@ for(const k of ['ad','bas','bit','fade','cue'])$('#i_'+k).addEventListener('chan
   if(k==='ad')e.ad=v;else if(k==='cue'){const c=parseInt(v);if(c>0)e.cue=c}else if(!isNaN(parseFloat(v)))e[k]=+parseFloat(v).toFixed(3);
   if(e.bit<e.bas)e.bit=e.bas;sel.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();insp();draw()});
 $('#i_del').onclick=del;$('#i_close').onclick=()=>{sel=null;insp();draw()};
-window.addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;
+window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes(ev.target.tagName))return;
   if(ev.code==='Space'){ev.preventDefault();toggle()}
   else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
   else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
@@ -428,6 +461,110 @@ function files(list){$('#files').innerHTML=list.map(f=>`<a href="/dosya/${JID}/$
 $('#rpp').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(dirty&&!confirm('Kaydedilmemiş değişiklikler Reaper dosyasıyla değişecek. Devam?'))return;
   const r=await fetch('/api/reaper/'+JID,{method:'POST',body:f});const j=await r.json();e.target.value='';
   if(!r.ok){msg('Okunamadı: '+(j.hata||r.status),6000);return}snapshot();D=j.data;sel=null;insp();labels();resize();msg('Reaper projesinden alındı: '+j.ozet,5000)};
+// ---- Efekt paneli: grup + phaser katmanları -> MA3 programmer (OSC). Cue'lara yazmaz; Store masadan. ----
+const EF={rig:[],seqler:{},tc:null,live:false,t:null,onz:0};
+const SEK={dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Havai fişek',kuyruk:'Uzun kuyruk',sabit:'Sabit'},
+  renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
+  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan'}};
+const RENK={beyaz:[100,100,100],kirmizi:[100,0,0],turuncu:[100,45,0],amber:[100,65,0],sari:[100,90,0],yesil:[0,100,20],camgobegi:[0,100,100],mavi:[0,20,100],mor:[55,0,100],magenta:[100,0,80],pembe:[100,30,60],siyah:[0,0,0]};
+const ROLAD={wash:'Wash',spot:'Spot',beam:'Beam',strobe:'Strobe',pixel:'Pixel',blinder:'Blinder',diger:'Diğer'};
+const efPost=async(kind,b)=>{const r=await fetch('/api/'+kind+'/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,j}};
+const efLog=(t)=>{const p=$('#ef_log');p.style.display='block';p.textContent=t};
+function efBolumler(){return (D.bolumler||[]).map(b=>b.ad)}
+function efKatmanlar(){D.efektler=D.efektler||{};const b=$('#ef_bolum').value;return D.efektler[b]=D.efektler[b]||[]}
+async function efAc(){$('#ef').style.display='flex';
+  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.seqler=j.seqler||{};EF.tc=j.tc_no;if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
+  const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
+  efGrupCiz();efCiz();efAnim()}
+$('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
+$('#efx').onclick=()=>$('#ef').style.display='none';
+function efGrupCiz(){const el=$('#ef_gruplar');if(!EF.rig.length)return;
+  el.className='';el.innerHTML=EF.rig.map((g,i)=>{const fx=g.fikstur||[],xs=new Set(fx.map(f=>f.x)),ys=new Set(fx.map(f=>f.y));
+    const tip=[...new Set(fx.map(f=>f.tip).filter(Boolean))].slice(0,2).join(', ');
+    return `<div class="grp"><b title="${tip}">${g.no}. ${g.ad}</b><span class="mut">${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''}</span>
+      <select data-i="${i}" class="ef_rol">${Object.entries(ROLAD).map(([k,v])=>`<option value="${k}"${k===g.rol?' selected':''}>${v}</option>`).join('')}</select></div>`}).join('');
+  el.querySelectorAll('.ef_rol').forEach(s=>s.onchange=()=>{EF.rig[+s.dataset.i].rol=s.value});
+  const o=$('#ef_onz');o.innerHTML=EF.rig.map((g,i)=>`<option value="${i}">${g.ad}</option>`).join('')}
+$('#ef_oku').onclick=async()=>{$('#ef_gruplar').textContent='Konsoldan okunuyor… (birkaç saniye)';
+  const {ok,j}=await efPost('efekt',{islem:'oku'});if(!ok){$('#ef_gruplar').textContent=j.hata||'Okunamadı';return}
+  EF.rig=j.gruplar;efGrupCiz();if(j.hata)msg(j.hata,6000);else msg(EF.rig.length+' grup okundu')};
+function efGrupSec(v){const ops=EF.rig.length?EF.rig.map(g=>g.ad):[];if(v&&!ops.includes(v))ops.unshift(v);
+  return `<input class="f_grup" list="ef_gl" value="${v||''}" placeholder="grup adı ya da no" style="width:120px">`}
+function efHedef(){const b=(D.bolumler||[]).find(x=>x.ad===$('#ef_bolum').value);if(!b){$('#ef_hedef').textContent='';return}
+  const ana=D.seritler.find(s=>s.ad==='ANA'),e=ana&&ana.olaylar.find(e=>e.bas>=b.bas-0.1&&e.bas<b.bit);const sq=EF.seqler.ANA;
+  $('#ef_hedef').innerHTML=e?`Bu bölümün cue'su: <b>Sequence ${sq||'?'} Cue ${e.cue}</b> (${e.ad}). Masada beğenince: <code>Store Sequence ${sq||'?'} Cue ${e.cue} /m</code>`:'Bu bölümde ANA cue yok.'}
+function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
+  if(!document.getElementById('ef_gl')){const dl=document.createElement('datalist');dl.id='ef_gl';document.body.appendChild(dl)}
+  $('#ef_gl').innerHTML=EF.rig.map(g=>`<option value="${g.ad}">`).join('');
+  el.innerHTML=L.map((k,i)=>{const t=k.tur||'dimmer',so=Object.entries(SEK[t]).map(([a,b])=>`<option value="${a}"${a===k.sekil?' selected':''}>${b}</option>`).join('');
+    const rs=(n)=>`<select class="f_${n}">${Object.keys(RENK).map(r=>`<option${r===(k[n]||'')?' selected':''}>${r}</option>`).join('')}</select>`;
+    const num=(n,lab,v,mn,mx,st)=>`<label>${lab}<input class="f_${n}" type="number" value="${k[n]??v}" min="${mn}" max="${mx}" step="${st||1}"></label>`;
+    let p='';
+    if(t==='dimmer')p=num('yog','Üst',100,0,100)+num('alt','Alt',0,0,100);
+    if(t==='renk')p=rs('renk1')+rs('renk2')+(k.sekil==='uc_renk'?rs('renk3'):'');
+    if(t==='pozisyon')p=num('boyut','Boyut°',30,1,90);
+    return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}
+      <select class="f_tur">${['dimmer','renk','pozisyon'].map(x=>`<option${x===t?' selected':''}>${x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
+      <button class="f_sil" style="margin-left:auto">Sil</button></div>
+      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${num('faz','Faz°',360,0,1440,15)}
+      <select class="f_yon">${['ileri','geri','ayna'].map(x=>`<option${x===(k.yon||'ileri')?' selected':''}>${x}</option>`).join('')}</select>
+      <select class="f_eksen">${['X','Y'].map(x=>`<option${x===(k.eksen||'X')?' selected':''}>${x}</option>`).join('')}</select>
+      ${num('wings','Wings',0,0,8)}${num('blocks','Blocks',0,0,8)}${num('groups','Groups',0,0,8)}</div></div>`}).join('')||'<div class="note">Bu bölümde katman yok. "Öner" ya da "+ Katman".</div>';
+  el.querySelectorAll('.box.k').forEach(b=>{const k=L[+b.dataset.i];
+    b.querySelectorAll('input,select').forEach(inp=>inp.addEventListener(inp.type==='number'||inp.tagName==='INPUT'&&inp.type!=='checkbox'?'input':'change',()=>{
+      const n=inp.className.replace('f_','');const v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
+      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0]}dirty=true;if(n==='tur'||n==='sekil'||n==='acik')efCiz();efDegisti()}));
+    b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti()}})}
+$('#ef_bolum').onchange=()=>{efCiz();efDegisti()};
+$('#ef_ekle').onclick=()=>{efKatmanlar().push({grup:EF.rig[0]?.ad||'',tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360});dirty=true;efCiz();efDegisti()};
+$('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Konsoldan oku" ile grupları al (ya da elle katman ekle).',4000);return}
+  const {ok,j}=await efPost('efekt',{islem:'oner',bolum:$('#ef_bolum').value,gruplar:EF.rig});if(!ok)return;
+  D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti();msg(j.katmanlar.length+' katman önerildi')};
+function efDegisti(){if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
+async function efGonder(){const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar(),bpm:D.bpm});
+  if(!ok){efLog(j.hata||'gönderilemedi');return}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}
+$('#ef_gonder').onclick=efGonder;
+$('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').checked);if($('#ef_live').checked)efGonder()};
+$('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});efLog(ok?'ClearAll gönderildi':(j.hata||'hata'))};
+$('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
+  efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};
+$('#ef_onz').onchange=()=>{EF.onz=+$('#ef_onz').value};
+// Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
+function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
+  if(k.tur==='dimmer')return {dalga:[[a],[y]],chase:[[y],[a],[a],[a]],nabiz:[[y],[Math.max(a,y*.35)]],flas:[[y],[a]],havai:[[y],[Math.max(a,y*.4)],[a]],kuyruk:[[y],[a+(y-a)*.5],[a+(y-a)*.2],[a]],sabit:[[y]]}[k.sekil]||[[y]];
+  if(k.tur==='renk'){const c=n=>(RENK[k[n]]||RENK.beyaz).map(v=>v/100);return {iki_renk:[c('renk1'),c('renk2')],uc_renk:[c('renk1'),c('renk2'),c('renk3')],renk_chase:[c('renk1'),c('renk2'),c('renk2'),c('renk2')],sabit:[c('renk1')]}[k.sekil]}
+  const b=(k.boyut??30)/90;return {daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil]}
+function efDeger(k,faz){const st=efAdim(k),n=st.length;if(n===1)return st[0];
+  const sert=['chase','flas','renk_chase','havai'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
+  return sert?A:A.map((v,j)=>v+(B[j]-v)*(0.5-0.5*Math.cos(Math.PI*f)))}
+function efPoz(k,g){const fx=(g.fikstur||[]).slice(),ax=k.eksen==='Y'?'y':'x';const vals=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b);
+  const m0=vals.length,w=(+k.wings)||(k.yon==='ayna'||k.sekil==='fan'?2:0),bl=Math.max(1,+k.blocks||1);
+  return fx.map(f=>{let i=Math.floor(vals.indexOf(f[ax])/bl),n=Math.ceil(m0/bl);if(w>1){const m=Math.ceil(n/w),wi=Math.floor(i/m);i=i%m;if(wi%2)i=m-1-i;n=m}
+    let p=n>1?i/(n-1):0;if(k.yon==='geri')p=1-p;return p*(+k.faz||0)/360})}
+function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFrame(efAnim);
+  const c=$('#ef_cv'),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);const g=EF.rig[EF.onz];
+  if(!g||!(g.fikstur||[]).length){x.fillStyle='#777';x.font='26px system-ui';x.fillText('Konsoldan grup okununca grid burada görünür',30,150);return}
+  const L=efKatmanlar().filter(k=>k.acik!==false&&String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));
+  const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
+  const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(110,(c.width-20)/W,(c.height-20)/Hh);
+  const pos={};L.forEach(k=>pos[k.tur]=[k,efPoz(k,g)]);
+  fx.forEach((f,i)=>{let dim=1,col=[1,1,1],pz=null;
+    for(const tur in pos){const [k,ph]=pos[tur],cyc=t*(D.bpm||120)/60/(+k.vurus||1),v=efDeger(k,cyc-ph[i]);
+      if(tur==='dimmer')dim=v[0];else if(tur==='renk')col=v;else pz=v}
+    const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38;
+    x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle='#444';x.stroke();
+    if(pz){x.strokeStyle='#ffd166';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+pz[0]*r*1.2,cy-pz[1]*r*1.2);x.stroke()}
+    x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)})}
+// ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
+const CANLI={son:{},mesgul:false};
+function seritImza(){const o={};for(const s of D.seritler)o[s.ad]=JSON.stringify(s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade]));return o}
+$('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);if(on){CANLI.son=seritImza();msg('Canlı açık: şeritte yaptığın değişiklikler konsoldaki timecode\'a gider',4000)}};
+setInterval(async()=>{if(!$('#canli').checked||CANLI.mesgul||drag||!D)return;const yeni=seritImza();
+  const degisen=Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a]);if(!degisen.length)return;CANLI.mesgul=true;
+  try{if(!await save())return;const {ok,j}=await efPost('canli_tc',{seritler:degisen});
+    if(ok){CANLI.son=seritImza();msg('MA3 ← '+j.ozet,3000)}else{msg('MA3: '+(j.hata||'gönderilemedi'),6000);$('#canli').checked=false;$('#canlil').classList.remove('on')}}
+  finally{CANLI.mesgul=false}},700);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 load();
 </script></body></html>

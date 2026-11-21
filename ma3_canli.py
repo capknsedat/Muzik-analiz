@@ -102,3 +102,184 @@ def sarki_komutlari(outdir):
     data = serit.yukle(os.path.join(outdir, "seritler.json"))
     spec = serit.ma3_spec(data)
     return [k for k in ma3.macro_lines(spec, []) if k != "ClearAll"], spec
+
+
+# ---------------- Canlı timecode: düzenleyicide değişen şeritleri konsoldaki timecode'a yazar ----------------
+# Konsoldaki timecode daha önce plugin ile kurulmuş olmalı (track adları = şerit adları). Her şerit için:
+# track adıyla bulunur, olayları silinir, yenileri eklenir. Goto olayları track'in kendi sequence'ındaki cue'ya bağlanır.
+# Yeni eklenen şeritler konsolda track olmadığı için atlanır (plugin'i yeniden çalıştırınca gelir).
+
+_TC_YARDIM = (
+    "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
+    "for _,g in ipairs(tc:Children()) do for _,t in ipairs(g:Children()) do "
+    "if t.name==ad then return t end end end return nil,'track yok: '..ad end "
+    "local function SUB(t) local r=t:Children()[1] or t:Append('TimeRange') "
+    "local s=r:Children()[1] or r:Append('CmdSubTrack') return s end "
+)
+
+
+def _tc_sil(tc, ad, n_ev):
+    return _lua(
+        "local ok,e=pcall(function() " + _TC_YARDIM +
+        f"local t,h=TB({tc},'{ad}') if not t then Printf('MuzikAnaliz canli: '..h) return end "
+        "local s=SUB(t) local c=s:Children() for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+        f"Printf('MuzikAnaliz canli: {ad} temizlendi, {n_ev} olay geliyor') "
+        "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
+
+
+def _tc_ekle(tc, ad, olaylar):
+    ev = ",".join("{%.3f,'%s',%d}" % e for e in olaylar)
+    return _lua(
+        "local ok,e=pcall(function() " + _TC_YARDIM +
+        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) local q=t.target "
+        "local function CB(no) if not q then return nil end for _,c in ipairs(q:Children()) do "
+        "local n=tonumber(c.no) if n==no or n==no*1000 then return c end end end "
+        f"for _,x in ipairs({{{ev}}}) do local v=s:Append('CmdEvent') v:Set('Time',string.format('%.3f',x[1])) "
+        "v:Set('Token',x[2]) if x[2]=='Goto' then local c=CB(x[3]) if c then v:Set('CueDestination',c) end end end "
+        "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
+
+
+def _ad_temiz(s):
+    return "".join(ch for ch in str(s) if ch not in "'\"\\")[:40]
+
+
+def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60):
+    """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
+    import os
+    import serit
+    data = serit.yukle(os.path.join(outdir, "seritler.json"))
+    spec = serit.ma3_spec(data)
+    tc = int(tc_no or spec["tc_no"])
+    bitis = bitis or spec.get("bitis", "off")
+    ofs = (ofset_kare or 0) / 30.0
+    istek = None if seritler is None else {str(x) for x in seritler}
+    out, ozet = [], []
+    for s in spec["sequenceler"]:
+        ad = s.get("satir") or s["ad"]
+        if istek is not None and ad not in istek:
+            continue
+        olaylar = []
+        for kind, t, cue_no, _cad, *durum in s["olaylar"]:
+            t = max(0.0, t + ofs)
+            if kind == "goto":
+                olaylar.append((t, "Goto", cue_no))
+            elif kind == "off":
+                olaylar.append((t, "Off", 1))
+            elif kind in ("flash", "temp", "swap"):
+                tok = {"flash": "Flash", "swap": "Swap"}.get(kind, "Temp")
+                if durum and durum[0] == "Off":
+                    tok = "Off" if bitis == "off" else tok
+                olaylar.append((t, tok, 1))
+            else:
+                olaylar.append((t, "Go+", 0))
+        a = _ad_temiz(ad)
+        out.append(_tc_sil(tc, a, len(olaylar)))
+        for i in range(0, len(olaylar), parca):
+            out.append(_tc_ekle(tc, a, olaylar[i:i + parca]))
+        for c in s["cues"]:  # cue adları da güncel kalsın
+            out.append(f'Label Sequence {s["no"]} Cue {c["no"]} "{_ad_temiz(c["ad"])}"')
+        ozet.append(f"{a}: {len(olaylar)} olay")
+    return out, ozet, tc
+
+
+# ---------------- Konsoldan grup + grid + fikstür tipi okuma ----------------
+# Lua kodu konsolda grupları tek tek seçer, SelectionFirst/SelectionNext ile her fikstürün grid konumunu
+# (X, Y, Z) ve GetSubfixture ile FID / ad / tipini alır, SendOSC ile bu bilgisayara geri yollar.
+# MA3'te ikinci bir OSC satırı: Send açık, IP = bu bilgisayar, port = dinle_port (8001). onPC aynı bilgisayardaysa
+# 8000'i o tuttuğu için geri bilgi ayrı porttan gelir.
+# Mesajlar: /muzik/g "no;ad"   /muzik/f "gno;sira;x;y;z;fid;tip;ad"   /muzik/son "n"
+
+def rig_oku_lua(osc_satir=2, en_cok=60):
+    return _lua(
+        "local Q=string.char(34) "
+        "local function T(s) s=tostring(s or '') s=s:gsub('[,;|%c]',' ') return s:gsub(Q,'') end "
+        f"local function S(a,v) Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) end "
+        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end "
+        "local ok,e=pcall(function() local gs=DataPool().Groups:Children() local n=0 "
+        "for _,g in ipairs(gs) do "
+        f"if n>={int(en_cok)} then break end "
+        "local no=P(function() return g.no end) or P(function() return g.index end) "
+        "if no then n=n+1 S('g',no..';'..T(g.name)) Cmd('ClearSelection') Cmd('Group '..no) "
+        "local i,x,y,z=SelectionFirst() local sira=0 "
+        "while i do sira=sira+1 local h=GetSubfixture(i) "
+        "local fid=P(function() return h.fid end) or P(function() return h:Get('FID') end) or '' "
+        "local ad=P(function() return h.name end) or '' "
+        "local tip=P(function() local t=h:Get('FixtureType') return type(t)=='string' and t or t.name end) "
+        "or P(function() return h.fixturetype.name end) or '' "
+        "S('f',no..';'..sira..';'..x..';'..y..';'..z..';'..T(fid)..';'..T(tip)..';'..T(ad)) "
+        "i,x,y,z=SelectionNext(i) end end end "
+        "Cmd('ClearSelection') S('son',n) end) "
+        "if not ok then Printf('MuzikAnaliz grup okuma hata: '..tostring(e)) S('son','hata '..T(e)) end")
+
+
+ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
+
+
+def rol_tahmin(grup_ad, tipler):
+    """Grup adı + fikstür tipi adlarından görev tahmini."""
+    a = (grup_ad + " " + " ".join(tipler)).lower()
+
+    def var(*k):
+        return any(x in a for x in k)
+    if var("strobe", "atomic", "jdc", "x4 bar", "sunstrip"):
+        return "strobe"
+    if var("blinder", "molefay", "dwe", "mole"):
+        return "blinder"
+    if var("pixel", "batten", "strip", "matrix", "tube", "bar", "led bar", "pixbar"):
+        return "pixel"
+    if var("beam", "sharpy", "hybrid", "mythos", "pointe", "b-eye", "beye"):
+        return "beam"
+    if var("spot", "profile", "prof", "bmfl", "viper", "mega pointe"):
+        return "spot"
+    if var("wash", "par", "aura", "flood", "cyc", "led", "zoom"):
+        return "wash"
+    return "diger"
+
+
+def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
+    """Komutu yollar, cevapları bekler. Dönüş: [{no, ad, rol, fikstur: [{sira, x, y, z, fid, tip, ad}]}], hata."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError as e:
+        return [], f"{dinle_port} portu dinlenemedi: {e}"
+    s.settimeout(0.5)
+    baglanti.komut(rig_oku_lua(osc_satir))
+    gruplar, son, bitis = {}, None, time.monotonic() + sure
+    while time.monotonic() < bitis:
+        try:
+            p, _ = s.recvfrom(65535)
+        except socket.timeout:
+            continue
+        try:
+            adres, args = osc_coz(p)
+        except Exception:
+            continue
+        v = str(args[0]) if args else ""
+        if adres.endswith("/muzik/g"):
+            no, _, ad = v.partition(";")
+            gruplar[no] = {"no": no, "ad": ad.strip(), "fikstur": []}
+            bitis = max(bitis, time.monotonic() + 2)
+        elif adres.endswith("/muzik/f"):
+            p8 = (v.split(";") + [""] * 8)[:8]
+            g = gruplar.setdefault(p8[0], {"no": p8[0], "ad": p8[0], "fikstur": []})
+            try:
+                g["fikstur"].append({"sira": int(p8[1]), "x": int(float(p8[2])), "y": int(float(p8[3])), "z": int(float(p8[4])),
+                                     "fid": p8[5].strip(), "tip": p8[6].strip(), "ad": p8[7].strip()})
+            except ValueError:
+                pass
+        elif adres.endswith("/muzik/son"):
+            son = v
+            break
+    s.close()
+    out = []
+    for g in gruplar.values():
+        g["rol"] = rol_tahmin(g["ad"], sorted({f["tip"] for f in g["fikstur"]}))
+        out.append(g)
+    if son is None and not out:
+        return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send açık mı, IP bu bilgisayar mı, "
+                    f"port {dinle_port} mi? (Ayrıca bilgisayarın güvenlik duvarı UDP {dinle_port}'e izin vermeli.)")
+    if son and son.startswith("hata"):
+        return out, "Konsolda hata: " + son[5:]
+    return out, ""

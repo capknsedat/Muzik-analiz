@@ -42,7 +42,8 @@ VARSAYILAN = {
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
-    "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": ""},
+    "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": "",
+            "tc_no": "", "ofset_kare": 0, "osc_satir": 2, "dinle_port": 8001},
 }
 
 

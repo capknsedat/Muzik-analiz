@@ -292,6 +292,59 @@ def canli_post(h, ad, q, body):
     return h.send(200, json.dumps(out, ensure_ascii=False))
 
 
+def _rig_yol():
+    return os.path.join(OUT_ROOT, "canli", "rig.json")
+
+
+def ma3_efekt_post(h, kind, job, fp, j):
+    """Düzenleyiciden MA3'e canlı: efekt (programmer), konsoldan grup okuma, değişen şeritleri timecode'a yazma."""
+    import ma3_canli
+    c = motor().ayar["ma3"]
+    islem = str(j.get("islem") or "")
+    if kind == "efekt" and islem == "rig":  # kayıtlı grup bilgisi (konsola gitmez)
+        try:
+            rig = json.load(open(_rig_yol(), encoding="utf-8"))
+        except Exception:
+            rig = {"gruplar": []}
+        import serit
+        spec = serit.ma3_spec(serit.yukle(fp))
+        seqler = {(q.get("satir") or q["ad"]): q["no"] for q in spec["sequenceler"]}
+        return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, tc_no=c.get("tc_no") or spec["tc_no"]),
+                                      ensure_ascii=False))
+    if not c.get("ip"):
+        return h.send(400, json.dumps({"hata": "Canlı sayfası > Ayarlar > grandMA3: konsolun IP adresini gir"}, ensure_ascii=False))
+    bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
+    hedef = f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"
+    if kind == "canli_tc":
+        ad = j.get("seritler")
+        kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
+                                                     c.get("tc_no") or None, int(c.get("ofset_kare") or 0))
+        bg.komutlar(kl, ara=0.03)
+        return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef},
+                                      ensure_ascii=False))
+    import efekt
+    if islem == "oku":
+        gruplar, hata = ma3_canli.rig_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
+        if gruplar:
+            os.makedirs(os.path.dirname(_rig_yol()), exist_ok=True)
+            json.dump({"gruplar": gruplar, "zaman": time.time()}, open(_rig_yol(), "w", encoding="utf-8"), ensure_ascii=False)
+        return h.send(200 if gruplar else 502, json.dumps({"gruplar": gruplar, "hata": hata}, ensure_ascii=False))
+    if islem == "oner":
+        return h.send(200, json.dumps({"katmanlar": efekt.oner(str(j.get("bolum") or ""), j.get("gruplar") or [])},
+                                      ensure_ascii=False))
+    bpm = float(json.load(open(fp, encoding="utf-8")).get("bpm") or 120)
+    if islem == "gonder":
+        kl = efekt.komutlar(j.get("katmanlar") or [], float(j.get("bpm") or bpm))
+    elif islem == "temizle":
+        kl = ["ClearAll"]
+    elif islem == "preset":
+        kl = efekt.preset_komutlari(str(j.get("tur") or "dimmer"), int(j.get("no") or 1), str(j.get("ad") or ""))
+    else:
+        return h.send(400, '{"hata":"islem?"}')
+    bg.komutlar(kl, ara=0.015)
+    return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef}, ensure_ascii=False))
+
+
 def job_json(job):
     d = {k: job[k] for k in ("id", "ad", "durum", "log") if k in job}
     now = time.time()
@@ -417,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
-        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper"):
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -482,6 +535,8 @@ class Handler(BaseHTTPRequestHandler):
                 n_ev = sum(len(x["olaylar"]) for x in data["seritler"])
                 return self.send(200, json.dumps({"data": data, "ozet": f"{len(data['seritler'])} şerit, {n_ev} olay"},
                                                  ensure_ascii=False))
+            if kind in ("efekt", "canli_tc"):
+                return ma3_efekt_post(self, kind, job, fp, json.loads(body.decode("utf-8") or "{}"))
             if kind == "yaz":
                 oz = regenerate(job)
                 files = sorted(f for f in os.listdir(job["outdir"])

@@ -101,7 +101,12 @@ body.ayar #ayarlar{height:100vh}
     <label>Test sequence no<input id="a_ma3_test_seq" type="number" min="1" step="1"></label>
     <label>Test timecode no<input id="a_ma3_test_tc" type="number" min="1" step="1"></label>
     <label>BPM speed master (ör. 3.1; boş = kapalı)<input id="a_ma3_bpm_master" placeholder="3.1"></label>
+    <label>Canlı timecode no (boş = analizdeki)<input id="a_ma3_tc_no" type="number" min="1" step="1"></label>
+    <label>Timecode ofset (kare, 30 fps)<input id="a_ma3_ofset_kare" type="number" step="1"></label>
+    <label>Geri bilgi OSC satırı (SendOSC no)<input id="a_ma3_osc_satir" type="number" min="1" step="1"></label>
+    <label>Geri bilgi dinleme portu<input id="a_ma3_dinle_port" type="number" min="1" step="1"></label>
   </div>
+  <p class="note">Düzenleyicideki "Canlı → MA3" ve "Efekt" paneli bu bağlantıyı kullanır. Konsoldan grup ve grid okumak için MA3'te ikinci bir OSC satırı ekle: Send açık, Receive kapalı, IP = bu bilgisayar (onPC aynı bilgisayardaysa 127.0.0.1), Port = geri bilgi portu (8001). Satır numarası "Geri bilgi OSC satırı" ile aynı olmalı.</p>
   <p class="note">Şarkı değişince analizdeki BPM, OSC ile "Master 3.x At BPM …" olarak gider. 16. speed master MA3'te sesle BPM takip eder, onu kullanma.</p>
   <p class="note">MA3'te: Menü › In &amp; Out › OSC: yeni satır, Receive ve Receive Command açık, aynı port ve prefix. Test, MA3'te test numaralarına bir sequence ve bir timecode (marker + olay) kurar ve her adımın sonucunu System Monitor'e yazar.</p>
   <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="main" id="b_ma3test">Bağlantıyı test et</button><span id="ma3_sonuc" class="note" style="margin:0"></span></div>
@@ -131,7 +136,7 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk'];
-const ALT={artnet:['gonder','hep','ip'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master']};
+const ALT={artnet:['gonder','hep','ip'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','osc_satir','dinle_port']};
 let MIDI={c:[],g:[]};
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}

@@ -1,0 +1,319 @@
+"""Efekt (phaser) yazıcı: düzenleyicideki Efekt panelinden gelen katmanları grandMA3 komutlarına çevirir.
+
+Işık cue'lara yazılmaz. Komutlar konsolun PROGRAMMER'ına gider; kullanıcı istediği yere masadan
+Store yapar ya da paneldeki "Preset'e kaydet" düğmesiyle preset havuzuna atar.
+
+Bir katman:
+  grup     konsoldaki grup adı ya da numarası ("Wash", "3"); virgülle birden fazla
+  tur      dimmer | renk | pozisyon
+  sekil    SEKILLER[tur] içinden
+  yog/alt  dimmer üst / alt seviye (0-100)
+  renk1..3 RGB tablosundaki renk adları
+  boyut    pozisyon genliği (derece)
+  faz      fikstürler arası faz yayılımı (0 = hepsi aynı anda, 360 = bir tam tur)
+  yon      ileri | geri | ayna
+  wings, blocks, groups   MAtricks (eksen: X ya da Y, konsoldaki selection grid'e göre)
+  vurus    bir tam döngü kaç vuruş sürer (0.25 - 32); hız şarkının BPM'inden hesaplanır
+"""
+
+RGB = {
+    "beyaz": (100, 100, 100), "kirmizi": (100, 0, 0), "turuncu": (100, 45, 0), "amber": (100, 65, 0),
+    "sari": (100, 90, 0), "yesil": (0, 100, 20), "camgobegi": (0, 100, 100), "mavi": (0, 20, 100),
+    "mor": (55, 0, 100), "magenta": (100, 0, 80), "pembe": (100, 30, 60), "siyah": (0, 0, 0),
+}
+
+SEKILLER = {
+    "dimmer": {
+        "dalga": "Yumuşak dalga (alt ↔ üst)",
+        "chase": "Chase (sırayla tek tek yanar)",
+        "nabiz": "Nabız (vuruşta parlar, sönmez)",
+        "flas": "Flaş (sert aç / kapa)",
+        "havai": "Havai fişek (patlar, kuyruğu söner)",
+        "kuyruk": "Uzun kuyruk (yavaş söner)",
+        "sabit": "Sabit (efekt yok)",
+    },
+    "renk": {
+        "iki_renk": "İki renk arasında",
+        "uc_renk": "Üç renk sırayla",
+        "renk_chase": "Renk 1 koşar, gerisi Renk 2",
+        "sabit": "Sabit renk",
+    },
+    "pozisyon": {
+        "daire": "Daire",
+        "sekiz": "Sekiz",
+        "tilt": "Tilt (aşağı yukarı)",
+        "pan": "Pan (sağa sola)",
+        "fan": "Fan (açılır kapanır)",
+    },
+}
+
+PRESET_HAVUZ = {"dimmer": 1, "pozisyon": 2, "renk": 4}
+
+# Bölüme göre öneri: (bölüm anahtarı) -> katmanlar. Kullanıcı panelde değiştirir.
+ONERILER = {
+    "intro": [{"tur": "dimmer", "sekil": "dalga", "yog": 60, "alt": 15, "vurus": 8, "faz": 360},
+              {"tur": "renk", "sekil": "sabit", "renk1": "mavi"}],
+    "verse": [{"tur": "dimmer", "sekil": "dalga", "yog": 75, "alt": 25, "vurus": 4, "faz": 360},
+              {"tur": "renk", "sekil": "iki_renk", "renk1": "kirmizi", "renk2": "turuncu", "vurus": 16, "faz": 180}],
+    "groove": [{"tur": "dimmer", "sekil": "nabiz", "yog": 85, "alt": 35, "vurus": 1, "faz": 0},
+               {"tur": "renk", "sekil": "iki_renk", "renk1": "magenta", "renk2": "turuncu", "vurus": 8, "faz": 180}],
+    "build-up": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 0, "vurus": 1, "faz": 360},
+                 {"tur": "renk", "sekil": "sabit", "renk1": "beyaz"}],
+    "drop": [{"tur": "dimmer", "sekil": "flas", "yog": 100, "alt": 0, "vurus": 0.5, "faz": 0},
+             {"tur": "renk", "sekil": "renk_chase", "renk1": "beyaz", "renk2": "kirmizi", "vurus": 2, "faz": 360},
+             {"tur": "pozisyon", "sekil": "fan", "boyut": 35, "vurus": 2, "faz": 180, "yon": "ayna"}],
+    "nakarat": [{"tur": "dimmer", "sekil": "havai", "yog": 100, "alt": 0, "vurus": 2, "faz": 360},
+                {"tur": "renk", "sekil": "iki_renk", "renk1": "magenta", "renk2": "camgobegi", "vurus": 4, "faz": 180},
+                {"tur": "pozisyon", "sekil": "daire", "boyut": 30, "vurus": 4, "faz": 360}],
+    "breakdown": [{"tur": "dimmer", "sekil": "kuyruk", "yog": 50, "alt": 10, "vurus": 8, "faz": 360},
+                  {"tur": "renk", "sekil": "sabit", "renk1": "amber"},
+                  {"tur": "pozisyon", "sekil": "daire", "boyut": 15, "vurus": 16, "faz": 360}],
+    "outro": [{"tur": "dimmer", "sekil": "dalga", "yog": 40, "alt": 5, "vurus": 16, "faz": 360},
+              {"tur": "renk", "sekil": "sabit", "renk1": "mavi"}],
+}
+
+
+def oneri(bolum_ad):
+    """Bölüm adından ("drop 2 (nakarat)") öneri katmanları."""
+    a = (bolum_ad or "").lower()
+    for k in ("build-up", "breakdown", "drop", "nakarat", "groove", "verse", "intro", "outro"):
+        if a.startswith(k) or k in a.split(" (")[0]:
+            return [dict(x) for x in ONERILER[k]]
+    return [dict(x) for x in ONERILER["verse"]]
+
+
+def _sayi(v, vars_, lo, hi):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = vars_
+    return max(lo, min(hi, v))
+
+
+def _grup_komutu(g):
+    g = str(g).strip().replace('"', "")
+    if not g:
+        return None
+    if g.replace(".", "").isdigit():
+        return f"Group {g}"
+    return f'Group "{g}"'
+
+
+def _adim(n):
+    return f"Step {n}"
+
+
+def _rgb(ad):
+    r, g, b = RGB.get(ad, RGB["beyaz"])
+    return [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g}', f'Attribute "ColorRGB_B" At {b}']
+
+
+def temizle(k):
+    """Panelden gelen katmanı güvenli değerlere çeker."""
+    tur = k.get("tur") if k.get("tur") in SEKILLER else "dimmer"
+    sekil = k.get("sekil") if k.get("sekil") in SEKILLER[tur] else next(iter(SEKILLER[tur]))
+    gruplar = [x for x in (str(k.get("grup") or "").split(",")) if x.strip()][:16]
+    return {
+        "tur": tur, "sekil": sekil, "gruplar": gruplar,
+        "yog": int(_sayi(k.get("yog"), 100, 0, 100)), "alt": int(_sayi(k.get("alt"), 0, 0, 100)),
+        "renk1": k.get("renk1") if k.get("renk1") in RGB else "beyaz",
+        "renk2": k.get("renk2") if k.get("renk2") in RGB else "kirmizi",
+        "renk3": k.get("renk3") if k.get("renk3") in RGB else "mavi",
+        "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
+        "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
+        "yon": k.get("yon") if k.get("yon") in ("ileri", "geri", "ayna") else "ileri",
+        "wings": int(_sayi(k.get("wings"), 0, 0, 8)), "blocks": int(_sayi(k.get("blocks"), 0, 0, 8)),
+        "groups": int(_sayi(k.get("groups"), 0, 0, 8)),
+        "vurus": _sayi(k.get("vurus"), 1, 0.125, 32),
+        "eksen": "Y" if k.get("eksen") == "Y" else "X",
+        "acik": k.get("acik", True) is not False,
+    }
+
+
+def hz(bpm, vurus):
+    """Bir tam döngü `vurus` vuruş sürsün: Hz = BPM / 60 / vurus."""
+    return max(0.01, (bpm or 120) / 60.0 / vurus)
+
+
+def _adimlar(k):
+    """Katmanın adımları: her adım bir komut listesi. Ayrıca adım geçişi (yumuşak/sert) ve genişlik."""
+    t, s, y, a = k["tur"], k["sekil"], k["yog"], k["alt"]
+    D = lambda v: [f'Attribute "Dimmer" At {int(v)}']
+    if t == "dimmer":
+        return {
+            "dalga": ([D(a), D(y)], None, None),
+            "chase": ([D(y), D(a), D(a), D(a)], 0, None),
+            "nabiz": ([D(y), D(max(a, y * 0.35))], None, None),
+            "flas": ([D(y), D(a)], 0, 50),
+            "havai": ([D(y), D(max(a, y * 0.4)), D(a)], None, None),
+            "kuyruk": ([D(y), D(a + (y - a) * 0.5), D(a + (y - a) * 0.2), D(a)], None, None),
+            "sabit": ([D(y)], None, None),
+        }[s]
+    if t == "renk":
+        r1, r2, r3 = _rgb(k["renk1"]), _rgb(k["renk2"]), _rgb(k["renk3"])
+        return {
+            "iki_renk": ([r1, r2], None, None),
+            "uc_renk": ([r1, r2, r3], None, None),
+            "renk_chase": ([r1, r2, r2, r2], 0, None),
+            "sabit": ([r1], None, None),
+        }[s]
+    b = k["boyut"]
+    P = lambda p, tl: ([f'Attribute "Pan" At {int(p)}'] if p is not None else []) + \
+                      ([f'Attribute "Tilt" At {int(tl)}'] if tl is not None else [])
+    return {
+        "daire": ([P(0, b), P(b, 0), P(0, -b), P(-b, 0)], None, None),
+        "sekiz": ([P(-b, b / 2), P(0, -b / 2), P(b, b / 2), P(0, -b / 2)], None, None),
+        "tilt": ([P(None, -b), P(None, b)], None, None),
+        "pan": ([P(-b, None), P(b, None)], None, None),
+        "fan": ([P(-b, None), P(b, None)], None, None),
+    }[s]
+
+
+ATTR = {"dimmer": ["Dimmer"], "renk": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"], "pozisyon": ["Pan", "Tilt"]}
+
+
+def katman_komutlari(k, bpm, tek_attr=False):
+    k = temizle(k) if "gruplar" not in k else k
+    if not k["acik"] or not k["gruplar"]:
+        return []
+    adimlar, gecis, genislik = _adimlar(k)
+    out = []
+    for g in k["gruplar"]:
+        gk = _grup_komutu(g)
+        if not gk:
+            continue
+        out += ["ClearSelection", "MAtricksReset", gk]
+        e = k["eksen"]
+        wings = k["wings"] or (2 if k["yon"] == "ayna" or k["sekil"] == "fan" else 0)
+        # MA kılavuzundaki biçim: Set Selection MAtricks "<özellik>" <değer> (XWings, XBlock, XGroup; Y ekseni için Y...)
+        if wings:
+            out.append(f'Set Selection MAtricks "{e}Wings" {wings}')
+        if k["blocks"]:
+            out.append(f'Set Selection MAtricks "{e}Block" {k["blocks"]}')
+        if k["groups"]:
+            out.append(f'Set Selection MAtricks "{e}Group" {k["groups"]}')
+        for i, cmds in enumerate(adimlar, 1):
+            if len(adimlar) > 1 or i > 1:
+                out.append(_adim(i))
+            out += cmds
+        if len(adimlar) > 1:
+            f = k["faz"]
+            katman = ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
+            if gecis is not None:
+                katman.append(f"Transition {gecis}")
+            if genislik is not None:
+                katman.append(f"Width {genislik}")
+            katman.append((f"Phase {f} Thru 0" if k["yon"] == "geri" else f"Phase 0 Thru {f}") if f else "Phase 0")
+            # Aynı grupta başka katman da varsa hız / faz yalnız bu katmanın attribute'larına verilir
+            # (yoksa "At Speed" gruptaki diğer katmanın hızını da değiştirir). Konsolda denenecek.
+            if tek_attr:
+                for a in ATTR[k["tur"]]:
+                    out += [f'Attribute "{a}" At {x}' for x in katman]
+            else:
+                out += [f"At {x}" for x in katman]
+        out.append(_adim(1))
+    return out
+
+
+def komutlar(katmanlar, bpm, temiz_bas=True):
+    """Tüm katmanlar → programmer. Panel her değişiklikte programmer'ı baştan kurar (tek doğru kaynak exe)."""
+    out = ["ClearAll"] if temiz_bas else []
+    temiz = [temizle(k) for k in katmanlar[:24]]
+    say = {}
+    for k in temiz:
+        if k["acik"]:
+            for g in k["gruplar"]:
+                say[g.strip()] = say.get(g.strip(), 0) + 1
+    for k in temiz:
+        out += katman_komutlari(k, bpm, tek_attr=any(say.get(g.strip(), 0) > 1 for g in k["gruplar"]))
+    out.append("ClearSelection")
+    return out
+
+
+def preset_komutlari(tur, no, ad=""):
+    """Programmer'daki o türün değerlerini preset havuzuna yazar (/o: varsa üzerine)."""
+    havuz = PRESET_HAVUZ.get(tur, 1)
+    no = int(no)
+    out = [f"Store Preset {havuz}.{no} /o /nc"]
+    ad = str(ad or "").replace('"', "").strip()[:30]
+    if ad:
+        out.append(f'Label Preset {havuz}.{no} "{ad}"')
+    return out
+
+
+def _bolum_anahtar(bolum_ad):
+    a = (bolum_ad or "").lower()
+    for k in ("build-up", "breakdown", "drop", "nakarat", "groove", "verse", "intro", "outro"):
+        if a.startswith(k) or k in a.split(" (")[0]:
+            return k
+    return "verse"
+
+
+def _grid_bilgi(g):
+    """Grubun grid şekli: hangi eksende dizili, kaç fikstür."""
+    fx = g.get("fikstur") or []
+    xs, ys = {f["x"] for f in fx}, {f["y"] for f in fx}
+    eksen = "Y" if len(ys) > 1 and len(xs) == 1 else "X"
+    return {"adet": len(fx), "eksen": eksen, "genislik": len(xs), "yukseklik": len(ys)}
+
+
+# görev -> bölüm -> katmanlar (grup alanı sonradan doldurulur)
+ROL_ONERI = {
+    "wash": {
+        "drop": [{"tur": "dimmer", "sekil": "nabiz", "yog": 100, "alt": 30, "vurus": 1, "faz": 0},
+                 {"tur": "renk", "sekil": "renk_chase", "renk1": "beyaz", "renk2": "kirmizi", "vurus": 2, "faz": 360}],
+    },
+    "strobe": {
+        "drop": [{"tur": "dimmer", "sekil": "flas", "yog": 100, "alt": 0, "vurus": 0.5, "faz": 0}],
+        "build-up": [{"tur": "dimmer", "sekil": "flas", "yog": 80, "alt": 0, "vurus": 1, "faz": 360}],
+        "nakarat": [{"tur": "dimmer", "sekil": "flas", "yog": 100, "alt": 0, "vurus": 1, "faz": 0}],
+        "_": [{"tur": "dimmer", "sekil": "sabit", "yog": 0}],
+    },
+    "blinder": {
+        "drop": [{"tur": "dimmer", "sekil": "havai", "yog": 100, "alt": 0, "vurus": 4, "faz": 0}],
+        "nakarat": [{"tur": "dimmer", "sekil": "havai", "yog": 90, "alt": 0, "vurus": 4, "faz": 360}],
+        "_": [{"tur": "dimmer", "sekil": "sabit", "yog": 0}],
+    },
+    "pixel": {
+        "drop": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 0, "vurus": 1, "faz": 360},
+                 {"tur": "renk", "sekil": "renk_chase", "renk1": "beyaz", "renk2": "kirmizi", "vurus": 2, "faz": 360}],
+        "build-up": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 10, "vurus": 2, "faz": 360},
+                     {"tur": "renk", "sekil": "sabit", "renk1": "beyaz"}],
+        "breakdown": [{"tur": "dimmer", "sekil": "dalga", "yog": 50, "alt": 5, "vurus": 8, "faz": 720},
+                      {"tur": "renk", "sekil": "iki_renk", "renk1": "amber", "renk2": "kirmizi", "vurus": 16, "faz": 360}],
+    },
+    "beam": {
+        "drop": [{"tur": "dimmer", "sekil": "flas", "yog": 100, "alt": 0, "vurus": 1, "faz": 360},
+                 {"tur": "pozisyon", "sekil": "fan", "boyut": 40, "vurus": 2, "faz": 180, "yon": "ayna"}],
+        "nakarat": [{"tur": "dimmer", "sekil": "sabit", "yog": 100},
+                    {"tur": "pozisyon", "sekil": "daire", "boyut": 30, "vurus": 4, "faz": 360}],
+        "build-up": [{"tur": "dimmer", "sekil": "chase", "yog": 100, "alt": 0, "vurus": 1, "faz": 360},
+                     {"tur": "pozisyon", "sekil": "tilt", "boyut": 25, "vurus": 2, "faz": 0}],
+    },
+    "spot": {
+        "_": [{"tur": "dimmer", "sekil": "sabit", "yog": 80},
+              {"tur": "pozisyon", "sekil": "sekiz", "boyut": 20, "vurus": 8, "faz": 360}],
+        "drop": [{"tur": "dimmer", "sekil": "nabiz", "yog": 100, "alt": 40, "vurus": 1, "faz": 0},
+                 {"tur": "pozisyon", "sekil": "daire", "boyut": 30, "vurus": 4, "faz": 360}],
+    },
+}
+
+
+def oner(bolum_ad, gruplar):
+    """Bölüm + konsoldan okunan gruplar (rol, grid) -> grup grup katmanlar."""
+    b = _bolum_anahtar(bolum_ad)
+    out = []
+    for g in gruplar:
+        if g.get("rol") == "diger" and len(gruplar) > 1:
+            continue
+        tablo = ROL_ONERI.get(g.get("rol"), {})
+        katmanlar = tablo.get(b) or tablo.get("_") or [x for x in ONERILER[b] if g.get("rol") in ("spot", "beam") or x["tur"] != "pozisyon"]
+        gi = _grid_bilgi(g)
+        for k in katmanlar:
+            k = dict(k, grup=str(g.get("ad") or g.get("no")), eksen=gi["eksen"])
+            if gi["adet"] <= 1:
+                k["faz"] = 0
+            elif gi["yukseklik"] > 1 and gi["genislik"] > 1 and k.get("faz"):
+                k.setdefault("wings", 0)  # 2 boyutlu grid: faz X ekseninde yayılır, satırlar birlikte
+            out.append(k)
+    return out
