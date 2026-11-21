@@ -1,4 +1,4 @@
-# Bu sürümlerle burada (Linux, Python 3.11) çalışıyor. Windows / macOS'ta denenmedi.
+# Sürümler kisitlar.txt ile sabit (son başarılı Windows exe derlemesi): pip install -c kisitlar.txt -r requirements.txt
 numpy
 scipy
 librosa==0.11.0
@@ -33,7 +33,7 @@ resampy
 # tempo ve ölçü başı (derlenir; KURULUM.md'deki komutla kurun)
 cython
 # madmom @ git+https://github.com/CPJKU/madmom.git
-# ton tespiti için isteğe bağlı (Windows'ta yok; yoksa librosa yedeği kullanılır)
+# ton tespiti: madmom CNN (her yerde) + isteğe bağlı essentia (Windows'ta yok)
 # essentia
 # yalnız egitim/ klasöründeki ölçüm betikleri için
 # mir_eval

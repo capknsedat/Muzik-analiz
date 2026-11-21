@@ -8,9 +8,9 @@ Program Python 3.11 ister. Burada (Linux) çalışıyor; Windows ve macOS'ta hen
 cd muzik-analiz
 python -m venv .venv
 .venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
-pip install -r requirements.txt
-pip install -U setuptools wheel cython numpy
-pip install --no-build-isolation git+https://github.com/CPJKU/madmom.git
+pip install -c kisitlar.txt -r requirements.txt   # kisitlar.txt: exe derlemesinde denenmiş sürümler
+pip install -U setuptools wheel && pip install -c kisitlar.txt cython numpy
+pip install --no-build-isolation git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae
 ```
 
 - `madmom` derlenir; Windows'ta "Visual Studio Build Tools" (C++), macOS'ta "xcode-select --install" gerekir.

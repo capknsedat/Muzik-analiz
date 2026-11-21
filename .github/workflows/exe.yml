@@ -23,24 +23,25 @@ jobs:
       - name: Bağımlılıklar
         shell: bash
         run: |
-          python -m pip install -U pip setuptools wheel cython numpy
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt pyinstaller
-          pip install --no-build-isolation git+https://github.com/CPJKU/madmom.git
+          python -m pip install -U pip setuptools wheel
+          pip install -c kisitlar.txt cython numpy
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -c kisitlar.txt -r requirements.txt pyinstaller
+          pip install --no-build-isolation git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae
           pip install --no-deps basic-pitch==0.4.0
 
       - name: Model ağırlıkları
         shell: bash
         run: |
-          curl -L --fail -o model/scnet_checkpoint_musdb18.ckpt https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.6/scnet_checkpoint_musdb18.ckpt
-          curl -L --fail -o model/model_drumsep.th https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.5/model_drumsep.th
+          curl -L --fail --retry 4 --retry-delay 5 -o model/scnet_checkpoint_musdb18.ckpt https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.6/scnet_checkpoint_musdb18.ckpt
+          curl -L --fail --retry 4 --retry-delay 5 -o model/model_drumsep.th https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.5/model_drumsep.th
           # derin analiz: HTDemucs 6 stem (MIT), UVR Karaoke 2 (MIT), All-In-One (MIT)
-          curl -L --fail -o model/htdemucs_6s.th https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th
-          curl -L --fail -o model/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
-          curl -L --fail -o model/mn10_as_mAP_471.pt https://github.com/fschmid56/EfficientAT/releases/download/v0.0.1/mn10_as_mAP_471.pt
+          curl -L --fail --retry 4 --retry-delay 5 -o model/htdemucs_6s.th https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th
+          curl -L --fail --retry 4 --retry-delay 5 -o model/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
+          curl -L --fail --retry 4 --retry-delay 5 -o model/mn10_as_mAP_471.pt https://github.com/fschmid56/EfficientAT/releases/download/v0.0.1/mn10_as_mAP_471.pt
           mkdir -p model/allinone
           for f in harmonix-fold0-0vra4ys2 harmonix-fold1-3ozjhtsj harmonix-fold2-gmgo0nsy harmonix-fold3-i92b7m8p harmonix-fold4-1bql5qo0 harmonix-fold5-x4z5zeef harmonix-fold6-x7t226rq harmonix-fold7-qwwskhg6; do
-            curl -L --fail -o model/allinone/$f.pth https://huggingface.co/taejunkim/allinone/resolve/main/$f.pth
+            curl -L --fail --retry 4 --retry-delay 5 -o model/allinone/$f.pth https://huggingface.co/taejunkim/allinone/resolve/main/$f.pth
           done
 
       - name: Exe derle
@@ -56,6 +57,9 @@ jobs:
           test -f test_cikti/klip40_rapor.pdf
           grep -A3 "DERİN ANALİZ" test_cikti/rapor.txt || true
           if grep -q "atlandı:" test_cikti/rapor.txt; then echo "derin analiz adımı atlandı"; exit 1; fi
+          # ton: madmom CNN modeli exe'de çalışmalı (yoksa yalnız librosa yedeği kalır)
+          grep -o '"yontem": "[^"]*"' test_cikti/sonuc.json
+          grep -q '"yontem": "[^"]*madmom' test_cikti/sonuc.json || { echo "madmom ton modeli çalışmadı"; exit 1; }
 
       - name: Paketle
         shell: pwsh
