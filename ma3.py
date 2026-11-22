@@ -191,6 +191,22 @@ def _ses_track(grp, yol, blok=1026):
     ET.SubElement(tr, "TimeRange", Guid=guid(), Duration="To End", Play="", Rec="")
 
 
+def ses_ad(yol):
+    return "[" + re.sub(r"[^A-Za-z0-9 _\-]", "_", os.path.splitext(os.path.basename(yol))[0])[:60] + "_mp3]"
+
+
+def ses_tc_xml(yol, sure, path):
+    """Yalnız ses track'i olan timecode: konsola içe alınınca ses Sounds havuzuna girer (canlı gönderimde kullanılır)."""
+    root = ET.Element("GMA3", DataVersion=DATA_VERSION)
+    tc = ET.SubElement(root, "Timecode", Name="MuzikAnaliz ses", Guid=guid(), Duration=f"{sure + TC_PAY:.3f}",
+                       LoopCount="0", TCSlot="0", AutoStop="No", SwitchOff="Keep Playbacks",
+                       TimeDisplayFormat="Default", FrameReadout="Default")
+    grp = ET.SubElement(tc, "TrackGroup", Name="Ses", Play="", Rec="")
+    _ses_track(grp, yol)
+    _write(root, path)
+    return ses_ad(yol)
+
+
 TC_PAY = 2.0  # timecode süresi şarkıdan bu kadar uzun: son olaylar ve Auto Start/Stop sınırı kesilmesin
 
 

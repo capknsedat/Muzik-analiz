@@ -219,6 +219,60 @@ def _ad_temiz(s):
     return "".join(ch for ch in str(s) if ch not in "'\"\\")[:40]
 
 
+def ma3_kutuphane():
+    """Bu bilgisayardaki grandMA3 onPC kütüphanesi (ses dosyası buradan konsola alınır)."""
+    import os
+    adaylar = [os.environ.get("GMA3_LIBRARY") or "",
+               os.path.join(os.environ.get("PROGRAMDATA") or r"C:\ProgramData", "MALightingTechnology", "gma3_library"),
+               os.path.expanduser("~/MALightingTechnology/gma3_library")]
+    return next((a for a in adaylar if a and os.path.isdir(a)), None)
+
+
+SES_GECICI_TC = 9990  # ses bu boş timecode'a içe alınır, Sounds havuzuna girince silinir
+
+
+def ses_komutlari(outdir, tc, data, spec):
+    """Müziği konsoldaki timecode'a ekler: ses track'li küçük timecode XML'i MA3 kütüphanesine yazılır,
+    konsol onu geçici bir timecode'a içe alır (ses Sounds havuzuna girer), sonra asıl timecode'a o sese bakan
+    bir track açılır ve geçici timecode silinir. Track zaten varsa hiçbir şey yapılmaz.
+    Dönüş: (komutlar, not)"""
+    import os
+    import ma3
+    yol = data.get("mp3") or ""
+    if not os.path.isfile(yol):
+        return [], "müzik dosyası yok"
+    if os.path.splitext(yol)[1].lower() not in (".mp3", ".wav", ".ogg"):
+        return [], "müzik mp3 / wav değil"
+    if os.path.getsize(yol) > 95 * 2**20:
+        return [], "müzik 95 MB'tan büyük (MA3 Sounds havuzu sınırı 100 MB)"
+    kut = ma3_kutuphane()
+    if not kut:
+        return [], "müzik eklenemedi: bu bilgisayarda grandMA3 onPC kütüphanesi yok (konsol başka cihazdaysa Dosyaları üret ile)"
+    d = os.path.join(kut, "datapools", "timecodes")
+    os.makedirs(d, exist_ok=True)
+    dosya = "muzikanaliz_ses_" + "".join(c if c.isalnum() else "_" for c in os.path.basename(outdir))[:50]
+    fp = os.path.join(d, dosya + ".xml")
+    if not os.path.isfile(fp) or os.path.getmtime(fp) < os.path.getmtime(yol):
+        ma3.ses_tc_xml(yol, float(data.get("sure") or 0), fp)
+    ad = ma3.ses_ad(yol)
+    g = SES_GECICI_TC
+    kod = ("local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
+           f"local ad='{ad}' local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end "
+           "for _,gr in ipairs(K(tc)) do for _,t in ipairs(K(gr)) do if (t.name or '')==ad then P('muzik zaten timecode icinde') return end end end "
+           "local function BUL() local ok2,sp=pcall(function() return ShowData().MediaPools.Sounds end) if not ok2 or not sp then return nil end "
+           "for _,x in ipairs(K(sp)) do if (x.name or '')==ad then return x end end return nil end "
+           "local snd=BUL() "
+           f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') "
+           f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor: '..tostring(r)) snd=BUL() end "
+           f"Cmd('Delete Timecode {g} /nc') "
+           "if not snd then P('muzik Sounds havuzuna girmedi (Third Party Software EULA onayli mi?)') return end "
+           "local gr=K(tc)[1] or tc:Append('TrackGroup') gr=K(tc)[1] or gr "
+           "local t=gr:Append('Track') t:Set('Name',ad) t:Set('Target',snd) if #K(t)==0 then pcall(function() t:Append('TimeRange') end) end "
+           "P('muzik timecode {tc} icine eklendi') "
+           "end) if not ok then Printf('MuzikAnaliz canli hata (muzik): '..tostring(e)) end").replace("{tc}", str(int(tc)))
+    return [_lua(kod)], "müzik"
+
+
 def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
@@ -271,6 +325,13 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         for c in s["cues"]:  # cue adları da güncel kalsın
             out.append(f'Label Sequence {s["no"]} Cue {c["no"]} "{_ad_temiz(c["ad"])}"')
         ozet.append(f"{a}: {len(olaylar)} olay")
+    if istek is None:  # hepsi gönderilirken müzik de timecode'a eklenir (zaten varsa dokunulmaz)
+        try:
+            sk, notu = ses_komutlari(outdir, tc, data, spec)
+        except Exception as e:
+            sk, notu = [], f"müzik eklenemedi: {e}"
+        out += sk
+        ozet.append(notu)
     if istek is None and spec.get("bolumler"):  # hepsi gönderilirken bölüm marker'ları da (renkli, bölüm bölüm)
         out += _marker_komutlari(tc, spec["bolumler"], bolum_app, ofs)
         ozet.append(f"{len(spec['bolumler'])} bölüm marker")
