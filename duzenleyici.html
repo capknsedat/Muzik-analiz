@@ -1062,7 +1062,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
   fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};
     for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*(D.bpm||120)/60/(+k.vurus||1),ph[i],o);const {dim,col,pz}=o;
     const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
-    if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle='#444';x.stroke()}
+    if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
       const R2=cs*.44,S=R2*.85*izOlcek(EF._izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
       const iz=EF._iz&&EF._iz[i];if(iz&&iz.length>1){x.strokeStyle='#555';x.beginPath();iz.forEach((q,j)=>{const a=cx+PZK(q[0])*S,b=cy-PZK(q[1])*S;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
