@@ -217,7 +217,7 @@ class Motor:
             temiz.append({"ad": str(p.get("ad") or os.path.basename(p["dosya"]))[:80], "dosya": str(p["dosya"]),
                           "tc": str(p.get("tc") or "01:00:00:00"), "sure": float(p.get("sure") or 0),
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
-                          "bpm": float(p.get("bpm") or 0)})
+                          "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit"))})
         with self.kilit:
             self.setlist = {"ad": str(sl.get("ad") or "Setlist")[:40], "parcalar": temiz}
             self.surum = getattr(self, "surum", 0) + 1
