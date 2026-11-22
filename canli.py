@@ -572,6 +572,7 @@ class Motor:
                            "artnet_ip": self.ayar["artnet"].get("ip") or "", "mtc_port": self.ayar["mtc"].get("port") or "",
                            "giris_port": self.ayar["chase"].get("midi_port") or "", "giris_ip": self.ayar["chase"].get("artnet_ip") or ""},
              "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--",
+             "tc_sn": round(tc_saniye(it["tc"], fps) + k, 4) if it else None, "fps": fps,
              "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
              "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"])}
         dis = self._dis()

@@ -24,6 +24,7 @@ td.no{width:1%;text-align:center;color:#aaa;cursor:grab;user-select:none}td.no:h
 .bos{color:#888;padding:14px;text-align:center}
 .ekle{display:flex;gap:4px;flex-wrap:wrap;padding:6px}
 .ekle select,.ekle button{font-size:12px;padding:3px 7px}
+#tc.cal{color:var(--ma-green)!important}
 #tc{font:600 40px/1 Consolas,ui-monospace,monospace;color:var(--ma-gold);text-align:center;letter-spacing:2px;font-variant-numeric:tabular-nums;margin:4px 0}
 #ad{text-align:center;color:#ddd;min-height:18px}
 #dis{text-align:center;font:12px Consolas,monospace;color:#8f8f8f;min-height:16px}
@@ -249,9 +250,20 @@ document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target
   else if(e.key==='ArrowRight')komut('sonraki');else if(e.key==='ArrowLeft')komut('onceki')});
 function hata(m){const h=$('#hata');h.textContent=m||'';h.style.display=m?'block':'none'}
 const DURUM={dur:'durdu',caliyor:'çalıyor',duraklat:'duraklatıldı',yukleniyor:'yükleniyor…',bekliyor:'bekliyor'};
+
+// Akan saat: sunucu ~4 kez/sn konum verir, arada ekran tazelemesinde (60 fps) tahminle ilerler; geri sekmez
+function tcYaz(sn,fps){fps=Math.round(fps||30);let k=Math.floor(Math.max(0,sn)*fps+1e-6);const f=k%fps;k=(k-f)/fps;const p=n=>String(n).padStart(2,'0');return p(Math.floor(k/3600)%24)+':'+p(Math.floor(k/60)%60)+':'+p(k%60)+':'+p(f)}
+function akanSaat(){let baz=null,t0=0,son=null,cal=false,fps=30;
+  return {ver(d){fps=d.fps||fps;cal=d.durum==='caliyor';if(d.tc_sn==null){baz=null;return}
+      const simdi=performance.now(),tah=baz==null?null:baz+(cal?(simdi-t0)/1000:0);
+      if(tah!=null&&cal&&Math.abs(d.tc_sn-tah)<0.25){baz=tah+(d.tc_sn-tah)*0.15}else baz=d.tc_sn;t0=simdi},
+    oku(){if(baz==null)return null;let v=baz+(cal?(performance.now()-t0)/1000:0);if(cal&&son!=null&&v<son&&son-v<0.25)v=son;son=v;return tcYaz(v,fps)},
+    get cal(){return cal}}}
+const CSAAT=akanSaat();
+(function ciz(){const v=CSAAT.oku();const e=document.getElementById('tc');if(v&&e&&e.textContent!==v)e.textContent=v;requestAnimationFrame(ciz)})();
 function goster(d){
   const eskiI=D.indeks,eskiS=D.surum;D=d;
-  $('#tc').textContent=d.tc;
+  CSAAT.ver(d);$('#tc').classList.toggle('cal',d.durum==='caliyor');if(d.tc_sn==null)$('#tc').textContent=d.tc;
   $('#ad').textContent=d.ad?`${d.indeks+1}. ${d.ad}${d.video?'  🎬':''}`:'Setlist boş';
   $('#durumt').textContent=DURUM[d.durum]||d.durum;
   $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';

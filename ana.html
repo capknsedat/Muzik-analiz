@@ -14,6 +14,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-size:13px}
 #tsarki{color:#bbb;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tdurum{width:10px;height:10px;border-radius:50%;background:#444;display:inline-block}
 #tdurum.on{background:var(--ma-green);box-shadow:0 0 6px var(--ma-green)}
+#tdurum.ed{background:var(--ma-gold);box-shadow:0 0 6px var(--ma-gold)}
+#ttc.yesil{color:var(--ma-green)}#ttc{color:#9a9a9a}#ttc.sari{color:var(--ma-gold)}
 .sayfa{position:absolute;top:42px;bottom:28px;left:0;right:0;display:none;gap:3px;padding:3px}
 .sayfa.on{display:grid}
 #muzik{grid-template-columns:var(--sol,310px) 1fr var(--sag,440px)}
@@ -271,9 +273,25 @@ async function setlisteEkle(id){
 }
 function durum(m){$('#a_durum').textContent=m}
 function hata(m){$('#a_hata').textContent=m||''}
-// üst çubukta canlı TC
-setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum')).json();
-  $('#ttc').textContent=d.tc;$('#tsarki').textContent=d.ad?(d.indeks+1)+'. '+d.ad:'';$('#tdurum').classList.toggle('on',d.durum==='caliyor');
+// üst çubukta canlı TC: setlist çalıyorsa yeşil, ortadaki düzenleyici çalıyorsa sarı (onun konumu)
+
+// Akan saat: sunucu ~4 kez/sn konum verir, arada ekran tazelemesinde (60 fps) tahminle ilerler; geri sekmez
+function tcYaz(sn,fps){fps=Math.round(fps||30);let k=Math.floor(Math.max(0,sn)*fps+1e-6);const f=k%fps;k=(k-f)/fps;const p=n=>String(n).padStart(2,'0');return p(Math.floor(k/3600)%24)+':'+p(Math.floor(k/60)%60)+':'+p(k%60)+':'+p(f)}
+function akanSaat(){let baz=null,t0=0,son=null,cal=false,fps=30;
+  return {ver(d){fps=d.fps||fps;cal=d.durum==='caliyor';if(d.tc_sn==null){baz=null;return}
+      const simdi=performance.now(),tah=baz==null?null:baz+(cal?(simdi-t0)/1000:0);
+      if(tah!=null&&cal&&Math.abs(d.tc_sn-tah)<0.25){baz=tah+(d.tc_sn-tah)*0.15}else baz=d.tc_sn;t0=simdi},
+    oku(){if(baz==null)return null;let v=baz+(cal?(performance.now()-t0)/1000:0);if(cal&&son!=null&&v<son&&son-v<0.25)v=son;son=v;return tcYaz(v,fps)},
+    get cal(){return cal}}}
+const USAAT=akanSaat();let UD=null;
+(function ciz(){let tc,ad,renk='';const ed=$('#ed'),w=ed&&ed.style.display!=='none'&&ed.contentWindow;let au=null,D2=null;try{au=w&&w.au;D2=w&&w.D}catch(e){}
+  if(USAAT.cal){tc=USAAT.oku();ad=UD&&UD.ad?(UD.indeks+1)+'. '+UD.ad:'';renk='yesil'}
+  else if(au&&!au.paused){tc=tcYaz(au.currentTime,UD&&UD.fps||30);ad=(D2&&D2.parca)||'';renk='sari'}
+  else{tc=USAAT.oku()||'--:--:--:--';ad=UD&&UD.ad?(UD.indeks+1)+'. '+UD.ad:''}
+  const e=$('#ttc');if(e.textContent!==tc)e.textContent=tc;e.className=renk;if($('#tsarki').textContent!==ad)$('#tsarki').textContent=ad;
+  $('#tdurum').className=renk==='yesil'?'on':renk==='sari'?'ed':'';$('#tdurum').title=renk==='yesil'?'Live setlist çalıyor':renk==='sari'?'Düzenleyici çalıyor':'Durdu';
+  requestAnimationFrame(ciz)})();
+setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();UD=d;USAAT.ver(d);
   $('#a_ses').innerHTML=d.ses==='kapalı'?'<span>Ses kapalı</span>':'<span class="ok">Ses açık</span> · '+esc(d.ses);
   if(d.hata)hata(d.hata);}catch(e){}},250);
 listeYenile();setInterval(listeYenile,3000);
