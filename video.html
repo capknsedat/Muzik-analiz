@@ -9,11 +9,12 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 #bilgi{position:absolute;left:8px;bottom:6px;font:12px Consolas,monospace;color:#e2be3c;background:#000a;padding:2px 6px;border-radius:3px;opacity:0;transition:opacity .3s}
 body:hover #bilgi{opacity:1}
 body.onizleme #bilgi{display:none}
-body.tam,body.tam *{cursor:none!important}body.tam #bilgi{display:none}
+body.tam,body.tam *{cursor:none!important;user-select:none}body.tam #bilgi{display:none}body.tam video{pointer-events:none}
+#gorsel{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none}
 #tamipucu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#888;background:#111;border:1px solid #333;padding:14px 22px;border-radius:6px;display:none}
 </style></head><body>
 <video id="v" muted playsinline preload="auto"></video>
-<div id="yazi"></div><div id="bilgi"></div><div id="tamipucu">Bir kez tıkla: tam ekran</div>
+<img id="gorsel" alt=""><div id="yazi"></div><div id="bilgi"></div><div id="tamipucu">Bir kez tıkla: tam ekran</div>
 <script>
 // Görüntü canlı moddaki çalmayı izler: ses ses kartından çıkar, video sessizdir ve konumu ona göre ayarlanır.
 const v=document.getElementById('v'),yazi=document.getElementById('yazi'),bilgi=document.getElementById('bilgi');
@@ -29,11 +30,17 @@ v.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListene
 // ?tam=1: başka ekrana basılan sahne penceresi. İmleç yok, yazı yok; tarayıcı izin verirse kendiliğinden tam ekran,
 // vermezse ilk tıklamada (ya da herhangi bir tuşta) tam ekran olur. Görüntü yokken siyah kalır.
 const TAM=new URLSearchParams(location.search).has('tam');
+// sahne: video yalnız setlist ÇALARKEN görünür; gerisi siyah ya da seçilen varsayılan görsel (localStorage 'sahne_gorsel')
+const gorsel=document.getElementById('gorsel');
+function gorselYukle(){let g='';try{g=localStorage.getItem('sahne_gorsel')||''}catch(e){}if(g)gorsel.src=g;else gorsel.removeAttribute('src');gorsel.dataset.var=g?'1':''}
+function sahne(videoGorunur){if(!TAM)return;v.style.visibility=videoGorunur?'visible':'hidden';gorsel.style.display=(!videoGorunur&&gorsel.dataset.var)?'block':'none'}
+if(TAM){gorselYukle();addEventListener('storage',e=>{if(e.key==='sahne_gorsel')gorselYukle()});
+  ['contextmenu','mousedown','wheel','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{if(t!=='mousedown'||document.fullscreenElement)e.preventDefault()},{passive:false}))}
 if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
   const tamYap=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
   const ipucu=()=>{document.getElementById('tamipucu').style.display=document.fullscreenElement?'none':'block'};
   tamYap();setTimeout(ipucu,600);document.addEventListener('fullscreenchange',ipucu);
-  document.addEventListener('click',tamYap);document.addEventListener('keydown',e=>{if(e.key!=='Escape')tamYap()});}
+  document.addEventListener('click',e=>{e.preventDefault();tamYap()});document.addEventListener('keydown',e=>{if(e.key!=='Escape')tamYap()});}
 document.addEventListener('dblclick',()=>{if(ONIZ||TAM)return;document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})});
 async function adim(){
   const t0=performance.now();let d;
@@ -42,14 +49,14 @@ async function adim(){
   const anah=d.indeks+':'+d.surum;
   if(!d.video){
     if(medya!==null){v.removeAttribute('src');v.load();medya=null}
-    v.style.display='none';
+    v.style.display='none';sahne(false);
     yazi.innerHTML=TAM?'':d.ad?`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small>${d.durum==='caliyor'?'çalıyor · ':''}görüntü yok</small>`:'';
     return;
   }
   if(medya!==anah){vhata='';}
-  if(vhata){yazi.innerHTML=`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small style="color:#e66">${vhata}</small>`;v.style.display='none'}else{yazi.textContent='';v.style.display='block'}
+  if(vhata){yazi.innerHTML=TAM?'':`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small style="color:#e66">${vhata}</small>`;v.style.display='none'}else{yazi.textContent='';v.style.display='block'}
   if(medya!==anah){medya=anah;v.src='/api/canli/medya/'+d.indeks+'?s='+d.surum;v.playbackRate=1}
-  if(v.readyState<1)return;
+  if(v.readyState<1){sahne(false);return}
   const hedef=Math.max(0,d.konum+(d.durum==='caliyor'?rtt/2:0));
   const fark=v.currentTime-hedef;
   if(d.durum==='caliyor'&&d.konum>=-0.06){  // play() ~50 ms geç başlar: biraz önce başlat
@@ -60,6 +67,7 @@ async function adim(){
     if(!v.paused)v.pause();
     if(Math.abs(fark)>0.04)v.currentTime=hedef;
   }
+  sahne(d.durum==='caliyor'&&!vhata);
   bilgi.textContent=`${d.tc} · fark ${(fark*1000).toFixed(0)} ms`;
 }
 (async function dongu(){await adim();setTimeout(dongu,ONIZ?120:60)})();
