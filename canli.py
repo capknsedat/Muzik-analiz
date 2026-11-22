@@ -33,7 +33,7 @@ VARSAYILAN = {
     "muzik_sol": 1, "muzik_sag": 2,  # 1 tabanlı çıkış kanalları, 0 = kapalı
     "ltc_kanal": 0,
     "muzik_db": 0.0, "ltc_db": -12.0,
-    "fps": 25,
+    "fps": 30,  # MA3 timecode ile aynı (ofset de 30 fps)
     "on_ltc": 2.0,  # şarkıdan önce LTC kaç saniye önce başlasın (konsol kilitlensin)
     "son_ltc": 1.0,
     "otomatik_devam": False,

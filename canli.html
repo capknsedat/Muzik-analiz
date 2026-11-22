@@ -79,7 +79,7 @@ body.ayar #ayarlar{height:100vh}
   </div><div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="main" id="b_ses">Sesi aç / yeniden başlat</button><span id="ses_bilgi" class="note" style="margin:0"></span></div></div></div>
   <div class="mawin"><div class="mt">LTC çıkışı</div><div class="mb"><div class="f">
     <label>LTC → kanal<select id="a_ltc_kanal" class="kan"></select></label>
-    <label>Kare hızı<select id="a_fps"><option>24</option><option>25</option><option>30</option></select></label>
+    <label title="LTC ve Art-Net timecode kare hızı. MA3 gelen timecodeun hızını paketten okur; MA3 TCSlot ayarlarındaki fps yalnız kendi generatoru içindir. 60 fps LTC/Art-Net standardında yok.">Kare hızı<select id="a_fps"><option>24</option><option>25</option><option>30</option></select></label>
     <label>LTC seviyesi (dB)<input id="a_ltc_db" type="number" step="1"></label>
     <label>Ön LTC (sn)<input id="a_on_ltc" type="number" step="0.5" min="0"></label>
     <label>Son LTC (sn)<input id="a_son_ltc" type="number" step="0.5" min="0"></label>
