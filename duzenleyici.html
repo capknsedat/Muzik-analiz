@@ -127,7 +127,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="lwayr" title="Sürükle: şerit adları sütununu genişlet / daralt · çift tık: varsayılan"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -518,7 +518,7 @@ cv.addEventListener('mousedown',ev=>{
     if(b){BSEL=b;HL={araliklar:[b.aralik]};if($('#sq').style.display!=='flex')sqOpen();else sqDraw();draw();
       setTimeout(()=>{const el=document.querySelector(`#sqbody .it[data-b="${CSS.escape(b.id)}"]`);if(el)el.scrollIntoView({block:'nearest'})},0);return}
     au.currentTime=Math.max(0,t);syncCh(true);draw();return}
-  if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
+  if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())||(y>=lanesTop()&&rowAt(y)<0)){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
   if(ev.shiftKey&&y>=lanesTop()){const li=rowAt(y);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none';draw();return}}
   const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();
     // boş yerden fareyle sürükle: bölge / vuruş seçimi (Shift'le de olur)
@@ -550,7 +550,10 @@ function addAt(ln,t,secili){snapshot();const per=60/D.bpm;t=+t.toFixed(3);
   const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:ln.tur==='go'?'yeni cue':(ln.tur==='cuecue'?ln.ad+' '+cc:ln.ad.toLowerCase()),cue:cc,fade:0,guc:1};
   ln.acik=true;ln.olaylar.push(e);ln.olaylar.sort((a,b)=>a.bas-b.bas);renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
 cv.addEventListener('dblclick',ev=>{
-  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;const h=hit(x,y);if(!h||h.e)return;
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;const h=hit(x,y);if(h&&h.e)return;
+  // çift tık: EXE'NİN BULDUKLARI satırlarında ve başlıklarda çalma imleci oraya gider (aşağıdayken yukarı çıkmadan ileri-geri);
+  // MA3'E GİDEN şeridinin boş yerinde eskisi gibi olay eklenir
+  if(!h||h.s.bulgu){if(vsec&&!vsec.surukle){vsec=null;$('#vs').style.display='none'}au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
   aktif=h.s;addAt(h.s,snapT(T(x),ev),true);
 });
 // Q: çalarken (ya da durmuşken imleçte) seçili/son tıklanan şeride olay ekle; 1-9: o sıradaki şeride ekle
