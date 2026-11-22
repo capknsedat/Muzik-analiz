@@ -72,6 +72,26 @@ def _duz(ad):
         return ad
 
 
+def _kok(ad):
+    """Windows MIDI port adının sonundaki sıra numarası ("loopMIDI Port 1") cihaz takılıp çıkınca değişir."""
+    import re
+    return re.sub(r"\s+\d+$", "", _duz(ad or "")).strip().lower()
+
+
+def _bul(o, ad):
+    """Port sırası: önce tam ad, sonra (düzeltilmiş) ad, sonra sondaki numara yok sayılarak."""
+    ham = o.get_ports()
+    duz = [_duz(a) for a in ham]
+    for liste in (duz, ham):
+        if ad in liste:
+            return liste.index(ad)
+    k = _kok(ad)
+    for i, a in enumerate(duz):
+        if _kok(a) == k:
+            return i
+    return -1
+
+
 def _adlar(o):
     return [_duz(a) for a in o.get_ports()]
 
@@ -88,24 +108,20 @@ def portlar():
 def cikis_ac(ad):
     import rtmidi
     o = rtmidi.MidiOut()
-    p = _adlar(o)
-    if ad not in p:
-        p = o.get_ports()  # eski ayarda bozuk ad kayıtlı olabilir
-    if ad not in p:
-        raise RuntimeError(f"MIDI çıkışı bulunamadı: {ad}")
-    o.open_port(p.index(ad))
+    i = _bul(o, ad)
+    if i < 0:
+        raise RuntimeError(f"MIDI çıkışı bulunamadı: {_duz(ad)}")
+    o.open_port(i)
     return o
 
 
 def giris_ac(ad, cb):
     import rtmidi
     i = rtmidi.MidiIn()
-    p = _adlar(i)
-    if ad not in p:
-        p = i.get_ports()
-    if ad not in p:
-        raise RuntimeError(f"MIDI girişi bulunamadı: {ad}")
-    i.open_port(p.index(ad))
+    n = _bul(i, ad)
+    if n < 0:
+        raise RuntimeError(f"MIDI girişi bulunamadı: {_duz(ad)}")
+    i.open_port(n)
     i.ignore_types(sysex=False, timing=False, active_sense=True)
     i.set_callback(lambda ev, data=None: cb(ev[0]))
     return i
