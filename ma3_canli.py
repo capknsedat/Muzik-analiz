@@ -369,7 +369,9 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
     out = []
     ilk = _lua("local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
                f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
-               "local function MT(x) local ok,c=pcall(function() return x:GetClass() end) return (x.name or '')=='Bolumler' or (ok and c=='MarkerTrack') end local m=nil for _,x in ipairs(K(g)) do if MT(x) then m=x break end end "
+               "local function MT(x) local ok,c=pcall(function() return x:GetClass() end) return (x.name or '')=='Bolumler' or (ok and c=='MarkerTrack') end local m=nil local fazla={} "
+               "for _,x in ipairs(K(g)) do if MT(x) then if m then fazla[#fazla+1]=x else m=x end end end "
+               "for i=#fazla,1,-1 do Cmd('Delete '..fazla[i]:ToAddr()..' /nc') end if #fazla>0 then P(#fazla..' fazla marker satiri silindi') end "
                "if not m then m=g:Append('MarkerTrack') if not m then local c=K(g) m=c[#c] end m:Set('Name','Bolumler') P('Bolumler marker satiri acildi') end "
                "local c=K(m) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
                "end) if not ok then Printf('MuzikAnaliz canli hata (marker): '..tostring(e)) end")
