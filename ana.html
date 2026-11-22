@@ -184,8 +184,7 @@ async function reaperAc(rf,kalan){
       const jj=await rr.json();if(!rr.ok){eksik.push(p.ad+' ('+(jj.hata||rr.status)+')');continue}ilk=ilk||jj.id}
     await listeYenile();if(ilk)sec(ilk);
     const n=j.parcalar.length-eksik.length;
-    const p0=j.parcalar[0]||{};
-    durum(rf.name+': '+n+' şarkı analize girdi · '+j.bolge+' region, '+j.marker+' marker · şarkı başı TC '+p0.tc+(p0.fps?' ('+p0.fps+' fps)':''));
+    durum(rf.name+': '+n+' şarkı analize girdi · '+j.bolge+' region, '+j.marker+' marker');
     if(eksik.length)hata('Müziği bulunamadı: '+eksik.join(', ')+' · projedeki dosyalardan birini (wav / mp4 / mov) .rpp ile birlikte sürükle');
   }catch(e){hata(rf.name+': '+e.message)}
 }
@@ -291,10 +290,9 @@ async function setlisteEkle(id){
   try{
     const j=await (await fetch('/api/canli/analiz',{method:'POST',body:JSON.stringify({id})})).json();
     const a=await (await fetch('/api/canli/ayar')).json();const SL=a.setlist;
-    SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:j.sure||0,bpm:j.bpm||0,analiz:j.analiz,tc:j.tc||String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00',db:0});
+    SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:j.sure||0,bpm:j.bpm||0,analiz:j.analiz,tc:String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00',db:0});
     await fetch('/api/canli/setlist',{method:'POST',body:JSON.stringify(SL)});
-    setlistGoster(true);durum(j.ad+' setliste eklendi ('+SL.parcalar.length+'. sıra'+(j.tc?', Reaper saati '+j.tc:'')+')');
-    if(j.fps_proje&&Math.round(j.fps_proje)!==Math.round(j.fps))hata('Dikkat: Reaper projesindeki timecode '+j.fps_proje+' fps, Ayarlar\'daki fps '+j.fps+'. MA3 hangisindeyse Ayarlar\'da onu seç.');
+    setlistGoster(true);durum(j.ad+' setliste eklendi ('+SL.parcalar.length+'. sıra'+')');
   }catch(e){hata('Setliste eklenemedi: '+e.message)}
 }
 function durum(m){$('#a_durum').textContent=m}
