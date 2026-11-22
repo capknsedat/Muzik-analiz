@@ -150,7 +150,8 @@ _TC_TBK = (
     "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "
     "local tc=DataPool().Timecodes[no] if not tc then Cmd('Store Timecode '..no..' /nc') tc=DataPool().Timecodes[no] "
     "if tc then Printf('MuzikAnaliz canli: timecode '..no..' kuruldu') else return nil,h end end "
-    "local g=K(tc)[1] or tc:Append('TrackGroup') t=g:Append('Track') t:Set('Name',ad) "
+    "local g=K(tc)[1] or tc:Append('TrackGroup') t=nil for _,x in ipairs(K(g)) do if not x.target and #K(x)==0 and tostring(x.name or ''):match('^Track ?%d*$') then t=x break end end "
+    "t=t or g:Append('Track') t:Set('Name',ad) "
     "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
 )
 
