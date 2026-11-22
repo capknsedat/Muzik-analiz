@@ -167,7 +167,23 @@ def _seq_kur(no, ad, cues, restart=None):
         f"Cmd('Store Sequence {no} Cue 1 Thru {n} /m /nc') Cmd('Label Sequence {no} \\034{_ad_temiz(ad)}\\034') "
         f"Cmd('Set Sequence {no} Property \\034WrapAround\\034 \\034Yes\\034') "
         + (f"Cmd('Set Sequence {no} Property \\034RestartMode\\034 \\034Next Cue\\034') " if restart == "next" else "") +
-        f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') end")
+        f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') "
+        # sequence vardı: exe'de eklenen yeni cue'lar konsolda yoksa açılır (timecode 'cue yok' demesin)
+        f"else local q=DataPool().Sequences[{no}] local var={{}} "
+        "local ok,c=pcall(function() return q:Children() end) if ok and type(c)=='table' then for _,x in ipairs(c) do "
+        "local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end end local yeni={} "
+        f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do if not var[k] then "
+        f"Cmd('Store Sequence {no} Cue '..k..' /m /nc') yeni[#yeni+1]=k end end "
+        f"if #yeni>0 then Printf('MuzikAnaliz canli: sequence {no} yeni cue: '..table.concat(yeni,' ')) end end")
+
+
+def _cue_no(c):
+    v = c.get("no", 1) if isinstance(c, dict) else c
+    try:
+        f = float(v)
+        return int(f) if f == int(f) else f
+    except (TypeError, ValueError):
+        return 1
 
 
 def _renk_komutlari(s, an, bolum_app):
