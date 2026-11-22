@@ -190,16 +190,13 @@ def from_analysis(an):
             lanes["IMPACT"].append(olay(d, d + ni * period, "drop impact"))
 
     # Vuruşlar: süre = 1/16 nota (bir sonraki vuruşa taşmadan)
-    sixteenth = period / 4
+    # Bu şeritler "exe'nin buldukları" katında: bulunan her vuruş görünsün (build-up dahil). Hangisinin ışığa
+    # gideceğini kullanıcı seçer; eskiden ışık görünümüne göre (build'de kick yok gibi) eleniyordu.
+    for ad, ev in vurus_seritleri(an["olaylar"], period).items():
+        lanes[ad].extend(ev)
     for t, c, st, _src in an["olaylar"]:
-        if c == "kick" and _active(secs, t, "KICK_PULSE"):
-            lanes["KICK"].append(olay(t, t + sixteenth, "kick", guc=st))
-        elif c in ("snare", "clap") and _active(secs, t, "SNARE_HIT"):
-            lanes["SNARE"].append(olay(t, t + sixteenth, c, guc=st))
-        elif c == "cymbal" and _active(secs, t, "CRASH_FLASH"):
+        if c == "cymbal" and _active(secs, t, "CRASH_FLASH"):
             lanes["IMPACT"].append(olay(t, t + period, "crash", guc=st))
-        elif c in ("hat", "shaker") and st >= isik.MIN_STRENGTH["HAT_SPARKLE"] and _active(secs, t, "HAT_SPARKLE"):
-            lanes["HAT"].append(olay(t, ad=c, guc=st))
     # HAT LOOP: hat'in çaldığı ölçü aralıkları tek parça (1 ölçüden kısa boşluklar birleşir)
     hats = sorted(t for t, c, st, _src in an["olaylar"] if c in ("hat", "openhat", "shaker"))
     if hats:
@@ -225,7 +222,7 @@ def from_analysis(an):
                       "enerji": s.get("enerji_seviye", 5), "ilk_olcu": s["ilk_olcu"]} for s in secs],
         "enerji": an.get("enerji", []),
         "seritler": [],
-        "ma3": {"seq_base": 101, "tc_no": 101, "bitis": "off"}, "katman_v": 2,
+        "ma3": {"seq_base": 101, "tc_no": 101, "bitis": "off"}, "katman_v": 3,
     }
     for ad, tur, renk, acik in SERITLER:
         ev = sorted(lanes[ad], key=lambda e: e["bas"])
@@ -251,6 +248,23 @@ def from_analysis(an):
         data["adaylar"] = []
         print("adaylar atlandı:", ex)
     return data
+
+
+def vurus_seritleri(olaylar, period):
+    """Analizin bütün davul vuruşları -> KICK / SNARE / HAT şerit olayları. olaylar: (t, sinif, guc, kaynak)
+    ya da sonuc.json'daki {"t", "sinif", "guc"}."""
+    import isik
+    six = period / 4
+    out = {"KICK": [], "SNARE": [], "HAT": []}
+    for o in olaylar:
+        t, c, st = (o["t"], o["sinif"], o.get("guc", 1.0)) if isinstance(o, dict) else (o[0], o[1], o[2])
+        if c == "kick":
+            out["KICK"].append(olay(t, t + six, "kick", guc=st))
+        elif c in ("snare", "clap"):
+            out["SNARE"].append(olay(t, t + six, c, guc=st))
+        elif c in ("hat", "shaker") and st >= isik.MIN_STRENGTH["HAT_SPARKLE"]:
+            out["HAT"].append(olay(t, ad=c, guc=st))
+    return {k: _thin(v, 0.06) for k, v in out.items()}
 
 
 def adaylar(an, data):
@@ -419,17 +433,30 @@ def yukle(path):
         yan = os.path.join(os.path.dirname(os.path.abspath(path)), os.path.basename(mp3))
         if os.path.exists(yan):
             data["mp3"] = yan
-    return katman_gecis(data)
+    return katman_gecis(data, os.path.dirname(os.path.abspath(path)))
 
 
-def katman_gecis(data):
+def katman_gecis(data, klasor=None):
     """Eski analizler: analizin ürettiği şeritler (ANA hariç) 'bulgu' katına geçer (MA3'e gitmez)."""
-    if data.get("katman_v") != 2:
+    if (data.get("katman_v") or 0) < 2:
         adlar = {a for a, *_ in SERITLER} - {"ANA"}
         for L in data.get("seritler", []):
             if "bulgu" not in L and L.get("ad") in adlar:
                 L["bulgu"] = True
         data["katman_v"] = 2
+    if data.get("katman_v") == 2 and klasor:
+        # v3: bulgu katındaki KICK / SNARE / HAT şeritleri bulunan bütün vuruşları gösterir (eskiden build-up gibi
+        # bölümlerde ışık görünümüne göre eleniyordu: kanalda kick var, şeritte yok)
+        try:
+            son = json.load(open(os.path.join(klasor, "sonuc.json"), encoding="utf-8"))
+            yeni = vurus_seritleri(son.get("olaylar") or [], 60.0 / float(data.get("bpm") or 120))
+            for L in data.get("seritler", []):
+                if L.get("bulgu") and L.get("ad") in yeni and len(yeni[L["ad"]]) > len(L.get("olaylar") or []):
+                    L["olaylar"] = yeni[L["ad"]]
+                    L["acik"] = True
+            data["katman_v"] = 3
+        except (OSError, ValueError, KeyError):
+            pass
     return data
 
 
