@@ -14,7 +14,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #tm{font:600 15px ui-monospace,monospace;min-width:150px}
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
-#labels{width:180px;flex:none;border-right:1px solid var(--line);background:var(--panel)}
+#labels{width:var(--lw,180px);flex:none;position:relative;border-right:1px solid var(--line);background:var(--panel)}
 #labels div.l{display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);font-size:12.5px;overflow:hidden;white-space:nowrap}
 #labels div.l input{margin:0}
 #labels .sw{width:10px;height:10px;border-radius:3px;flex:none}
@@ -26,6 +26,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #labels .l.hdr.hedef{background:#2e2a12;box-shadow:inset 0 0 0 2px var(--ma-gold)}
 #labels div.bulgu{opacity:.85}#labels div.bulgu b{font-weight:600}#labels .mal{margin-left:4px;padding:0 6px;font-size:10.5px}
 #labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
+#lwayr{width:6px;margin-left:-3px;margin-right:-3px;flex:none;cursor:col-resize;z-index:5;position:relative}#lwayr:hover,#lwayr.on{background:#e9c46a66}
 #scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
 #spacer{position:relative}
 canvas{position:absolute;top:0;left:0;display:block}
@@ -123,7 +124,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
 </header>
 <div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele tıkla: oraya git · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
-<div id="wrap"><div id="labels"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
+<div id="wrap"><div id="labels"></div><div id="lwayr" title="Sürükle: şerit adları sütununu genişlet / daralt · çift tık: varsayılan"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
   <label>Ad<input id="i_ad"></label>
@@ -387,6 +388,14 @@ function mixApply(){const anyS=K.some(k=>k.s);
   K.forEach((k,i)=>{const v=anyS?(k.s?1:0):(k.m?0:1);if(i===0)au.volume=v;else KA[i-1].volume=v});draw()}
 function syncCh(force){const t=au.currentTime;KA.forEach(a=>{if(force||Math.abs(a.currentTime-t)>0.05){try{a.currentTime=t}catch(e){}}
   if(au.paused){if(!a.paused)a.pause()}else if(a.paused)a.play().catch(()=>{})})}
+// şerit adları sütunu genişliği (sürükle, kalıcı)
+(function(){const a=$('#lwayr'),k='ed_lw';let w=180;try{w=+localStorage.getItem(k)||180}catch(e){}
+  const uygula=v=>{w=Math.max(120,Math.min(520,v));document.documentElement.style.setProperty('--lw',w+'px');try{localStorage.setItem(k,w)}catch(e){}};uygula(w);
+  a.addEventListener('pointerdown',e=>{e.preventDefault();const x0=e.clientX,w0=w;a.classList.add('on');
+    const mv=ev=>{uygula(w0+ev.clientX-x0);if(typeof resize==='function'&&D)resize()};
+    const up=()=>{a.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+  a.addEventListener('dblclick',()=>{uygula(180);if(D)resize()})})();
 function resize(){
   const h=lanesTop()+D.seritler.length*H.lane+H.hdr+2;try{$('#zoom').value=z2s(pps)}catch(_){}
   sp.style.width=Math.ceil(D.sure*pps+40)+'px';sp.style.height=h+'px';
