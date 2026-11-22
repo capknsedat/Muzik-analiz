@@ -524,6 +524,22 @@ class Handler(BaseHTTPRequestHandler):
                 return canli_post(self, parts[2], q, body)
             except Exception as e:
                 return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        if len(parts) == 3 and parts[:2] == ["api", "sil"]:
+            jid = parts[2]
+            if not re.fullmatch(r"[A-Za-z0-9_\-]+", jid or ""):
+                return self.send(400, '{"hata":"geçersiz id"}')
+            with JOBS_LOCK:
+                j = JOBS.get(jid)
+                if j and j["durum"] in ("sirada", "calisiyor"):
+                    return self.send(409, '{"hata":"analiz sürüyor, bitince silebilirsin"}')
+                JOBS.pop(jid, None)
+            d = os.path.join(OUT_ROOT, jid)
+            if os.path.isdir(d) and os.path.dirname(os.path.abspath(d)) == os.path.abspath(OUT_ROOT):
+                import shutil
+                shutil.rmtree(d, ignore_errors=True)
+                if os.path.isdir(d):
+                    return self.send(500, json.dumps({"hata": "klasör silinemedi (dosya açık olabilir: Reaper, PDF...)"}, ensure_ascii=False))
+            return self.send(200, '{"ok":true}')
         if u.path != "/yukle":
             return self.send(404, "yok", "text/plain")
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
