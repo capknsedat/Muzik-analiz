@@ -253,3 +253,167 @@ def oku(path, data):
                     "acik": c["acik"], "olaylar": ev, **{k: prev[k] for k in ("aday", "cue_sayisi", "restart", "blok_serit") if prev.get(k)}})
     data["seritler"] = new
     return serit.normalize(data)
+
+
+# ---------------------------------------------------------------------------
+# Hazır Reaper projesini açma: müzik item'ları, region / marker'lar (renkleriyle), proje başlangıç saati
+# ---------------------------------------------------------------------------
+SES_EXT = (".wav", ".mp3", ".flac", ".ogg", ".aif", ".aiff", ".m4a", ".mp4", ".mov", ".mkv", ".m4v", ".webm", ".wma", ".opus")
+
+
+def _renk(v):
+    """RPP renk sayısı (0x01BBGGRR, Windows) -> '#rrggbb'; 0 ya da bayraksız = Reaper'ın varsayılan rengi (None)."""
+    try:
+        c = int(v)
+    except (TypeError, ValueError):
+        return None
+    if not c & 0x1000000:
+        return None
+    return "#%02x%02x%02x" % (c & 255, (c >> 8) & 255, (c >> 16) & 255)
+
+
+def proje_oku(metin):
+    """.rpp metnini çözer.
+    Dönüş: {"offs": proje başlangıç saati (sn), "bpm", "bolgeler": [{ad,bas,bit,renk,no}], "markerlar": [{ad,t,renk,no}],
+            "itemler": [{dosya, pos, uzun, soffs, hiz, track, sessiz}]}  (zamanlar Reaper timeline'ında, offs hariç)"""
+    offs, bpm = 0.0, None
+    bolge_acik, bolgeler, markerlar, itemler = {}, [], [], []
+    yigin = []  # açık blok adları
+    track, item, kaynak_dosya = None, None, None
+    ltc = None  # Reaper'ın Timecode Generator item'ı: {pos, bas (STARTTIME sn), fps}
+    for raw in metin.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("<"):
+            tag = line[1:].split()[0] if len(line) > 1 else ""
+            yigin.append(tag)
+            if tag == "TRACK":
+                track = {"ad": "", "sessiz": False}
+            elif tag == "ITEM" and track is not None:
+                item = {"pos": 0.0, "uzun": 0.0, "soffs": 0.0, "hiz": 1.0, "dosya": None, "track": track["ad"],
+                        "sessiz": track["sessiz"]}
+            continue
+        if line == ">":
+            tag = yigin.pop() if yigin else ""
+            if tag == "ITEM" and item is not None:
+                if item.get("ltc") is not None and ltc is None and not item["dosya"]:
+                    ltc = {"pos": item["pos"], "bas": item["ltc"].get("bas", 0.0), "fps": item["ltc"].get("fps")}
+                if item["dosya"] and track is not None:
+                    item["track"], item["sessiz"] = track["ad"], item["sessiz"] or track["sessiz"]
+                    itemler.append(item)
+                item = None
+            elif tag == "TRACK":
+                track = None
+            continue
+        tk = _tokens(line)
+        if not tk:
+            continue
+        k = tk[0]
+        ust = yigin[-1] if yigin else ""
+        try:
+            if ust == "REAPER_PROJECT":
+                if k == "PROJOFFS" and len(tk) > 1:
+                    offs = float(tk[1])
+                elif k == "TEMPO" and len(tk) > 1 and bpm is None:
+                    bpm = float(tk[1])
+                elif k == "MARKER" and len(tk) >= 4:
+                    no, t, ad = int(tk[1]), float(tk[2]), tk[3].strip('"')
+                    bay = int(tk[4]) if len(tk) > 4 else 0
+                    renk = _renk(tk[5]) if len(tk) > 5 else None
+                    if bay & 1:  # region: ilk satır başlangıç (adı ve rengiyle), ikinci satır bitiş
+                        if no in bolge_acik:
+                            b = bolge_acik.pop(no)
+                            b["bit"] = t
+                            bolgeler.append(b)
+                        else:
+                            bolge_acik[no] = {"no": no, "ad": ad, "bas": t, "bit": t, "renk": renk}
+                    else:
+                        markerlar.append({"no": no, "ad": ad, "t": t, "renk": renk})
+            elif ust == "TRACK" and track is not None:
+                if k == "NAME":
+                    track["ad"] = " ".join(tk[1:]).strip('"')
+                elif k == "MUTESOLO" and len(tk) > 1:
+                    track["sessiz"] = tk[1] != "0"
+            elif ust == "ITEM" and item is not None:
+                if k == "POSITION":
+                    item["pos"] = float(tk[1])
+                elif k == "LENGTH":
+                    item["uzun"] = float(tk[1])
+                elif k == "SOFFS":
+                    item["soffs"] = float(tk[1])
+                elif k == "PLAYRATE":
+                    item["hiz"] = float(tk[1])
+                elif k == "MUTE" and len(tk) > 1:
+                    item["sessiz"] = item["sessiz"] or tk[1] != "0"
+            elif ust == "SOURCE" and item is not None and k in ("STARTTIME", "FRAMERATE") and len(tk) > 1:
+                item.setdefault("ltc", {})["bas" if k == "STARTTIME" else "fps"] = float(tk[1])
+            elif ust == "SOURCE" and item is not None and k == "FILE" and len(tk) > 1:
+                f = " ".join(tk[1:]).strip('"')
+                if os.path.splitext(f)[1].lower() in SES_EXT and not item["dosya"]:
+                    item["dosya"] = f
+        except (ValueError, IndexError):
+            continue
+    bolgeler.sort(key=lambda b: b["bas"])
+    markerlar.sort(key=lambda m: m["t"])
+    return {"offs": offs, "bpm": bpm, "bolgeler": bolgeler, "markerlar": markerlar, "itemler": itemler, "ltc": ltc}
+
+
+def parcalar(pr):
+    """Timeline'daki şarkılar: üst üste binen item'lardan (stem'ler, kopyalar) en uzun, susturulmamış olanı alınır.
+    Her parça: item + o parçanın süresi içindeki region / marker'lar, şarkı zamanına çevrilmiş."""
+    adaylar = sorted(pr["itemler"], key=lambda i: (i["sessiz"], -i["uzun"]))
+    secilen = []
+    for it in adaylar:
+        a, b = it["pos"], it["pos"] + it["uzun"]
+        es = next((s for s in secilen if min(b, s["pos"] + s["uzun"]) - max(a, s["pos"]) > 0.5 * min(it["uzun"], s["uzun"])), None)
+        if es:  # aynı yerde başka dosya (video, mix, stem): kullanıcı hangisini sürüklerse o kullanılır
+            es.setdefault("alt", []).append(it)
+            continue
+        secilen.append(it)
+    secilen.sort(key=lambda i: i["pos"])
+    out = []
+    for n, it in enumerate(secilen):
+        a, b = it["pos"], it["pos"] + it["uzun"]
+        # tek parçalı projede item dışındaki region / marker'lar da alınır; çok parçalıda yalnız kendi aralığı
+        tek = len(secilen) == 1
+        cev = lambda t: (t - it["pos"]) * it["hiz"] + it["soffs"]  # timeline -> şarkı (kaynak dosya) zamanı
+        bol = [{"ad": r["ad"], "renk": r["renk"], "bas": round(cev(max(r["bas"], a)), 4), "bit": round(cev(min(r["bit"], b)), 4)}
+               for r in pr["bolgeler"] if tek or (r["bit"] > a + 0.05 and r["bas"] < b - 0.05)]
+        bol = [r for r in bol if r["bit"] > r["bas"]]
+        # şarkıdan önceki marker'lar (ör. 0'daki "1 bo") şarkının başına konur
+        mk = [{"ad": m["ad"], "renk": m["renk"], "t": round(max(0.0, cev(m["t"])), 4), "once": cev(m["t"]) < -0.01}
+              for m in pr["markerlar"] if (a - 0.01 <= m["t"] < b) or (tek and m["t"] < a) or (tek and m["t"] >= b)]
+        lt = pr.get("ltc")
+        # şarkı başının timecode'u: projede Timecode Generator varsa onun saati (MA3'e giden LTC), yoksa proje başlangıç saati
+        sifir = it["pos"] - it["soffs"] / (it["hiz"] or 1)
+        tc_bas = (lt["bas"] + sifir - lt["pos"]) if lt else (pr["offs"] + sifir)
+        out.append({"dosya": it["dosya"], "track": it["track"], "pos": it["pos"], "uzun": it["uzun"],
+                    "hiz": it["hiz"], "soffs": it["soffs"],
+                    # şarkının (kaynak dosyanın) 0. saniyesinin timecode'u: MA3'teki hazır timecode'larla aynı saat
+                    "tc_bas": round(tc_bas, 4), "fps": (lt or {}).get("fps"),
+                    "dosyalar": [it["dosya"]] + [x["dosya"] for x in it.get("alt", [])],
+                    "bolgeler": bol, "markerlar": mk, "sira": n + 1})
+    return out
+
+
+def proje_uygula(data, parca, rpp_ad=""):
+    """Reaper'daki region / marker'ları şarkıya ekler. MA3'e giden şeritlere dokunmaz:
+    marker'lar 'REAPER' adlı bulgu şeridine gelir (istersen MA3'E GİDEN'e sürüklersin)."""
+    data["reaper"] = {"dosya": rpp_ad, "tc_bas": parca["tc_bas"], "fps": parca.get("fps"), "bolgeler": parca["bolgeler"],
+                      "markerlar": parca["markerlar"], "track": parca.get("track", "")}
+    data["seritler"] = [L for L in data.get("seritler", []) if L.get("ad") != "REAPER"]
+    if parca["markerlar"]:
+        ev = []
+        for m in parca["markerlar"]:
+            nm, cue, sabit, fade, cikis, gecikme, komut = ad_coz(m["ad"] or "marker", "go")
+            e = serit.olay(m["t"], m["t"], nm or m["ad"] or "marker", cue=cue, fade=fade)
+            if sabit:
+                e["cue_sabit"] = True
+            if m.get("renk"):
+                e["renk"] = m["renk"]
+            ev.append(e)
+        data["seritler"].append({"id": serit._id(), "ad": "REAPER", "tur": "go", "renk": "#e05a5a",
+                                 "aciklama": "Reaper projesindeki marker'lar" + (f" ({rpp_ad})" if rpp_ad else ""),
+                                 "acik": True, "bulgu": True, "olaylar": ev})
+    return data

@@ -82,8 +82,8 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
   <div class="col" id="sol"><div class="ayr" id="ayr_sol" style="right:-6px" title="Sürükleyerek genişlet / daralt · çift tık: varsayılan"></div>
     <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small><button id="b_projekaydet" class="mtb" title="Bütün şarkıları (analiz, stem, kararlar) ve setlistleri tek dosyaya kaydet (.maproje)">Projeyi kaydet</button><button id="b_ac" class="mtb" title="Şarkı (.muzik) ya da proje (.maproje) dosyası aç">Aç…</button><input id="paket" type="file" accept=".muzik,.maproje" hidden></div>
       <div class="mb" style="padding:6px;display:flex;flex-direction:column;min-height:0">
-        <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · .muzik / .maproje paketleri · tıklayıp seç</small>
-          <input id="file" type="file" multiple hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv,.muzik,.maproje"></div>
+        <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · Reaper projesi (.rpp, müziğiyle birlikte) · .muzik / .maproje · tıklayıp seç</small>
+          <input id="file" type="file" multiple hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv,.rpp,.muzik,.maproje"></div>
         <div id="liste"></div>
       </div></div>
     <div class="mawin" id="bilgiw" style="display:none"><div class="mt" id="bilgit">Şarkı</div><div class="mb" id="bilgi"></div></div>
@@ -147,10 +147,10 @@ $('#b_video').onclick=()=>window.open('/video','mavideo','popup,width=960,height
 // dosya bırakma
 const drop=$('#drop'),inp=$('#file');
 drop.onclick=()=>inp.click();
-inp.onchange=()=>{[...inp.files].forEach(yukle);inp.value=''};
+inp.onchange=()=>{dosyalar([...inp.files]);inp.value=''};
 ['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop',ev=>[...ev.dataTransfer.files].forEach(yukle));
+drop.addEventListener('drop',ev=>dosyalar([...ev.dataTransfer.files]));
 // şarkı / proje paketleri: dışa aktar, aç
 const PAKET=/\.(muzik|maproje)$/i;
 $('#b_projekaydet').onclick=()=>{durum('Proje paketleniyor (şarkı sayısına göre biraz sürebilir)…');location.href='/api/disa/proje'};
@@ -163,6 +163,31 @@ async function paketAc(f){
     if(j.tur==='sarki'){durum((j.ad||'Şarkı')+(j.zaten?' zaten listede':' geri geldi'));sec(j.sarkilar[0])}
     else{durum('Proje açıldı: '+j.sarkilar.length+' şarkı'+(j.setlist?', setlist "'+j.setlist+'"':''));const pf=$('#panel');if(pf&&pf.contentWindow)pf.contentWindow.location.reload();setlistGoster(true)}
   }catch(e){hata(f.name+': '+e.message)}
+}
+// Reaper projesi (.rpp): müzikle birlikte bırakılırsa o müzik, yalnız .rpp bırakılırsa projedeki yoldan (bu bilgisayarda varsa) açılır.
+// Region / marker'lar renkleriyle şarkıya, proje saati setlist TC'sine gelir; MA3'teki hazır timecode'lara dokunulmaz.
+function dosyalar(fs){const rpp=fs.filter(f=>/\.rpp$/i.test(f.name)),diger=fs.filter(f=>!/\.rpp$/i.test(f.name));
+  (async()=>{const kalan=[...diger];for(const r of rpp)await reaperAc(r,kalan);kalan.forEach(yukle)})()}
+async function reaperAc(rf,kalan){
+  durum('Reaper projesi okunuyor: '+rf.name);
+  try{const r=await fetch('/api/reaper/oku?ad='+encodeURIComponent(rf.name),{method:'POST',body:rf});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+    if(!j.parcalar.length)throw new Error('projede müzik item\'ı yok ('+j.bolge+' region, '+j.marker+' marker var). Önce müziği analiz et, sonra düzenleyicide "Reaper\'dan al".');
+    const sesler=kalan.filter(f=>!PAKET.test(f.name)),eksik=[];let ilk=null;
+    for(const p of j.parcalar){const adlar=(p.adlar||[p.ad]).map(x=>x.toLowerCase());
+      let f=kalan.find(x=>adlar.includes(x.name.toLowerCase()));
+      if(!f&&j.parcalar.length===1&&sesler.length===1)f=sesler[0];  // tek şarkı + tek müzik: adı farklı olsa da o
+      const q=new URLSearchParams({seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value,derin:$('#o_derin').checked?'1':'0',rpp:j.id,parca:p.sira});
+      let rr;
+      if(f){kalan.splice(kalan.indexOf(f),1);q.set('ad',f.name);rr=await fetch('/yukle?'+q,{method:'POST',body:f})}
+      else if(p.diskte){q.set('id',j.id);rr=await fetch('/api/reaper/ac?'+q,{method:'POST'})}
+      else{eksik.push((p.adlar||[p.ad]).join(' ya da '));continue}
+      const jj=await rr.json();if(!rr.ok){eksik.push(p.ad+' ('+(jj.hata||rr.status)+')');continue}ilk=ilk||jj.id}
+    await listeYenile();if(ilk)sec(ilk);
+    const n=j.parcalar.length-eksik.length;
+    const p0=j.parcalar[0]||{};
+    durum(rf.name+': '+n+' şarkı analize girdi · '+j.bolge+' region, '+j.marker+' marker · şarkı başı TC '+p0.tc+(p0.fps?' ('+p0.fps+' fps)':''));
+    if(eksik.length)hata('Müziği bulunamadı: '+eksik.join(', ')+' · projedeki dosyalardan birini (wav / mp4 / mov) .rpp ile birlikte sürükle');
+  }catch(e){hata(rf.name+': '+e.message)}
 }
 async function yukle(f){
   if(PAKET.test(f.name))return paketAc(f);
@@ -266,9 +291,10 @@ async function setlisteEkle(id){
   try{
     const j=await (await fetch('/api/canli/analiz',{method:'POST',body:JSON.stringify({id})})).json();
     const a=await (await fetch('/api/canli/ayar')).json();const SL=a.setlist;
-    SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:j.sure||0,bpm:j.bpm||0,analiz:j.analiz,tc:String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00',db:0});
+    SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:j.sure||0,bpm:j.bpm||0,analiz:j.analiz,tc:j.tc||String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00',db:0});
     await fetch('/api/canli/setlist',{method:'POST',body:JSON.stringify(SL)});
-    setlistGoster(true);durum(j.ad+' setliste eklendi ('+SL.parcalar.length+'. sıra)');
+    setlistGoster(true);durum(j.ad+' setliste eklendi ('+SL.parcalar.length+'. sıra'+(j.tc?', Reaper saati '+j.tc:'')+')');
+    if(j.fps_proje&&Math.round(j.fps_proje)!==Math.round(j.fps))hata('Dikkat: Reaper projesindeki timecode '+j.fps_proje+' fps, Ayarlar\'daki fps '+j.fps+'. MA3 hangisindeyse Ayarlar\'da onu seç.');
   }catch(e){hata('Setliste eklenemedi: '+e.message)}
 }
 function durum(m){$('#a_durum').textContent=m}

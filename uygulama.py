@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 import unicodedata
 import webbrowser
 import zipfile
@@ -54,7 +55,29 @@ def ozet(an):
     }
 
 
-def run_job(job, path, outdir, opts):
+def _reaper_uygula(outdir, rp, log=None):
+    """Hazır Reaper projesinden açılan şarkı: region / marker'lar ve proje saati seritler.json'a eklenir."""
+    import reaper
+    import serit
+    fp = os.path.join(outdir, "seritler.json")
+    data = serit.yukle(fp)
+    reaper.proje_uygula(data, rp["parca"], rp.get("ad", ""))
+    serit.kaydet(data, fp)
+    if rp.get("metin"):
+        with open(os.path.join(outdir, "reaper_kaynak.rpp"), "w", encoding="utf-8") as f:
+            f.write(rp["metin"])
+    if log:
+        log(f"Reaper: {len(rp['parca']['bolgeler'])} region, {len(rp['parca']['markerlar'])} marker, "
+            f"başlangıç {_tc_yazi(rp['parca']['tc_bas'])}")
+
+
+def _tc_yazi(sn, fps=30):
+    k = int(round(max(0.0, sn) * fps))
+    f, k = k % fps, k // fps
+    return f"{k // 3600 % 24:02d}:{k // 60 % 60:02d}:{k % 60:02d}:{f:02d}"
+
+
+def run_job(job, path, outdir, opts, rp=None):
     job["durum"] = "sirada"
     with RUN_LOCK:
         job["durum"] = "calisiyor"
@@ -62,6 +85,8 @@ def run_job(job, path, outdir, opts):
         try:
             import analiz
             an, report = analiz.analyze(path, outdir, log=lambda s: job["log"].append(s), ma3_opts=opts)
+            if rp:
+                _reaper_uygula(outdir, rp, job["log"].append)
             g = os.path.join(outdir, "grandma3")
             shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", g)
             try:
@@ -79,7 +104,7 @@ def run_job(job, path, outdir, opts):
         job["bitti"] = time.time()
 
 
-def new_job(name, data, opts):
+def new_job(name, data, opts, rp=None):
     jid = f"{int(time.time())}_{slug(name)}"
     outdir = os.path.join(OUT_ROOT, jid)
     os.makedirs(outdir, exist_ok=True)
@@ -92,7 +117,9 @@ def new_job(name, data, opts):
            "olusturuldu": time.time()}
     with JOBS_LOCK:
         JOBS[jid] = job
-    threading.Thread(target=run_job, args=(job, path, outdir, opts), daemon=True).start()
+    if rp:
+        job["reaper"] = True
+    threading.Thread(target=run_job, args=(job, path, outdir, opts, rp), daemon=True).start()
     return job
 
 
@@ -162,6 +189,27 @@ def regenerate(job):
 
 _MOTOR = None
 _BILGI = {}
+RPP = {}  # çözülmüş Reaper projeleri (müzik yüklenene kadar)
+
+
+def _rpp_parca(rid, sira):
+    pr = RPP.get(str(rid or ""))
+    if not pr:
+        return None
+    try:
+        n = int(sira or 1)
+    except ValueError:
+        n = 1
+    p = next((x for x in pr["parcalar"] if x["sira"] == n), None)
+    return {"parca": p, "ad": pr["ad"], "metin": pr["metin"]} if p else None
+
+
+def _rpp_yol(f):
+    """.rpp'deki müzik yolu bu bilgisayarda var mı (tam yol). Göreli yol tarayıcıdan bilinemez: müzik sürüklenmeli."""
+    f = (f or "").strip()
+    if f and os.path.isabs(f) and os.path.isfile(f):
+        return f
+    return None
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 
 
@@ -343,8 +391,13 @@ def canli_post(h, ad, q, body):
         data = json.load(open(fp, encoding="utf-8"))
         ses = os.path.join(job["outdir"], os.path.basename(data.get("mp3") or ""))
         ses = _video_yani(ses) or ses  # mp4 analiz edildiyse setliste videonun kendisi gider (görüntü + ses)
+        rp = data.get("reaper") or {}
         return h.send(200, json.dumps({"dosya": ses, "ad": data.get("parca") or job["slug"], "sure": data.get("sure"),
-                                       "bpm": data.get("bpm") or 0, "analiz": job["id"]}, ensure_ascii=False))
+                                       "bpm": data.get("bpm") or 0, "analiz": job["id"],
+                                       # Reaper projesinden geldiyse: projedeki saat (MA3'teki hazır timecode'larla aynı)
+                                       "tc": _tc_yazi(rp["tc_bas"], int(m.ayar.get("fps") or 30)) if rp.get("tc_bas") is not None else None,
+                                       "fps_proje": rp.get("fps"), "fps": int(m.ayar.get("fps") or 30)},
+                                      ensure_ascii=False))
     else:
         return h.send(404, '{"hata":"yok"}')
     out = m.durum_json()
@@ -577,6 +630,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
+        if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
+            return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
         if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
@@ -635,7 +690,8 @@ class Handler(BaseHTTPRequestHandler):
                 opts["exec_spec"] = (int(pg), int(e))
         except (ValueError, TypeError):
             return self.send(400, json.dumps({"hata": "grandMA3 numaraları sayı olmalı (executor: sayfa.numara, ör. 1.201)"}))
-        job = new_job(q.get("ad") or "parca.mp3", data, opts)
+        rp = _rpp_parca(q.get("rpp"), q.get("parca"))
+        job = new_job(q.get("ad") or "parca.mp3", data, opts, rp)
         self.send(200, json.dumps({"id": job["id"]}))
 
 
@@ -671,6 +727,48 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         with open(fp, "rb") as f:
             shutil.copyfileobj(f, self.wfile, 1 << 20)
+
+    def reaper_proje(self, islem, q):
+        """Hazır Reaper projesi: 'oku' .rpp'yi çözer (şarkılar, region, marker, proje saati);
+        'ac' müziği diskteki yolundan okuyup analize başlatır (müzik sürüklenmediyse)."""
+        import reaper
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if 0 < n <= 20 * 2**20 else b""
+        try:
+            if islem == "oku":
+                metin = body.decode("utf-8", errors="replace")
+                if "<REAPER_PROJECT" not in metin[:2000]:
+                    return self.send(400, '{"hata":"Reaper projesi değil (.rpp)"}')
+                pr = reaper.proje_oku(metin)
+                ps = reaper.parcalar(pr)
+                rid = uuid.uuid4().hex[:12]
+                ad = os.path.basename(q.get("ad") or "proje.rpp")
+                with JOBS_LOCK:
+                    RPP[rid] = {"metin": metin, "ad": ad, "parcalar": ps, "t": time.time()}
+                    for k in [k for k, v in RPP.items() if time.time() - v["t"] > 6 * 3600]:
+                        RPP.pop(k, None)
+                return self.send(200, json.dumps({"id": rid, "offs": pr["offs"], "parcalar": [
+                    {"sira": p["sira"], "dosya": p["dosya"], "ad": re.split(r"[\\/]", p["dosya"])[-1], "tc": _tc_yazi(p["tc_bas"], int(p.get("fps") or 30)),
+                     "adlar": [re.split(r"[\\/]", x)[-1] for x in p["dosyalar"]], "fps": p.get("fps"),
+                     "tc_bas": p["tc_bas"], "nb": len(p["bolgeler"]), "nm": len(p["markerlar"]),
+                     "diskte": any(_rpp_yol(x) for x in p["dosyalar"])} for p in ps],
+                    "bolge": len(pr["bolgeler"]), "marker": len(pr["markerlar"])}, ensure_ascii=False))
+            rp = _rpp_parca(q.get("id"), q.get("parca"))
+            if not rp:
+                return self.send(404, '{"hata":"Reaper projesi bulunamadı, yeniden sürükle"}')
+            yol = next((y for y in map(_rpp_yol, rp["parca"]["dosyalar"]) if y), None)
+            if not yol:
+                return self.send(404, json.dumps({"hata": "müzik dosyası bulunamadı: " + rp["parca"]["dosya"] +
+                                                  " (müziği de .rpp ile birlikte sürükle)"}, ensure_ascii=False))
+            if os.path.getsize(yol) > MAX_BYTES:
+                return self.send(400, '{"hata":"dosya çok büyük"}')
+            with open(yol, "rb") as f:
+                data = f.read()
+            job = new_job(os.path.basename(yol), data, {"seq_base": int(q.get("seq") or 101), "tc_no": int(q.get("tc") or 101),
+                                                        "exec_spec": None, "derin": q.get("derin", "1") != "0"}, rp)
+            return self.send(200, json.dumps({"id": job["id"]}))
+        except Exception as e:
+            return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
 
     def ice_al(self):
         import arsiv, tempfile
@@ -721,7 +819,7 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "serit":
                 data = json.loads(body.decode("utf-8"))
                 old = serit.yukle(fp)
-                for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari"):  # bunlar düzenleyiciden değişmez
+                for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari", "reaper"):  # bunlar düzenleyiciden değişmez
                     data[k] = old.get(k)
                 serit.kaydet(data, fp)
                 return self.send(200, json.dumps({"data": serit.yukle(fp)}, ensure_ascii=False))
@@ -730,14 +828,26 @@ class Handler(BaseHTTPRequestHandler):
                 import tempfile
                 with tempfile.NamedTemporaryFile("wb", suffix=".rpp", delete=False) as tf:
                     tf.write(body)
-                data = reaper.oku(tf.name, serit.yukle(fp))
+                eski = serit.yukle(fp)
+                data = reaper.oku(tf.name, json.loads(json.dumps(eski)))
                 os.unlink(tf.name)
-                if not data["seritler"]:
-                    return self.send(400, json.dumps({"hata": "projede şerit track'i yok (adı 'KICK [flash]' gibi olmalı)"}))
+                # Hazır proje (şerit track'i yok): region / marker'lar ve proje saati alınır, MA3 şeritleri olduğu gibi kalır
+                ps = reaper.parcalar(reaper.proje_oku(body.decode("utf-8", errors="replace")))
+                ad = os.path.basename(eski.get("mp3") or "").lower()
+                parca = next((p for p in ps if re.split(r"[\\/]", p["dosya"])[-1].lower() == ad), ps[0] if len(ps) == 1 else None)
+                strip = bool(data["seritler"])
+                if not strip:
+                    data = eski
+                if parca and (parca["bolgeler"] or parca["markerlar"]):
+                    reaper.proje_uygula(data, parca, "")
+                elif not strip:
+                    return self.send(400, json.dumps({"hata": "projede şerit track'i (adı 'KICK [flash]' gibi) ya da bu şarkıya ait region / marker yok"}, ensure_ascii=False))
                 serit.kaydet(data, fp)
-                n_ev = sum(len(x["olaylar"]) for x in data["seritler"])
-                return self.send(200, json.dumps({"data": data, "ozet": f"{len(data['seritler'])} şerit, {n_ev} olay"},
-                                                 ensure_ascii=False))
+                n_ev = sum(len(x["olaylar"]) for x in data["seritler"] if not x.get("bulgu"))
+                oz = f"{len(data['seritler'])} şerit, {n_ev} olay" if strip else ""
+                if parca:
+                    oz += (" · " if oz else "") + f"{len(parca['bolgeler'])} region, {len(parca['markerlar'])} marker, başlangıç {_tc_yazi(parca['tc_bas'])}"
+                return self.send(200, json.dumps({"data": serit.yukle(fp), "ozet": oz}, ensure_ascii=False))
             if kind in ("efekt", "canli_tc"):
                 return ma3_efekt_post(self, kind, job, fp, json.loads(body.decode("utf-8") or "{}"))
             if kind == "yaz":

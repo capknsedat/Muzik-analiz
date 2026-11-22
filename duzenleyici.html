@@ -380,6 +380,7 @@ function resize(){
 const X=t=>(t*pps)-sc.scrollLeft, T=x=>(x+sc.scrollLeft)/pps;
 function baslik(y,w,t,c){ctx.fillStyle='#000';ctx.fillRect(0,y,w,H.hdr);ctx.fillStyle=c;ctx.fillRect(0,y+H.hdr-2,w,2);
   ctx.save();ctx.font='600 11.5px system-ui';ctx.fillStyle=c;ctx.textBaseline='middle';ctx.fillText(t,8,y+H.hdr/2);ctx.restore()}
+function renkKoyu(c){const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return false;const v=parseInt(m[1],16);return (0.299*(v>>16)+0.587*(v>>8&255)+0.114*(v&255))<140}
 function draw(){
   if(!D)return;cv.style.left=sc.scrollLeft+'px';
   const w=sc.clientWidth,h=parseFloat(cv.style.height);ctx.clearRect(0,0,w,h);
@@ -392,9 +393,18 @@ function draw(){
     ctx.fillStyle='#9aa0a8';ctx.fillText(String(i+(D.bolumler[0]?.ilk_olcu??1)),x+3,H.ruler/2)});
   // bölümler
   let y=H.ruler;
-  for(const s of D.bolumler){const a=X(s.bas),b=X(s.bit);if(b<0||a>w)continue;ctx.fillStyle=SEC_COL[s.etiket]||'#888';
-    ctx.fillRect(a,y+2,b-a-1,H.sec-4);ctx.fillStyle='#111';ctx.save();ctx.beginPath();ctx.rect(a,y,b-a,H.sec);ctx.clip();
-    ctx.fillText(s.ad+'  E'+s.enerji,a+5,y+H.sec/2);ctx.restore()}
+  // Reaper projesinden açıldıysa bölüm satırında Reaper'daki region'lar (adı ve rengiyle) görünür
+  const RB=D.reaper&&D.reaper.bolgeler&&D.reaper.bolgeler.length?D.reaper.bolgeler:null;
+  for(const s of (RB||D.bolumler)){const a=X(s.bas),b=X(s.bit);if(b<0||a>w)continue;const c=RB?(s.renk||'#8a8f98'):(SEC_COL[s.etiket]||'#888');ctx.fillStyle=c;
+    ctx.fillRect(a,y+2,b-a-1,H.sec-4);ctx.fillStyle=RB&&renkKoyu(c)?'#fff':'#111';ctx.save();ctx.beginPath();ctx.rect(a,y,b-a,H.sec);ctx.clip();
+    ctx.fillText(RB?s.ad:s.ad+'  E'+s.enerji,a+5,y+H.sec/2);ctx.restore()}
+  // Reaper marker'ları: rengiyle ince dikey çizgi, adı ölçü cetvelinde
+  if(D.reaper&&D.reaper.markerlar){const MK=D.reaper.markerlar;MK.forEach((m,i)=>{const x=X(m.t);if(x<-300||x>w)return;const c=m.renk||'#e05a5a';
+    ctx.fillStyle=c;ctx.globalAlpha=.55;ctx.fillRect(x,H.ruler,1,h-H.ruler);ctx.globalAlpha=1;ctx.fillRect(x-1,0,3,H.ruler);
+    // ad, bir sonraki marker'a kadar olan boşluğa sığdığı kadar yazılır (üst üste binmez)
+    const nx=i+1<MK.length?X(MK[i+1].t):w+400;ctx.save();ctx.font='600 10.5px system-ui';const tw=Math.min(ctx.measureText(m.ad).width+6,nx-x-5);
+    if(tw>8){ctx.beginPath();ctx.rect(x+2,0,tw+1,H.ruler);ctx.clip();ctx.fillStyle='#000';ctx.fillRect(x+2,1,tw+1,H.ruler-2);ctx.fillStyle=c;ctx.fillText(m.ad,x+5,H.ruler/2)}
+    ctx.restore()})}
   y+=H.sec;
   // dalga
   if(peaks){const n=peaks.v.length,fps=peaks.fps||100,mid=y+H.wave/2;ctx.fillStyle='#5c6b7a';
