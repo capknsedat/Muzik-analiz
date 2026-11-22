@@ -72,7 +72,8 @@ class Baglanti:
             self.komut(k)
             if log:
                 log(k)
-            time.sleep(ara)  # konsol komutları sırayla işlesin
+            # konsol komutları sırayla işlesin; uzun Lua satırlarında onPC'ye nefes payı (hızlı gelince kayboluyordu)
+            time.sleep(ara + (0.12 * len(k) / 1400 if k.startswith("Lua ") else 0))
         return len(liste)
 
 
@@ -143,8 +144,8 @@ _TC_YARDIM = (
     "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
     "for _,g in ipairs(K(tc)) do for _,t in ipairs(K(g)) do "
     "if (t.name or t.Name)==ad then return t end end end return nil,'track yok: '..ad end "
-    "local function SUB(t) local r=K(t)[1] or t:Append('TimeRange') if not r then return nil end "
-    "local s=K(r)[1] or r:Append('CmdSubTrack') return s end "
+    "local function SUB(t) local r=K(t)[1] if not r then r=t:Append('TimeRange') r=K(t)[1] or r end if not r then return nil end "
+    "local s=K(r)[1] if not s then s=r:Append('CmdSubTrack') s=K(r)[1] or s end return s end "
 )
 _TC_TBK = (
     "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "

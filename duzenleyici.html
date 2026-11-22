@@ -927,7 +927,7 @@ const CANLI={son:null,mesgul:false};
 function seritImza(){const o={};for(const s of D.seritler)o[s.ad]=JSON.stringify(s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade]));return o}
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a])}
-async function ma3Gonder(liste){CANLI.mesgul=true;
+async function ma3Gonder(liste){CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?' ('+liste.length+' şerit)':' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
   try{if(!await save())return false;const {ok,j}=await efPost('canli_tc',{seritler:liste});
     if(ok){const im=seritImza();if(liste)liste.forEach(a=>CANLI.son[a]=im[a]);else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
