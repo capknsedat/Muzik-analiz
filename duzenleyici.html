@@ -563,8 +563,15 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
 function doUndo(){const u=undo.pop();if(!u)return;const o=JSON.parse(u);if(Array.isArray(o))D.seritler=o;else{D.seritler=o.s;D.bloklar=o.b}BSEL=null;HL=null;sqDraw();sel=null;insp();labels();draw()}
 $('#undo').onclick=doUndo;
 function toggle(){au.paused?au.play():au.pause()}
+// Live setlist master: setlist çalarken düzenleyicide müzik çalınamaz (iki ses üst üste binmesin)
+let SETCAL=false;
+{const oyn=au.play.bind(au);au.play=function(){if(SETCAL){canliUyar();return Promise.resolve()}return oyn()}}
+function canliUyar(){const b=$('#play');b.textContent='Setlist çalıyor';b.title='Live setlist çalarken burada çalınamaz. Setlisti durdur.'}
+async function canliBak(){try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();const c=d.durum==='caliyor';
+  if(c!==SETCAL){SETCAL=c;const b=$('#play');b.disabled=c;if(c){if(!au.paused)au.pause();canliUyar()}else{b.textContent=au.paused?'▶ Çal':'❚❚ Durdur';b.title='Boşluk tuşu'}}}catch(e){}}
+canliBak();setInterval(canliBak,700);
 $('#play').onclick=toggle;
-au.onplay=()=>{$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{$('#play').textContent='▶ Çal';syncCh(true);draw()};
+au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
 au.onseeked=()=>syncCh(true);
 function tick(){if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
