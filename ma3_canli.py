@@ -139,7 +139,7 @@ def sarki_komutlari(outdir):
 # Yeni eklenen şeritte konsolda sequence yoksa kurulur, track yoksa timecode'un ilk grubuna açılır.
 
 _TC_YARDIM = (
-    "local function K(o) if o==nil or type(o)=='string' or type(o)=='number' then return {} end "
+    "local function P(m) Printf('MuzikAnaliz canli: '..m) end local function K(o) local y=type(o) if y~='userdata' and y~='table' then return {} end "
     "local ok,r=pcall(function() return o:Children() end) if ok and type(r)=='table' then return r end return {} end "
     "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
     "for _,g in ipairs(K(tc)) do for _,t in ipairs(K(g)) do "
@@ -150,7 +150,7 @@ _TC_YARDIM = (
 _TC_TBK = (
     "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "
     "local tc=DataPool().Timecodes[no] if not tc then Cmd('Store Timecode '..no..' /nc') tc=DataPool().Timecodes[no] "
-    "if tc then Printf('MuzikAnaliz canli: timecode '..no..' kuruldu') else return nil,h end end "
+    "if tc then P('timecode '..no..' kuruldu') else return nil,h end end "
     "local g=K(tc)[1] or tc:Append('TrackGroup') t=nil for _,x in ipairs(K(g)) do if not x.target and #K(x)==0 and tostring(x.name or ''):match('^Track ?%d*$') then t=x break end end "
     "t=t or g:Append('Track') t:Set('Name',ad) "
     "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
@@ -169,13 +169,35 @@ def _seq_kur(no, ad, cues, restart=None):
         f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') end")
 
 
-def _tc_sil(tc, ad, n_ev, seq_no=0):
+def _renk_komutlari(s, an, bolum_app):
+    """Şerit rengi (PDF / Reaper ile aynı) sequence'a, ANA cue'larına bölüm rengi."""
+    def gor(no, hx, ad):
+        r, g, b = (int(hx[k:k + 2], 16) for k in (1, 3, 5))
+        return [f'Store Appearance {no} "{_ad_temiz(ad)}" /o /nc',
+                f'Set Appearance {no} Property "BackR" {r} "BackG" {g} "BackB" {b} "BackAlpha" 255',
+                f'Set Appearance {no} Property "Color" "{r / 255:.3f},{g / 255:.3f},{b / 255:.3f},1"']
+    out = []
+    if len(s.get("renk") or "") == 7:
+        out += gor(an, s["renk"], s["ad"]) + [f'Assign Appearance {an} At Sequence {s["no"]}']
+    for c in s.get("cues", []):
+        hx = c.get("renk") or ""
+        if len(hx) != 7:
+            continue
+        if hx not in bolum_app:
+            bolum_app[hx] = 950 + len(bolum_app) + 1
+            out += gor(bolum_app[hx], hx, "Bolum " + str(c.get("bolum") or ""))
+        out.append(f'Assign Appearance {bolum_app[hx]} At Sequence {s["no"]} Cue {c["no"]}')
+    return out
+
+
+def _tc_sil(tc, ad, n_ev, seq_no=0, app=0):
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM + _TC_TBK +
-        f"local t,h=TBK({tc},'{ad}',{int(seq_no)}) if not t then Printf('MuzikAnaliz canli: '..h) return end "
-        f"if h then Printf('MuzikAnaliz canli: {ad} icin yeni track acildi') end "
-        f"local s=SUB(t) if not s then Printf('MuzikAnaliz canli: {ad}: olay yazilamadi, track sequence baglantisiz olabilir') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
-        f"Printf('MuzikAnaliz canli: {ad} temizlendi, {n_ev} olay geliyor') "
+        f"local t,h=TBK({tc},'{ad}',{int(seq_no)}) if not t then P(h) return end "
+        f"if h then P('{ad} icin yeni track acildi') end "
+        + (f"Cmd('Assign Appearance {int(app)} At '..t:ToAddr()) " if app else "") +
+        f"local s=SUB(t) if not s then P('{ad}: olay yazilamadi, track sequence yok') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+        f"P('{ad}: {n_ev} olay geliyor') "
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
 
 
@@ -207,8 +229,10 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     ofs = (ofset_kare or 0) / 30.0
     istek = None if seritler is None else {str(x) for x in seritler}
     out, ozet = [], []
-    for s in spec["sequenceler"]:
+    bolum_app = {}
+    for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
+        renk_k = _renk_komutlari(s, 900 + i, bolum_app)  # paketle aynı Appearance numaraları (900 + sıra, bölümler 950+)
         if istek is not None and ad not in istek:
             continue
         olaylar = []
@@ -229,7 +253,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                 olaylar.append((t, "Go+", 0))
         a = _ad_temiz(ad)
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart")))
-        out.append(_tc_sil(tc, a, len(olaylar), s["no"]))
+        out.extend(renk_k)
+        out.append(_tc_sil(tc, a, len(olaylar), s["no"], 900 + i if len(s.get("renk") or "") == 7 else 0))
         # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
         i = 0
         while i < len(olaylar):
