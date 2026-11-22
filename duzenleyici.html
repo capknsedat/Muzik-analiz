@@ -97,6 +97,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 .pgrip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:5}
 #ef header,#sq header,#vs h3{cursor:move;user-select:none}
 .pgrip::after{content:'';position:absolute;right:2px;bottom:2px;width:12px;height:12px;pointer-events:none;background:linear-gradient(135deg,transparent 50%,#888 50%,#888 58%,transparent 58%,transparent 70%,#888 70%,#888 78%,transparent 78%)}
+.zgrp{display:inline-flex;align-items:center;gap:3px}.zgrp button{padding:2px 9px;min-width:28px}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -105,7 +106,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <button id="play" title="Boşluk tuşu">▶ Çal</button>
   <span id="tm">0:00.000</span>
   <span class="sep"></span>
-  <label class="mut">Yakınlık <input id="zoom" type="range" min="10" max="400" value="60" style="vertical-align:middle;width:110px"></label>
+  <span class="zgrp"><button id="zm" title="Uzaklaştır (Ctrl + tekerlek de olur)">−</button><input id="zoom" type="range" min="0" max="1000" value="500" title="Yakınlık" style="vertical-align:middle;width:80px"><button id="zp" title="Yakınlaştır">+</button><button id="zf" title="Bütün şarkıyı ekrana sığdır">Sığdır</button></span>
   <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option></select></label>
   <span class="sep"></span>
   <button id="undo" title="Ctrl+Z">Geri al</button>
@@ -345,7 +346,7 @@ function mixApply(){const anyS=K.some(k=>k.s);
 function syncCh(force){const t=au.currentTime;KA.forEach(a=>{if(force||Math.abs(a.currentTime-t)>0.05){try{a.currentTime=t}catch(e){}}
   if(au.paused){if(!a.paused)a.pause()}else if(a.paused)a.play().catch(()=>{})})}
 function resize(){
-  const h=lanesTop()+D.seritler.length*H.lane+2;
+  const h=lanesTop()+D.seritler.length*H.lane+2;try{$('#zoom').value=z2s(pps)}catch(_){}
   sp.style.width=Math.ceil(D.sure*pps+40)+'px';sp.style.height=h+'px';
   const w=sc.clientWidth,dpr=window.devicePixelRatio||1;
   cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);draw();
@@ -448,7 +449,10 @@ cv.addEventListener('mousedown',ev=>{
     au.currentTime=Math.max(0,t);syncCh(true);draw();return}
   if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
   if(ev.shiftKey&&y>=lanesTop()){const li=Math.floor((y-lanesTop())/H.lane);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none';draw();return}}
-  const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();draw();return}
+  const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();
+    // boş yerden fareyle sürükle: bölge / vuruş seçimi (Shift'le de olur)
+    if(y>=lanesTop()){const li=Math.floor((y-lanesTop())/H.lane);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none'}}
+    draw();return}
   sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
   drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false};draw();
 });
@@ -456,7 +460,7 @@ window.addEventListener('mousemove',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
   if(bdrag){bdrag.t1=snapT(T(x),ev);draw();return}
   if(vsec&&vsec.surukle){vsec.t1=snapT(T(x),ev);draw();return}
-  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())?'pointer':'default')}return}
+  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())?'pointer':(y>=lanesTop()?'crosshair':'default'))}return}
   const e=sel.e,dt=(x-drag.x0)/pps;if(Math.abs(x-drag.x0)>2)drag.moved=true;if(!drag.moved)return;
   if(drag.part==='move'){const nb=snapT(Math.max(0,drag.bas+dt),ev);const len=drag.bit-drag.bas;e.bas=+nb.toFixed(3);e.bit=+(nb+len).toFixed(3)}
   else if(drag.part==='l'){e.bas=+Math.min(snapT(drag.bas+dt,ev),e.bit-0.02).toFixed(3)}
@@ -481,10 +485,16 @@ cv.addEventListener('dblclick',ev=>{
 // Q: çalarken (ya da durmuşken imleçte) seçili/son tıklanan şeride olay ekle; 1-9: o sıradaki şeride ekle
 function canliEkle(ln){if(!ln){msg('Önce bir şeride tıkla (ya da 1-9 tuşlarıyla şerit seç).',3000);return}
   aktif=ln;addAt(ln,snapT(au.currentTime||0,null),au.paused);msg(ln.ad+' şeridine eklendi: '+fmt(au.currentTime||0),1200)}
-cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect(),x=ev.clientX-r.left;
-  const t=T(x);pps=Math.min(400,Math.max(10,pps*(ev.deltaY<0?1.15:1/1.15)));$('#zoom').value=pps;resize();sc.scrollLeft=t*pps-x;draw()},{passive:false});
+// Yakınlık: kaydırıcı logaritmik (en uzak = şarkı ekrana sığar, en yakın 400 px/sn); yakınlaşırken çalma imleci (görünüyorsa) ya da fare yerinde kalır
+const ZMAX=400,zMin=()=>Math.max(1,Math.min(10,(sc.clientWidth-40)/Math.max(1,D?D.sure:60)));
+const z2s=v=>Math.round(1000*Math.log(v/zMin())/Math.log(ZMAX/zMin())),s2z=k=>zMin()*Math.pow(ZMAX/zMin(),k/1000);
+function zoomTo(v,x){v=Math.min(ZMAX,Math.max(zMin(),v));if(x==null){const px=X(au.currentTime);x=(px>=0&&px<=sc.clientWidth)?px:sc.clientWidth/2}
+  const t=T(x);pps=v;$('#zoom').value=z2s(pps);resize();sc.scrollLeft=Math.max(0,t*pps-x);draw()}
+cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect();
+  zoomTo(pps*(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left)},{passive:false});
+$('#zm').onclick=()=>zoomTo(pps/1.5);$('#zp').onclick=()=>zoomTo(pps*1.5);$('#zf').onclick=()=>{zoomTo(zMin(),0);sc.scrollLeft=0;draw()};
 sc.addEventListener('scroll',draw);window.addEventListener('resize',()=>D&&resize());
-$('#zoom').oninput=e=>{const c=T(sc.clientWidth/2);pps=+e.target.value;resize();sc.scrollLeft=c*pps-sc.clientWidth/2;draw()};
+$('#zoom').oninput=e=>zoomTo(s2z(+e.target.value));
 $('#snap').onchange=()=>{G=grid()};
 // Vuruş seçimi -> yeni sequence şeridi
 let vsec=null;
