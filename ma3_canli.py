@@ -143,7 +143,7 @@ _TC_YARDIM = (
     "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
     "for _,g in ipairs(K(tc)) do for _,t in ipairs(K(g)) do "
     "if (t.name or t.Name)==ad then return t end end end return nil,'track yok: '..ad end "
-    "local function SUB(t) local r=K(t)[1] or t:Append('TimeRange') "
+    "local function SUB(t) local r=K(t)[1] or t:Append('TimeRange') if not r then return nil end "
     "local s=K(r)[1] or r:Append('CmdSubTrack') return s end "
 )
 _TC_TBK = (
@@ -172,7 +172,7 @@ def _tc_sil(tc, ad, n_ev, seq_no=0):
         "local ok,e=pcall(function() " + _TC_YARDIM + _TC_TBK +
         f"local t,h=TBK({tc},'{ad}',{int(seq_no)}) if not t then Printf('MuzikAnaliz canli: '..h) return end "
         f"if h then Printf('MuzikAnaliz canli: {ad} icin yeni track acildi') end "
-        "local s=SUB(t) local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+        f"local s=SUB(t) if not s then Printf('MuzikAnaliz canli: {ad}: olay yazilamadi, track sequence baglantisiz olabilir') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
         f"Printf('MuzikAnaliz canli: {ad} temizlendi, {n_ev} olay geliyor') "
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
 
@@ -181,7 +181,7 @@ def _tc_ekle(tc, ad, olaylar, seq_no=0):
     ev = ",".join("{%.3f,'%s',%d}" % e for e in olaylar)
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM +
-        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) local q=DataPool().Sequences[{int(seq_no)}] or t.target "
+        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) if not s then return end local q=DataPool().Sequences[{int(seq_no)}] or t.target "
         ""
         "local function CB(no) for _,c in ipairs(K(q)) do "
         "local n=tonumber(c.no) if n==no or n==no*1000 then return c end end end "
