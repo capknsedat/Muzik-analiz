@@ -221,7 +221,7 @@ def canli_get(h, ad):
     if ad == "durum":
         return h.send(200, json.dumps(m.durum_json(), ensure_ascii=False))
     if ad == "cihazlar":
-        return h.send(200, json.dumps(canli.cihazlar(), ensure_ascii=False))
+        return h.send(200, json.dumps(canli.cihazlar(ag=True), ensure_ascii=False))
     if ad.startswith("medya:"):  # setlistteki dosya (video penceresi için)
         it = m._oge(int(ad.split(":")[1]))
         if not it or not os.path.isfile(it["dosya"]):

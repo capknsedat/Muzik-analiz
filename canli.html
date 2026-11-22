@@ -88,7 +88,8 @@ body.ayar #ayarlar{height:100vh}
   <div class="mawin"><div class="mt">Art-Net timecode gönder</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_artnet_gonder"> Gönder</label>
     <label class="cb"><input type="checkbox" id="a_artnet_hep"> Dururken de gönder</label>
-    <label style="grid-column:1/-1">Hedef IP (yayın: 255.255.255.255, 2.255.255.255 ya da 192.168.1.255 · tek cihaz: onun IP'si)<input id="a_artnet_ip"></label>
+    <label style="grid-column:1/-1">Ağ kartı (Art-Net bu karttan çıkar)<select id="a_artnet_kart" class="agk" data-bos="Otomatik (Windows seçer)"></select></label>
+    <label style="grid-column:1/-1">Hedef IP (kart seçince o ağın yayın adresi gelir · tek cihaz: onun IP'si)<input id="a_artnet_ip"></label>
   </div></div></div>
   <div class="mawin"><div class="mt">MIDI Timecode (MTC) çıkışı</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_mtc_gonder"> Gönder</label>
@@ -118,7 +119,7 @@ body.ayar #ayarlar{height:100vh}
     <label style="grid-column:1/-1" class="mtcgir">MIDI girişi<select id="a_chase_midi_port" class="midig"></select></label>
     <label style="grid-column:1/-1" class="ltcgir">Giriş cihazı<select id="a_chase_cihaz"></select></label>
     <label class="ltcgir">Giriş kanalı<input id="a_chase_kanal" type="number" min="1" step="1"></label>
-    <label class="artgir">Dinlenecek IP (0.0.0.0 = hepsi)<input id="a_chase_artnet_ip"></label>
+    <label class="artgir" style="grid-column:1/-1">Dinlenecek ağ kartı<select id="a_chase_artnet_ip" class="agk" data-bos="Hepsi (0.0.0.0)" data-bosd="0.0.0.0"></select></label>
     <label>Yeniden kilit eşiği (kare)<input id="a_chase_kilit_kare" type="number" min="1" step="1"></label>
     <label>Timecode kesilince dur (ms)<input id="a_chase_birak_ms" type="number" min="100" step="50"></label>
   </div><p class="note">Gelen zaman hangi şarkının TC aralığındaysa o şarkı o noktadan çalar; timecode durunca müzik de durur. Art-Net dinlerken kendi Art-Net gönderimimiz kapanır.</p>
@@ -138,8 +139,8 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk'];
-const ALT={artnet:['gonder','hep','ip'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','osc_satir','dinle_port']};
-let MIDI={c:[],g:[]};
+const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','osc_satir','dinle_port']};
+let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}
 function koy(e,v){if(e.type==='checkbox')e.checked=!!v;else e.value=v}
@@ -149,6 +150,9 @@ function ayarCiz(){
   el('cihaz').innerHTML=opt(out,'o');el('chase_cihaz').innerHTML=opt(inp,'i');
   const mo=(l,v)=>'<option value="">'+(l.length?'seç…':'MIDI port bulunamadı')+'</option>'+[...new Set([...l,...(v?[v]:[])])].map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');
   el('mtc_port').innerHTML=mo(MIDI.c,A.mtc.port);el('chase_midi_port').innerHTML=mo(MIDI.g,A.chase.midi_port);
+  document.querySelectorAll('select.agk').forEach(sel=>{const bd=sel.dataset.bosd||'',v=sel.id==='a_artnet_kart'?(A.artnet.kart||''):(A.chase.artnet_ip||bd);
+    const l=AG.map(k=>[k.ip,(k.ad?k.ad+' · ':'')+k.ip]);if(v&&v!==bd&&!AG.some(k=>k.ip===v))l.push([v,v+' (şu an yok)']);
+    sel.innerHTML=`<option value="${bd}">${esc(sel.dataset.bos)}</option>`+l.map(([i,t])=>`<option value="${esc(i)}">${esc(t)}</option>`).join('')});
   koy(el('cihaz'),A.cihaz);kanalCiz();
   AYAR.forEach(k=>koy(el(k),A[k]));
   for(const g in ALT)ALT[g].forEach(k=>koy(el(g+'_'+k),A[g][k]));
@@ -164,7 +168,7 @@ async function ayarYolla(){
   const a={};AYAR.forEach(k=>a[k]=deger(el(k)));for(const g in ALT){a[g]={};ALT[g].forEach(k=>a[g][k]=deger(el(g+'_'+k)))}
   A=Object.assign(A,a);try{goster(await api('ayar',a))}catch(e){hata(e.message)}
 }
-document.querySelectorAll('[id^=a_]').forEach(e=>e.addEventListener('change',()=>{if(e.id==='a_cihaz')kanalCiz();if(e.id==='a_chase_kaynak')kaynakGoster();ayarYolla()}));
+document.querySelectorAll('[id^=a_]').forEach(e=>e.addEventListener('change',()=>{if(e.id==='a_cihaz')kanalCiz();if(e.id==='a_chase_kaynak')kaynakGoster();if(e.id==='a_artnet_kart'){const k=AG.find(k=>k.ip===e.value);if(k&&k.yayin&&!k.ip.startsWith('127.'))el('artnet_ip').value=k.yayin;else if(k)el('artnet_ip').value=k.ip;else el('artnet_ip').value='255.255.255.255'}ayarYolla()}));
 
 function slCiz(){
   $('#sl_ad').textContent='· '+SL.ad;
@@ -241,7 +245,7 @@ async function yukle(){
   slCiz();
 }
 (async()=>{
-  try{const c=await api('cihazlar');CIH=c.cihazlar;MIDI={c:c.midi_cikis||[],g:c.midi_giris||[]};if(c.hata)hata('Ses cihazları okunamadı: '+c.hata)}catch(e){}
+  try{const c=await api('cihazlar');CIH=c.cihazlar;MIDI={c:c.midi_cikis||[],g:c.midi_giris||[]};AG=c.ag||[];if(c.hata)hata('Ses cihazları okunamadı: '+c.hata)}catch(e){}
   await yukle();ayarCiz();
   try{const l=await (await fetch('/api/sarkilar')).json();$('#analizler').innerHTML+=l.sarkilar.map(x=>`<option value="${esc(x.id)}">${esc(x.ad)}</option>`).join('')}catch(e){}
   setInterval(async()=>{try{const d=await api('durum');goster(d);

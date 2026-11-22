@@ -11,6 +11,7 @@ import json
 import re
 import os
 import socket
+import sys
 import struct
 import threading
 import time
@@ -38,7 +39,7 @@ VARSAYILAN = {
     "son_ltc": 1.0,
     "otomatik_devam": False,
     "bosluk": 2.0,  # otomatik devamda şarkılar arası sessizlik (saniye, ön LTC dahil değil)
-    "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False},
+    "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False, "kart": ""},  # kart: gönderilecek ağ kartının IP'si (boş = Windows seçer)
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
@@ -52,7 +53,56 @@ def _sd():
     return sd
 
 
-def cihazlar():
+def _yayin(ip, onek):
+    try:
+        import ipaddress
+        return str(ipaddress.IPv4Network(f"{ip}/{int(onek)}", strict=False).broadcast_address)
+    except Exception:
+        return ""
+
+
+_AG = {"t": 0.0, "l": []}
+
+
+def ag_kartlari():
+    """Bilgisayardaki IPv4 ağ kartları: [{ad, ip, onek, yayin}]. 15 sn önbellekli."""
+    if time.monotonic() - _AG["t"] < 15 and _AG["l"]:
+        return _AG["l"]
+    l = []
+    try:
+        import subprocess
+        if sys.platform == "win32":
+            komut = ["powershell", "-NoProfile", "-Command",
+                     "Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceAlias,IPAddress,PrefixLength | ConvertTo-Json -Compress"]
+            r = subprocess.run(komut, capture_output=True, text=True, timeout=8, creationflags=0x08000000)
+            j = json.loads(r.stdout or "[]")
+            for x in (j if isinstance(j, list) else [j]):
+                l.append({"ad": str(x.get("InterfaceAlias") or ""), "ip": str(x.get("IPAddress") or ""),
+                          "onek": int(x.get("PrefixLength") or 24)})
+        else:
+            r = subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True, timeout=5)
+            for k in json.loads(r.stdout or "[]"):
+                for a in k.get("addr_info", []):
+                    l.append({"ad": k.get("ifname", ""), "ip": a.get("local", ""), "onek": int(a.get("prefixlen") or 24)})
+    except Exception:
+        pass
+    if not l:  # yedek: yalnız IP'ler (ad yok)
+        try:
+            for ip in sorted({a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}):
+                l.append({"ad": "", "ip": ip, "onek": 24})
+        except Exception:
+            pass
+        if not any(x["ip"] == "127.0.0.1" for x in l):
+            l.append({"ad": "Loopback", "ip": "127.0.0.1", "onek": 8})
+    l = [x for x in l if x["ip"] and not x["ip"].startswith("169.254.")] or l
+    for x in l:
+        x["yayin"] = _yayin(x["ip"], x["onek"])
+    l.sort(key=lambda x: (x["ip"].startswith("127."), x["ad"]))
+    _AG.update(t=time.monotonic(), l=l)
+    return l
+
+
+def cihazlar(ag=False):
     try:
         sd = _sd()
         apis = sd.query_hostapis()
@@ -62,11 +112,11 @@ def cihazlar():
                         "giris": d["max_input_channels"], "sr": int(d["default_samplerate"])})
         import mtc
         mo, mi = mtc.portlar()
-        return {"cihazlar": out, "midi_cikis": mo, "midi_giris": mi}
+        return {"cihazlar": out, "midi_cikis": mo, "midi_giris": mi, "ag": ag_kartlari() if ag else []}
     except Exception as e:
         import mtc
         mo, mi = mtc.portlar()
-        return {"cihazlar": [], "hata": f"{type(e).__name__}: {e}", "midi_cikis": mo, "midi_giris": mi}
+        return {"cihazlar": [], "hata": f"{type(e).__name__}: {e}", "midi_cikis": mo, "midi_giris": mi, "ag": ag_kartlari() if ag else []}
 
 
 def _cihaz_bul(ad, cikis=True):
@@ -610,7 +660,7 @@ class Motor:
                     son_artnet = time.monotonic()
                     it = self._oge()
                     if it is not None and (self.durum == "caliyor" or an["hep"]):
-                        self._artnet_yolla(tc_saniye(it["tc"], fps) + self.konum_sn(), fps, an["ip"])
+                        self._artnet_yolla(tc_saniye(it["tc"], fps) + self.konum_sn(), fps, an["ip"], an.get("kart") or "")
             except Exception:
                 self.hata = "döngü: " + traceback.format_exc()[-300:]
                 time.sleep(0.5)
@@ -647,10 +697,26 @@ class Motor:
                 self.hata = f"MTC: {e}"
                 time.sleep(0.5)
 
-    def _artnet_yolla(self, sn, fps, ip):
+    def _artnet_yolla(self, sn, fps, ip, kart=""):
+        if self._artnet_sock is not None and getattr(self, "_artnet_kart", "") != kart:
+            try:
+                self._artnet_sock.close()
+            except Exception:
+                pass
+            self._artnet_sock = None
         if self._artnet_sock is None:
-            self._artnet_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            self._artnet_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            self._artnet_kart = kart
+            if kart:
+                try:
+                    s.bind((kart, 0))  # paket bu kartın üzerinden çıkar
+                except OSError as e:
+                    self.hata = f"Art-Net: {kart} kartı bulunamadı ({e})"
+                    s.close()
+                    time.sleep(0.5)
+                    return
+            self._artnet_sock = s
         try:
             self._artnet_sock.sendto(artnet_paket(max(0.0, sn), fps), (ip or "255.255.255.255", ARTNET_PORT))
         except OSError as e:
