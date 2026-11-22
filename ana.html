@@ -179,7 +179,7 @@ async function ilerlemeGoster(id){
   if(d.durum==='bitti'){await listeYenile();return sec(id)}
   if(d.durum!=='hata'&&SEC===id)ilerTimer=setTimeout(()=>ilerlemeGoster(id),1500);
 }
-const DOSYA={'rpp':'Reaper projesi','pdf':'PDF rapor','zip':'grandMA3 paketi','timecode_gorunum.png':'MA3 görünümü','bloklar.png':'Bloklar haritası','harita.png':'Harita','rapor.txt':'Rapor','cue_listesi.csv':'Cue listesi','vuruslar.mid':'Vuruşlar MIDI','notalar.mid':'Notalar MIDI','kontrol.wav':'Kontrol sesi'};
+const DOSYA={'rpp':'Reaper projesi (zip, sesleriyle)','pdf':'PDF rapor','zip':'grandMA3 paketi','timecode_gorunum.png':'MA3 görünümü','bloklar.png':'Bloklar haritası','harita.png':'Harita','rapor.txt':'Rapor','cue_listesi.csv':'Cue listesi','vuruslar.mid':'Vuruşlar MIDI','notalar.mid':'Notalar MIDI','kontrol.wav':'Kontrol sesi'};
 async function bilgiGoster(id){
   let b;try{b=await (await fetch('/api/bilgi/'+encodeURIComponent(id))).json()}catch(e){return}
   if(SEC!==id)return;

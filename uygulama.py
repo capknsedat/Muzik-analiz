@@ -473,6 +473,25 @@ class Handler(BaseHTTPRequestHandler):
             fp = os.path.join(job["outdir"], sub, name) if job else ""
             if not job or name.startswith(".") or not os.path.isfile(fp):
                 return self.send(404, "yok", "text/plain")
+            if name.lower().endswith(".rpp") and not sub:
+                # .rpp sesleri yanındaki dosyalardan okur (mp3 + kanallar/): tek başına inince Reaper "missing file" der.
+                # Bu yüzden proje, sesleriyle birlikte tek .zip olarak iner (açınca .rpp'yi çift tıkla).
+                import io
+                import zipfile
+                kok = os.path.splitext(name)[0]
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+                    z.write(fp, f"{kok}/{name}")
+                    for f in sorted(os.listdir(job["outdir"])):
+                        if f.lower().endswith((".mp3", ".wav", ".flac", ".ogg", ".m4a")) and f != "kontrol.wav":
+                            z.write(os.path.join(job["outdir"], f), f"{kok}/{f}")
+                    kd = os.path.join(job["outdir"], "kanallar")
+                    if os.path.isdir(kd):
+                        for f in sorted(os.listdir(kd)):
+                            if not f.startswith("."):
+                                z.write(os.path.join(kd, f), f"{kok}/kanallar/{f}")
+                return self.send(200, buf.getvalue(), "application/zip",
+                                 {"Content-Disposition": f'attachment; filename="{kok}_reaper.zip"'})
             ctype = mimetypes.guess_type(fp)[0] or "application/octet-stream"
             if name.endswith((".txt", ".csv", ".json")):
                 ctype = "text/plain; charset=utf-8"
@@ -671,7 +690,7 @@ function show(d){
   const zip=d.dosyalar.find(f=>f.endsWith('_grandma3.zip'));
   const names={'cue_listesi.csv':'Cue listesi (CSV)','vuruslar.mid':'Vuruşlar (MIDI)','kontrol.wav':'Kontrol sesi (müzik + vuruş tıkları)','rapor.txt':'Rapor','harita.png':'Harita - bloklar (PNG)','harita_vurus.png':'Harita - vuruş vuruş (PNG)','timecode_gorunum.png':'grandMA3 timecode görünümü (PNG)','bloklar.png':'Bloklar haritası: vuruşlar + kareler (PNG)','notalar.mid':'Notalar: vokal, bas, gitar, piyano, synth (MIDI)','sonuc.json':'Tüm sonuç (JSON)'};
   const rpp=d.dosyalar.find(f=>f.endsWith('.rpp')),pdf=d.dosyalar.find(f=>f.endsWith('.pdf'));
-  $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.rpp)</a>`:'')+
+  $('#dl').innerHTML=(rpp?`<a class="main" href="${base+rpp}">Reaper projesi (.zip: proje + sesler)</a>`:'')+
     `<a href="/duzenle/${d.id}" target="_blank">Şeritleri düzenle (cue, flash, temp)</a>`+
     (pdf?`<a href="${base+pdf}" target="_blank">Analiz raporu (PDF)</a>`:'')+
     (zip?`<a href="${base+zip}">grandMA3 paketi (.zip, sonra)</a>`:'')+
