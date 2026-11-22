@@ -212,7 +212,28 @@ def motor():
     if _MOTOR is None:
         import canli
         _MOTOR = canli.Motor(os.path.join(OUT_ROOT, "canli"))
+        sl = _MOTOR.setlist
+        if _bpm_doldur(sl):
+            _MOTOR.setlist_ayarla(sl)
     return _MOTOR
+
+
+def _bpm_doldur(sl):
+    """BPM'i boş olan setlist şarkılarına analizdeki BPM'i yazar. Değişiklik olduysa True."""
+    deg = False
+    for p in (sl or {}).get("parcalar", []):
+        if float(p.get("bpm") or 0) > 0 or not p.get("analiz"):
+            continue
+        job = find_job(str(p["analiz"]))
+        fp = os.path.join(job["outdir"], "seritler.json") if job else ""
+        try:
+            b = float(json.load(open(fp, encoding="utf-8")).get("bpm") or 0)
+        except Exception:
+            b = 0
+        if b > 0:
+            p["bpm"] = round(b, 2)
+            deg = True
+    return deg
 
 
 def canli_get(h, ad):
@@ -264,11 +285,14 @@ def canli_post(h, ad, q, body):
     elif ad == "ses":
         m.ses_ac()
     elif ad == "setlist":
+        _bpm_doldur(j)
         m.setlist_ayarla(j)
     elif ad == "setlist_kaydet":
         j = {"ad": m.setlist_ad_kaydet(str(j.get("ad") or ""))}
     elif ad == "setlist_ac":
         m.setlist_ac(str(j.get("ad") or ""))
+        if _bpm_doldur(m.setlist):
+            m.setlist_ayarla(m.setlist)
     elif ad in ("ma3_test", "ma3_gonder"):  # grandMA3'e ağdan (OSC) canlı komut
         import ma3_canli
         c = m.ayar["ma3"]

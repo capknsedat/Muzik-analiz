@@ -206,7 +206,7 @@ async function setlisteEkle(id){
   try{
     const j=await (await fetch('/api/canli/analiz',{method:'POST',body:JSON.stringify({id})})).json();
     const a=await (await fetch('/api/canli/ayar')).json();const SL=a.setlist;
-    SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:j.sure||0,analiz:j.analiz,tc:String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00',db:0});
+    SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:j.sure||0,bpm:j.bpm||0,analiz:j.analiz,tc:String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00',db:0});
     await fetch('/api/canli/setlist',{method:'POST',body:JSON.stringify(SL)});
     setlistGoster(true);durum(j.ad+' setliste eklendi ('+SL.parcalar.length+'. sıra)');
   }catch(e){hata('Setliste eklenemedi: '+e.message)}
