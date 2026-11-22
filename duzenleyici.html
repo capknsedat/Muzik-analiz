@@ -14,7 +14,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #tm{font:600 15px ui-monospace,monospace;min-width:150px}
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
-#labels{width:150px;flex:none;border-right:1px solid var(--line);background:var(--panel)}
+#labels{width:180px;flex:none;border-right:1px solid var(--line);background:var(--panel)}
 #labels div.l{display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);font-size:12.5px;overflow:hidden;white-space:nowrap}
 #labels div.l input{margin:0}
 #labels .sw{width:10px;height:10px;border-radius:3px;flex:none}
@@ -23,6 +23,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #labels .ms b{font:700 10.5px system-ui;width:20px;height:17px;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;cursor:pointer;color:var(--mut)}
 #labels .ms b.on.m{background:#f94144;color:#fff;border-color:#f94144}#labels .ms b.on.s{background:#f9c74f;color:#111;border-color:#f9c74f}
 #labels div.ch{font-size:12px}
+#labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
 #scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
 #spacer{position:relative}
 canvas{position:absolute;top:0;left:0;display:block}
@@ -168,15 +169,15 @@ if(new URLSearchParams(location.search).has("gomulu"))document.body.classList.ad
 const JID=location.pathname.split('/').filter(Boolean).pop();
 const $=s=>document.querySelector(s);
 const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
-const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24,blk:28};
+const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24,blk:28,hdr:22};
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
 let K=[],KA=[],HL=null;
 let D=null,peaks=null,pps=60,sel=null,aktif=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
 const msg=(s,ms=2500)=>{const m=$('#msg');m.textContent=s;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
-const chTop=()=>H.ruler+H.sec+H.wave+H.en;
-const lanesTop=()=>chTop()+K.length*H.ch+BR.length*H.blk;
+const chTop=()=>H.ruler+H.sec+H.wave+H.en+H.hdr;
+const lanesTop=()=>chTop()+K.length*H.ch+BR.length*H.blk+H.hdr;
 function snapshot(){undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[]}));if(undo.length>80)undo.shift();dirty=true}
 function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
   if(n===16){return D.olcu_baslari}
@@ -314,12 +315,15 @@ function labels(){
   const L=$('#labels');L.innerHTML='';
   const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
+  const bas=(t,alt)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b>${t}</b><span class="ty">${alt}</span>`;L.appendChild(d)};
+  bas('ANALİZ','MA3\'e gitmez');
   chLabels(L,null);
   BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
     d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';d.style.cursor='pointer';
     d.innerHTML=`<span class="sw" style="background:${r.renk};border-radius:2px;outline:1px solid #fff4"></span><span>▢ ${r.ad}</span><span class="ty">${n}</span>`;
     d.onclick=()=>{const ki=kanalOf({kaynak:r.kaynak});K.forEach(o=>o.s=false);if(ki>0)K[ki].s=true;mixApply();labels()};L.appendChild(d)});
-  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE'};
+  bas('MA3\'E GİDEN','');
+  const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE',toggle:'TOGGLE',top:'TOP'};
   D.seritler.forEach((s,i)=>{const d=document.createElement('div');d.className='l';d.style.height=H.lane+'px';d.title=s.aciklama||'';
     d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
     d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};L.appendChild(d)});
@@ -343,6 +347,8 @@ function resize(){
   cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);draw();
 }
 const X=t=>(t*pps)-sc.scrollLeft, T=x=>(x+sc.scrollLeft)/pps;
+function baslik(y,w,t,c){ctx.fillStyle='#000';ctx.fillRect(0,y,w,H.hdr);ctx.fillStyle=c;ctx.fillRect(0,y+H.hdr-2,w,2);
+  ctx.save();ctx.font='600 11.5px system-ui';ctx.fillStyle=c;ctx.textBaseline='middle';ctx.fillText(t,8,y+H.hdr/2);ctx.restore()}
 function draw(){
   if(!D)return;cv.style.left=sc.scrollLeft+'px';
   const w=sc.clientWidth,h=parseFloat(cv.style.height);ctx.clearRect(0,0,w,h);
@@ -369,6 +375,7 @@ function draw(){
     D.enerji.forEach((e,i)=>{const b=D.olcu_baslari[i];if(b===undefined)return;const x=X(b),yy=y+H.en-2-(e-1)/9*(H.en-4);i?ctx.lineTo(x,yy):ctx.moveTo(x,yy);
       const nb=D.olcu_baslari[i+1]??D.sure;ctx.lineTo(X(nb),yy)});ctx.stroke()}
   y+=H.en;
+  baslik(y,w,'ANALİZ  ·  ayrılmış sesler ve bulunan desenler / riffler  ·  sadece bilgi, MA3\'e gitmez','#8ab4f8');y+=H.hdr;
   // kanallar (ayrılmış sesler)
   const anyS=K.some(k=>k.s);
   K.forEach((k,i)=>{const cy=y+i*H.ch,on=anyS?k.s:!k.m;ctx.fillStyle=i%2?'#1e2126':'#1a1c20';ctx.fillRect(0,cy,w,H.ch);
@@ -390,6 +397,7 @@ function draw(){
       ctx.fillText(b.karar?`${b.karar.seq} · ${b.karar.tus} ${b.karar.cue} cue`:(b.riff||b.ad),a+4,by+9);ctx.restore()}}
   if(bdrag&&bdrag.t1!=null){const by=y+bdrag.ri*H.blk,a=X(Math.min(bdrag.t0,bdrag.t1)),bb=X(Math.max(bdrag.t0,bdrag.t1));ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,by+2,bb-a,H.blk-5);ctx.setLineDash([])}
   y+=BR.length*H.blk;
+  baslik(y,w,'MA3\'E GİDEN  ·  her satır bir sequence ve timecode\'da bir track  ·  soldaki tik kapalıysa gönderilmez','#f9c74f');y+=H.hdr;
   // şeritler
   D.seritler.forEach((s,li)=>{const ly=y+li*H.lane;ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
     ctx.fillStyle='#1a1a1a';ctx.fillRect(0,ly+H.lane-1,w,1);
