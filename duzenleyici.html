@@ -326,9 +326,10 @@ function labels(){
 }
 function chLabels(L,before){
   K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';
-    d.innerHTML=`<span class="sw" style="background:${k.renk}"></span><span>${k.ad}</span><span class="ms"><b class="m${k.m?' on':''}" title="Sustur">M</b><b class="s${k.s?' on':''}" title="Yalnız bunu dinle">S</b></span>`;
+    d.innerHTML=`<span class="sw" style="background:${k.renk}"></span><span>${k.ad}</span><span class="ms"><b class="m${k.m?' on':''}" title="Sustur">M</b><b class="s${k.s?' on':''}" title="Solo: tıkla aç/kapa, birden fazla seçilebilir. Çift tık: bütün soloları kaldır">S</b></span>`;
     d.querySelector('.m').onclick=()=>{k.m=!k.m;mixApply();labels()};
-    d.querySelector('.s').onclick=ev=>{if(!ev.ctrlKey&&!ev.shiftKey&&!k.s)K.forEach(o=>o.s=false);k.s=!k.s;mixApply();labels()};
+    d.querySelector('.s').onclick=()=>{k.s=!k.s;mixApply();labels()};  // her S tıklaması kendi kanalını açar/kapar, birden çok solo olabilir
+    d.querySelector('.s').ondblclick=()=>{K.forEach(o=>o.s=false);mixApply();labels()};  // çift tık: bütün soloları kaldır
     L.insertBefore(d,before)});
 }
 function mixApply(){const anyS=K.some(k=>k.s);
