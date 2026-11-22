@@ -117,7 +117,7 @@ def test_komutlari(seq=999, tc=999):
              f"local t=DataPool().Timecodes[{tc}] t:Set('Name','MUZIK TEST TC') t:Set('Duration','60') "
              "local g=t:Append('TrackGroup') g:Set('Name','Test') "
              "local mt=g:Append('MarkerTrack') local m=mt:Append('Marker') "
-             "m:Set('Name','Drop') m:Set('Time','10') m:Set('Duration','8') "
+             "m:Set('Name','Drop') m:Set('Duration','8') m:Set('RawStart',10*16777216) "
              f"local tr=g:Append('Track') tr:Set('Target',DataPool().Sequences[{seq}]) "
              "local ev=tr:Append('TimeRange'):Append('CmdSubTrack'):Append('CmdEvent') ev:Set('Time','10') ev:Set('Token','Go+') "
              "end) Printf('MuzikAnaliz test 3 (timecode + marker + olay): '..(ok and 'tamam' or tostring(e)))"),
@@ -422,10 +422,11 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
             f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
             "local function MT(x) local ok,c=pcall(function() return x:GetClass() end) return (x.name or '')=='Bolumler' or (ok and c=='MarkerTrack') end local m=nil for _,x in ipairs(K(g)) do if MT(x) then m=x break end end if not m then P('marker satiri bulunamadi') return end "
             f"for _,x in ipairs({{{ev}}}) do local k=m:Append('Marker') if not k then local c=K(m) k=c[#c] end k:Set('Name',x[3]) "
-            "for _,pn in ipairs({'Time','Start','Position','StartTime'}) do pcall(function() k:Set(pn,string.format('%.3f',x[1])) end) end "
+            # MA3 marker: saniye 'Start' (iç birim RawStart = saniye * 2^24; konsolda denendi, ikisi de tutuyor)
             "pcall(function() k:Set('Duration',string.format('%.3f',x[2])) end) "
+            "if not pcall(function() k:Set('RawStart',math.floor(x[1]*16777216+0.5)) end) then pcall(function() k:Set('Start',string.format('%.3f',x[1])) end) end "
             "if x[4]>0 then Cmd('Assign Appearance '..x[4]..' At '..k:ToAddr()) end end "
-            + ("local k=K(m)[1] if k then P('marker 1: time='..tostring(k.time)..' start='..tostring(k.start)..' dur='..tostring(k.duration)) end " if i == 0 else "") +
+            + ("local k=K(m)[1] if k then P('marker 1: start='..(tonumber((k:Get('RawStart'))) or 0)/16777216 ..' dur='..tostring(k.duration)) end " if i == 0 else "") +
             "end) if not ok then Printf('MuzikAnaliz canli hata (marker): '..tostring(e)) end"))
     return out
 
