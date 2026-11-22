@@ -671,6 +671,7 @@ function videoSenk(zorla){if(!VID||!vv.src||vv.readyState<1)return;if(SETCAL){if
   if(au.paused){if(!vv.paused)vv.pause();if(zorla||Math.abs(f)>0.04)vv.currentTime=au.currentTime;return}
   if(Math.abs(f)>0.3||zorla){vv.currentTime=au.currentTime;vv.playbackRate=1}else vv.playbackRate=Math.min(1.08,Math.max(0.92,1-f*0.8));
   if(vv.paused)vv.play().catch(()=>{})}
+vv.volume=0;vv.addEventListener('volumechange',()=>{if(!vv.muted||vv.volume>0){vv.muted=true;vv.volume=0}});vv.addEventListener('contextmenu',e=>e.preventDefault());
 $('#b_vid').onclick=()=>videoGoster(!VID);$('#vkapat').onclick=()=>videoGoster(false);
 const vH=t=>{$('#vhata').textContent=t;$('#vhata').style.display=t?'grid':'none'};
 vv.addEventListener('error',()=>vH((vv.error&&vv.error.code)===4?'Bu video biçimi açılamıyor (çoğunlukla H.265/HEVC ya da ProRes). H.264 mp4 olarak dışa aktarıp dene.':'Video yüklenemedi.'));
