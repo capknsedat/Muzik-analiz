@@ -269,7 +269,10 @@ function sqDraw(){
 function formOf(el){return {seq:(el.querySelector('.f_seq').value||'').trim().toUpperCase()||'YENI',cue:Math.max(1,Math.min(32,parseInt(el.querySelector('.f_cue').value)||1)),
   tus:el.querySelector('.f_tus').value,basis:el.querySelector('.f_basis').value}}
 function blkDinle(b){BSEL=b;HL={araliklar:[b.aralik]};const ki=kanalOf(b);if(ki>0){K.forEach(o=>o.s=false);K[ki].s=true}else K.forEach(o=>o.s=false);mixApply();labels();
-  sc.scrollLeft=Math.max(0,b.aralik[0]*pps-sc.clientWidth*.15);au.currentTime=b.aralik[0];syncCh(true);if(au.paused)au.play();sqDraw();draw()}
+  sc.scrollLeft=Math.max(0,b.aralik[0]*pps-sc.clientWidth*.15);au.currentTime=b.aralik[0];DINLE_SON=b.aralik[1];DINLE_BAS=b.aralik[0];syncCh(true);if(au.paused)au.play();sqDraw();draw()}
+// Dinle: bloğun (riff / desen) sonunda durur; elle başka yere gidilirse ya da durdurulursa iptal
+let DINLE_SON=null,DINLE_BAS=0;
+au.addEventListener('seeking',()=>{if(DINLE_SON!=null&&(au.currentTime<DINLE_BAS-0.1||au.currentTime>DINLE_SON))DINLE_SON=null});
 function blkTemizle(b){for(const L of D.seritler)L.olaylar=L.olaylar.filter(e=>e.blok!==b.id);
   D.seritler=D.seritler.filter(L=>!(L.blok_serit&&!L.olaylar.length))}
 function blkUygula(b,f,toplu){const tur=TUR_OF[f.tus];if(!tur)return false;
@@ -607,9 +610,10 @@ async function canliBak(){try{const d=await (await fetch('/api/canli/durum',{cac
   if(c!==SETCAL){SETCAL=c;const b=$('#play');b.disabled=c;if(c){if(!au.paused)au.pause();canliUyar()}else{b.textContent=au.paused?'▶ Çal':'❚❚ Durdur';b.title='Boşluk tuşu'}}}catch(e){}}
 canliBak();setInterval(canliBak,700);
 $('#play').onclick=toggle;
-au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
+au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{DINLE_SON=null;if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
 au.onseeked=()=>syncCh(true);
-function tick(){if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
+function tick(){if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
+  if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
 async function save(){const r=await fetch('/api/serit/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
   const j=await r.json();if(!r.ok){msg('Kaydedilemedi: '+(j.hata||r.status),5000);return false}D=j.data;katmanSirala();dirty=false;labels();draw();msg('Kaydedildi');return true}
