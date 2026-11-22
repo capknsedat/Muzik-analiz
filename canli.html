@@ -224,6 +224,7 @@ function goster(d){
   $('#durumt').textContent=DURUM[d.durum]||d.durum;
   $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';
   const s=$('#p_ses');s.textContent=d.ses==='kapalı'?'Ses kapalı':'Ses açık';s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
+  if(A&&d.ayar_ozet){A.ltc_kanal=d.ayar_ozet.ltc_kanal;A.artnet.gonder=d.ayar_ozet.artnet;A.chase.acik=d.ayar_ozet.chase}
   if(A){$('#p_ltc').className='pill'+(A.ltc_kanal>0?' on':'');$('#p_ltc').textContent=A.ltc_kanal>0?'LTC → '+A.ltc_kanal:'LTC kapalı';
     $('#p_art').className='pill'+(A.artnet.gonder?' on':'');$('#p_art').textContent=A.artnet.gonder?'Art-Net':'Art-Net kapalı';
     const c=$('#p_chase');c.textContent=!A.chase.acik?'Dış senkron kapalı':d.dis_tc?'Kilitli ('+d.dis_kaynak+')':'Timecode bekleniyor';c.className='pill'+(!A.chase.acik?'':d.dis_tc?' on':' w')}

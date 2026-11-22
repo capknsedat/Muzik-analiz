@@ -488,6 +488,9 @@ class Motor:
         d = {"durum": self.durum, "indeks": self.indeks, "konum": round(k, 3),
              "sure": round(self.parca.sure, 2) if self.parca else (it or {}).get("sure", 0),
              "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
+             # durum etiketleri için güncel ayar (başka sekmede değiştirilince de doğru görünsün)
+             "ayar_ozet": {"ltc_kanal": int(self.ayar.get("ltc_kanal") or 0), "artnet": bool(self.ayar["artnet"].get("gonder")),
+                           "chase": bool(self.ayar["chase"].get("acik"))},
              "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--",
              "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
              "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"])}
