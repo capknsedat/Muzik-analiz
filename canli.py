@@ -209,6 +209,12 @@ class Motor:
         fp = os.path.join(self.kok, "setlistler", os.path.basename(ad) + ".json")
         self.setlist_ayarla(json.load(open(fp, encoding="utf-8")))
 
+    def _on_sn(self):
+        """Şarkı başlamadan önceki timecode payı. LTC çıkışı kapalıyken (Art-Net / MTC konsolu hemen yakalar)
+        en çok 0,5 sn: aksi halde her şarkı 2 sn sessizlikle başlıyor gibi görünüyordu."""
+        on = float(self.ayar["on_ltc"])
+        return on if int(self.ayar.get("ltc_kanal") or 0) > 0 else min(on, 0.5)
+
     def setlist_ayarla(self, sl):
         temiz = []
         for p in sl.get("parcalar") or []:
@@ -417,7 +423,7 @@ class Motor:
             return
         with self.kilit:
             self.parca = p
-            self.pos = int((-float(self.ayar["on_ltc"]) if konum is None else konum) * p.sr)
+            self.pos = int((-self._on_sn() if konum is None else konum) * p.sr)
             self.pos_t = time.monotonic()
             self.bitti = False
             self.durum = "caliyor" if cal else ("duraklat" if onceki in ("caliyor", "duraklat") and konum else "dur")
@@ -453,7 +459,7 @@ class Motor:
         elif k == "dur":
             self.durum = "dur"
             if self.parca:
-                self.pos = int(-float(self.ayar["on_ltc"]) * self.parca.sr)
+                self.pos = int(-self._on_sn() * self.parca.sr)
         elif k == "sonraki":
             self.git(self.indeks + 1, cal=self.durum == "caliyor")
         elif k == "onceki":
