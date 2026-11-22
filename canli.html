@@ -62,7 +62,7 @@ body.ayar #ayarlar{height:100vh}
     <div id="dis"></div>
     <div id="bar"><i></i></div><div id="zaman"><span id="z0">0:00</span><span id="z1">0:00</span></div>
     <div class="tus"><button id="b_onc" title="Önceki (←)">⏮</button><button id="b_cal" class="main" title="Çal / duraklat (boşluk)">▶</button><button id="b_dur" title="Dur (Esc)">⏹</button><button id="b_son" title="Sonraki (→)">⏭</button></div>
-    <div class="pills"><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_chase">Dış senkron</span></div>
+    <div class="pills"><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_mtc">MTC</span><span class="pill" id="p_chase">Dış senkron</span></div>
   </div><div id="hata"></div></div>
   <div class="mawin" id="vidw"><div class="mt">Video<span class="sp"></span><button id="b_vpen" title="İkinci ekrana taşı, çift tıkla: tam ekran">Ayrı pencere</button></div>
     <div class="mb"><iframe id="vid" src="/video?onizleme=1" title="Video önizleme"></iframe></div></div>
@@ -228,9 +228,9 @@ function goster(d){
   $('#durumt').textContent=DURUM[d.durum]||d.durum;
   $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';
   const s=$('#p_ses');s.textContent=d.ses==='kapalı'?'Ses kapalı':'Ses açık';s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
-  if(A&&d.ayar_ozet){A.ltc_kanal=d.ayar_ozet.ltc_kanal;A.artnet.gonder=d.ayar_ozet.artnet;A.chase.acik=d.ayar_ozet.chase}
+  if(A&&d.ayar_ozet){A.ltc_kanal=d.ayar_ozet.ltc_kanal;A.artnet.gonder=d.ayar_ozet.artnet;A.chase.acik=d.ayar_ozet.chase;A.mtc.gonder=d.ayar_ozet.mtc}
   if(A){$('#p_ltc').className='pill'+(A.ltc_kanal>0?' on':'');$('#p_ltc').textContent=A.ltc_kanal>0?'LTC → '+A.ltc_kanal:'LTC kapalı';
-    $('#p_art').className='pill'+(A.artnet.gonder?' on':'');$('#p_art').textContent=A.artnet.gonder?'Art-Net':'Art-Net kapalı';
+    $('#p_art').className='pill'+(A.artnet.gonder?' on':'');$('#p_art').textContent=A.artnet.gonder?'Art-Net':'Art-Net kapalı';{const o=d.ayar_ozet||{};$('#p_mtc').className='pill'+(o.mtc&&o.mtc_acik?' on':'');$('#p_mtc').textContent=!o.mtc?'MTC kapalı':o.mtc_acik?'MTC':'MTC portu açılamadı'}
     const c=$('#p_chase');c.textContent=!A.chase.acik?'Dış senkron kapalı':d.dis_tc?'Kilitli ('+d.dis_kaynak+')':'Timecode bekleniyor';c.className='pill'+(!A.chase.acik?'':d.dis_tc?' on':' w')}
   $('#dis').textContent=d.dis_tc?`Gelen ${d.dis_kaynak}: ${d.dis_tc} @ ${d.dis_fps} fps`:'';
   const k=Math.max(0,d.konum);$('#bar i').style.width=(d.sure?Math.min(100,k/d.sure*100):0)+'%';
