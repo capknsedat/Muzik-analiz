@@ -164,6 +164,16 @@ _BILGI = {}
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 
 
+def _video_yani(ses):
+    """Analizde ses wav'a çevrilir; aynı klasörde aynı adlı video (mp4 ...) varsa onu döndürür."""
+    kok = os.path.splitext(ses)[0]
+    for e in VIDEO_EXT:
+        for x in (e, e.upper()):
+            if os.path.isfile(kok + x):
+                return kok + x
+    return ""
+
+
 def _sira_oku():
     try:
         return [str(x) for x in json.load(open(os.path.join(OUT_ROOT, "sira.json"), encoding="utf-8"))]
@@ -194,7 +204,7 @@ def sarki_bilgi(jid):
          "bolum": len(d.get("bolumler") or []), "serit": len(d.get("seritler") or []),
          "olay": sum(len(x.get("olaylar") or []) for x in d.get("seritler") or []),
          "blok": len(d.get("bloklar") or []), "karar": sum(1 for x in d.get("bloklar") or [] if x.get("karar")),
-         "video": os.path.splitext(ses)[1].lower() in VIDEO_EXT, "zaman": int(jid.split("_")[0]) if jid.split("_")[0].isdigit() else 0}
+         "video": os.path.splitext(ses)[1].lower() in VIDEO_EXT or bool(_video_yani(os.path.join(outdir, ses))), "zaman": int(jid.split("_")[0]) if jid.split("_")[0].isdigit() else 0}
     _BILGI[jid] = (mt, b)
     return b
 
@@ -229,7 +239,13 @@ def _bpm_doldur(sl):
     """BPM'i boş olan setlist şarkılarına analizdeki BPM'i yazar. Değişiklik olduysa True."""
     deg = False
     for p in (sl or {}).get("parcalar", []):
-        if float(p.get("bpm") or 0) > 0 or not p.get("analiz"):
+        if not p.get("analiz"):
+            continue
+        v = _video_yani(p.get("dosya") or "") if os.path.splitext(p.get("dosya") or "")[1].lower() == ".wav" else ""
+        if v:  # eski kayıt: videonun wav'ı eklenmiş, görüntü yoktu
+            p["dosya"] = v
+            deg = True
+        if float(p.get("bpm") or 0) > 0:
             continue
         job = find_job(str(p["analiz"]))
         fp = os.path.join(job["outdir"], "seritler.json") if job else ""
@@ -325,6 +341,7 @@ def canli_post(h, ad, q, body):
             return h.send(404, '{"hata":"analiz bulunamadı"}')
         data = json.load(open(fp, encoding="utf-8"))
         ses = os.path.join(job["outdir"], os.path.basename(data.get("mp3") or ""))
+        ses = _video_yani(ses) or ses  # mp4 analiz edildiyse setliste videonun kendisi gider (görüntü + ses)
         return h.send(200, json.dumps({"dosya": ses, "ad": data.get("parca") or job["slug"], "sure": data.get("sure"),
                                        "bpm": data.get("bpm") or 0, "analiz": job["id"]}, ensure_ascii=False))
     else:

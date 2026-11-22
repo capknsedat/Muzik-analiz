@@ -16,8 +16,12 @@ html,body{margin:0;height:100%;overflow:hidden;font-size:13px}
 #tdurum.on{background:var(--ma-green);box-shadow:0 0 6px var(--ma-green)}
 .sayfa{position:absolute;top:42px;bottom:28px;left:0;right:0;display:none;gap:3px;padding:3px}
 .sayfa.on{display:grid}
-#muzik{grid-template-columns:310px 1fr 440px}
-#muzik.kapali{grid-template-columns:310px 1fr 0}
+#muzik{grid-template-columns:var(--sol,310px) 1fr var(--sag,440px)}
+#muzik.kapali{grid-template-columns:var(--sol,310px) 1fr 0}
+#muzik>.col,#orta{position:relative}
+.ayr{position:absolute;top:0;bottom:0;width:8px;cursor:col-resize;z-index:5}
+.ayr:hover,.ayr.on{background:linear-gradient(90deg,transparent 3px,var(--ma-gold) 3px,var(--ma-gold) 5px,transparent 5px)}
+body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-select:none}
 #muzik.kapali #sag{display:none}
 .col{display:flex;flex-direction:column;gap:3px;min-height:0;min-width:0}
 #drop{border:1px dashed #555;border-radius:3px;padding:14px 10px;text-align:center;color:#bbb;cursor:pointer;margin-bottom:6px}
@@ -72,7 +76,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 </div>
 
 <div id="muzik" class="sayfa on">
-  <div class="col">
+  <div class="col" id="sol"><div class="ayr" id="ayr_sol" style="right:-6px" title="Sürükleyerek genişlet / daralt · çift tık: varsayılan"></div>
     <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small></div>
       <div class="mb" style="padding:6px;display:flex;flex-direction:column;min-height:0">
         <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · tıklayıp seç</small>
@@ -87,7 +91,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
       <div id="ilerleme"><div class="now" id="i_now"></div><div class="bar" style="height:4px;background:#333;border-radius:2px;overflow:hidden"><i style="display:block;height:100%;width:30%;background:var(--ma-gold);animation:mv 1.3s infinite ease-in-out"></i></div><ul id="i_log"></ul><pre id="i_err"></pre></div>
       <iframe id="ed" style="display:none" title="Düzenleyici"></iframe>
     </div></div>
-  <div class="col" id="sag"><iframe id="panel" src="/canli?bolum=panel" title="Live setlist"></iframe></div>
+  <div class="col" id="sag"><div class="ayr" id="ayr_sag" style="left:-6px" title="Sürükleyerek genişlet / daralt · çift tık: varsayılan"></div><iframe id="panel" src="/canli?bolum=panel" title="Live setlist"></iframe></div>
 </div>
 
 <div id="ayarlar" class="sayfa">
@@ -117,6 +121,17 @@ document.querySelectorAll('#top [data-s]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.sayfa').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
   if(b.dataset.s==='ayarlar'&&!$('#ayarf').src)$('#ayarf').src='/canli?bolum=ayar';
 });
+// sol liste ve sağdaki Live setlist kenarından sürüklenip genişletilir (genişlik hatırlanır)
+function ayiracKur(id,degisken,vars,min,maxf,yon){
+  const el=$('#'+id),m=$('#muzik'),uygula=w=>m.style.setProperty(degisken,w+'px');
+  const kayit=ls.get(degisken,null);if(kayit)uygula(kayit);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();const x0=e.clientX,w0=el.parentElement.getBoundingClientRect().width;el.classList.add('on');document.body.classList.add('ayriliyor');
+    const mv=ev=>{const w=Math.round(Math.max(min,Math.min(innerWidth*maxf,w0+(ev.clientX-x0)*yon)));uygula(w);ls.set(degisken,w)};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);el.classList.remove('on');document.body.classList.remove('ayriliyor')};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+  el.addEventListener('dblclick',()=>{m.style.removeProperty(degisken);ls.set(degisken,null)});
+}
+ayiracKur('ayr_sol','--sol',310,200,0.4,1);ayiracKur('ayr_sag','--sag',440,300,0.7,-1);
 function setlistGoster(on){$('#muzik').classList.toggle('kapali',!on);$('#b_setlist').classList.toggle('on',on);ls.set('setlist',on)}
 setlistGoster(ls.get('setlist',true));
 $('#b_setlist').onclick=()=>setlistGoster($('#muzik').classList.contains('kapali'));
