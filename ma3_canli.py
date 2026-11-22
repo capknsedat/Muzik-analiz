@@ -332,7 +332,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             sk, notu = [], f"müzik eklenemedi: {e}"
         out += sk
         ozet.append(notu)
-    if istek is None and spec.get("bolumler"):  # hepsi gönderilirken bölüm marker'ları da (renkli, bölüm bölüm)
+    if spec.get("bolumler"):  # bölüm marker'ları her gönderimde (Live'da tek şerit gitse de) tazelenir; az komut bölüm marker'ları da (renkli, bölüm bölüm)
         out += _marker_komutlari(tc, spec["bolumler"], bolum_app, ofs)
         ozet.append(f"{len(spec['bolumler'])} bölüm marker")
     return out, ozet, tc
