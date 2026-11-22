@@ -23,6 +23,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #labels .ms b{font:700 10.5px system-ui;width:20px;height:17px;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;cursor:pointer;color:var(--mut)}
 #labels .ms b.on.m{background:#f94144;color:#fff;border-color:#f94144}#labels .ms b.on.s{background:#f9c74f;color:#111;border-color:#f9c74f}
 #labels div.ch{font-size:12px}
+#labels div.bulgu{opacity:.85}#labels div.bulgu b{font-weight:600}#labels .mal{margin-left:4px;padding:0 6px;font-size:10.5px}
 #labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
 #scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
 #spacer{position:relative}
@@ -181,8 +182,13 @@ let D=null,peaks=null,pps=60,sel=null,aktif=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
 const msg=(s,ms=2500)=>{const m=$('#msg');m.textContent=s;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
-const chTop=()=>H.ruler+H.sec+H.wave+H.en+H.hdr;
-const lanesTop=()=>chTop()+K.length*H.ch+BR.length*H.blk+H.hdr;
+const chTop=()=>H.ruler+H.sec+H.wave+H.en;
+const lanesTop=()=>chTop()+K.length*H.ch+H.hdr+BR.length*H.blk;
+// Katlar: SES (mp3 + ayrışmış kanallar) · EXE'NİN BULDUKLARI (desenler + bulgu şeritleri, MA3'e gitmez) · MA3'E GİDEN
+const nB=()=>{let n=0;while(D&&n<D.seritler.length&&D.seritler[n].bulgu)n++;return n};
+const rowY=li=>lanesTop()+li*H.lane+(li>=nB()?H.hdr:0);
+const rowAt=y=>{const d=y-lanesTop();if(d<0)return -1;const b=nB()*H.lane;if(d<b)return Math.floor(d/H.lane);if(d<b+H.hdr)return -1;return Math.floor((d-H.hdr)/H.lane)};
+function katmanSirala(){if(!D)return;const B=D.seritler.filter(s=>s.bulgu&&s.olaylar.length);D.seritler=B.concat(D.seritler.filter(s=>!s.bulgu))}  // bulunmayan (boş) bulgu satırı gösterilmez
 function snapshot(){undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[]}));if(undo.length>80)undo.shift();dirty=true}
 function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
   if(n===16){return D.olcu_baslari}
@@ -192,7 +198,7 @@ function snapT(t,ev){if(ev&&ev.altKey||!G)return t;let lo=0,hi=G.length-1;while(
   const c=Math.abs(G[lo]-t)<Math.abs(G[hi]-t)?G[lo]:G[hi];return Math.abs(c-t)*pps<12?c:t}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
-  const j=await r.json();D=j.data;peaks=j.peaks;au.src=j.ses;
+  const j=await r.json();D=j.data;katmanSirala();peaks=j.peaks;au.src=j.ses;
   const base=j.ses.slice(0,j.ses.lastIndexOf('/')+1);
   K=[{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).map(k=>({...k,m:true,s:false})));
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
@@ -216,9 +222,9 @@ const BRDEF=[['_kick','Kick','#d62828'],['_snare','Snare','#3a86ff'],['_clap','C
 let BR=[],BSEL=null,BFILT='hepsi',bdrag=null;
 const TUR_OF={Temp:'temp',Flash:'flash',Swap:'swap',Goto:'cuecue',Go:'gop'};
 const TUS_OF={temp:'Temp',flash:'Flash',swap:'Swap',cuecue:'Goto',gop:'Go'};
-function brBuild(){const v=new Set((D.bloklar||[]).map(b=>b.kaynak||''));(D.adaylar||[]).forEach(a=>{if(!a.sakin)v.add(a.kaynak||'')});v.add('');
+function brBuild(){const v=new Set((D.bloklar||[]).map(b=>b.kaynak||''));  // sadece bloğu olan desen satırları (boş satır gösterilmez)
   BR=BRDEF.filter(r=>v.has(r[0])).map(r=>({kaynak:r[0],ad:r[1],renk:r[2]}))}
-const blkTop=()=>chTop()+K.length*H.ch;
+const blkTop=()=>chTop()+K.length*H.ch+H.hdr;
 function brOf(b){return BR.findIndex(r=>r.kaynak===(b.kaynak||''))}
 function hitsIn(kay,t0,t1){const out=new Set();(D.adaylar||[]).forEach(a=>{if((a.kaynak||'')!==kay)return;(a.vuruslar||[]).forEach(h=>h.forEach(t=>{if(t>=t0-0.02&&t<=t1)out.add(t)}))});
   return [...out].sort((x,y)=>x-y)}
@@ -321,17 +327,21 @@ function labels(){
   const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
   const bas=(t,alt)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b>${t}</b><span class="ty">${alt}</span>`;L.appendChild(d)};
-  bas('ANALİZ','MA3\'e gitmez');
   chLabels(L,null);
+  bas('EXE\'NİN BULDUKLARI','');
   BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
     d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';d.style.cursor='pointer';
     d.innerHTML=`<span class="sw" style="background:${r.renk};border-radius:2px;outline:1px solid #fff4"></span><span>▢ ${r.ad}</span><span class="ty">${n}</span>`;
     d.onclick=()=>{const ki=kanalOf({kaynak:r.kaynak});K.forEach(o=>o.s=false);if(ki>0)K[ki].s=true;mixApply();labels()};L.appendChild(d)});
-  bas('MA3\'E GİDEN','');
   const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE',toggle:'TOGGLE',top:'TOP'};
-  D.seritler.forEach((s,i)=>{const d=document.createElement('div');d.className='l';d.style.height=H.lane+'px';d.title=s.aciklama||'';
-    d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
-    d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};L.appendChild(d)});
+  const nb=nB();
+  D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN','');const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.style.height=H.lane+'px';d.title=s.aciklama||'';
+    if(s.bulgu){d.innerHTML=`<span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${s.olaylar.length}</span><button class="mal" title="Bu satırın hepsini MA3'e giden şerit yap (içinden seçmek için fareyle sürükle)">MA3'e al</button>`;
+      d.querySelector('.mal').onclick=()=>{snapshot();s.bulgu=false;s.acik=true;D.seritler=D.seritler.filter(o=>o!==s).concat([s]);dirty=true;labels();resize();draw()}}
+    else{d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
+      d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()}}
+    L.appendChild(d)});
+  if(nb===D.seritler.length)bas('MA3\'E GİDEN','');
 }
 function chLabels(L,before){
   K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';
@@ -346,7 +356,7 @@ function mixApply(){const anyS=K.some(k=>k.s);
 function syncCh(force){const t=au.currentTime;KA.forEach(a=>{if(force||Math.abs(a.currentTime-t)>0.05){try{a.currentTime=t}catch(e){}}
   if(au.paused){if(!a.paused)a.pause()}else if(a.paused)a.play().catch(()=>{})})}
 function resize(){
-  const h=lanesTop()+D.seritler.length*H.lane+2;try{$('#zoom').value=z2s(pps)}catch(_){}
+  const h=lanesTop()+D.seritler.length*H.lane+H.hdr+2;try{$('#zoom').value=z2s(pps)}catch(_){}
   sp.style.width=Math.ceil(D.sure*pps+40)+'px';sp.style.height=h+'px';
   const w=sc.clientWidth,dpr=window.devicePixelRatio||1;
   cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);draw();
@@ -380,7 +390,6 @@ function draw(){
     D.enerji.forEach((e,i)=>{const b=D.olcu_baslari[i];if(b===undefined)return;const x=X(b),yy=y+H.en-2-(e-1)/9*(H.en-4);i?ctx.lineTo(x,yy):ctx.moveTo(x,yy);
       const nb=D.olcu_baslari[i+1]??D.sure;ctx.lineTo(X(nb),yy)});ctx.stroke()}
   y+=H.en;
-  baslik(y,w,'ANALİZ  ·  ayrılmış sesler ve bulunan desenler / riffler  ·  sadece bilgi, MA3\'e gitmez','#8ab4f8');y+=H.hdr;
   // kanallar (ayrılmış sesler)
   const anyS=K.some(k=>k.s);
   K.forEach((k,i)=>{const cy=y+i*H.ch,on=anyS?k.s:!k.m;ctx.fillStyle=i%2?'#1e2126':'#1a1c20';ctx.fillRect(0,cy,w,H.ch);
@@ -391,6 +400,7 @@ function draw(){
       for(let q=i0;q<i1&&q<n;q++)if(q>=0&&pk[q]>m)m=pk[q];const hh=m*(H.ch/2-2);ctx.fillRect(x,mid-hh,1,hh*2||1)}
     ctx.globalAlpha=1});
   y+=K.length*H.ch;
+  baslik(y,w,'EXE\'NİN BULDUKLARI  ·  desenler / riffler ve vuruşlar  ·  MA3\'e gitmez: fareyle sürükleyip seç, ya da satırı "MA3\'e al"','#8ab4f8');y+=H.hdr;
   // bloklar: her kanal için satır, vuruşlar çizgi, blok kare
   const BL=D.bloklar||[];
   BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#0b0b0b':'#080808';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#161616';ctx.fillRect(0,by+H.blk-1,w,1)});
@@ -402,9 +412,9 @@ function draw(){
       ctx.fillText(b.karar?`${b.karar.seq} · ${b.karar.tus} ${b.karar.cue} cue`:(b.riff||b.ad),a+4,by+9);ctx.restore()}}
   if(bdrag&&bdrag.t1!=null){const by=y+bdrag.ri*H.blk,a=X(Math.min(bdrag.t0,bdrag.t1)),bb=X(Math.max(bdrag.t0,bdrag.t1));ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,by+2,bb-a,H.blk-5);ctx.setLineDash([])}
   y+=BR.length*H.blk;
-  baslik(y,w,'MA3\'E GİDEN  ·  her satır bir sequence ve timecode\'da bir track  ·  soldaki tik kapalıysa gönderilmez','#f9c74f');y+=H.hdr;
+  baslik(lanesTop()+nB()*H.lane,w,'MA3\'E GİDEN  ·  her satır bir sequence ve timecode\'da bir track  ·  soldaki tik kapalıysa gönderilmez','#f9c74f');
   // şeritler
-  D.seritler.forEach((s,li)=>{const ly=y+li*H.lane;ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
+  D.seritler.forEach((s,li)=>{const ly=rowY(li);ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
     ctx.fillStyle='#1a1a1a';ctx.fillRect(0,ly+H.lane-1,w,1);
     const off=s.acik===false;
     for(const e of s.olaylar){if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;
@@ -424,14 +434,14 @@ function draw(){
   if(HL&&HL.araliklar){ctx.fillStyle='#e2be3c';for(const [a0,b0] of HL.araliklar){const a=X(a0),b=X(b0);if(b<0||a>w)continue;
     ctx.globalAlpha=.13;ctx.fillRect(a,H.ruler,Math.max(2,b-a),h-H.ruler);ctx.globalAlpha=.9;ctx.fillRect(a,H.ruler,2,h-H.ruler)}ctx.globalAlpha=1}
   // vuruş seçimi
-  if(vsec&&vsec.t1!=null){const ly=lanesTop()+vsec.li*H.lane,a=X(Math.min(vsec.t0,vsec.t1)),b=X(Math.max(vsec.t0,vsec.t1));
+  if(vsec&&vsec.t1!=null){const ly=rowY(vsec.li),a=X(Math.min(vsec.t0,vsec.t1)),b=X(Math.max(vsec.t0,vsec.t1));
     ctx.fillStyle='#4cc9f0';ctx.globalAlpha=.18;ctx.fillRect(a,ly,b-a,H.lane);ctx.globalAlpha=1;ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,ly+1,b-a,H.lane-2);ctx.setLineDash([]);
     ctx.fillStyle='#fff';for(const e of vsOlaylar())ctx.fillRect(X(e.bas)-1,ly+H.lane-6,3,4)}
   // oynatma çizgisi
   const px=X(au.currentTime||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h);
 }
 function hit(x,y){
-  const ly=y-lanesTop();if(ly<0)return null;const li=Math.floor(ly/H.lane);const s=D.seritler[li];if(!s)return null;
+  const li=rowAt(y);if(li<0)return null;const s=D.seritler[li];if(!s)return null;
   const t=T(x),tol=5/pps;let best=null;
   for(const e of s.olaylar){
     if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){if(Math.abs(e.bas-t)<=tol+3/pps)best={s,e,li,part:'move'}}
@@ -448,10 +458,10 @@ cv.addEventListener('mousedown',ev=>{
       setTimeout(()=>{const el=document.querySelector(`#sqbody .it[data-b="${CSS.escape(b.id)}"]`);if(el)el.scrollIntoView({block:'nearest'})},0);return}
     au.currentTime=Math.max(0,t);syncCh(true);draw();return}
   if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
-  if(ev.shiftKey&&y>=lanesTop()){const li=Math.floor((y-lanesTop())/H.lane);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none';draw();return}}
+  if(ev.shiftKey&&y>=lanesTop()){const li=rowAt(y);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none';draw();return}}
   const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();
     // boş yerden fareyle sürükle: bölge / vuruş seçimi (Shift'le de olur)
-    if(y>=lanesTop()){const li=Math.floor((y-lanesTop())/H.lane);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none'}}
+    if(y>=lanesTop()){const li=rowAt(y);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none'}}
     draw();return}
   sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
   drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false};draw();
@@ -559,14 +569,14 @@ au.onseeked=()=>syncCh(true);
 function tick(){if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
 async function save(){const r=await fetch('/api/serit/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
-  const j=await r.json();if(!r.ok){msg('Kaydedilemedi: '+(j.hata||r.status),5000);return false}D=j.data;dirty=false;labels();draw();msg('Kaydedildi');return true}
+  const j=await r.json();if(!r.ok){msg('Kaydedilemedi: '+(j.hata||r.status),5000);return false}D=j.data;katmanSirala();dirty=false;labels();draw();msg('Kaydedildi');return true}
 $('#save').onclick=save;
 $('#gen').onclick=async()=>{if(!await save())return;msg('Dosyalar üretiliyor…',10000);const r=await fetch('/api/yaz/'+JID,{method:'POST'});const j=await r.json();
   if(!r.ok){msg('Hata: '+(j.hata||r.status),8000);return}msg('Hazır: '+j.ozet,6000);files(j.dosyalar)};
 function files(list){$('#files').innerHTML=list.map(f=>`<a href="/dosya/${JID}/${encodeURIComponent(f)}">${f}</a>`).join('')}
 $('#rpp').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(dirty&&!confirm('Kaydedilmemiş değişiklikler Reaper dosyasıyla değişecek. Devam?'))return;
   const r=await fetch('/api/reaper/'+JID,{method:'POST',body:f});const j=await r.json();e.target.value='';
-  if(!r.ok){msg('Okunamadı: '+(j.hata||r.status),6000);return}snapshot();D=j.data;sel=null;insp();labels();resize();msg('Reaper projesinden alındı: '+j.ozet,5000)};
+  if(!r.ok){msg('Okunamadı: '+(j.hata||r.status),6000);return}snapshot();D=j.data;katmanSirala();sel=null;insp();labels();resize();msg('Reaper projesinden alındı: '+j.ozet,5000)};
 // ---- Efekt paneli: grup + phaser katmanları -> MA3 programmer (OSC). Cue'lara yazmaz; Store masadan. ----
 const EF={rig:[],presetler:[],seqler:{},tc:null,live:false,t:null,onz:0};
 const SEK={dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit'},
@@ -947,7 +957,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
-function seritImza(){const o={};for(const s of D.seritler)o[s.ad]=JSON.stringify(s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade]));return o}
+function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)o[s.ad]=JSON.stringify(s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade]));return o}
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a])}
 async function ma3Gonder(liste){CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?' ('+liste.length+' şerit)':' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);

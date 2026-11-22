@@ -225,15 +225,20 @@ def from_analysis(an):
                       "enerji": s.get("enerji_seviye", 5), "ilk_olcu": s["ilk_olcu"]} for s in secs],
         "enerji": an.get("enerji", []),
         "seritler": [],
-        "ma3": {"seq_base": 101, "tc_no": 101, "bitis": "off"},
+        "ma3": {"seq_base": 101, "tc_no": 101, "bitis": "off"}, "katman_v": 2,
     }
     for ad, tur, renk, acik in SERITLER:
         ev = sorted(lanes[ad], key=lambda e: e["bas"])
+        if not ev and ad != "ANA":  # bulunmayan şey listede çıkmasın
+            continue
         if tur in ("go", "gop"):
             for e in ev:
                 e["bit"] = e["bas"]
+        # ANA dışındakiler "bulgu": exe'nin bulduğu malzeme (vuruşlar, vokal, bas...). MA3'e gitmez; kullanıcı
+        # içinden seçip şerit yapar ya da satırı "MA3'e al" ile taşır.
         data["seritler"].append({"id": _id(), "ad": ad, "tur": tur, "renk": renk, "aciklama": acik,
-                                 "acik": (bool(ev) or ad in ("ANA",)) and ad not in KAPALI, "olaylar": ev})
+                                 "acik": (bool(ev) or ad in ("ANA",)) and ad not in KAPALI, "olaylar": ev,
+                                 "bulgu": ad != "ANA"})
     for L in data["seritler"]:
         if L["ad"] in BOLUM_CUE:
             for e in L["olaylar"]:
@@ -414,6 +419,17 @@ def yukle(path):
         yan = os.path.join(os.path.dirname(os.path.abspath(path)), os.path.basename(mp3))
         if os.path.exists(yan):
             data["mp3"] = yan
+    return katman_gecis(data)
+
+
+def katman_gecis(data):
+    """Eski analizler: analizin ürettiği şeritler (ANA hariç) 'bulgu' katına geçer (MA3'e gitmez)."""
+    if data.get("katman_v") != 2:
+        adlar = {a for a, *_ in SERITLER} - {"ANA"}
+        for L in data.get("seritler", []):
+            if "bulgu" not in L and L.get("ad") in adlar:
+                L["bulgu"] = True
+        data["katman_v"] = 2
     return data
 
 
@@ -430,7 +446,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
     no = seq_base
     for L0 in data["seritler"]:
         L = dict(L0, olaylar=[e for e in L0["olaylar"] if not e.get("haric")])
-        if not L.get("acik", True) or not L["olaylar"]:
+        if L.get("bulgu") or not L.get("acik", True) or not L["olaylar"]:
             continue
         # şerit adı tam kalsın (CLAP DESEN 3 / CLAP DESEN A kesilip aynı ada düşmesin), şarkı adı kalan yere sığsın
         sad = ma3.clean(L["ad"], 24)
