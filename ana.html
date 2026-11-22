@@ -33,6 +33,7 @@ body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-
 .s.sel{background:#2e2a12}.s.sel .n{color:var(--ma-gold)}
 .s .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .s small{color:#8f8f8f;white-space:nowrap}
+.mtb{margin-left:6px;padding:1px 7px!important;font-size:11.5px!important}
 .sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
 
 .s button{padding:1px 7px;font-size:11.5px}
@@ -77,10 +78,10 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 
 <div id="muzik" class="sayfa on">
   <div class="col" id="sol"><div class="ayr" id="ayr_sol" style="right:-6px" title="Sürükleyerek genişlet / daralt · çift tık: varsayılan"></div>
-    <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small></div>
+    <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small><button id="b_projekaydet" class="mtb" title="Bütün şarkıları (analiz, stem, kararlar) ve setlistleri tek dosyaya kaydet (.maproje)">Projeyi kaydet</button><button id="b_ac" class="mtb" title="Şarkı (.muzik) ya da proje (.maproje) dosyası aç">Aç…</button><input id="paket" type="file" accept=".muzik,.maproje" hidden></div>
       <div class="mb" style="padding:6px;display:flex;flex-direction:column;min-height:0">
-        <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · tıklayıp seç</small>
-          <input id="file" type="file" multiple hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv"></div>
+        <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · .muzik / .maproje paketleri · tıklayıp seç</small>
+          <input id="file" type="file" multiple hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv,.muzik,.maproje"></div>
         <div id="liste"></div>
       </div></div>
     <div class="mawin" id="bilgiw" style="display:none"><div class="mt" id="bilgit">Şarkı</div><div class="mb" id="bilgi"></div></div>
@@ -148,7 +149,21 @@ inp.onchange=()=>{[...inp.files].forEach(yukle);inp.value=''};
 ['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop',ev=>[...ev.dataTransfer.files].forEach(yukle));
+// şarkı / proje paketleri: dışa aktar, aç
+const PAKET=/\.(muzik|maproje)$/i;
+$('#b_projekaydet').onclick=()=>{durum('Proje paketleniyor (şarkı sayısına göre biraz sürebilir)…');location.href='/api/disa/proje'};
+$('#b_ac').onclick=()=>$('#paket').click();
+$('#paket').onchange=()=>{[...$('#paket').files].forEach(paketAc);$('#paket').value=''};
+async function paketAc(f){
+  durum('Açılıyor: '+f.name);
+  try{const r=await fetch('/api/ice?ad='+encodeURIComponent(f.name),{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+    await listeYenile();
+    if(j.tur==='sarki'){durum((j.ad||'Şarkı')+(j.zaten?' zaten listede':' geri geldi'));sec(j.sarkilar[0])}
+    else{durum('Proje açıldı: '+j.sarkilar.length+' şarkı'+(j.setlist?', setlist "'+j.setlist+'"':''));const pf=$('#panel');if(pf&&pf.contentWindow)pf.contentWindow.location.reload();setlistGoster(true)}
+  }catch(e){hata(f.name+': '+e.message)}
+}
 async function yukle(f){
+  if(PAKET.test(f.name))return paketAc(f);
   const q=new URLSearchParams({ad:f.name,seq:$('#o_seq').value,tc:$('#o_tc').value,exec:$('#o_ex').value,derin:$('#o_derin').checked?'1':'0'});
   durum('Yükleniyor: '+f.name);
   try{const r=await fetch('/yukle?'+q,{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);sec(j.id);await listeYenile()}
@@ -187,13 +202,14 @@ async function listeYenile(){
      <small>${j.durum==='hata'?'hata':j.durum==='sirada'?'sırada bekliyor':esc(j.adim||'başlıyor')} · ${fmt(j.gecen)}</small>${j.durum==='hata'?'':'<div class="bar"><i></i></div>'}</div>
      <span class="tag ${j.durum==='hata'?'e':'w'}">${j.durum==='hata'?'hata':'analiz'}</span>${j.durum==='hata'?'<button data-k="sil" title="Listeden sil">×</button>':''}</div>`).join('');
   const T=LISTE.sarkilar.map(b=>`<div class="s sk${b.id===SEC?' sel':''}" data-id="${esc(b.id)}" title="Tutup sürükleyerek sırala"><div class="n" title="${esc(b.ad)}">${b.video?'🎬 ':''}${esc(b.ad)}</div>
-     <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
+     <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="disa" title="Dışa aktar: analiz, stem'ler ve kararlar tek dosya (.muzik). Silsen de bu dosyayı açınca geri gelir.">⤓</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
   $('#liste').innerHTML=T+S||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>';
   $('#adet').textContent=LISTE.sarkilar.length+' şarkı'+(LISTE.suren.length?' · '+LISTE.suren.length+' analizde':'');
   if(SEC&&!secili)sec(SEC);
 }
 $('#liste').addEventListener('click',async e=>{const r=e.target.closest('.s');if(!r)return;
   if(e.target.dataset.k==='sl')return setlisteEkle(r.dataset.id);
+  if(e.target.dataset.k==='disa'){durum('Paketleniyor: '+r.querySelector('.n').textContent+' (büyükse biraz sürer)');location.href='/api/disa/sarki/'+encodeURIComponent(r.dataset.id);return}
   if(e.target.dataset.k==='sil')return sarkiSil(r.dataset.id,r.querySelector('.n').textContent);sec(r.dataset.id)});
 async function sarkiSil(id,ad){
   if(!confirm(ad+' silinsin mi?\nAnaliz klasörü ve tüm çıktıları (rapor, Reaper, MA3 paketi) diskten silinir.'))return;

@@ -19,6 +19,7 @@ import time
 import traceback
 import unicodedata
 import webbrowser
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -469,6 +470,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PAGE, "text/html; charset=utf-8")
         if len(parts) == 4 and parts[:3] == ["api", "canli", "medya"]:
             return canli_get(self, "medya:" + parts[3])
+        if (len(parts) == 4 and parts[:3] == ["api", "disa", "sarki"]) or u.path == "/api/disa/proje":
+            return self.disa_aktar(parts, parse_qs(u.query))
         if u.path == "/api/sarkilar":
             out = []
             if os.path.isdir(OUT_ROOT):
@@ -586,6 +589,8 @@ class Handler(BaseHTTPRequestHandler):
                 return canli_post(self, parts[2], q, body)
             except Exception as e:
                 return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        if u.path == "/api/ice":  # .muzik (şarkı) ya da .maproje (proje) paketini içe al
+            return self.ice_al()
         if u.path == "/api/sira":  # soldaki şarkı listesinin sırası (sürükle bırak)
             n = int(self.headers.get("Content-Length") or 0)
             try:
@@ -633,6 +638,76 @@ class Handler(BaseHTTPRequestHandler):
         job = new_job(q.get("ad") or "parca.mp3", data, opts)
         self.send(200, json.dumps({"id": job["id"]}))
 
+
+    def disa_aktar(self, parts, q):
+        import arsiv
+        d = os.path.join(OUT_ROOT, ".disa")
+        os.makedirs(d, exist_ok=True)
+        for f in os.listdir(d):  # önceki paketler (en çok 1 saatlik) temizlensin
+            try:
+                if time.time() - os.path.getmtime(os.path.join(d, f)) > 3600:
+                    os.remove(os.path.join(d, f))
+            except OSError:
+                pass
+        try:
+            if parts[2] == "sarki":
+                jid = parts[3]
+                if not re.fullmatch(r"[A-Za-z0-9_\-]+", jid) or not os.path.isdir(os.path.join(OUT_ROOT, jid)):
+                    return self.send(404, '{"hata":"şarkı yok"}')
+                fp = os.path.join(d, jid + ".muzik")
+                ad = arsiv.sarki_paketle(OUT_ROOT, jid, fp)
+                isim = slug(ad) + ".muzik"
+            else:
+                fp = os.path.join(d, "proje.maproje")
+                arsiv.proje_paketle(OUT_ROOT, motor(), fp, sira=_sira_oku(), hepsi=(q.get("hepsi", ["1"])[0] != "0"))
+                isim = "proje_" + time.strftime("%Y%m%d_%H%M") + ".maproje"
+        except Exception as e:
+            return self.send(500, json.dumps({"hata": f"paket yapılamadı: {e}"}, ensure_ascii=False))
+        size = os.path.getsize(fp)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/zip")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", f'attachment; filename="{isim}"')
+        self.end_headers()
+        with open(fp, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
+    def ice_al(self):
+        import arsiv, tempfile
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0:
+            return self.send(400, '{"hata":"dosya boş"}')
+        d = os.path.join(OUT_ROOT, ".disa")
+        os.makedirs(d, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(suffix=".zip", dir=d)
+        try:
+            with os.fdopen(fd, "wb") as f:  # büyük proje belleğe alınmadan diske yazılır
+                kalan = n
+                while kalan > 0:
+                    b = self.rfile.read(min(kalan, 1 << 20))
+                    if not b:
+                        break
+                    f.write(b)
+                    kalan -= len(b)
+            r = arsiv.ice_al(tmp, OUT_ROOT, motor())
+            sira = _sira_oku()
+            if r.get("sira"):
+                sira = r["sira"] + [x for x in sira if x not in r["sira"]]
+            else:
+                sira = sira + [x for x in r["sarkilar"] if x not in sira]
+            if sira:
+                json.dump(sira, open(os.path.join(OUT_ROOT, "sira.json"), "w", encoding="utf-8"))
+            _BILGI.clear()
+            return self.send(200, json.dumps(r, ensure_ascii=False))
+        except zipfile.BadZipFile:
+            return self.send(400, '{"hata":"dosya bozuk ya da paket değil"}')
+        except Exception as e:
+            return self.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
     def api_post(self, kind, jid):
         import serit

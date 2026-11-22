@@ -405,7 +405,7 @@ function draw(){
       for(let q=i0;q<i1&&q<n;q++)if(q>=0&&pk[q]>m)m=pk[q];const hh=m*(H.ch/2-2);ctx.fillRect(x,mid-hh,1,hh*2||1)}
     ctx.globalAlpha=1});
   y+=K.length*H.ch;
-  baslik(y,w,'EXE\'NİN BULDUKLARI  ·  desenler / riffler ve vuruşlar  ·  MA3\'e gitmez: fareyle sürükleyip seç, ya da satırı "MA3\'e al"','#8ab4f8');y+=H.hdr;
+  baslik(y,w,'EXE\'NİN BULDUKLARI  ·  MA3\'e gitmez  ·  bir kısmını almak için satırın üstünde soldan sağa çekip vuruşları seç  ·  hepsi için soldaki "MA3\'e al"','#8ab4f8');y+=H.hdr;
   // bloklar: her kanal için satır, vuruşlar çizgi, blok kare
   const BL=D.bloklar||[];
   BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#0b0b0b':'#080808';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#161616';ctx.fillRect(0,by+H.blk-1,w,1)});
