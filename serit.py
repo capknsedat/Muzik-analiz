@@ -92,7 +92,7 @@ SAKIN = 0.45  # enerjisi şarkının en yükseğinin bu oranından az olan böl�
 # yine yazılır, düzenleyicideki "Sequence yaz" ekranı bunları ayrıca sorar (Ekle / Çıkar).
 TUR_ACIKLAMA = {"go": "Goto (nokta)", "flash": "Flash (bas/bırak aralığı)", "swap": "Swap (bas/bırak; diğerlerini keser)", "temp": "Temp (bas/bırak aralığı)",
                 "cuecue": "Cue cue (her vuruş kendi cue'su: Goto, sonra Off)",
-                "gop": "Go+ (nokta, chase)"}
+                "gop": "Go+ (nokta, chase)", "toggle": "Toggle (aç/kapa aralığı)", "top": "Top (nokta: ilk cue'dan başlat)"}
 
 
 def _id():
@@ -380,13 +380,13 @@ def normalize(data):
             e.setdefault("cue", 1)
             e.setdefault("fade", 0.0)
             e.setdefault("guc", 1.0)
-            if L["tur"] in ("go", "gop"):
+            if L["tur"] in ("go", "gop", "top"):
                 e["bit"] = e["bas"]
             elif e["bit"] - e["bas"] < 0.02:
                 e["bit"] = round(e["bas"] + 0.05, 3)
             ev.append(e)
         ev.sort(key=lambda e: e["bas"])
-        if L["tur"] in ("flash", "temp", "swap", "cuecue"):
+        if L["tur"] in ("flash", "temp", "swap", "cuecue", "toggle"):
             for a, b in zip(ev, ev[1:]):
                 if a["bit"] > b["bas"]:
                     a["bit"] = b["bas"]
@@ -450,6 +450,10 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                              "look": e.get("look"), "not": cue_notu(data, e["bas"])})
                 ev.append(("goto", e["bas"], e["cue"], lab))
             tur = "ana"
+        elif L["tur"] == "top":  # her vuruşta Top (sequence'ı ilk cue'dan başlatır)
+            cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "TOP", "fade": 0.0}]
+            ev = [("top", e["bas"], 1, cues[0]["ad"]) for e in L["olaylar"]]
+            tur = "top"
         elif L["tur"] == "gop":
             ncue = int(L.get("cue_sayisi") or ma3.STEP_CUES)
             cues = ([{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ADIM 1", "fade": 0.0}] if ncue == 1 else
@@ -529,7 +533,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 continue
             tur = L["tur"]
         else:
-            tok = {"flash": "Flash", "swap": "Swap"}.get(L["tur"], "Temp")
+            tok = {"flash": "Flash", "swap": "Swap", "toggle": "Toggle"}.get(L["tur"], "Temp")
             ncue = max(1, int(L.get("cue_sayisi") or 1))
             if ncue > 1:  # bloklardan: N cue, her basış sıradaki cue (Restart Mode = Next Cue)
                 cues = [{"no": i, "ad": ma3.clean(f"{L['ad']} {i}", 30), "fade": 0.0} for i in range(1, ncue + 1)]

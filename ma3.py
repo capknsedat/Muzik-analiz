@@ -217,11 +217,11 @@ def timecode_xml(spec, tcinfo=None):
             sub = ET.SubElement(rng, "CmdSubTrack")
             for kind, t, cue_no, cue_ad, *durum in s["olaylar"]:
                 status = "On"
-                if kind in ("flash", "temp", "swap"):
+                if kind in ("flash", "temp", "swap", "toggle"):
                     # Aralık: başta tuşa bas (On), sonda bırak. Bırakma iki biçimde yazılabilir:
                     # "durum": aynı token, RealtimeCmd Status="Off" (konsolun kaydettiği tuş bırakma)
                     # "off":   ayrı bir Off komutu (sequence'ı kapatır; Status farklı yorumlanırsa yedek)
-                    tok = {"flash": "Flash", "swap": "Swap"}.get(kind, "Temp")
+                    tok = {"flash": "Flash", "swap": "Swap", "toggle": "Toggle"}.get(kind, "Temp")
                     if durum and durum[0] == "Off":
                         if spec.get("bitis", "off") == "off":
                             tok = "Off"
@@ -232,6 +232,9 @@ def timecode_xml(spec, tcinfo=None):
                 elif kind == "off":
                     ev = ET.SubElement(sub, "CmdEvent", Name="Off", Time=f"{t:.3f}")
                     token, extra = "Off", {}
+                elif kind == "top":
+                    ev = ET.SubElement(sub, "CmdEvent", Name="Top", Time=f"{t:.3f}")
+                    token, extra = "Top", {}
                 elif kind == "goto":
                     ev = ET.SubElement(sub, "CmdEvent", Name="Goto", Time=f"{t:.3f}", CueDestination=cue_ad)
                     token, extra = "Goto", {"ValCueDestination": f"{obj}.{cue_no * 1000}"}
@@ -678,8 +681,10 @@ def _ev_lua(s, bitis):
             out.append('{%.3f,"Goto",%d}' % (t, cue_no))
         elif kind == "off":
             out.append('{%.3f,"Off",1}' % t)
-        elif kind in ("flash", "temp", "swap"):
-            tok = {"flash": "Flash", "swap": "Swap"}.get(kind, "Temp")
+        elif kind == "top":
+            out.append('{%.3f,"Top",1}' % t)
+        elif kind in ("flash", "temp", "swap", "toggle"):
+            tok = {"flash": "Flash", "swap": "Swap", "toggle": "Toggle"}.get(kind, "Temp")
             if durum and durum[0] == "Off":
                 tok = "Off" if bitis == "off" else tok
             out.append('{%.3f,"%s",1}' % (t, tok))

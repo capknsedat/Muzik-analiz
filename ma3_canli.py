@@ -144,13 +144,14 @@ _TC_YARDIM = (
     "local function SUB(t) local r=t:Children()[1] or t:Append('TimeRange') "
     "local s=r:Children()[1] or r:Append('CmdSubTrack') return s end "
     "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "
-    "local tc=DataPool().Timecodes[no] if not tc then return nil,h end "
+    "local tc=DataPool().Timecodes[no] if not tc then Cmd('Store Timecode '..no..' /nc') tc=DataPool().Timecodes[no] "
+    "if tc then Printf('MuzikAnaliz canli: timecode '..no..' kuruldu') else return nil,h end end "
     "local g=tc:Children()[1] or tc:Append('TrackGroup') t=g:Append('Track') t:Set('Name',ad) "
     "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
 )
 
 
-def _seq_kur(no, ad, cues):
+def _seq_kur(no, ad, cues, restart=None):
     """Konsolda sequence yoksa kurar (yeni şerit); varsa dokunmaz. Cue'lar programmer'dan /m ile oluşur:
     programmer boş değilse içerik cue'lara girer, bu yüzden uyarı yazılır."""
     n = max(1, len(cues))
@@ -158,6 +159,7 @@ def _seq_kur(no, ad, cues):
         f"if not DataPool().Sequences[{no}] then "
         f"Cmd('Store Sequence {no} Cue 1 Thru {n} /m /nc') Cmd('Label Sequence {no} \\34{_ad_temiz(ad)}\\34') "
         f"Cmd('Set Sequence {no} Property \\34WrapAround\\34 \\34Yes\\34') "
+        + (f"Cmd('Set Sequence {no} Property \\34RestartMode\\34 \\34Next Cue\\34') " if restart == "next" else "") +
         f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') end")
 
 
@@ -209,15 +211,17 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                 olaylar.append((t, "Goto", cue_no))
             elif kind == "off":
                 olaylar.append((t, "Off", 1))
-            elif kind in ("flash", "temp", "swap"):
-                tok = {"flash": "Flash", "swap": "Swap"}.get(kind, "Temp")
+            elif kind == "top":
+                olaylar.append((t, "Top", 1))
+            elif kind in ("flash", "temp", "swap", "toggle"):
+                tok = {"flash": "Flash", "swap": "Swap", "toggle": "Toggle"}.get(kind, "Temp")
                 if durum and durum[0] == "Off":
                     tok = "Off" if bitis == "off" else tok
                 olaylar.append((t, tok, 1))
             else:
                 olaylar.append((t, "Go+", 0))
         a = _ad_temiz(ad)
-        out.append(_seq_kur(s["no"], s["ad"], s["cues"]))
+        out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart")))
         out.append(_tc_sil(tc, a, len(olaylar), s["no"]))
         for i in range(0, len(olaylar), parca):
             out.append(_tc_ekle(tc, a, olaylar[i:i + parca]))
