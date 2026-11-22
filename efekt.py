@@ -161,6 +161,24 @@ def renk_degeri(ad):
     return RGB.get(ad, RGB["beyaz"])
 
 
+# Dimmer kanalı olmayan (sade RGB) grupların no / adları: konsoldan grup çekilince uygulama doldurur
+DIMMERSIZ = set()
+
+
+def dimmersiz_mi(g):
+    return str(g).strip().replace('"', "").lower() in DIMMERSIZ
+
+
+def _parlak_rgb(v, ad, dimsiz):
+    """Dimmer + renk. Grupta Dimmer kanalı yoksa parlaklık renge işlenir (preset rengi ölçeklenemez, Dimmer'a yazılır)."""
+    if not dimsiz or _preset(ad):
+        return [f'Attribute "Dimmer" At {v}'] + _rgb(ad)
+    f = max(0, min(100, float(v))) / 100
+    r, g, b = renk_degeri(ad)
+    return [f'Attribute "ColorRGB_R" At {round(r * f)}', f'Attribute "ColorRGB_G" At {round(g * f)}',
+            f'Attribute "ColorRGB_B" At {round(b * f)}']
+
+
 def _rgb(ad):
     if _preset(ad):
         return [f"At Preset {ad[1:]}"]
@@ -822,15 +840,15 @@ def piksel_komutlari(k, bpm):
         if not gk:
             continue
         out += ["ClearSelection", "MAtricksReset", gk]
+        dimsiz = dimmersiz_mi(g)
         for i, (v, r) in enumerate(temel, 1):
             out.append(_adim(i))
-            out.append(f'Attribute "Dimmer" At {v}')
-            out += _rgb(r)
+            out += _parlak_rgb(v, r, dimsiz)
         if ozel:  # kuyruğu piksel piksel: Next ile seçimde tek tek
             for p in range(n):
                 out.append("Next")
                 for s_ in kuyruk:
-                    out += [_adim(s_ + 1), f'Attribute "Dimmer" At {ozel[(p, s_)]}']
+                    out += [_adim(s_ + 1)] + _parlak_rgb(ozel[(p, s_)], temel[s_][1], dimsiz)
             out += ["ClearSelection", "MAtricksReset", gk]
         e = k["eksen"]
         faz = 360 * k["tekrar"]

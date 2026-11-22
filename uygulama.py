@@ -409,6 +409,16 @@ def _rig_yol():
     return os.path.join(OUT_ROOT, "canli", "rig.json")
 
 
+def _dimmersiz_yukle(efekt, gruplar=None):
+    """Konsoldan çekilen gruplardan Dimmer kanalı olmayanlar (sade RGB): efekt parlaklığı renge işler."""
+    if gruplar is None:
+        try:
+            gruplar = json.load(open(_rig_yol(), encoding="utf-8")).get("gruplar") or []
+        except Exception:
+            gruplar = []
+    efekt.DIMMERSIZ = {str(x).strip().lower() for g in gruplar if g.get("dimmersiz") for x in (g.get("no"), g.get("ad")) if x}
+
+
 def ma3_efekt_post(h, kind, job, fp, j):
     """Düzenleyiciden MA3'e canlı: efekt (programmer), konsoldan grup okuma, değişen şeritleri timecode'a yazma."""
     import ma3_canli
@@ -439,6 +449,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef},
                                       ensure_ascii=False))
     import efekt
+    _dimmersiz_yukle(efekt)
     if islem == "oku":
         gruplar, hata, presetler = ma3_canli.rig_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
         if gruplar:

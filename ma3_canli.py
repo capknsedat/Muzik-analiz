@@ -435,19 +435,19 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
 # (X, Y, Z) ve GetSubfixture ile FID / ad / tipini alır, SendOSC ile bu bilgisayara geri yollar.
 # MA3'te ikinci bir OSC satırı: Send açık, IP = bu bilgisayar, port = dinle_port (8001). onPC aynı bilgisayardaysa
 # 8000'i o tuttuğu için geri bilgi ayrı porttan gelir.
-# Mesajlar: /muzik/g "no;ad"   /muzik/f "gno;sira;x;y;z;fid;tip;ad"   /muzik/son "n"
+# Mesajlar: /muzik/g "no;ad"   /muzik/f "gno;sira;x;y;z;fid;tip;ad;dimmer(1/0)"   /muzik/son "n"
 
 def rig_oku_lua(osc_satir=2, en_cok=60):
     return _lua(
         "local Q=string.char(34) "
-        "local function T(s) s=tostring(s or '') s=s:gsub('[,;|%c]',' ') return s:gsub(Q,'') end "
+        "local function T(s) return (tostring(s or ''):gsub('[,;|%c]',' '):gsub(Q,'')) end "
         # SendOSC bazı kurulumlarda reddediliyor (2.5.1 onPC: Illegal object): ilk ret sonrası OSC denenmez, satırlar
         # %TEMP%\\muzik_rig.txt dosyasına da yazılır; exe aynı bilgisayardaysa oradan okur
         "local B={} local OK=true "
         f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
         "if tostring(r):lower():find('illegal') then OK=false end end end "
-        "local function W() pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_rig.txt','w') f:write(table.concat(B,string.char(10))) f:close() end) end "
-        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function N(o) return P(function() return o.no end) or P(function() return o.index end) end "
+                "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
+        "local DI=P(function() return GetAttributeIndex('Dimmer') end) "
         "local ok,e=pcall(function() "
         "for _,pn in ipairs({4,1}) do pcall(function() local m=0 "
         "for _,pr in ipairs(DataPool().PresetPools[pn]:Children()) do m=m+1 if m>250 then break end "
@@ -460,15 +460,16 @@ def rig_oku_lua(osc_satir=2, en_cok=60):
         "if no then n=n+1 S('g',no..';'..T(g.name)) Cmd('ClearSelection') Cmd('Group '..no) "
         "local i,x,y,z=SelectionFirst() local k=0 "
         "while i do k=k+1 local h=GetSubfixture(i) "
-        "local fid=P(function() return h.fid end) or P(function() return h:Get('FID') end) or '' "
-        "local ad=P(function() return h.name end) or '' "
-        "local tip=P(function() local t=h:Get('FixtureType') return type(t)=='string' and t or t.name end) "
-        "or P(function() return h.fixturetype.name end) or '' "
-        "S('f',no..';'..k..';'..x..';'..y..';'..z..';'..T(fid)..';'..T(tip)..';'..T(ad)) "
+        "local fid=F(h,'fid') or P(function() return h:Get('FID') end) or '' "
+        "local ad=F(h,'name') or '' "
+        # Dimmer kanalı var mı (1/0); fonksiyon yoksa boş = bilinmiyor
+        "local dm=GetUIChannelIndex and (P(function() return GetUIChannelIndex(i,DI) end) and 1 or 0) or '' "
+        "local tip=P(function() local t=h:Get('FixtureType') return type(t)=='string' and t or t.name end) or '' "
+        "S('f',no..';'..k..';'..x..';'..y..';'..z..';'..T(fid)..';'..T(tip)..';'..T(ad)..';'..dm) "
         "i,x,y,z=SelectionNext(i) end end end "
         "Cmd('ClearSelection') S('son',n) end) "
-        "if not ok then Printf('MuzikAnaliz hata: '..tostring(e)) S('son','hata '..T(e)) end W() "
-        "if not OK then Printf('MuzikAnaliz: OSC yok, dosyaya yazildi') end")
+        "if not ok then Printf('MuzikAnaliz hata: '..tostring(e)) S('son','hata '..T(e)) end "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_rig.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
 
 
 ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
@@ -541,11 +542,12 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
             gruplar[no] = {"no": no, "ad": ad.strip(), "fikstur": []}
             bitis = max(bitis, time.monotonic() + 2)
         elif adres.endswith("/muzik/f"):
-            p8 = (v.split(";") + [""] * 8)[:8]
+            p8 = (v.split(";") + [""] * 9)[:9]
             g = gruplar.setdefault(p8[0], {"no": p8[0], "ad": p8[0], "fikstur": []})
             try:
                 g["fikstur"].append({"sira": int(p8[1]), "x": int(float(p8[2])), "y": int(float(p8[3])), "z": int(float(p8[4])),
-                                     "fid": p8[5].strip(), "tip": p8[6].strip(), "ad": p8[7].strip()})
+                                     "fid": p8[5].strip(), "tip": p8[6].strip(), "ad": p8[7].strip(),
+                                     "dimmer": {"1": True, "0": False}.get(p8[8].strip())})
             except ValueError:
                 pass
         elif adres.endswith("/muzik/p"):
@@ -560,6 +562,8 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     out = []
     for g in gruplar.values():
         g["rol"] = rol_tahmin(g["ad"], sorted({f["tip"] for f in g["fikstur"]}))
+        dm = [f.get("dimmer") for f in g["fikstur"]]
+        g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
         out.append(g)
     if son is None and not out:
         return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send açık mı, IP bu bilgisayar mı, "
