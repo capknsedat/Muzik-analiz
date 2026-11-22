@@ -77,8 +77,8 @@ class Baglanti:
 
 
 def _lua_cmd(k):
-    """Tek komut -> Lua Cmd('...'). Çift tırnak \\34 olur (dıştaki Lua "..." bozulmasın)."""
-    return "Cmd('" + str(k).replace("\\", "\\\\").replace("'", "\\'").replace('"', "\\34") + "')"
+    """Tek komut -> Lua Cmd('...'). Çift tırnak \\034 olur (3 hane: ardından rakam gelse de bozulmaz) (dıştaki Lua "..." bozulmasın)."""
+    return "Cmd('" + str(k).replace("\\", "\\\\").replace("'", "\\'").replace('"', "\\034") + "')"
 
 
 def lua_paketle(liste, sinir=1200):
@@ -138,15 +138,19 @@ def sarki_komutlari(outdir):
 # Yeni eklenen şeritte konsolda sequence yoksa kurulur, track yoksa timecode'un ilk grubuna açılır.
 
 _TC_YARDIM = (
+    "local function K(o) if o==nil or type(o)=='string' or type(o)=='number' then return {} end "
+    "local ok,r=pcall(function() return o:Children() end) if ok and type(r)=='table' then return r end return {} end "
     "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
-    "for _,g in ipairs(tc:Children()) do for _,t in ipairs(g:Children()) do "
-    "if t.name==ad then return t end end end return nil,'track yok: '..ad end "
-    "local function SUB(t) local r=t:Children()[1] or t:Append('TimeRange') "
-    "local s=r:Children()[1] or r:Append('CmdSubTrack') return s end "
+    "for _,g in ipairs(K(tc)) do for _,t in ipairs(K(g)) do "
+    "if (t.name or t.Name)==ad then return t end end end return nil,'track yok: '..ad end "
+    "local function SUB(t) local r=K(t)[1] or t:Append('TimeRange') "
+    "local s=K(r)[1] or r:Append('CmdSubTrack') return s end "
+)
+_TC_TBK = (
     "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "
     "local tc=DataPool().Timecodes[no] if not tc then Cmd('Store Timecode '..no..' /nc') tc=DataPool().Timecodes[no] "
     "if tc then Printf('MuzikAnaliz canli: timecode '..no..' kuruldu') else return nil,h end end "
-    "local g=tc:Children()[1] or tc:Append('TrackGroup') t=g:Append('Track') t:Set('Name',ad) "
+    "local g=K(tc)[1] or tc:Append('TrackGroup') t=g:Append('Track') t:Set('Name',ad) "
     "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
 )
 
@@ -157,28 +161,29 @@ def _seq_kur(no, ad, cues, restart=None):
     n = max(1, len(cues))
     return _lua(
         f"if not DataPool().Sequences[{no}] then "
-        f"Cmd('Store Sequence {no} Cue 1 Thru {n} /m /nc') Cmd('Label Sequence {no} \\34{_ad_temiz(ad)}\\34') "
-        f"Cmd('Set Sequence {no} Property \\34WrapAround\\34 \\34Yes\\34') "
-        + (f"Cmd('Set Sequence {no} Property \\34RestartMode\\34 \\34Next Cue\\34') " if restart == "next" else "") +
+        f"Cmd('Store Sequence {no} Cue 1 Thru {n} /m /nc') Cmd('Label Sequence {no} \\034{_ad_temiz(ad)}\\034') "
+        f"Cmd('Set Sequence {no} Property \\034WrapAround\\034 \\034Yes\\034') "
+        + (f"Cmd('Set Sequence {no} Property \\034RestartMode\\034 \\034Next Cue\\034') " if restart == "next" else "") +
         f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') end")
 
 
 def _tc_sil(tc, ad, n_ev, seq_no=0):
     return _lua(
-        "local ok,e=pcall(function() " + _TC_YARDIM +
+        "local ok,e=pcall(function() " + _TC_YARDIM + _TC_TBK +
         f"local t,h=TBK({tc},'{ad}',{int(seq_no)}) if not t then Printf('MuzikAnaliz canli: '..h) return end "
         f"if h then Printf('MuzikAnaliz canli: {ad} icin yeni track acildi') end "
-        "local s=SUB(t) local c=s:Children() for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+        "local s=SUB(t) local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
         f"Printf('MuzikAnaliz canli: {ad} temizlendi, {n_ev} olay geliyor') "
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
 
 
-def _tc_ekle(tc, ad, olaylar):
+def _tc_ekle(tc, ad, olaylar, seq_no=0):
     ev = ",".join("{%.3f,'%s',%d}" % e for e in olaylar)
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM +
-        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) local q=t.target "
-        "local function CB(no) if not q then return nil end for _,c in ipairs(q:Children()) do "
+        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) local q=DataPool().Sequences[{int(seq_no)}] or t.target "
+        ""
+        "local function CB(no) for _,c in ipairs(K(q)) do "
         "local n=tonumber(c.no) if n==no or n==no*1000 then return c end end end "
         f"for _,x in ipairs({{{ev}}}) do local v=s:Append('CmdEvent') v:Set('Time',string.format('%.3f',x[1])) "
         "v:Set('Token',x[2]) if x[2]=='Goto' then local c=CB(x[3]) if c then v:Set('CueDestination',c) end end end "
@@ -189,7 +194,7 @@ def _ad_temiz(s):
     return "".join(ch for ch in str(s) if ch not in "'\"\\")[:40]
 
 
-def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60):
+def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
@@ -223,8 +228,14 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         a = _ad_temiz(ad)
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart")))
         out.append(_tc_sil(tc, a, len(olaylar), s["no"]))
-        for i in range(0, len(olaylar), parca):
-            out.append(_tc_ekle(tc, a, olaylar[i:i + parca]))
+        # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
+        i = 0
+        while i < len(olaylar):
+            n = min(parca, len(olaylar) - i)
+            while n > 1 and len(_tc_ekle(tc, a, olaylar[i:i + n], s["no"])) > sinir:
+                n -= max(1, n // 5)
+            out.append(_tc_ekle(tc, a, olaylar[i:i + n], s["no"]))
+            i += n
         for c in s["cues"]:  # cue adları da güncel kalsın
             out.append(f'Label Sequence {s["no"]} Cue {c["no"]} "{_ad_temiz(c["ad"])}"')
         ozet.append(f"{a}: {len(olaylar)} olay")
