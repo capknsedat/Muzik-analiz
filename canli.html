@@ -70,7 +70,7 @@ body.ayar #ayarlar{height:100vh}
     <div class="pills"><span class="pl">Giden</span><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_mtc">MTC</span></div>
     <div class="pills" style="margin-top:4px"><span class="pl">Gelen</span><span class="pill" id="p_chase">Dış senkron</span></div>
   </div><div id="hata"></div></div>
-  <div class="mawin" id="vidw"><div class="mt">Video<span class="sp"></span><button id="b_vpen" title="İkinci ekrana taşı, çift tıkla: tam ekran">Ayrı pencere</button></div>
+  <div class="mawin" id="vidw"><div class="mt">Video<span class="sp"></span><button id="b_vpen" title="Videoyu ikinci ekrana (HDMI / projeksiyon) tam ekran bas">🖥 Ekrana bas</button></div>
     <div class="mb"><iframe id="vid" src="/video?onizleme=1" title="Video önizleme"></iframe></div></div>
  </div>
 
@@ -132,6 +132,7 @@ body.ayar #ayarlar{height:100vh}
   <p class="note">Denemek için: <a href="/api/canli/ltc_test.wav" style="color:var(--acc)">deneme LTC dosyası indir</a> (01:00:00:00'dan 4 dk, kare hızı yukarıdaki gibi). Telefondan ya da başka bir çıkıştan kabloyla ses kartının girişine çal, ya da sanal ses kablosuyla (VB-Cable) aynı bilgisayarda dene.</p></div></div>
  </div>
 </div>
+<script src="/ekran.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -239,7 +240,7 @@ $('#b_ses').onclick=async()=>{try{goster(await api('ses',{}))}catch(e){hata(e.me
 $('#b_ma3test').onclick=async()=>{const r=$('#ma3_sonuc'),lg=$('#ma3_log');r.textContent='gönderiliyor…';
   try{const j=await api('ma3_test',{});r.textContent=j.ozet+' ('+j.adres+'). Şimdi MA3 System Monitor\'de "MuzikAnaliz test" satırlarına bak.';lg.textContent=j.komutlar.join('\n');lg.style.display='block'}
   catch(e){r.textContent=e.message}};
-$('#b_vpen').onclick=()=>window.open('/video','mavideo','popup,width=960,height=560');
+$('#b_vpen').onclick=ekranaBagla;
 
 async function komut(k,d){try{goster(await api('komut',{k,d}))}catch(e){hata(e.message)}}
 $('#b_cal').onclick=()=>komut(D.durum==='caliyor'?'duraklat':'oynat');

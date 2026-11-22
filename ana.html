@@ -74,7 +74,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
   <button id="t_ayar" data-s="ayarlar">Ayarlar</button>
   <span class="sp"></span>
   <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="ttc">--:--:--:--</span>
-  <button id="b_video" title="mp4 görüntüsü ayrı pencerede (ikinci ekrana taşıyıp çift tıkla: tam ekran)">Video penceresi</button>
+  <button id="b_video" title="Videoyu ikinci ekrana (HDMI / projeksiyon) tam ekran bas: düğme, yazı, imleç görünmez; ses setlistten">🖥 Ekrana bas</button>
   <button id="b_setlist" class="on" title="Sağdaki Live setlist panelini aç / kapat">Live setlist</button>
 </div>
 
@@ -111,6 +111,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 </div>
 <div id="alt"><span class="malogo" style="width:24px;height:18px;font-size:10px">M<i>A</i></span><span id="a_durum">Hazır</span><span id="a_ses"></span><span class="sp" style="flex:1"></span><span id="a_hata" class="e"></span></div>
 
+<script src="/ekran.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -138,7 +139,7 @@ ayiracKur('ayr_sol','--sol',310,200,0.4,1);ayiracKur('ayr_sag','--sag',440,300,0
 function setlistGoster(on){$('#muzik').classList.toggle('kapali',!on);$('#b_setlist').classList.toggle('on',on);ls.set('setlist',on)}
 setlistGoster(ls.get('setlist',true));
 $('#b_setlist').onclick=()=>setlistGoster($('#muzik').classList.contains('kapali'));
-$('#b_video').onclick=()=>window.open('/video','mavideo','popup,width=960,height=560');
+$('#b_video').onclick=ekranaBagla;
 
 // analiz ayarları
 ['o_seq','o_tc','o_ex','o_derin'].forEach(id=>{const e=$('#'+id),v=ls.get(id,null);if(v!==null){if(e.type==='checkbox')e.checked=v;else e.value=v}

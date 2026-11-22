@@ -526,8 +526,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
-        if u.path in ("/", "/video", "/canli", "/ma3.css"):
-            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css"}[u.path]
+        if u.path in ("/", "/video", "/canli", "/ma3.css", "/ekran.js"):
+            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js"}[u.path]
             ct = "text/css; charset=utf-8" if f.endswith(".css") else "text/html; charset=utf-8"
             return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
         if u.path == "/klasik":
