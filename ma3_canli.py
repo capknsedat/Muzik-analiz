@@ -271,7 +271,46 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         for c in s["cues"]:  # cue adları da güncel kalsın
             out.append(f'Label Sequence {s["no"]} Cue {c["no"]} "{_ad_temiz(c["ad"])}"')
         ozet.append(f"{a}: {len(olaylar)} olay")
+    if istek is None and spec.get("bolumler"):  # hepsi gönderilirken bölüm marker'ları da (renkli, bölüm bölüm)
+        out += _marker_komutlari(tc, spec["bolumler"], bolum_app, ofs)
+        ozet.append(f"{len(spec['bolumler'])} bölüm marker")
     return out, ozet, tc
+
+
+def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=7):
+    """Timecode'un ilk grubunda 'Bolumler' MarkerTrack: eskisi temizlenir, her bölüm bir marker (ad, başlangıç, süre, renk)."""
+    out = []
+    ilk = _lua("local ok,e=pcall(function() " + _TC_YARDIM +
+               f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
+               "local m=nil for _,x in ipairs(K(g)) do if (x.name or '')=='Bolumler' then m=x end end "
+               "if not m then g:Append('MarkerTrack') local c=K(g) m=c[#c] m:Set('Name','Bolumler') end "
+               "local c=K(m) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+               "end) if not ok then Printf('MuzikAnaliz canli hata (marker): '..tostring(e)) end")
+    out.append(ilk)
+    L = []
+    for b in bolumler:
+        hx = b.get("renk") or ""
+        an = bolum_app.get(hx, 0) if len(hx) == 7 else 0
+        if len(hx) == 7 and not an:  # ANA şeridi yoksa bölüm rengi burada kurulur
+            an = bolum_app[hx] = 950 + len(bolum_app) + 1
+            r, g_, bb = (int(hx[k:k + 2], 16) for k in (1, 3, 5))
+            out += [f'Store Appearance {an} "Bolum {_ad_temiz(b["ad"])}" /o /nc',
+                    f'Set Appearance {an} Property "BackR" {r} "BackG" {g_} "BackB" {bb} "BackAlpha" 255',
+                    f'Set Appearance {an} Property "Color" "{r / 255:.3f},{g_ / 255:.3f},{bb / 255:.3f},1"']
+        L.append((max(0.0, b["bas"] + ofs), max(0.1, b["bit"] - b["bas"]), _ad_temiz(b["ad"])[:24], an))
+    for i in range(0, len(L), parca):
+        ev = ",".join("{%.3f,%.3f,'%s',%d}" % x for x in L[i:i + parca])
+        out.append(_lua(
+            "local ok,e=pcall(function() " + _TC_YARDIM +
+            f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
+            "local m=nil for _,x in ipairs(K(g)) do if (x.name or '')=='Bolumler' then m=x end end if not m then return end "
+            f"for _,x in ipairs({{{ev}}}) do m:Append('Marker') local c=K(m) local k=c[#c] k:Set('Name',x[3]) "
+            "pcall(function() k:Set('Time',string.format('%.3f',x[1])) end) pcall(function() k:Set('Start',string.format('%.3f',x[1])) end) "
+            "pcall(function() k:Set('Duration',string.format('%.3f',x[2])) end) "
+            "if x[4]>0 then Cmd('Assign Appearance '..x[4]..' At '..k:ToAddr()) end end "
+            + ("local k=K(m)[1] if k then P('marker 1: time='..tostring(k.time)..' start='..tostring(k.start)..' dur='..tostring(k.duration)) end " if i == 0 else "") +
+            "end) if not ok then Printf('MuzikAnaliz canli hata (marker): '..tostring(e)) end"))
+    return out
 
 
 # ---------------- Konsoldan grup + grid + fikstür tipi okuma ----------------
