@@ -108,7 +108,7 @@ body.ayar #ayarlar{height:100vh}
   </div>
   <p class="note">Düzenleyicideki "Canlı → MA3" ve "Efekt" paneli bu bağlantıyı kullanır. Konsoldan grup ve grid okumak için MA3'te ikinci bir OSC satırı ekle: Send açık, Receive kapalı, IP = bu bilgisayar (onPC aynı bilgisayardaysa 127.0.0.1), Port = geri bilgi portu (8001). Satır numarası "Geri bilgi OSC satırı" ile aynı olmalı.</p>
   <p class="note">Şarkı değişince analizdeki BPM, OSC ile "Master 3.x At BPM …" olarak gider. 16. speed master MA3'te sesle BPM takip eder, onu kullanma.</p>
-  <p class="note">MA3'te: Menü › In &amp; Out › OSC: yeni satır, Receive ve Receive Command açık, aynı port ve prefix. Test, MA3'te test numaralarına bir sequence ve bir timecode (marker + olay) kurar ve her adımın sonucunu System Monitor'e yazar.</p>
+  <p class="note">onPC'de önce Menü › Network'te bir session başlat (aynı PC'de 127.0.0.1): session yokken OSC portu açılmaz. Sonra MA3'te: Menü › In &amp; Out › OSC: yeni satır, Receive ve Receive Command açık, aynı port ve prefix. Test, MA3'te test numaralarına bir sequence ve bir timecode (marker + olay) kurar ve her adımın sonucunu System Monitor'e yazar.</p>
   <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="main" id="b_ma3test">Bağlantıyı test et</button><span id="ma3_sonuc" class="note" style="margin:0"></span></div>
   <pre id="ma3_log" style="display:none;max-height:150px;overflow:auto;background:#000;border:1px solid #333;padding:6px;font-size:11px;color:#bbb;white-space:pre-wrap"></pre></div></div>
   <div class="mawin"><div class="mt">Dış senkron (chase)</div><div class="mb"><div class="f">
