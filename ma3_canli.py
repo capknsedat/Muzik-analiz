@@ -324,28 +324,34 @@ def rig_oku_lua(osc_satir=2, en_cok=60):
     return _lua(
         "local Q=string.char(34) "
         "local function T(s) s=tostring(s or '') s=s:gsub('[,;|%c]',' ') return s:gsub(Q,'') end "
-        f"local function S(a,v) Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) end "
-        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end "
+        # SendOSC bazı kurulumlarda reddediliyor (2.5.1 onPC: Illegal object): ilk ret sonrası OSC denenmez, satırlar
+        # %TEMP%\\muzik_rig.txt dosyasına da yazılır; exe aynı bilgisayardaysa oradan okur
+        "local B={} local OK=true "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        "local function W() pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_rig.txt','w') f:write(table.concat(B,string.char(10))) f:close() end) end "
+        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function N(o) return P(function() return o.no end) or P(function() return o.index end) end "
         "local ok,e=pcall(function() "
         "for _,pn in ipairs({4,1}) do pcall(function() local m=0 "
         "for _,pr in ipairs(DataPool().PresetPools[pn]:Children()) do m=m+1 if m>250 then break end "
-        "local pno=P(function() return pr.no end) or P(function() return pr.index end) "
+        "local pno=N(pr) "
         "if pno then S('p',pn..';'..pno..';'..T(pr.name)) end end end) end "
         "local gs=DataPool().Groups:Children() local n=0 "
         "for _,g in ipairs(gs) do "
         f"if n>={int(en_cok)} then break end "
-        "local no=P(function() return g.no end) or P(function() return g.index end) "
+        "local no=N(g) "
         "if no then n=n+1 S('g',no..';'..T(g.name)) Cmd('ClearSelection') Cmd('Group '..no) "
-        "local i,x,y,z=SelectionFirst() local sira=0 "
-        "while i do sira=sira+1 local h=GetSubfixture(i) "
+        "local i,x,y,z=SelectionFirst() local k=0 "
+        "while i do k=k+1 local h=GetSubfixture(i) "
         "local fid=P(function() return h.fid end) or P(function() return h:Get('FID') end) or '' "
         "local ad=P(function() return h.name end) or '' "
         "local tip=P(function() local t=h:Get('FixtureType') return type(t)=='string' and t or t.name end) "
         "or P(function() return h.fixturetype.name end) or '' "
-        "S('f',no..';'..sira..';'..x..';'..y..';'..z..';'..T(fid)..';'..T(tip)..';'..T(ad)) "
+        "S('f',no..';'..k..';'..x..';'..y..';'..z..';'..T(fid)..';'..T(tip)..';'..T(ad)) "
         "i,x,y,z=SelectionNext(i) end end end "
         "Cmd('ClearSelection') S('son',n) end) "
-        "if not ok then Printf('MuzikAnaliz grup okuma hata: '..tostring(e)) S('son','hata '..T(e)) end")
+        "if not ok then Printf('MuzikAnaliz hata: '..tostring(e)) S('son','hata '..T(e)) end W() "
+        "if not OK then Printf('MuzikAnaliz: OSC yok, dosyaya yazildi') end")
 
 
 ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
@@ -383,17 +389,36 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         return [], f"{dinle_port} portu dinlenemedi: {e}", []
     s.settimeout(0.5)
     baglanti.komut(rig_oku_lua(osc_satir))
+    import os
+    dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_rig.txt")
+    t0 = time.time()
     gruplar, son, bitis, presetler = {}, None, time.monotonic() + sure, []
-    while time.monotonic() < bitis:
-        try:
-            p, _ = s.recvfrom(65535)
-        except socket.timeout:
-            continue
-        try:
-            adres, args = osc_coz(p)
-        except Exception:
-            continue
-        v = str(args[0]) if args else ""
+
+    def mesajlar():
+        nonlocal bitis
+        while time.monotonic() < bitis:
+            try:
+                p, _ = s.recvfrom(65535)
+            except socket.timeout:
+                # SendOSC çalışmıyorsa konsol (aynı bilgisayardaki onPC) sonucu dosyaya yazar
+                try:
+                    if os.path.getmtime(dosya) >= t0 - 1:
+                        time.sleep(0.3)
+                        with open(dosya, encoding="utf-8", errors="replace") as f:
+                            for ln in f.read().splitlines():
+                                a, _, v = ln.partition("|")
+                                yield "/muzik/" + a, v
+                        return
+                except OSError:
+                    pass
+                continue
+            try:
+                adres, args = osc_coz(p)
+            except Exception:
+                continue
+            yield adres, (str(args[0]) if args else "")
+
+    for adres, v in mesajlar():
         if adres.endswith("/muzik/g"):
             no, _, ad = v.partition(";")
             gruplar[no] = {"no": no, "ad": ad.strip(), "fikstur": []}
