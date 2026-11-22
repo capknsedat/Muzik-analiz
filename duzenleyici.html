@@ -352,6 +352,7 @@ function labels(){
         ci.style.cssText='position:fixed;left:'+sw.getBoundingClientRect().left+'px;top:'+sw.getBoundingClientRect().bottom+'px;opacity:0;width:1px;height:1px';document.body.appendChild(ci);
         ci.oninput=()=>{s.renk=ci.value;sw.style.background=ci.value;draw()};ci.onchange=()=>{s.renk=ci.value;dirty=true;labels();draw();ci.remove();msg(s.ad+' rengi değişti: "MA3\'e gönder" ile masaya gider',3000)};
         ci.addEventListener('blur',()=>setTimeout(()=>ci.remove(),300));ci.click()};
+      d.style.cursor='grab';d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('input,button,b,.sw'))return;satirSurukle(e,s,d,true)});
       const bb=d.querySelector('b');bb.style.cursor='pointer';bb.title='Tıkla: sequence adı, yapı (tek / çok cue), tip (Go+, Flash, Temp...), sil';bb.onclick=()=>seritDuzen(s)}
     L.appendChild(d)});
   if(nb===D.seritler.length)bas('MA3\'E GİDEN','');
@@ -363,16 +364,16 @@ function seritDuzen(s){const li=D.seritler.indexOf(s);if(li<0)return;vsec={li,t0
   const ty={gop:'Go+',cuecue:'Goto',go:'Goto',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle',top:'Top'}[s.tur]||'Go+';
   VS.t=ty;VS.y=(s.tur==='cuecue'||s.tur==='go'||(s.cue_sayisi||1)>1)?'cok':'tek';vsAc();draw()}
 // bulgu satırını adından tutup "MA3'E GİDEN" katına sürükle bırak
-function satirSurukle(e,s,d){
+function satirSurukle(e,s,d,yukari){  // yukari: MA3'E GİDEN şeridini yukarı (exe'nin bulduklarına) geri sürükle
   e.preventDefault();const y0=e.clientY;let hay=null,aktif=false;
   const hdr=()=>[...document.querySelectorAll('#labels .l.hdr')].find(h=>/MA3'E GİDEN/.test(h.textContent));
   const mv=ev=>{if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;document.body.style.cursor='grabbing';
       hay=document.createElement('div');hay.textContent=s.ad;hay.style.cssText=`position:fixed;z-index:9999;pointer-events:none;padding:4px 10px;border-radius:3px;background:${s.renk};color:#000;font:600 12px Segoe UI,Arial;box-shadow:0 2px 10px #000`;document.body.appendChild(hay);d.style.opacity=.4}
     hay.style.left=(ev.clientX+12)+'px';hay.style.top=(ev.clientY-10)+'px';
-    const h=hdr();const ic=h&&ev.clientY>=h.getBoundingClientRect().top;if(h)h.classList.toggle('hedef',!!ic);hay.textContent=(ic?'↓ MA3\'e al: ':'')+s.ad};
+    const h=hdr();const ic=h&&(yukari?ev.clientY<h.getBoundingClientRect().top:ev.clientY>=h.getBoundingClientRect().top);if(h)h.classList.toggle('hedef',!!ic);hay.textContent=(ic?(yukari?'↑ MA3\'e gitmesin: ':'↓ MA3\'e al: '):'')+s.ad};
   const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.style.cursor='';if(!aktif)return;
     hay&&hay.remove();d.style.opacity='';const h=hdr();if(h)h.classList.remove('hedef');
-    if(h&&ev.clientY>=h.getBoundingClientRect().top)maAl(s)};
+    if(!h)return;const ust=ev.clientY<h.getBoundingClientRect().top;if(yukari){if(ust)bulguyaGeri(s)}else if(!ust)maAl(s)};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function chLabels(L,before){
   K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';
@@ -604,8 +605,8 @@ function vsYap(){const s=D.seritler[vsec.li],ev=vsOlaylar();if(!ev.length)return
 $('#vs_ok').onclick=vsYap;
 $('#vs_sil').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];if(!s||!confirm(s.ad+' şeridi silinsin mi? (MA3\'teki sequence silinmez)'))return;snapshot();
   D.seritler=D.seritler.filter(x=>x!==s);vsec=null;$('#vs').style.display='none';dirty=true;labels();resize();draw();msg(s.ad+' silindi',2500)};
-$('#vs_geri').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];if(!s)return;snapshot();s.bulgu=true;katmanSirala();vsec=null;$('#vs').style.display='none';
-  dirty=true;labels();resize();draw();msg(s.ad+' exe\'nin bulduklarına geri gitti (MA3\'e gitmez)',2500)};
+function bulguyaGeri(s){snapshot();s.bulgu=true;katmanSirala();dirty=true;labels();resize();draw();msg(s.ad+' exe\'nin bulduklarına geri gitti (MA3\'e gitmez)',2500)}
+$('#vs_geri').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];vsec=null;$('#vs').style.display='none';if(s)bulguyaGeri(s)};
 $('#vs_x').onclick=()=>{vsec=null;$('#vs').style.display='none';draw()};
 function renumber(){for(const s of D.seritler)if(s.tur==='go'&&!s.olaylar.some(e=>e.cue_sabit))s.olaylar.forEach((e,i)=>e.cue=i+1)}
 function del(){if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
