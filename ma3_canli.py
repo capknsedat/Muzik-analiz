@@ -135,7 +135,7 @@ def sarki_komutlari(outdir):
 # ---------------- Canlı timecode: düzenleyicide değişen şeritleri konsoldaki timecode'a yazar ----------------
 # Konsoldaki timecode daha önce plugin ile kurulmuş olmalı (track adları = şerit adları). Her şerit için:
 # track adıyla bulunur, olayları silinir, yenileri eklenir. Goto olayları track'in kendi sequence'ındaki cue'ya bağlanır.
-# Yeni eklenen şeritler konsolda track olmadığı için atlanır (plugin'i yeniden çalıştırınca gelir).
+# Yeni eklenen şeritte konsolda sequence yoksa kurulur, track yoksa timecode'un ilk grubuna açılır.
 
 _TC_YARDIM = (
     "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
@@ -143,13 +143,29 @@ _TC_YARDIM = (
     "if t.name==ad then return t end end end return nil,'track yok: '..ad end "
     "local function SUB(t) local r=t:Children()[1] or t:Append('TimeRange') "
     "local s=r:Children()[1] or r:Append('CmdSubTrack') return s end "
+    "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "
+    "local tc=DataPool().Timecodes[no] if not tc then return nil,h end "
+    "local g=tc:Children()[1] or tc:Append('TrackGroup') t=g:Append('Track') t:Set('Name',ad) "
+    "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
 )
 
 
-def _tc_sil(tc, ad, n_ev):
+def _seq_kur(no, ad, cues):
+    """Konsolda sequence yoksa kurar (yeni şerit); varsa dokunmaz. Cue'lar programmer'dan /m ile oluşur:
+    programmer boş değilse içerik cue'lara girer, bu yüzden uyarı yazılır."""
+    n = max(1, len(cues))
+    return _lua(
+        f"if not DataPool().Sequences[{no}] then "
+        f"Cmd('Store Sequence {no} Cue 1 Thru {n} /m /nc') Cmd('Label Sequence {no} \\34{_ad_temiz(ad)}\\34') "
+        f"Cmd('Set Sequence {no} Property \\34WrapAround\\34 \\34Yes\\34') "
+        f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') end")
+
+
+def _tc_sil(tc, ad, n_ev, seq_no=0):
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM +
-        f"local t,h=TB({tc},'{ad}') if not t then Printf('MuzikAnaliz canli: '..h) return end "
+        f"local t,h=TBK({tc},'{ad}',{int(seq_no)}) if not t then Printf('MuzikAnaliz canli: '..h) return end "
+        f"if h then Printf('MuzikAnaliz canli: {ad} icin yeni track acildi') end "
         "local s=SUB(t) local c=s:Children() for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
         f"Printf('MuzikAnaliz canli: {ad} temizlendi, {n_ev} olay geliyor') "
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
@@ -201,7 +217,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             else:
                 olaylar.append((t, "Go+", 0))
         a = _ad_temiz(ad)
-        out.append(_tc_sil(tc, a, len(olaylar)))
+        out.append(_seq_kur(s["no"], s["ad"], s["cues"]))
+        out.append(_tc_sil(tc, a, len(olaylar), s["no"]))
         for i in range(0, len(olaylar), parca):
             out.append(_tc_ekle(tc, a, olaylar[i:i + parca]))
         for c in s["cues"]:  # cue adları da güncel kalsın

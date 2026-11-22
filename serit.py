@@ -451,7 +451,9 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 ev.append(("goto", e["bas"], e["cue"], lab))
             tur = "ana"
         elif L["tur"] == "gop":
-            cues = [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, int(L.get("cue_sayisi") or ma3.STEP_CUES) + 1)]
+            ncue = int(L.get("cue_sayisi") or ma3.STEP_CUES)
+            cues = ([{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ADIM 1", "fade": 0.0}] if ncue == 1 else
+                    [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, ncue + 1)])
             ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
         elif L["tur"] == "temp" and L["ad"] in COK_CUE:

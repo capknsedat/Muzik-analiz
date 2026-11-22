@@ -32,7 +32,7 @@ SEKILLER = {
         "chase": "Chase (sırayla tek tek yanar)",
         "nabiz": "Nabız (vuruşta parlar, sönmez)",
         "flas": "Flaş (sert aç / kapa)",
-        "havai": "Havai fişek (patlar, kuyruğu söner)",
+        "havai": "Comet parıltısı (parlar, kuyruğu söner)",
         "kuyruk": "Uzun kuyruk (yavaş söner)",
         "sabit": "Sabit (efekt yok)",
     },
@@ -43,9 +43,9 @@ SEKILLER = {
         "sabit": "Sabit renk",
     },
     "piksel": {
-        "kuyruklu": "Kuyruklu yıldız / comet (baş, gövde, titreyen kuyruk)",
-        "havai_fisek": "Havai fişek (rastgele yerlerde patlar, kıvılcımla söner)",
-        "cift_kuyruklu": "Karşılıklı iki kuyruklu yıldız (ortada buluşur)",
+        "kuyruklu": "Comet (baş, gövde, titreyen kuyruk)",
+        "havai_fisek": "Comet random (piksel line: rastgele yerlerde parlar, kıvılcımla söner)",
+        "cift_kuyruklu": "Karşılıklı iki comet (ortada buluşur)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
     "adim": {"ozel": "Adım adım (phaser editörü gibi)"},
@@ -605,6 +605,41 @@ def form_preset_komutlari(katmanlar, bpm, tur, no, ad="", speed_master=None, for
     return out
 
 
+def _ad30(ad, n=30):
+    return str(ad or "").replace('"', "").replace("'", "").strip()[:n]
+
+
+def sequence_komutlari(katmanlar, bpm, seq, cue=1, ad="", seq_ad="", speed_master=None):
+    """Efekti programmer'da kurar ve kullanıcının seçtiği sequence / cue'ya yazar (/o: o cue'nun içeriği bu efekt olur).
+    Yalnız kullanıcı düğmeye basınca çalışır; analiz kendi kendine cue yazmaz."""
+    seq, cue = int(seq), str(cue or "1").strip()
+    if not cue.replace(".", "", 1).isdigit():
+        cue = "1"
+    out = komutlar(katmanlar, bpm, speed_master=speed_master)[:-1]
+    out.append(f"Store Sequence {seq} Cue {cue} /o /nc")
+    if _ad30(ad):
+        out.append(f'Label Sequence {seq} Cue {cue} "{_ad30(ad)}"')
+    if _ad30(seq_ad):
+        out.append(f'Label Sequence {seq} "{_ad30(seq_ad)}"')
+    out.append("ClearAll")
+    return out
+
+
+def kutuphane_komutlari(basliklar, bpm, speed_master=None):
+    """Hazır efekt kütüphanesi: her başlık (Dimmer, Hareket, Renk...) bir sequence, içindeki her efekt bir cue.
+    basliklar: [{seq, ad, cueler: [{ad, katmanlar}]}]"""
+    out = []
+    for b in basliklar[:8]:
+        seq = int(b["seq"])
+        for i, c in enumerate((b.get("cueler") or [])[:99], 1):
+            out += komutlar(c.get("katmanlar") or [], bpm, speed_master=speed_master)[:-1]
+            out.append(f"Store Sequence {seq} Cue {i} /o /nc")
+            out.append(f'Label Sequence {seq} Cue {i} "{_ad30(c.get("ad"))}"')
+        out.append(f'Label Sequence {seq} "{_ad30(b.get("ad"))}"')
+    out.append("ClearAll")
+    return out
+
+
 def form_makro_satirlari(tur, ad, seq, cue="1", formlar=("snap", "fade")):
     """Masada makroya yapıştırılacak satırlar: cue'daki recipe satırlarının preset'ini değiştirir."""
     havuz = PRESET_HAVUZ.get(tur, 1)
@@ -695,7 +730,7 @@ def oner(bolum_ad, gruplar):
     return out
 
 
-# ---------------- Piksel efektleri: kuyruklu yıldız (comet) / havai fişek ----------------
+# ---------------- Piksel efektleri: kuyruklu yıldız (comet) / comet random (piksel line) ----------------
 # MA3 phaser'ında adımlar her fikstürde aynı sırayla döner, faz yayılımı (Phase 0 Thru 360) her pikseli
 # döngüde biraz geriden başlatır. Böylece adım tablosu "zamanda" ne çiziyorsa çizgide "uzayda" o görünür:
 #   adım 1        baş: tam parlak, Renk 1 (ör. beyaz)
