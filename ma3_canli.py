@@ -294,6 +294,15 @@ def ses_komutlari(outdir, tc, data, spec):
     return [_lua(kod)], "müzik"
 
 
+def _eski_track_sil(tc, adlar):
+    liste = ",".join("'" + a.replace("'", "") + "'" for a in adlar[:60])
+    return _lua("local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
+                f"local sil={{}} for _,a in ipairs({{{liste}}}) do sil[a]=true end local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end local n=0 "
+                "for _,g in ipairs(K(tc)) do local c=K(g) for i=#c,1,-1 do if sil[c[i].name or ''] then Cmd('Delete '..c[i]:ToAddr()..' /nc') n=n+1 end end end "
+                "if n>0 then P(n..' eski track silindi (exe\\'de kaldirilan seritler)') end "
+                "end) if not ok then Printf('MuzikAnaliz canli hata (eski track): '..tostring(e)) end")
+
+
 def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
@@ -309,6 +318,24 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     tc_ad = _ad_temiz(spec.get("tc_ad") or spec.get("parca") or "")
     out.append(_lua(f"if not DataPool().Timecodes[{tc}] then Cmd('Store Timecode {tc} /nc') "
                     f"Cmd('Label Timecode {tc} \\034{tc_ad}\\034') Printf('MuzikAnaliz canli: timecode {tc} {tc_ad} kuruldu') end"))
+    # Exe'de silinen / adı değişen / tiki kaldırılan şeritlerin konsoldaki eski track'leri silinir
+    # (yalnız exe'nin daha önce bu timecode'a gönderdiği adlar; kullanıcının kendi track'lerine dokunulmaz)
+    import json as _js
+    kayit = os.path.join(outdir, ".onbellek", f"ma3_gonderilen_{tc}.json")
+    simdiki = [_ad_temiz(x.get("satir") or x["ad"]) for x in spec["sequenceler"]]
+    try:
+        onceki = _js.load(open(kayit, encoding="utf-8"))
+    except Exception:
+        onceki = []
+    giden = [a for a in onceki if a not in simdiki]
+    if giden:
+        out.append(_eski_track_sil(tc, giden))
+        ozet.append(f"{len(giden)} eski track silindi")
+    try:
+        os.makedirs(os.path.dirname(kayit), exist_ok=True)
+        _js.dump(simdiki, open(kayit, "w", encoding="utf-8"), ensure_ascii=False)
+    except OSError:
+        pass
     bolum_app = {}
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
