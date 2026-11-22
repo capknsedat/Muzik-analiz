@@ -29,6 +29,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-size:13px}
 .s.sel{background:#2e2a12}.s.sel .n{color:var(--ma-gold)}
 .s .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .s small{color:#8f8f8f;white-space:nowrap}
+.sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
+
 .s button{padding:1px 7px;font-size:11.5px}
 .s .bar{height:3px;background:#333;margin-top:4px;border-radius:2px;overflow:hidden}
 .s .bar i{display:block;height:100%;width:35%;background:var(--ma-gold);animation:mv 1.4s infinite ease-in-out}
@@ -139,14 +141,39 @@ async function yukle(f){
 }
 
 // şarkı listesi
+
+// Sürükle bırak ile sıralama: satırı (ya da tutamacını) tut, istediğin yere bırak. Kısa tıklama tıklama olarak kalır.
+function surukle(kap,satirSec,tutSec,bitti){
+  kap.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('button,input,select,a'))return;
+    const tut=e.target.closest(tutSec||satirSec);if(!tut||!kap.contains(tut))return;
+    const row=tut.closest(satirSec);if(!row)return;
+    const S=[...kap.querySelectorAll(satirSec)],from=S.indexOf(row),y0=e.clientY;let aktif=false,ins=from;
+    const temiz=()=>S.forEach(s=>s.classList.remove('sk_ust','sk_alt'));
+    const mv=ev=>{
+      if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;window.SURUK=true;row.classList.add('sk_tut');document.body.style.cursor='grabbing'}
+      ins=S.length;for(let i=0;i<S.length;i++){const r=S[i].getBoundingClientRect();if(ev.clientY<r.top+r.height/2){ins=i;break}}
+      temiz();if(ins<S.length)S[ins].classList.add('sk_ust');else S[S.length-1].classList.add('sk_alt');
+      const kr=kap.getBoundingClientRect();if(ev.clientY<kr.top+20)kap.scrollTop-=8;else if(ev.clientY>kr.bottom-20)kap.scrollTop+=8;
+      ev.preventDefault()};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);temiz();row.classList.remove('sk_tut');document.body.style.cursor='';
+      if(!aktif)return;window.SURUK=false;
+      kap.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
+      const to=ins>from?ins-1:ins;if(to!==from)bitti(from,to)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+}
+surukle($('#liste'),'.s.sk',null,async(a,b)=>{const L=LISTE.sarkilar;L.splice(b,0,L.splice(a,1)[0]);
+  try{await fetch('/api/sira',{method:'POST',body:JSON.stringify({ids:L.map(x=>x.id)})})}catch(e){}listeYenile()});
 async function listeYenile(){
+  if(window.SURUK)return;
   try{LISTE=await (await fetch('/api/sarkilar')).json()}catch(e){return}
+  if(window.SURUK)return;
   const S=LISTE.suren.map(j=>`<div class="s${j.id===SEC?' sel':''}" data-id="${esc(j.id)}"><div style="flex:1;min-width:0"><div class="n">${esc(j.ad)}</div>
      <small>${j.durum==='hata'?'hata':j.durum==='sirada'?'sırada bekliyor':esc(j.adim||'başlıyor')} · ${fmt(j.gecen)}</small>${j.durum==='hata'?'':'<div class="bar"><i></i></div>'}</div>
      <span class="tag ${j.durum==='hata'?'e':'w'}">${j.durum==='hata'?'hata':'analiz'}</span>${j.durum==='hata'?'<button data-k="sil" title="Listeden sil">×</button>':''}</div>`).join('');
-  const T=LISTE.sarkilar.map(b=>`<div class="s${b.id===SEC?' sel':''}" data-id="${esc(b.id)}"><div class="n" title="${esc(b.ad)}">${b.video?'🎬 ':''}${esc(b.ad)}</div>
+  const T=LISTE.sarkilar.map(b=>`<div class="s sk${b.id===SEC?' sel':''}" data-id="${esc(b.id)}" title="Tutup sürükleyerek sırala"><div class="n" title="${esc(b.ad)}">${b.video?'🎬 ':''}${esc(b.ad)}</div>
      <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
-  $('#liste').innerHTML=S+T||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>';
+  $('#liste').innerHTML=T+S||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>';
   $('#adet').textContent=LISTE.sarkilar.length+' şarkı'+(LISTE.suren.length?' · '+LISTE.suren.length+' analizde':'');
   if(SEC&&!secili)sec(SEC);
 }

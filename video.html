@@ -17,7 +17,10 @@ body.onizleme #bilgi{display:none}
 const v=document.getElementById('v'),yazi=document.getElementById('yazi'),bilgi=document.getElementById('bilgi');
 const ONIZ=new URLSearchParams(location.search).has('onizleme');
 if(ONIZ)document.body.classList.add('onizleme');
-let medya=null,son=null;
+let medya=null,son=null,vhata='';
+// Video açılamazsa (tarayıcı codec'i çözemiyor, ör. H.265/HEVC) siyah ekran yerine sebebini yaz
+v.addEventListener('error',()=>{const c=v.error&&v.error.code;vhata=c===4?'Bu video biçimi tarayıcıda açılamıyor (çoğunlukla H.265/HEVC). H.264 mp4 olarak dışa aktarıp dene.':'Video yüklenemedi (hata '+c+').'});
+v.addEventListener('loadedmetadata',()=>{vhata=v.videoWidth?'':'Dosyada görüntü çözülemedi: codec desteklenmiyor olabilir (ör. H.265/HEVC). H.264 mp4 dene.'});
 document.addEventListener('dblclick',()=>{if(ONIZ)return;document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})});
 async function adim(){
   const t0=performance.now();let d;
@@ -30,7 +33,8 @@ async function adim(){
     yazi.innerHTML=d.ad?`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small>${d.durum==='caliyor'?'çalıyor · ':''}görüntü yok</small>`:'';
     return;
   }
-  yazi.textContent='';v.style.display='block';
+  if(medya!==anah){vhata='';}
+  if(vhata){yazi.innerHTML=`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small style="color:#e66">${vhata}</small>`;v.style.display='none'}else{yazi.textContent='';v.style.display='block'}
   if(medya!==anah){medya=anah;v.src='/api/canli/medya/'+d.indeks+'?s='+d.surum;v.playbackRate=1}
   if(v.readyState<1)return;
   const hedef=Math.max(0,d.konum+(d.durum==='caliyor'?rtt/2:0));

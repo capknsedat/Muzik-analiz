@@ -164,6 +164,13 @@ _BILGI = {}
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 
 
+def _sira_oku():
+    try:
+        return [str(x) for x in json.load(open(os.path.join(OUT_ROOT, "sira.json"), encoding="utf-8"))]
+    except Exception:
+        return []
+
+
 def sarki_bilgi(jid):
     """Analiz klasöründen kısa bilgi (seritler.json değişmedikçe önbellekten)."""
     outdir = os.path.join(OUT_ROOT, jid)
@@ -448,7 +455,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/sarkilar":
             out = []
             if os.path.isdir(OUT_ROOT):
-                for d in sorted(os.listdir(OUT_ROOT), reverse=True)[:200]:
+                sira = _sira_oku()
+                pos = {d: i for i, d in enumerate(sira)}
+                # elle sıralananlar o sırada, yeniler eskiden yeniye en altta (klasör adı zaman damgasıyla başlıyor)
+                for d in sorted(os.listdir(OUT_ROOT), key=lambda d: (pos.get(d, len(pos)), int(d.split('_')[0]) if d.split('_')[0].isdigit() else 0, d))[:300]:
                     try:
                         b = sarki_bilgi(d)
                     except Exception:
@@ -559,6 +569,14 @@ class Handler(BaseHTTPRequestHandler):
                 return canli_post(self, parts[2], q, body)
             except Exception as e:
                 return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        if u.path == "/api/sira":  # soldaki şarkı listesinin sırası (sürükle bırak)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                ids = [str(x) for x in json.loads(self.rfile.read(n) or b"{}").get("ids", []) if re.fullmatch(r"[A-Za-z0-9_\-]+", str(x))]
+                json.dump(ids, open(os.path.join(OUT_ROOT, "sira.json"), "w", encoding="utf-8"))
+            except Exception as e:
+                return self.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+            return self.send(200, '{"ok":true}')
         if len(parts) == 3 and parts[:2] == ["api", "sil"]:
             jid = parts[2]
             if not re.fullmatch(r"[A-Za-z0-9_\-]+", jid or ""):

@@ -278,9 +278,15 @@ class Motor:
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
                           "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit"))})
         with self.kilit:
+            # sıra değişince (sürükle bırak) çalan şarkı aynı kalsın: indeksi şarkının yeni yerine taşı
+            eski = self.setlist["parcalar"][self.indeks] if 0 <= self.indeks < len(self.setlist.get("parcalar") or []) else None
+            yeni_i = None
+            if eski:
+                ayni = [i for i, p in enumerate(temiz) if p["dosya"] == eski["dosya"]]
+                yeni_i = next((i for i in ayni if temiz[i]["tc"] == eski["tc"]), ayni[0] if len(ayni) == 1 else None)
             self.setlist = {"ad": str(sl.get("ad") or "Setlist")[:40], "parcalar": temiz}
             self.surum = getattr(self, "surum", 0) + 1
-            self.indeks = min(self.indeks, max(0, len(temiz) - 1))
+            self.indeks = yeni_i if yeni_i is not None else min(self.indeks, max(0, len(temiz) - 1))
         self.kaydet()
         threading.Thread(target=self._on_yukle, daemon=True).start()
 

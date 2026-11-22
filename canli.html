@@ -17,7 +17,9 @@ td.tcc input{font-family:Consolas,ui-monospace,monospace;width:104px}
 td input{width:100%;font:inherit;padding:2px 4px}
 td.btn{white-space:nowrap;text-align:right;width:1%}
 td.btn button{padding:1px 6px;font-size:11.5px}
-td.no{width:1%;text-align:center;color:#aaa}
+td.no{width:1%;text-align:center;color:#aaa;cursor:grab;user-select:none}td.no:hover{color:var(--ma-gold)}
+.sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
+
 .bos{color:#888;padding:14px;text-align:center}
 .ekle{display:flex;gap:4px;flex-wrap:wrap;padding:6px}
 .ekle select,.ekle button{font-size:12px;padding:3px 7px}
@@ -173,13 +175,14 @@ async function ayarYolla(){
 document.querySelectorAll('[id^=a_]').forEach(e=>e.addEventListener('change',()=>{if(e.id==='a_cihaz')kanalCiz();if(e.id==='a_chase_kaynak')kaynakGoster();if(e.id==='a_artnet_kart'){const k=AG.find(k=>k.ip===e.value);if(k&&k.yayin&&!k.ip.startsWith('127.'))el('artnet_ip').value=k.yayin;else if(k)el('artnet_ip').value=k.ip;else el('artnet_ip').value='255.255.255.255'}ayarYolla()}));
 
 function slCiz(){
+  if(window.SURUK)return;
   $('#sl_ad').textContent='· '+SL.ad;
   const P=SL.parcalar;
-  $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}"><td class="no">${i+1}</td>
+  $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}"><td class="no" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider)">${i+1}</td>
    <td><input data-k="ad" value="${esc(p.ad)}" title="${esc(p.dosya)}"></td><td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="bpm" value="${p.bpm?(+p.bpm).toFixed(1).replace(/\.0$/,''):''}" placeholder="–" style="width:4.5em"></td>
    <td>${p.sure?fmt(p.sure):'–'}</td>
-   <td class="btn"><button data-a="git" title="Git ve çal">▶</button><button data-a="yuk" title="Yukarı">▲</button><button data-a="as" title="Aşağı">▼</button><button data-a="sil" title="Çıkar">✕</button></td></tr>`).join('')
+   <td class="btn"><button data-a="git" title="Git ve çal">▶</button><button data-a="sil" title="Çıkar">✕</button></td></tr>`).join('')
    :'<tr><td colspan="6" class="bos">Setlist boş. Soldaki listeden "+ Setlist" ya da aşağıdan ekle.</td></tr>';
 }
 async function slYolla(){try{goster(await api('setlist',SL))}catch(e){hata(e.message)}}
@@ -192,6 +195,28 @@ $('#sl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.a==='yuk'&&i>0)[P[i-1],P[i]]=[P[i],P[i-1]];
   if(b.dataset.a==='as'&&i<P.length-1)[P[i+1],P[i]]=[P[i],P[i+1]];
   slCiz();slYolla()});
+
+// Sürükle bırak ile sıralama: satırı (ya da tutamacını) tut, istediğin yere bırak. Kısa tıklama tıklama olarak kalır.
+function surukle(kap,satirSec,tutSec,bitti){
+  kap.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('button,input,select,a'))return;
+    const tut=e.target.closest(tutSec||satirSec);if(!tut||!kap.contains(tut))return;
+    const row=tut.closest(satirSec);if(!row)return;
+    const S=[...kap.querySelectorAll(satirSec)],from=S.indexOf(row),y0=e.clientY;let aktif=false,ins=from;
+    const temiz=()=>S.forEach(s=>s.classList.remove('sk_ust','sk_alt'));
+    const mv=ev=>{
+      if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;window.SURUK=true;row.classList.add('sk_tut');document.body.style.cursor='grabbing'}
+      ins=S.length;for(let i=0;i<S.length;i++){const r=S[i].getBoundingClientRect();if(ev.clientY<r.top+r.height/2){ins=i;break}}
+      temiz();if(ins<S.length)S[ins].classList.add('sk_ust');else S[S.length-1].classList.add('sk_alt');
+      const kr=kap.getBoundingClientRect();if(ev.clientY<kr.top+20)kap.scrollTop-=8;else if(ev.clientY>kr.bottom-20)kap.scrollTop+=8;
+      ev.preventDefault()};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);temiz();row.classList.remove('sk_tut');document.body.style.cursor='';
+      if(!aktif)return;window.SURUK=false;
+      kap.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
+      const to=ins>from?ins-1:ins;if(to!==from)bitti(from,to)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+}
+surukle($('#sl'),'tr[data-i]','td.no',(a,b)=>{const P=SL.parcalar;P.splice(b,0,P.splice(a,1)[0]);slCiz();slYolla()});
 $('#sl').addEventListener('dblclick',e=>{const tr=e.target.closest('tr[data-i]');if(tr&&e.target.tagName!=='INPUT')komut('git',+tr.dataset.i)});
 function tcDuz(v){const p=String(v).split(/[:;.]/).map(x=>parseInt(x)||0);while(p.length<4)p.unshift(0);return p.slice(-4).map(x=>String(x).padStart(2,'0')).join(':')}
 const yeniTc=()=>String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00';
