@@ -432,7 +432,9 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
         L = dict(L0, olaylar=[e for e in L0["olaylar"] if not e.get("haric")])
         if not L.get("acik", True) or not L["olaylar"]:
             continue
-        name = ma3.clean(f"{song} {L['ad']}", 30)
+        # şerit adı tam kalsın (CLAP DESEN 3 / CLAP DESEN A kesilip aynı ada düşmesin), şarkı adı kalan yere sığsın
+        sad = ma3.clean(L["ad"], 24)
+        name = (ma3.clean(song, max(0, 30 - len(sad) - 1)) + " " + sad).strip()
         if L["tur"] == "go":
             cues, ev, seen = [], [], set()
             for e in L["olaylar"]:
