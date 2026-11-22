@@ -203,7 +203,7 @@ async function load(){
   K=[{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).map(k=>({...k,m:true,s:false})));
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
   $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
-  brBuild();labels();resize();
+  brBuild();labels();resize();yakinlikGeri();
   if(((D.bloklar||[]).length||(D.adaylar||[]).length)&&!D.sq_goruldu&&!document.body.classList.contains("gomulu")){D.sq_goruldu=true;sqOpen()}
 }
 // ---- Sequence yaz: riff / desen adayları ----
@@ -503,8 +503,13 @@ function canliEkle(ln){if(!ln){msg('Önce bir şeride tıkla (ya da 1-9 tuşlar�
 // Yakınlık: kaydırıcı logaritmik (en uzak = şarkı ekrana sığar, en yakın 400 px/sn); yakınlaşırken çalma imleci (görünüyorsa) ya da fare yerinde kalır
 const ZMAX=400,zMin=()=>Math.max(1,Math.min(10,(sc.clientWidth-40)/Math.max(1,D?D.sure:60)));
 const z2s=v=>Math.round(1000*Math.log(v/zMin())/Math.log(ZMAX/zMin())),s2z=k=>zMin()*Math.pow(ZMAX/zMin(),k/1000);
+// yakınlık şarkıdan şarkıya geçince korunur, kaydırma yeri her şarkıda ayrı hatırlanır
+const lsG=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},lsS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function yakinlikGeri(){const z=lsG('ed_pps',null);if(z){pps=Math.min(ZMAX,Math.max(zMin(),z));$('#zoom').value=z2s(pps);resize()}
+  const k=lsG('ed_kay_'+JID,null);if(k!=null)sc.scrollLeft=k;draw()}
+let kayT=0;sc.addEventListener('scroll',()=>{clearTimeout(kayT);kayT=setTimeout(()=>lsS('ed_kay_'+JID,Math.round(sc.scrollLeft)),300)});
 function zoomTo(v,x){v=Math.min(ZMAX,Math.max(zMin(),v));if(x==null){const px=X(au.currentTime);x=(px>=0&&px<=sc.clientWidth)?px:sc.clientWidth/2}
-  const t=T(x);pps=v;$('#zoom').value=z2s(pps);resize();sc.scrollLeft=Math.max(0,t*pps-x);draw()}
+  const t=T(x);pps=v;lsS('ed_pps',pps);$('#zoom').value=z2s(pps);resize();sc.scrollLeft=Math.max(0,t*pps-x);draw()}
 cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect();
   zoomTo(pps*(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left)},{passive:false});
 $('#zm').onclick=()=>zoomTo(pps/1.5);$('#zp').onclick=()=>zoomTo(pps*1.5);$('#zf').onclick=()=>{zoomTo(zMin(),0);sc.scrollLeft=0;draw()};
