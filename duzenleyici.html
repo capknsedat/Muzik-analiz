@@ -667,6 +667,8 @@ const ADIM_SABLON={
   dalis:['Dalış: tilt aşağı inerken söner, yarısı sırayla (biri inerken öbürü çıkar)',[{dim:100,tilt:0},{dim:100,tilt:0},{dim:0,tilt:-60},{dim:0,tilt:-60}],{yayilim:'tekcift',faz:360,vurus:4}],
   dalis_dalga:['Dalış dalgası: soldan sağa sırayla aşağı inip söner',[{dim:100,tilt:0},{dim:100,tilt:0},{dim:0,tilt:-60},{dim:0,tilt:-60}],{yayilim:'sag',faz:360,vurus:4}],
   tarama:['Tarama: pan sağa sola, ortadan geçerken yanar',[{pan:-40,dim:0},{pan:0,dim:100},{pan:40,dim:0},{pan:0,dim:100}],{yayilim:'sag',faz:180,vurus:4}],
+  fromto:["From / To: iki preset arasında gidip gelir (renk, gobo, pozisyon, zoom… her şey)",[{preset:'4.1'},{preset:'4.2'}],{yayilim:'sag',faz:360,vurus:4}],
+  fromto_snap:['From / To sert (chase gibi): A kısa, B uzun',[{preset:'4.1',tr:0,w:100},{preset:'4.2',tr:0,w:100},{preset:'4.2',tr:0},{preset:'4.2',tr:0}],{yayilim:'sag',faz:360,vurus:2}],
   fisek_gen:["Havai fişek (MA3 Random generator preset'iyle)",[{dim:100,w:20,tr:0},{preset:'1.99',tr:0},{dim:0,tr:40}],{yayilim:'sag',faz:360,vurus:2,dimrel:false}]};
 function adimTablo(k,rp){const L=k.adimlar||[],cell=(j,f,v)=>`<input data-s="${j}" data-f="${f}" type="text" inputmode="decimal" value="${v??''}" placeholder="—" style="width:100%;box-sizing:border-box;padding:2px 3px">`;
   const rsel=(j,v)=>`<select data-s="${j}" data-f="renk" style="width:100%"><option value="">—</option>${rp.length?`<optgroup label="Konsoldaki renk presetleri">${rp.map(p=>`<option value="P4.${p.no}"${'P4.'+p.no===v?' selected':''}>4.${p.no} ${p.ad}</option>`).join('')}</optgroup>`:''}<optgroup label="RGB">${Object.keys(RENK).map(r=>`<option${r===v?' selected':''}>${r}</option>`).join('')}</optgroup></select>`;
