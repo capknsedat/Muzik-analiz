@@ -191,7 +191,9 @@ def _renk_komutlari(s, an, bolum_app):
     def gor(no, hx, ad):
         r, g, b = (int(hx[k:k + 2], 16) for k in (1, 3, 5))
         return [f'Store Appearance {no} "{_ad_temiz(ad)}" /o /nc',
-                f'Set Appearance {no} Property "BackR" {r} "BackG" {g} "BackB" {b} "BackAlpha" 255',
+                # her özellik ayrı Set: tek satırda birden fazla özellik konsolda tutmayabiliyor
+                f'Set Appearance {no} Property "BackR" {r}', f'Set Appearance {no} Property "BackG" {g}',
+                f'Set Appearance {no} Property "BackB" {b}', f'Set Appearance {no} Property "BackAlpha" 255',
                 f'Set Appearance {no} Property "Color" "{r / 255:.3f},{g / 255:.3f},{b / 255:.3f},1"']
     out = []
     if len(s.get("renk") or "") == 7:
@@ -329,6 +331,11 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         a = _ad_temiz(ad)
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart")))
         out.extend(renk_k)
+        if renk_k and not any("renk kontrol" in x for x in out):
+            out.append(_lua("local ok,e=pcall(function() local a=ShowData().Appearances[%d] local q=DataPool().Sequences[%d] "
+                            "Printf('MuzikAnaliz canli: renk kontrol: appearance %d '..(a and ((a.name or '')..' R'..tostring(a.backr or a.BackR)) or 'YOK')"
+                            "..' / sequence %d appearance: '..tostring(q and (q.appearance or q.Appearance) or 'sequence yok')) end) "
+                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end" % (900 + i, s["no"], 900 + i, s["no"])))
         out.append(_tc_sil(tc, a, len(olaylar), s["no"], 900 + i if len(s.get("renk") or "") == 7 else 0))
         # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
         i = 0
@@ -360,7 +367,7 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=7):
     ilk = _lua("local ok,e=pcall(function() " + _TC_YARDIM +
                f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
                "local m=nil for _,x in ipairs(K(g)) do if (x.name or '')=='Bolumler' then m=x end end "
-               "if not m then g:Append('MarkerTrack') local c=K(g) m=c[#c] m:Set('Name','Bolumler') end "
+               "if not m then m=g:Append('MarkerTrack') if not m then local c=K(g) m=c[#c] end m:Set('Name','Bolumler') P('Bolumler marker satiri acildi') end "
                "local c=K(m) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
                "end) if not ok then Printf('MuzikAnaliz canli hata (marker): '..tostring(e)) end")
     out.append(ilk)
@@ -372,7 +379,8 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=7):
             an = bolum_app[hx] = 950 + len(bolum_app) + 1
             r, g_, bb = (int(hx[k:k + 2], 16) for k in (1, 3, 5))
             out += [f'Store Appearance {an} "Bolum {_ad_temiz(b["ad"])}" /o /nc',
-                    f'Set Appearance {an} Property "BackR" {r} "BackG" {g_} "BackB" {bb} "BackAlpha" 255',
+                    f'Set Appearance {an} Property "BackR" {r}', f'Set Appearance {an} Property "BackG" {g_}',
+                    f'Set Appearance {an} Property "BackB" {bb}', f'Set Appearance {an} Property "BackAlpha" 255',
                     f'Set Appearance {an} Property "Color" "{r / 255:.3f},{g_ / 255:.3f},{bb / 255:.3f},1"']
         L.append((max(0.0, b["bas"] + ofs), max(0.1, b["bit"] - b["bas"]), _ad_temiz(b["ad"])[:24], an))
     for i in range(0, len(L), parca):
@@ -381,7 +389,7 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=7):
             "local ok,e=pcall(function() " + _TC_YARDIM +
             f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
             "local m=nil for _,x in ipairs(K(g)) do if (x.name or '')=='Bolumler' then m=x end end if not m then return end "
-            f"for _,x in ipairs({{{ev}}}) do m:Append('Marker') local c=K(m) local k=c[#c] k:Set('Name',x[3]) "
+            f"for _,x in ipairs({{{ev}}}) do local k=m:Append('Marker') if not k then local c=K(m) k=c[#c] end k:Set('Name',x[3]) "
             "pcall(function() k:Set('Time',string.format('%.3f',x[1])) end) pcall(function() k:Set('Start',string.format('%.3f',x[1])) end) "
             "pcall(function() k:Set('Duration',string.format('%.3f',x[2])) end) "
             "if x[4]>0 then Cmd('Assign Appearance '..x[4]..' At '..k:ToAddr()) end end "

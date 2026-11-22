@@ -300,7 +300,8 @@ def macro_lines(spec, tc_files):
             an = 900 + i
             r, g, b = (int(s["renk"][k:k + 2], 16) for k in (1, 3, 5))
             L.append(f'Store Appearance {an} "{s["ad"]}" /o /nc')
-            L.append(f'Set Appearance {an} Property "BackR" {r} "BackG" {g} "BackB" {b} "BackAlpha" 255')
+            for k_, v_ in (("BackR", r), ("BackG", g), ("BackB", b), ("BackAlpha", 255)):  # özellik başına ayrı Set
+                L.append(f'Set Appearance {an} Property "{k_}" {v_}')
             L.append(f"Assign Appearance {an} At Sequence {s['no']}")
     if spec["exec"]:
         page, ex = spec["exec"]
@@ -360,7 +361,10 @@ local function gorunumKomutlari(an, hex, ad)
   local r, g, b = rgb(hex)
   return {{
     string.format('Store Appearance %d "%s" /o /nc', an, ad),
-    string.format('Set Appearance %d Property "BackR" %d "BackG" %d "BackB" %d "BackAlpha" 255', an, r, g, b),
+    string.format('Set Appearance %d Property "BackR" %d', an, r),
+    string.format('Set Appearance %d Property "BackG" %d', an, g),
+    string.format('Set Appearance %d Property "BackB" %d', an, b),
+    string.format('Set Appearance %d Property "BackAlpha" 255', an),
     string.format('Set Appearance %d Property "Color" "%.3f,%.3f,%.3f,1"', an, r / 255, g / 255, b / 255),
   }}
 end
