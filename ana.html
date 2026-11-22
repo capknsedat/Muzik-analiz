@@ -154,11 +154,21 @@ inp.onchange=()=>{dosyalar([...inp.files]);inp.value=''};
 drop.addEventListener('drop',ev=>dosyalar([...ev.dataTransfer.files]));
 // şarkı / proje paketleri: dışa aktar, aç
 const PAKET=/\.(muzik|maproje)$/i;
-$('#b_projekaydet').onclick=()=>{durum('Proje paketleniyor (şarkı sayısına göre biraz sürebilir)…');location.href='/api/disa/proje'};
+// Projeyi kaydet: Chrome / Edge'de "Farklı kaydet" penceresi açılır (ad ve yer sen seçersin; açtığın projenin adı önerilir).
+// Paket diske akarak yazılır (stem'lerle büyük olsa da belleği doldurmaz). Desteklemeyen tarayıcıda İndirilenler'e iner.
+const lsP={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('#b_projekaydet').onclick=async()=>{
+  const oner=(lsP.get('proje_ad')||('proje_'+new Date().toISOString().slice(0,10))).replace(/\.maproje$/i,'')+'.maproje';
+  if(!window.showSaveFilePicker){durum('Proje paketleniyor… (İndirilenler klasörüne iner)');location.href='/api/disa/proje';return}
+  let fh;try{fh=await showSaveFilePicker({suggestedName:oner,types:[{description:'Müzik Analiz projesi',accept:{'application/zip':['.maproje']}}]})}catch(e){if(e.name!=='AbortError')hata('Kaydet penceresi açılamadı: '+e.message);return}
+  durum('Proje paketleniyor (şarkı sayısına göre biraz sürebilir)…');
+  try{const r=await fetch('/api/disa/proje');if(!r.ok){let m=r.status;try{m=(await r.json()).hata||m}catch(e){}throw new Error(m)}
+    const w=await fh.createWritable();await r.body.pipeTo(w);lsP.set('proje_ad',fh.name);durum('Proje kaydedildi: '+fh.name)}
+  catch(e){hata('Proje kaydedilemedi: '+e.message)}};
 $('#b_ac').onclick=()=>$('#paket').click();
 $('#paket').onchange=()=>{[...$('#paket').files].forEach(paketAc);$('#paket').value=''};
 async function paketAc(f){
-  durum('Açılıyor: '+f.name);
+  durum('Açılıyor: '+f.name);if(/\.maproje$/i.test(f.name))lsP.set('proje_ad',f.name);
   try{const r=await fetch('/api/ice?ad='+encodeURIComponent(f.name),{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
     await listeYenile();
     if(j.tur==='sarki'){durum((j.ad||'Şarkı')+(j.zaten?' zaten listede':' geri geldi'));sec(j.sarkilar[0])}
