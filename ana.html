@@ -157,14 +157,17 @@ const PAKET=/\.(muzik|maproje)$/i;
 // Projeyi kaydet: Chrome / Edge'de "Farklı kaydet" penceresi açılır (ad ve yer sen seçersin; açtığın projenin adı önerilir).
 // Paket diske akarak yazılır (stem'lerle büyük olsa da belleği doldurmaz). Desteklemeyen tarayıcıda İndirilenler'e iner.
 const lsP={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+async function farkliKaydet(url,oner,aciklama,uz,bekle){
+  if(!window.showSaveFilePicker){durum(bekle+' (İndirilenler klasörüne iner)');location.href=url;return null}
+  let fh;try{fh=await showSaveFilePicker({suggestedName:oner,types:[{description:aciklama,accept:{'application/zip':[uz]}}]})}catch(e){if(e.name!=='AbortError')hata('Kaydet penceresi açılamadı: '+e.message);return null}
+  durum(bekle);
+  try{const r=await fetch(url);if(!r.ok){let m=r.status;try{m=(await r.json()).hata||m}catch(e){}throw new Error(m)}
+    const w=await fh.createWritable();await r.body.pipeTo(w);durum('Kaydedildi: '+fh.name);return fh.name}
+  catch(e){hata('Kaydedilemedi: '+e.message);return null}}
 $('#b_projekaydet').onclick=async()=>{
   const oner=(lsP.get('proje_ad')||('proje_'+new Date().toISOString().slice(0,10))).replace(/\.maproje$/i,'')+'.maproje';
-  if(!window.showSaveFilePicker){durum('Proje paketleniyor… (İndirilenler klasörüne iner)');location.href='/api/disa/proje';return}
-  let fh;try{fh=await showSaveFilePicker({suggestedName:oner,types:[{description:'Müzik Analiz projesi',accept:{'application/zip':['.maproje']}}]})}catch(e){if(e.name!=='AbortError')hata('Kaydet penceresi açılamadı: '+e.message);return}
-  durum('Proje paketleniyor (şarkı sayısına göre biraz sürebilir)…');
-  try{const r=await fetch('/api/disa/proje');if(!r.ok){let m=r.status;try{m=(await r.json()).hata||m}catch(e){}throw new Error(m)}
-    const w=await fh.createWritable();await r.body.pipeTo(w);lsP.set('proje_ad',fh.name);durum('Proje kaydedildi: '+fh.name)}
-  catch(e){hata('Proje kaydedilemedi: '+e.message)}};
+  const ad=await farkliKaydet('/api/disa/proje',oner,'Müzik Analiz projesi','.maproje','Proje paketleniyor (şarkı sayısına göre biraz sürebilir)…');
+  if(ad)lsP.set('proje_ad',ad)};
 $('#b_ac').onclick=()=>$('#paket').click();
 $('#paket').onchange=()=>{[...$('#paket').files].forEach(paketAc);$('#paket').value=''};
 async function paketAc(f){
@@ -246,7 +249,7 @@ async function listeYenile(){
 }
 $('#liste').addEventListener('click',async e=>{const r=e.target.closest('.s');if(!r)return;
   if(e.target.dataset.k==='sl')return setlisteEkle(r.dataset.id);
-  if(e.target.dataset.k==='disa'){durum('Paketleniyor: '+r.querySelector('.n').textContent+' (büyükse biraz sürer)');location.href='/api/disa/sarki/'+encodeURIComponent(r.dataset.id);return}
+  if(e.target.dataset.k==='disa'){const ad=r.querySelector('.n').textContent.replace(/^🎬\s*/,'').trim();farkliKaydet('/api/disa/sarki/'+encodeURIComponent(r.dataset.id),(ad||'sarki').replace(/[\\/:*?"<>|]/g,'_')+'.muzik','Müzik Analiz şarkısı','.muzik','Paketleniyor: '+ad+' (büyükse biraz sürer)');return}
   if(e.target.dataset.k==='sil')return sarkiSil(r.dataset.id,r.querySelector('.n').textContent);sec(r.dataset.id)});
 async function sarkiSil(id,ad){
   if(!confirm(ad+' silinsin mi?\nAnaliz klasörü ve tüm çıktıları (rapor, Reaper, MA3 paketi) diskten silinir.'))return;
