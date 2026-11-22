@@ -229,6 +229,10 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     ofs = (ofset_kare or 0) / 30.0
     istek = None if seritler is None else {str(x) for x in seritler}
     out, ozet = [], []
+    # timecode konsolda yoksa şarkının adıyla kurulur (varsa adına dokunulmaz: kullanıcı değiştirmiş olabilir)
+    tc_ad = _ad_temiz(spec.get("tc_ad") or spec.get("parca") or "")
+    out.append(_lua(f"if not DataPool().Timecodes[{tc}] then Cmd('Store Timecode {tc} /nc') "
+                    f"Cmd('Label Timecode {tc} \\034{tc_ad}\\034') Printf('MuzikAnaliz canli: timecode {tc} {tc_ad} kuruldu') end"))
     bolum_app = {}
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
