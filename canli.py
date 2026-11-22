@@ -576,7 +576,8 @@ class Motor:
              "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--",
              "tc_sn": round(tc_saniye(it["tc"], fps) + k, 4) if it else None, "fps": fps,
              "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
-             "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"])}
+             "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"]),
+             "analiz": (it or {}).get("analiz") or ""}  # düzenleyici çalan şarkıyı açıp çizgiyi setlistle yürütür
         dis = self._dis()
         if dis:
             d["dis_tc"] = tc_yazi(dis[0], dis[2])

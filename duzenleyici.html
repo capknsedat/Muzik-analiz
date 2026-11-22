@@ -499,7 +499,7 @@ function draw(){
     ctx.fillStyle='#4cc9f0';ctx.globalAlpha=.18;ctx.fillRect(a,ly,b-a,H.lane);ctx.globalAlpha=1;ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,ly+1,b-a,H.lane-2);ctx.setLineDash([]);
     ctx.fillStyle='#fff';for(const e of vsOlaylar())ctx.fillRect(X(e.bas)-1,ly+H.lane-6,3,4)}
   // oynatma çizgisi
-  const px=X(au.currentTime||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h);
+  const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h);
 }
 function hit(x,y){
   const li=rowAt(y);if(li<0)return null;const s=D.seritler[li];if(!s)return null;
@@ -558,7 +558,7 @@ cv.addEventListener('dblclick',ev=>{
 });
 // Q: çalarken (ya da durmuşken imleçte) seçili/son tıklanan şeride olay ekle; 1-9: o sıradaki şeride ekle
 function canliEkle(ln){if(!ln){msg('Önce bir şeride tıkla (ya da 1-9 tuşlarıyla şerit seç).',3000);return}
-  aktif=ln;addAt(ln,snapT(au.currentTime||0,null),au.paused);msg(ln.ad+' şeridine eklendi: '+fmt(au.currentTime||0),1200)}
+  const t=oynT()||0;aktif=ln;addAt(ln,snapT(t,null),au.paused&&!TAKIP);msg(ln.ad+' şeridine eklendi: '+fmt(t),1200)}
 // Yakınlık: kaydırıcı logaritmik (en uzak = şarkı ekrana sığar, en yakın 400 px/sn); yakınlaşırken çalma imleci (görünüyorsa) ya da fare yerinde kalır
 const ZMAX=400,zMin=()=>Math.max(1,Math.min(10,(sc.clientWidth-40)/Math.max(1,D?D.sure:60)));
 const z2s=v=>Math.round(1000*Math.log(v/zMin())/Math.log(ZMAX/zMin())),s2z=k=>zMin()*Math.pow(ZMAX/zMin(),k/1000);
@@ -650,9 +650,15 @@ function toggle(){au.paused?au.play():au.pause()}
 let SETCAL=false;
 {const oyn=au.play.bind(au);au.play=function(){if(SETCAL){canliUyar();return Promise.resolve()}return oyn()}}
 function canliUyar(){const b=$('#play');b.textContent='Setlist çalıyor';b.title='Live setlist çalarken burada çalınamaz. Setlisti durdur.'}
-async function canliBak(){try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();const c=d.durum==='caliyor';
+// Setlist bu şarkıyı çalarken çalma çizgisi setlistin saniyesiyle yürür (ses setlistten; burada olaylar görülür, Q ile eklenir)
+let TAKIP=null;const oynT=()=>TAKIP?TAKIP.k+(TAKIP.cal?(performance.now()-TAKIP.p)/1000:0):au.currentTime;
+function takipCiz(){if(!TAKIP)return;const t=oynT();$('#tm').textContent=fmt(t);const x=X(t);if(TAKIP.cal&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=t*pps-sc.clientWidth*.15;draw();requestAnimationFrame(takipCiz)}
+async function canliBak(){try{const t0=performance.now();const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();const c=d.durum==='caliyor';
+  const bu=d.analiz===JID&&(c||(d.durum==='duraklat'&&TAKIP));
+  if(bu){const k=Math.max(0,d.konum+(c?(performance.now()-t0)/2000:0)),bas=!TAKIP;TAKIP={k,p:performance.now(),cal:c};if(bas)takipCiz()}
+  else if(TAKIP){const t=oynT();TAKIP=null;if(d.analiz===JID){au.currentTime=Math.max(0,t);syncCh(true)}draw()}
   if(c!==SETCAL){SETCAL=c;const b=$('#play');b.disabled=c;if(c){if(!au.paused)au.pause();canliUyar()}else{b.textContent=au.paused?'▶ Çal':'❚❚ Durdur';b.title='Boşluk tuşu'}}}catch(e){}}
-canliBak();setInterval(canliBak,700);
+canliBak();(function cb(){setTimeout(async()=>{await canliBak();cb()},TAKIP?250:700)})();
 $('#play').onclick=toggle;
 au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{DINLE_SON=null;if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
 au.onseeked=()=>syncCh(true);

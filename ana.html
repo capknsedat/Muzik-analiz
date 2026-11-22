@@ -315,7 +315,15 @@ const USAAT=akanSaat();let UD=null;
   const e=$('#ttc');if(e.textContent!==tc)e.textContent=tc;e.className=renk;if($('#tsarki').textContent!==ad)$('#tsarki').textContent=ad;
   $('#tdurum').className=renk==='yesil'?'on':renk==='sari'?'ed':'';$('#tdurum').title=renk==='yesil'?'Live setlist çalıyor':renk==='sari'?'Düzenleyici çalıyor':'Durdu';
   requestAnimationFrame(ciz)})();
-setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();UD=d;USAAT.ver(d);
+// Setlist yeni şarkıya geçince (analizi varsa) soldaki listede o şarkı açılır; düzenleyicide çizgi setlistle yürür.
+// Kaydedilmemiş düzenleme varsa açılmaz (kaybolmasın).
+let TAKIP_SON='';
+function setlistTakip(d){if(d.durum!=='caliyor'||!d.analiz)return;const k=d.indeks+':'+d.analiz;if(k===TAKIP_SON)return;TAKIP_SON=k;
+  if(SEC===d.analiz||!LISTE.sarkilar.find(b=>b.id===d.analiz))return;
+  let kirli=false;try{const ed=$('#ed');kirli=ed.style.display!=='none'&&ed.contentWindow&&ed.contentWindow.eval('typeof dirty!=="undefined"&&dirty')}catch(e){}
+  if(kirli){durum('Setlist '+d.ad+' çalıyor · açık şarkıda kaydedilmemiş değişiklik var, o yüzden geçilmedi');return}
+  sec(d.analiz)}
+setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();UD=d;USAAT.ver(d);setlistTakip(d);
   $('#a_ses').innerHTML=d.ses==='kapalı'?'<span>Ses kapalı</span>':'<span class="ok">Ses açık</span> · '+esc(d.ses);
   if(d.hata)hata(d.hata);}catch(e){}},250);
 listeYenile();setInterval(listeYenile,3000);
