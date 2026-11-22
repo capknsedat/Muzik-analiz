@@ -405,6 +405,9 @@ def canli_post(h, ad, q, body):
     return h.send(200, json.dumps(out, ensure_ascii=False))
 
 
+_EFEKT_KILIT = threading.Lock()
+
+
 def _rig_yol():
     return os.path.join(OUT_ROOT, "canli", "rig.json")
 
@@ -484,11 +487,12 @@ def ma3_efekt_post(h, kind, job, fp, j):
     else:
         return h.send(400, '{"hata":"islem?"}')
     # piksel piksel efektlerde yüzlerce satır olabiliyor: varsayılan tek tek değil, Lua paketleriyle (konsol kendi içinde çalıştırır)
-    if j.get("paket", True):
-        _, npk = bg.paket(kl)
-        hedef += f" ({npk} Lua paketi)"
-    else:
-        bg.komutlar(kl, ara=0.006)
+    with _EFEKT_KILIT:  # aynı anda iki gönderim konsolda karışmasın (Live'da hızlı değişiklik)
+        if j.get("paket", True):
+            _, npk = bg.paket(kl)
+            hedef += f" ({npk} Lua paketi)"
+        else:
+            bg.komutlar(kl, ara=0.006)
     return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef}, ensure_ascii=False))
 
 
