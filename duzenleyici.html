@@ -386,9 +386,14 @@ function draw(){
       for(let i=i0;i<i1&&i<n;i++)if(i>=0&&peaks.v[i]>m)m=peaks.v[i];const hh=m*H.wave/2;ctx.fillRect(x,mid-hh,1,hh*2||1)}}
   y+=H.wave;
   // enerji
-  if(D.enerji&&D.enerji.length){ctx.strokeStyle='#f9c74f';ctx.lineWidth=1.5;ctx.beginPath();
-    D.enerji.forEach((e,i)=>{const b=D.olcu_baslari[i];if(b===undefined)return;const x=X(b),yy=y+H.en-2-(e-1)/9*(H.en-4);i?ctx.lineTo(x,yy):ctx.moveTo(x,yy);
-      const nb=D.olcu_baslari[i+1]??D.sure;ctx.lineTo(X(nb),yy)});ctx.stroke()}
+  // enerji: düşük mavi → yeşil → sarı → yüksek kırmızı; altı aynı renkte soluk dolu
+  if(D.enerji&&D.enerji.length){const enR=(e,a)=>`hsla(${Math.round(210-(Math.min(10,Math.max(1,e))-1)/9*210)},85%,55%,${a})`;
+    let px=null,py=null;ctx.lineWidth=2;
+    D.enerji.forEach((e,i)=>{const b=D.olcu_baslari[i];if(b===undefined)return;const x=X(b),nb=D.olcu_baslari[i+1]??D.sure,x2=X(nb);
+      if(x2<0||x>cv.width)return;const yy=y+H.en-2-(e-1)/9*(H.en-4);
+      ctx.fillStyle=enR(e,.22);ctx.fillRect(x,yy,x2-x,y+H.en-yy);
+      if(px!==null&&Math.abs(px-x)<1){ctx.strokeStyle='rgba(200,200,200,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x,yy);ctx.stroke();ctx.lineWidth=2}
+      ctx.strokeStyle=enR(e,1);ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x2,yy);ctx.stroke();px=x2;py=yy})}
   y+=H.en;
   // kanallar (ayrılmış sesler)
   const anyS=K.some(k=>k.s);
