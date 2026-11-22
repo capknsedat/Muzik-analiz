@@ -138,9 +138,9 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <div class="kart" data-y="ayri"><b>Çok sequence</b><span>Her vuruş ayrı sequence</span></div></div>
   <div><div class="vsh">Tip (MA3)</div><div class="tipler"><button class="tip" data-t="Go+">Go+</button><button class="tip" data-t="Goto">Goto</button><button class="tip" data-t="Temp">Temp</button><button class="tip" data-t="Flash">Flash</button><button class="tip" data-t="Swap">Swap</button><button class="tip" data-t="Toggle">Toggle</button><button class="tip" data-t="Top">Top</button></div></div></div>
   <label>Sequence adı<input id="vs_ad"></label>
-  <label class="ck"><input type="checkbox" id="vs_tasi"> Vuruşları kaynak şeritten çıkar</label>
+  <label class="ck" id="vs_tasil"><input type="checkbox" id="vs_tasi"> Vuruşları kaynak şeritten çıkar</label>
   <div class="note" id="vs_not"></div>
-  <div style="margin-top:8px;display:flex;gap:8px"><button id="vs_ok" class="main">Ata</button><button id="vs_x">Kapat</button></div>
+  <div style="margin-top:8px;display:flex;gap:8px"><button id="vs_ok" class="main">Ata</button><button id="vs_x">Kapat</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button></div>
 </div>
 <div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
@@ -345,11 +345,17 @@ function labels(){
       d.style.cursor='grab';d.title='Tutup aşağıdaki "MA3\'E GİDEN" katına sürükle ya da "MA3\'e al"a bas. İçinden bir kısmını seçmek için satırın üstünde soldan sağa çek.';
       d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;satirSurukle(e,s,d)})}
     else{d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
-      d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()}}
+      d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};
+      const bb=d.querySelector('b');bb.style.cursor='pointer';bb.title='Tıkla: sequence adı, yapı (tek / çok cue), tip (Go+, Flash, Temp...), sil';bb.onclick=()=>seritDuzen(s)}
     L.appendChild(d)});
   if(nb===D.seritler.length)bas('MA3\'E GİDEN','');
 }
-function maAl(s){snapshot();s.bulgu=false;s.acik=true;D.seritler=D.seritler.filter(o=>o!==s).concat([s]);dirty=true;labels();resize();draw();msg(s.ad+' MA3\'e giden kata alındı',2000)}
+// MA3'e al / aşağı sürükle: satırın bütün vuruşları seçili olarak "Seçim" formu açılır (sequence adı, yapı, tip)
+function maAl(s){const li=D.seritler.indexOf(s);if(li<0)return;vsec={li,t0:0,t1:D.sure,tumu:true};$('#vs_tasi').checked=false;vsAc();draw()}
+// MA3'E GİDEN şeridinin adına tıkla: aynı formla adını, yapısını, tipini değiştir ya da sil
+function seritDuzen(s){const li=D.seritler.indexOf(s);if(li<0)return;vsec={li,t0:0,t1:D.sure,tumu:true,duzen:true};
+  const ty={gop:'Go+',cuecue:'Goto',go:'Goto',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle',top:'Top'}[s.tur]||'Go+';
+  VS.t=ty;VS.y=(s.tur==='cuecue'||s.tur==='go'||(s.cue_sayisi||1)>1)?'cok':'tek';vsAc();draw()}
 // bulgu satırını adından tutup "MA3'E GİDEN" katına sürükle bırak
 function satirSurukle(e,s,d){
   e.preventDefault();const y0=e.clientY;let hay=null,aktif=false;
@@ -554,7 +560,10 @@ const VS={y:'tek',t:'Go+'};
 const VS_TIP={tek:['Go+','Temp','Flash','Swap','Toggle','Top'],cok:['Go+','Goto','Temp','Flash','Swap'],ayri:['Go+','Temp','Flash','Swap','Toggle','Top']};
 function vsAc(){const s=D.seritler[vsec.li],ev=vsOlaylar(),a=Math.min(vsec.t0,vsec.t1),b=Math.max(vsec.t0,vsec.t1),bl=bolumAt(ev.length?ev[0].bas+0.06:a);
   $('#vs_t').textContent=`${s.ad} · ${ev.length} vuruş · ${bl} · ${fmt(a)} – ${fmt(b)}`;
-  $('#vs_ad').value=(s.ad+' '+String(bl||'').replace(/\s+/g,' ')).toUpperCase().slice(0,24).trim();
+  $('#vs_ad').value=vsec.tumu?s.ad.toUpperCase().slice(0,24):(s.ad+' '+String(bl||'').replace(/\s+/g,' ')).toUpperCase().slice(0,24).trim();
+  if(vsec.tumu)$('#vs_t').textContent=(vsec.duzen?'Şerit ayarı · ':'MA3\'e al · ')+`${s.ad} · ${ev.length} vuruş (hepsi)`;
+  $('#vs_ok').textContent=vsec.duzen?'Uygula':'Ata';$('#vs_sil').style.display=vsec.duzen?'':'none';$('#vs_geri').style.display=vsec.duzen?'':'none';
+  $('#vs_tasil').style.display=vsec.duzen?'none':'';
   $('#vs').style.display='block';vsGuncelle();if(!ev.length)msg('Seçimde vuruş yok: başka bir aralık seç',2500)}
 function vsGuncelle(){const n=vsOlaylar().length,ok=VS_TIP[VS.y];if(!ok.includes(VS.t))VS.t=ok[0];
   document.querySelectorAll('#vs .kart').forEach(k=>k.classList.toggle('on',k.dataset.y===VS.y));
@@ -572,14 +581,20 @@ function vsYap(){const s=D.seritler[vsec.li],ev=vsOlaylar();if(!ev.length)return
   const ol=(e,i,ad)=>({id:rid(),bas:e.bas,bit:nokta?e.bas:+(e.bit>e.bas+0.02?e.bit:e.bas+per/4).toFixed(3),ad:T0==='cuecue'?ad+' '+(i+1):ad.toLowerCase(),cue:T0==='cuecue'?i+1:1,fade:0,guc:e.guc??1});
   const kok=$('#vs_ad').value||'SECIM',yeni=[];
   if(VS.y==='ayri')ev.forEach((e,i)=>{const ad=vsAdBul(kok.slice(0,20)+' '+(i+1));const L={id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:[ol(e,0,ad)],aciklama:`${s.ad} şeridinden vuruş ${i+1}`};if(T0==='gop')L.cue_sayisi=1;D.seritler.push(L);yeni.push(L)});
-  else{const ad=vsAdBul(kok);const L={id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:ev.map((e,i)=>ol(e,i,ad)),aciklama:`${s.ad} şeridinden ${ev.length} vuruş`};
+  else{const ad=vsec.duzen&&kok.trim().toUpperCase()===s.ad?s.ad:vsAdBul(kok);const L={id:vsec.duzen?s.id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:ev.map((e,i)=>ol(e,i,ad)),aciklama:`${s.ad} şeridinden ${ev.length} vuruş`};
     if(T0==='gop')L.cue_sayisi=VS.y==='tek'?1:ev.length;
     if(VS.y==='cok'&&['temp','flash','swap'].includes(T0)){L.cue_sayisi=ev.length;L.restart='next'}
     D.seritler.push(L);yeni.push(L)}
-  if($('#vs_tasi').checked)s.olaylar=s.olaylar.filter(e=>!ev.includes(e));
+  if(vsec.duzen){// eski şeridin yerine (aynı sırada) yenisi / yenileri
+    D.seritler=D.seritler.filter(x=>!yeni.includes(x));const i=D.seritler.indexOf(s);yeni.forEach(L=>{L.renk=s.renk;if(s.aciklama)L.aciklama=s.aciklama});D.seritler.splice(i,1,...yeni)}
+  else if($('#vs_tasi').checked)s.olaylar=s.olaylar.filter(e=>!ev.includes(e));
   vsec=null;$('#vs').style.display='none';dirty=true;labels();resize();draw();
   msg(`${yeni.length} sequence şeridi eklendi (${VS.t})`+($('#canli').checked?': masaya gidiyor':': "MA3\'e gönder" ile gönder'),4000)}
 $('#vs_ok').onclick=vsYap;
+$('#vs_sil').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];if(!s||!confirm(s.ad+' şeridi silinsin mi? (MA3\'teki sequence silinmez)'))return;snapshot();
+  D.seritler=D.seritler.filter(x=>x!==s);vsec=null;$('#vs').style.display='none';dirty=true;labels();resize();draw();msg(s.ad+' silindi',2500)};
+$('#vs_geri').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];if(!s)return;snapshot();s.bulgu=true;katmanSirala();vsec=null;$('#vs').style.display='none';
+  dirty=true;labels();resize();draw();msg(s.ad+' exe\'nin bulduklarına geri gitti (MA3\'e gitmez)',2500)};
 $('#vs_x').onclick=()=>{vsec=null;$('#vs').style.display='none';draw()};
 function renumber(){for(const s of D.seritler)if(s.tur==='go'&&!s.olaylar.some(e=>e.cue_sabit))s.olaylar.forEach((e,i)=>e.cue=i+1)}
 function del(){if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
