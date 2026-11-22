@@ -73,14 +73,16 @@ def ag_kartlari():
         import subprocess
         if sys.platform == "win32":
             komut = ["powershell", "-NoProfile", "-Command",
-                     "Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceAlias,IPAddress,PrefixLength | ConvertTo-Json -Compress"]
-            r = subprocess.run(komut, capture_output=True, text=True, timeout=8, creationflags=0x08000000)
+                     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceAlias,IPAddress,PrefixLength | ConvertTo-Json -Compress"]
+            # Türkçe kart adları (Ağ, Kablosuz…) için UTF-8; çözülemeyen bayt hata vermesin
+            r = subprocess.run(komut, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=8,
+                               creationflags=0x08000000)
             j = json.loads(r.stdout or "[]")
             for x in (j if isinstance(j, list) else [j]):
                 l.append({"ad": str(x.get("InterfaceAlias") or ""), "ip": str(x.get("IPAddress") or ""),
                           "onek": int(x.get("PrefixLength") or 24)})
         else:
-            r = subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True, timeout=5)
+            r = subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
             for k in json.loads(r.stdout or "[]"):
                 for a in k.get("addr_info", []):
                     l.append({"ad": k.get("ifname", ""), "ip": a.get("local", ""), "onek": int(a.get("prefixlen") or 24)})
