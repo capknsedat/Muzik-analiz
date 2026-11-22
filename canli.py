@@ -231,6 +231,9 @@ class Motor:
                     self.ayar[k].update(v)
                 elif k in self.ayar:
                     self.ayar[k] = v
+            import mtc  # eski sürüm bozuk Türkçe port adı kaydetmiş olabilir
+            self.ayar["mtc"]["port"] = mtc._duz(self.ayar["mtc"].get("port") or "")
+            self.ayar["chase"]["midi_port"] = mtc._duz(self.ayar["chase"].get("midi_port") or "")
         except Exception:
             pass
         try:
@@ -289,6 +292,15 @@ class Motor:
                 self.ayar[k].update(v)
             elif k in VARSAYILAN:
                 self.ayar[k] = type(VARSAYILAN[k])(v) if VARSAYILAN[k] is not None else v
+        c = self.ayar["chase"]  # 0 ya da boş: sürekli atlama / kesik sayma (müzik takır tukur) olmasın
+        try:
+            c["kilit_kare"] = max(1, int(float(c.get("kilit_kare") or 3)))
+        except (TypeError, ValueError):
+            c["kilit_kare"] = 3
+        try:
+            c["birak_ms"] = max(200, int(float(c.get("birak_ms") or 600)))
+        except (TypeError, ValueError):
+            c["birak_ms"] = 600
         self.kaydet()
         if json.dumps({k: self.ayar[k] for k in sesli}, sort_keys=True) != eski and (self.stream or self.ayar["chase"]["acik"]):
             self.ses_ac()
@@ -531,17 +543,28 @@ class Motor:
             k += min(0.2, time.monotonic() - self.pos_t)
         return k
 
+    def duyulan_sn(self):
+        """Hoparlörden şu an duyulan konum: yazılan konumdan ses kartı gecikmesi kadar geride.
+        Art-Net / MTC çıkışı ve ekrandaki TC bunu kullanır (LTC ses ile aynı tampondan çıktığı için zaten aynı)."""
+        k = self.konum_sn()
+        if self.durum == "caliyor" and self.stream is not None:
+            k -= min(float(getattr(self.stream, "latency", 0) or 0), 0.5)
+        return k
+
     def durum_json(self):
         it = self._oge()
         fps = int(self.ayar["fps"])
-        k = self.konum_sn()
+        k = self.duyulan_sn()
         d = {"durum": self.durum, "indeks": self.indeks, "konum": round(k, 3),
              "sure": round(self.parca.sure, 2) if self.parca else (it or {}).get("sure", 0),
              "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
              # durum etiketleri için güncel ayar (başka sekmede değiştirilince de doğru görünsün)
              "ayar_ozet": {"ltc_kanal": int(self.ayar.get("ltc_kanal") or 0), "artnet": bool(self.ayar["artnet"].get("gonder")),
                            "chase": bool(self.ayar["chase"].get("acik")),
-                           "mtc": bool(self.ayar["mtc"].get("gonder")), "mtc_acik": self.midi_cikis is not None},
+                           "mtc": bool(self.ayar["mtc"].get("gonder")), "mtc_acik": self.midi_cikis is not None,
+                           "kaynak": self.ayar["chase"].get("kaynak", "ltc"), "artnet_kart": self.ayar["artnet"].get("kart") or "",
+                           "artnet_ip": self.ayar["artnet"].get("ip") or "", "mtc_port": self.ayar["mtc"].get("port") or "",
+                           "giris_port": self.ayar["chase"].get("midi_port") or "", "giris_ip": self.ayar["chase"].get("artnet_ip") or ""},
              "tc": tc_yazi(tc_saniye(it["tc"], fps) + k, fps) if it else "--:--:--:--",
              "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
              "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"])}
@@ -568,7 +591,7 @@ class Motor:
             return None
         tc, t, fps, kay = self.dis
         yas = time.monotonic() - t
-        if yas * 1000 > float(c["birak_ms"]):
+        if yas * 1000 > max(200.0, float(c.get("birak_ms") or 600)):
             return None
         return tc + yas, time.monotonic(), fps, kay
 
@@ -622,14 +645,24 @@ class Motor:
                 self.durum = "bekliyor"
             return
         i, konum = hedef
+        # ses kartı tamponu: yazdığımız örnek ~gecikme kadar sonra duyulur; duyulan ses gelen TC ile aynı olsun
+        lat = min(float(getattr(self.stream, "latency", 0) or 0), 0.5) if self.stream is not None else 0.0
+        konum += lat
         if i != self.indeks or self.parca is None:
             self.git(i, cal=True, konum=konum)
+            self._chase_hata = 0.0
             return
         sr = self.parca.sr
-        fark = abs(self.konum_sn() - konum)
-        if fark * fps > float(self.ayar["chase"]["kilit_kare"]):
+        # Ses kartı blokları düzensiz (ör. 100 ms tamponda topluca) çağırabilir; anlık fark zıplar.
+        # Yeniden kilidi ~0,3 sn'lik ortalama farka göre ver, yalnız büyük atlamada (TC sarıldı) hemen atla.
+        an = self.konum_sn() - konum
+        h = getattr(self, "_chase_hata", 0.0) * 0.97 + an * 0.03
+        self._chase_hata = h
+        esik = max(1.0, float(self.ayar["chase"].get("kilit_kare") or 3)) / fps
+        if self.durum != "caliyor" or abs(an) > max(0.5, 4 * esik) or abs(h) > esik:
             self.pos = int(konum * sr)
             self.pos_t = time.monotonic()
+            self._chase_hata = 0.0
         if self.durum != "caliyor":
             self.durum = "caliyor"
 
@@ -661,7 +694,7 @@ class Motor:
                     son_artnet = time.monotonic()
                     it = self._oge()
                     if it is not None and (self.durum == "caliyor" or an["hep"]):
-                        self._artnet_yolla(tc_saniye(it["tc"], fps) + self.konum_sn(), fps, an["ip"], an.get("kart") or "")
+                        self._artnet_yolla(tc_saniye(it["tc"], fps) + self.duyulan_sn(), fps, an["ip"], an.get("kart") or "")
             except Exception:
                 self.hata = "döngü: " + traceback.format_exc()[-300:]
                 time.sleep(0.5)
@@ -682,7 +715,7 @@ class Motor:
                 if it is None or not (self.durum == "caliyor" or a["mtc"]["hep"]):
                     self._mtc_son = None
                     continue
-                sn = max(0.0, tc_saniye(it["tc"], fps) + self.konum_sn())
+                sn = max(0.0, tc_saniye(it["tc"], fps) + self.duyulan_sn())
                 q = int(sn * fps * 4)
                 son = self._mtc_son
                 if son is None or q - son > 8 or son - q > 8:  # başlangıç ya da atlama: önce tam kare

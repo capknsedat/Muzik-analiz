@@ -64,11 +64,23 @@ class Okuyucu:
                 self.son = (h * 3600 + msg[6] * 60 + msg[7] + msg[8] / fps, t, fps)
 
 
+def _duz(ad):
+    """python-rtmidi Windows'ta UTF-8 port adını latin-1 diye çözüyor ("mıdı" -> "mÄ±dÄ±"); düzelt."""
+    try:
+        return ad.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return ad
+
+
+def _adlar(o):
+    return [_duz(a) for a in o.get_ports()]
+
+
 def portlar():
     """(çıkışlar, girişler) adları; rtmidi yoksa ya da sürücü açılamazsa boş."""
     try:
         import rtmidi
-        return rtmidi.MidiOut().get_ports(), rtmidi.MidiIn().get_ports()
+        return _adlar(rtmidi.MidiOut()), _adlar(rtmidi.MidiIn())
     except Exception:
         return [], []
 
@@ -76,7 +88,9 @@ def portlar():
 def cikis_ac(ad):
     import rtmidi
     o = rtmidi.MidiOut()
-    p = o.get_ports()
+    p = _adlar(o)
+    if ad not in p:
+        p = o.get_ports()  # eski ayarda bozuk ad kayıtlı olabilir
     if ad not in p:
         raise RuntimeError(f"MIDI çıkışı bulunamadı: {ad}")
     o.open_port(p.index(ad))
@@ -86,7 +100,9 @@ def cikis_ac(ad):
 def giris_ac(ad, cb):
     import rtmidi
     i = rtmidi.MidiIn()
-    p = i.get_ports()
+    p = _adlar(i)
+    if ad not in p:
+        p = i.get_ports()
     if ad not in p:
         raise RuntimeError(f"MIDI girişi bulunamadı: {ad}")
     i.open_port(p.index(ad))
