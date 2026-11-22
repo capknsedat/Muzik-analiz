@@ -559,7 +559,7 @@ class Motor:
              "sure": round(self.parca.sure, 2) if self.parca else (it or {}).get("sure", 0),
              "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
              # durum etiketleri için güncel ayar (başka sekmede değiştirilince de doğru görünsün)
-             "ayar_ozet": {"ltc_kanal": int(self.ayar.get("ltc_kanal") or 0), "artnet": bool(self.ayar["artnet"].get("gonder")),
+             "ayar_ozet": {"ltc_kanal": int(self.ayar.get("ltc_kanal") or 0), "muzik": [int(self.ayar.get("muzik_sol") or 0), int(self.ayar.get("muzik_sag") or 0)], "artnet": bool(self.ayar["artnet"].get("gonder")),
                            "chase": bool(self.ayar["chase"].get("acik")),
                            "mtc": bool(self.ayar["mtc"].get("gonder")), "mtc_acik": self.midi_cikis is not None,
                            "kaynak": self.ayar["chase"].get("kaynak", "ltc"), "artnet_kart": self.ayar["artnet"].get("kart") or "",

@@ -63,8 +63,8 @@ body.ayar #ayarlar{height:100vh}
     <div id="dis"></div>
     <div id="bar"><i></i></div><div id="zaman"><span id="z0">0:00</span><span id="z1">0:00</span></div>
     <div class="tus"><button id="b_onc" title="Önceki (←)">⏮</button><button id="b_cal" class="main" title="Çal / duraklat (boşluk)">▶</button><button id="b_dur" title="Dur (Esc)">⏹</button><button id="b_son" title="Sonraki (→)">⏭</button></div>
-    <div class="pills"><span class="pl">Çıkış</span><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_mtc">MTC</span></div>
-    <div class="pills" style="margin-top:4px"><span class="pl">Giriş</span><span class="pill" id="p_chase">Dış senkron</span></div>
+    <div class="pills"><span class="pl">Giden</span><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_mtc">MTC</span></div>
+    <div class="pills" style="margin-top:4px"><span class="pl">Gelen</span><span class="pill" id="p_chase">Dış senkron</span></div>
   </div><div id="hata"></div></div>
   <div class="mawin" id="vidw"><div class="mt">Video<span class="sp"></span><button id="b_vpen" title="İkinci ekrana taşı, çift tıkla: tam ekran">Ayrı pencere</button></div>
     <div class="mb"><iframe id="vid" src="/video?onizleme=1" title="Video önizleme"></iframe></div></div>
@@ -229,15 +229,15 @@ function goster(d){
   $('#ad').textContent=d.ad?`${d.indeks+1}. ${d.ad}${d.video?'  🎬':''}`:'Setlist boş';
   $('#durumt').textContent=DURUM[d.durum]||d.durum;
   $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';
-  const s=$('#p_ses');s.textContent=d.ses==='kapalı'?'Ses kapalı':'Ses açık';s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
+  const s=$('#p_ses'),mz=(d.ayar_ozet||{}).muzik||[];s.textContent=d.ses==='kapalı'?'Müzik: ses kapalı':'Müzik: ses kartı çıkış '+mz.filter(x=>x>0).join('-');s.title=d.ses;s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
   if(A&&d.ayar_ozet){A.ltc_kanal=d.ayar_ozet.ltc_kanal;A.artnet.gonder=d.ayar_ozet.artnet;A.chase.acik=d.ayar_ozet.chase;A.mtc.gonder=d.ayar_ozet.mtc}
   if(A){const o=d.ayar_ozet||{},P=(id,on,t,ti,c)=>{const e=$('#'+id);e.className='pill'+(c||(on?' on':''));e.textContent=t;e.title=ti||''};
-    P('p_ltc',A.ltc_kanal>0,A.ltc_kanal>0?'LTC → kanal '+A.ltc_kanal:'LTC kapalı','LTC ses çıkışı (Ayarlar › LTC çıkışı)');
+    P('p_ltc',A.ltc_kanal>0,A.ltc_kanal>0?'LTC: ses kartı çıkış '+A.ltc_kanal:'LTC: kapalı','LTC ses çıkışı (Ayarlar › LTC çıkışı)');
     const ak=(AG.find(k=>k.ip===o.artnet_kart)||{}).ad;
-    P('p_art',A.artnet.gonder,A.artnet.gonder?'Art-Net → '+(o.artnet_ip||'yayın')+(o.artnet_kart?' ('+(ak||o.artnet_kart)+')':''):'Art-Net kapalı','Art-Net timecode çıkışı');
-    P('p_mtc',o.mtc&&o.mtc_acik,!o.mtc?'MTC kapalı':o.mtc_acik?'MTC → '+o.mtc_port:'MTC portu açılamadı','MIDI timecode çıkışı',o.mtc&&!o.mtc_acik?' e':'');
+    P('p_art',A.artnet.gonder,A.artnet.gonder?'Art-Net: '+(o.artnet_kart?(ak||o.artnet_kart)+' kartı, ':'')+(o.artnet_ip||'yayın'):'Art-Net: kapalı','Art-Net timecode çıkışı');
+    P('p_mtc',o.mtc&&o.mtc_acik,!o.mtc?'MTC: kapalı':o.mtc_acik?'MTC: '+o.mtc_port:'MTC: port açılamadı','MIDI timecode çıkışı',o.mtc&&!o.mtc_acik?' e':'');
     const KA={ltc:'LTC',artnet:'Art-Net',mtc:'MTC'}[o.kaynak]||'',ky=o.kaynak==='mtc'?o.giris_port:o.kaynak==='artnet'?((AG.find(k=>k.ip===o.giris_ip)||{}).ad||(o.giris_ip&&o.giris_ip!=='0.0.0.0'?o.giris_ip:'tüm kartlar')):'ses girişi';
-    P('p_chase',A.chase.acik&&d.dis_tc,!A.chase.acik?'Dış senkron kapalı':(d.dis_tc?'● ':'○ ')+KA+' ← '+(ky||'?')+(d.dis_tc?' · kilitli':' · sinyal yok'),'Dış senkron (chase) girişi',A.chase.acik&&!d.dis_tc?' w':'')}
+    P('p_chase',A.chase.acik&&d.dis_tc,!A.chase.acik?'Dış senkron: kapalı':'Dış senkron: '+KA+', '+(ky||'?')+(d.dis_tc?' · geliyor ●':' · sinyal yok'),'Dış senkron (chase) girişi',A.chase.acik&&!d.dis_tc?' w':'')}
   $('#dis').textContent=d.dis_tc?`Gelen ${d.dis_kaynak}: ${d.dis_tc} @ ${d.dis_fps} fps`:'';
   const k=Math.max(0,d.konum);$('#bar i').style.width=(d.sure?Math.min(100,k/d.sure*100):0)+'%';
   $('#z0').textContent=(d.konum<0?'-':'')+fmt(Math.abs(d.konum));$('#z1').textContent=fmt(d.sure);
