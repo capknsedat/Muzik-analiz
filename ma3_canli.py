@@ -106,14 +106,15 @@ def test_komutlari(seq=999, tc=999):
     """Üç adım: (1) OSC + Lua çalışıyor mu, (2) sequence / cue kurulabiliyor mu, (3) timecode + marker uzaktan kurulabiliyor mu."""
     return [
         _lua("Printf('MuzikAnaliz test 1: OSC ve Lua tamam')"),
-        f"Store Sequence {seq} Cue 1 Thru 2 /m",
+        f"Delete Sequence {seq} /nc",  # her testte temiz baştan (eski test sequence'ı birikmesin)
+        f"Store Sequence {seq} Cue 1 Thru 2 /m /nc",
         f'Label Sequence {seq} "MUZIK TEST"',
         f'Label Sequence {seq} Cue 1 "Intro"',
         f'Label Sequence {seq} Cue 2 "Drop"',
         _lua(f"local s=DataPool().Sequences[{seq}] Printf('MuzikAnaliz test 2 (sequence): '..(s and 'tamam' or 'kurulamadi'))"),
         _lua("local ok,e=pcall(function() "
              f"Cmd('Delete Timecode {tc} /nc') Cmd('Store Timecode {tc} /nc') "
-             f"local t=DataPool().Timecodes[{tc}] t:Set('Name','MUZIK TEST') t:Set('Duration','60') "
+             f"local t=DataPool().Timecodes[{tc}] t:Set('Name','MUZIK TEST TC') t:Set('Duration','60') "
              "local g=t:Append('TrackGroup') g:Set('Name','Test') "
              "local mt=g:Append('MarkerTrack') local m=mt:Append('Marker') "
              "m:Set('Name','Drop') m:Set('Time','10') m:Set('Duration','8') "
