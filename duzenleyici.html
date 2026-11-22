@@ -709,7 +709,14 @@ const PIKSEL_SABLON={
   buz:['Buz (beyaz, camgöbeği, mavi→mor)',{renk1:'beyaz',renk2:'camgobegi',renk3:'mavi',renk4:'mor',bas_u:5,govde_u:25,kuyruk_u:40,titreme:65,vurus:4}],
   neon:['Neon (beyaz, magenta, mor→mavi)',{renk1:'beyaz',renk2:'magenta',renk3:'mor',renk4:'mavi',bas_u:5,govde_u:25,kuyruk_u:40,titreme:65,vurus:2}],
   iki:['Karşılıklı iki meteor',{sekil:'cift_kuyruklu',bas_u:5,govde_u:18,kuyruk_u:35,titreme:70,vurus:4}],
-  patlama:['Comet random (rastgele yerlerde)',{sekil:'havai_fisek',bas_u:4,govde_u:6,kuyruk_u:50,titreme:80,vurus:4}]};
+  patlama:['Comet random (rastgele yerlerde)',{sekil:'havai_fisek',bas_u:4,govde_u:6,kuyruk_u:50,titreme:80,vurus:4}],
+  temiz:['Temiz comet (titremesiz, beyaz → mavi)',{sekil:'kuyruklu',renk1:'beyaz',renk2:'beyaz',renk3:'camgobegi',renk4:'mavi',bas_u:5,govde_u:15,kuyruk_u:45,titreme:0,rastgele:false,vurus:4,tekrar:1}],
+  coklu:['Çoklu comet (barda 3 tane)',{sekil:'kuyruklu',bas_u:6,govde_u:14,kuyruk_u:30,titreme:50,vurus:4,tekrar:3}],
+  keskin:['Kısa keskin (baş + kısa kuyruk)',{sekil:'kuyruklu',renk2:'beyaz',bas_u:8,govde_u:0,kuyruk_u:15,titreme:0,rastgele:false,vurus:2,tekrar:1}],
+  meteor:['Meteor yağmuru (rastgele, uzun kuyruk)',{sekil:'havai_fisek',renk1:'beyaz',renk2:'camgobegi',renk3:'mavi',renk4:'mor',bas_u:3,govde_u:5,kuyruk_u:65,titreme:75,vurus:8,tekrar:2}],
+  altin:['Altın (beyaz, sarı, amber → turuncu)',{renk1:'beyaz',renk2:'sari',renk3:'amber',renk4:'turuncu',bas_u:5,govde_u:25,kuyruk_u:40,titreme:55,vurus:4}],
+  polis:['Polis (kırmızı / mavi karşılıklı)',{sekil:'cift_kuyruklu',renk1:'kirmizi',renk2:'kirmizi',renk3:'mavi',renk4:'mavi',bas_u:8,govde_u:20,kuyruk_u:30,titreme:0,rastgele:false,vurus:2}],
+  yesil:['Lazer yeşil (yeşil gövde, camgöbeği kuyruk)',{renk1:'beyaz',renk2:'yesil',renk3:'yesil',renk4:'camgobegi',bas_u:4,govde_u:22,kuyruk_u:40,titreme:40,vurus:4}]};
 const KOMBO_SABLON={
   dalga_daire:['Dalga + iki renk + daire',{dim_sekil:'dalga',renk_sekil:'iki_renk',poz_sekil:'daire',renk_kat:4,poz_kat:2,yog:100,alt:20,renk1:'mavi',renk2:'mor',boyut:25}],
   chase_fan:['Chase + renk chase + fan',{dim_sekil:'chase',renk_sekil:'renk_chase',poz_sekil:'fan',renk_kat:2,poz_kat:2,yog:100,alt:0,renk1:'beyaz',renk2:'kirmizi',boyut:35}],
@@ -819,7 +826,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       dirty=true;efCiz();efDegisti()});
     b.querySelectorAll('input,select').forEach(inp=>inp.dataset.s!=null||inp.addEventListener(inp.type==='number'||inp.tagName==='INPUT'&&inp.type!=='checkbox'?'input':'change',()=>{
       const n=inp.className.replace('f_','');const v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
-      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti()}));
+      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti()}));
     b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti()};
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
       dt.querySelector('.f_ileri_sil').onclick=()=>{for(const a of Object.keys(k))if(/^(mx|px)_/.test(a))delete k[a];dirty=true;efCiz();efDegisti()}}
