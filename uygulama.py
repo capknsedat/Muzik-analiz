@@ -227,6 +227,17 @@ def canli_get(h, ad):
         if not it or not os.path.isfile(it["dosya"]):
             return h.send(404, '{"hata":"yok"}')
         return dosya_gonder(h, it["dosya"])
+    if ad == "ltc_test.wav":  # dış senkron denemesi: 01:00:00:00'dan başlayan 4 dk LTC (kare hızı ayardaki gibi)
+        import io, wave, ltc
+        import numpy as np
+        fps = int(m.ayar.get("fps") or 25)
+        x = ltc.uret(3600.0, 240.0, fps=fps, sr=48000, genlik=0.5)
+        bf = io.BytesIO()
+        with wave.open(bf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+            w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        return h.send(200, bf.getvalue(), "audio/wav",
+                      {"Content-Disposition": f'attachment; filename="ltc_test_01h_{fps}fps.wav"'})
     if ad == "ayar":
         return h.send(200, json.dumps({"ayar": m.ayar, "setlist": m.setlist, "setlistler": m.setlistler()},
                                       ensure_ascii=False))
