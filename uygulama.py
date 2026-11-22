@@ -586,7 +586,11 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as ex:
                     print("bloklar atlandı:", ex)
             ses = "/dosya/" + job["id"] + "/" + os.path.basename(data.get("mp3") or "")
-            return self.send(200, json.dumps({"data": data, "peaks": peaks(job["outdir"], data), "ses": ses},
+            vy = _video_yani(os.path.join(job["outdir"], os.path.basename(data.get("mp3") or "x")))
+            if not vy and os.path.splitext(data.get("mp3") or "")[1].lower() in VIDEO_EXT:
+                vy = os.path.join(job["outdir"], os.path.basename(data.get("mp3")))
+            video = ("/dosya/" + job["id"] + "/" + os.path.basename(vy)) if vy and os.path.isfile(vy) else ""
+            return self.send(200, json.dumps({"data": data, "peaks": peaks(job["outdir"], data), "ses": ses, "video": video},
                                              ensure_ascii=False))
         if len(parts) == 2 and parts[0] == "api" and parts[1] == "liste":
             out = []
@@ -622,6 +626,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, buf.getvalue(), "application/zip",
                                  {"Content-Disposition": f'attachment; filename="{kok}_reaper.zip"'})
             ctype = mimetypes.guess_type(fp)[0] or "application/octet-stream"
+            if ctype.startswith("video/"):  # düzenleyicideki video: parça parça (Range), ileri-geri atlanabilsin
+                return dosya_gonder(self, fp)
             if name.endswith((".txt", ".csv", ".json")):
                 ctype = "text/plain; charset=utf-8"
             with open(fp, "rb") as f:

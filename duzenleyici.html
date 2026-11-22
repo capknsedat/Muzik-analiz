@@ -42,6 +42,10 @@ canvas{position:absolute;top:0;left:0;display:block}
 #insp label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
 #insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
 #insp .row{display:flex;gap:8px}#insp .row>label{flex:1}
+#vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:6;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
+#vkut video{width:100%;height:calc(100% - 20px);display:block;object-fit:contain;background:#000}
+#vkut .bas{height:20px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;font-size:11px;color:#aaa;background:#151515;cursor:move;user-select:none}
+#vkut .bas button{background:none;border:0;color:#aaa;cursor:pointer;font-size:13px;padding:0 2px}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;display:none;z-index:7}
 #help{display:none;padding:8px 14px;color:var(--mut);font-size:12.5px;border-bottom:1px solid var(--line)}
 #files{padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px}
@@ -106,7 +110,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 </head><body>
 <header>
   <h1 id="title">Şerit düzenleyici</h1>
-  <button id="play" title="Boşluk tuşu">▶ Çal</button>
+  <button id="play" title="Boşluk tuşu">▶ Çal</button><button id="b_vid" style="display:none" title="Videoyu küçük pencerede göster / gizle">🎬 Video</button>
   <span id="tm">0:00.000</span>
   <span class="sep"></span>
   <span class="zgrp"><button id="zm" title="Uzaklaştır (Ctrl + tekerlek de olur)">−</button><input id="zoom" type="range" min="0" max="1000" value="500" title="Yakınlık" style="vertical-align:middle;width:80px"><button id="zp" title="Yakınlaştır">+</button><button id="zf" title="Bütün şarkıyı ekrana sığdır">Sığdır</button></span>
@@ -172,6 +176,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   </div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
+<div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><button id="vkapat" title="Gizle">✕</button></div><video id="vv" muted playsinline preload="auto"></video></div>
 <script>
 if(new URLSearchParams(location.search).has("gomulu"))document.body.classList.add("gomulu");
 const JID=location.pathname.split('/').filter(Boolean).pop();
@@ -200,7 +205,7 @@ function snapT(t,ev){if(ev&&ev.altKey||!G)return t;let lo=0,hi=G.length-1;while(
   const c=Math.abs(G[lo]-t)<Math.abs(G[hi]-t)?G[lo]:G[hi];return Math.abs(c-t)*pps<12?c:t}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
-  const j=await r.json();D=j.data;katmanSirala();peaks=j.peaks;au.src=j.ses;
+  const j=await r.json();D=j.data;katmanSirala();peaks=j.peaks;au.src=j.ses;videoKur(j.video);
   const base=j.ses.slice(0,j.ses.lastIndexOf('/')+1);
   K=[{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).map(k=>({...k,m:true,s:false})));
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
@@ -648,6 +653,21 @@ canliBak();setInterval(canliBak,700);
 $('#play').onclick=toggle;
 au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{DINLE_SON=null;if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
 au.onseeked=()=>syncCh(true);
+// ---- Video: düzenleyicide çalarken görüntü müziğe kilitli (sessiz) ----
+const vv=$('#vv'),vkut=$('#vkut');let VID=false;
+function videoGoster(a){VID=a;vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
+function videoKur(u){if(!u)return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
+function videoSenk(zorla){if(!VID||!vv.src||vv.readyState<1)return;if(SETCAL){if(!vv.paused)vv.pause();return}
+  const f=vv.currentTime-au.currentTime;
+  if(au.paused){if(!vv.paused)vv.pause();if(zorla||Math.abs(f)>0.04)vv.currentTime=au.currentTime;return}
+  if(Math.abs(f)>0.3||zorla){vv.currentTime=au.currentTime;vv.playbackRate=1}else vv.playbackRate=Math.min(1.08,Math.max(0.92,1-f*0.8));
+  if(vv.paused)vv.play().catch(()=>{})}
+$('#b_vid').onclick=()=>videoGoster(!VID);$('#vkapat').onclick=()=>videoGoster(false);
+vv.addEventListener('loadedmetadata',()=>videoSenk(true));au.addEventListener('seeked',()=>videoSenk(true));au.addEventListener('pause',()=>videoSenk(true));
+setInterval(()=>videoSenk(false),120);
+(()=>{let d=null;vkut.querySelector('.bas').addEventListener('mousedown',e=>{if(e.target.tagName==='BUTTON')return;const r=vkut.getBoundingClientRect();d={x:e.clientX-r.left,y:e.clientY-r.top};e.preventDefault()});
+  addEventListener('mousemove',e=>{if(!d)return;vkut.style.left=Math.max(0,e.clientX-d.x)+'px';vkut.style.top=Math.max(0,e.clientY-d.y)+'px';vkut.style.right='auto';vkut.style.bottom='auto'});
+  addEventListener('mouseup',()=>d=null)})();
 function tick(){if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
   if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
