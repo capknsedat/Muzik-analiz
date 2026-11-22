@@ -23,6 +23,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #labels .ms b{font:700 10.5px system-ui;width:20px;height:17px;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;cursor:pointer;color:var(--mut)}
 #labels .ms b.on.m{background:#f94144;color:#fff;border-color:#f94144}#labels .ms b.on.s{background:#f9c74f;color:#111;border-color:#f9c74f}
 #labels div.ch{font-size:12px}
+#labels .l.hdr.hedef{background:#2e2a12;box-shadow:inset 0 0 0 2px var(--ma-gold)}
 #labels div.bulgu{opacity:.85}#labels div.bulgu b{font-weight:600}#labels .mal{margin-left:4px;padding:0 6px;font-size:10.5px}
 #labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
 #scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
@@ -337,12 +338,27 @@ function labels(){
   const nb=nB();
   D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN','');const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.style.height=H.lane+'px';d.title=s.aciklama||'';
     if(s.bulgu){d.innerHTML=`<span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${s.olaylar.length}</span><button class="mal" title="Bu satırın hepsini MA3'e giden şerit yap (içinden seçmek için fareyle sürükle)">MA3'e al</button>`;
-      d.querySelector('.mal').onclick=()=>{snapshot();s.bulgu=false;s.acik=true;D.seritler=D.seritler.filter(o=>o!==s).concat([s]);dirty=true;labels();resize();draw()}}
+      d.querySelector('.mal').onclick=()=>maAl(s);
+      d.style.cursor='grab';d.title='Tutup aşağıdaki "MA3\'E GİDEN" katına sürükle ya da "MA3\'e al"a bas. İçinden bir kısmını seçmek için satırın üstünde soldan sağa çek.';
+      d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;satirSurukle(e,s,d)})}
     else{d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
       d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()}}
     L.appendChild(d)});
   if(nb===D.seritler.length)bas('MA3\'E GİDEN','');
 }
+function maAl(s){snapshot();s.bulgu=false;s.acik=true;D.seritler=D.seritler.filter(o=>o!==s).concat([s]);dirty=true;labels();resize();draw();msg(s.ad+' MA3\'e giden kata alındı',2000)}
+// bulgu satırını adından tutup "MA3'E GİDEN" katına sürükle bırak
+function satirSurukle(e,s,d){
+  e.preventDefault();const y0=e.clientY;let hay=null,aktif=false;
+  const hdr=()=>[...document.querySelectorAll('#labels .l.hdr')].find(h=>/MA3'E GİDEN/.test(h.textContent));
+  const mv=ev=>{if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;document.body.style.cursor='grabbing';
+      hay=document.createElement('div');hay.textContent=s.ad;hay.style.cssText=`position:fixed;z-index:9999;pointer-events:none;padding:4px 10px;border-radius:3px;background:${s.renk};color:#000;font:600 12px Segoe UI,Arial;box-shadow:0 2px 10px #000`;document.body.appendChild(hay);d.style.opacity=.4}
+    hay.style.left=(ev.clientX+12)+'px';hay.style.top=(ev.clientY-10)+'px';
+    const h=hdr();const ic=h&&ev.clientY>=h.getBoundingClientRect().top;if(h)h.classList.toggle('hedef',!!ic);hay.textContent=(ic?'↓ MA3\'e al: ':'')+s.ad};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.style.cursor='';if(!aktif)return;
+    hay&&hay.remove();d.style.opacity='';const h=hdr();if(h)h.classList.remove('hedef');
+    if(h&&ev.clientY>=h.getBoundingClientRect().top)maAl(s)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function chLabels(L,before){
   K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';
     d.innerHTML=`<span class="sw" style="background:${k.renk}"></span><span>${k.ad}</span><span class="ms"><b class="m${k.m?' on':''}" title="Sustur">M</b><b class="s${k.s?' on':''}" title="Solo: tıkla aç/kapa, birden fazla seçilebilir. Çift tık: bütün soloları kaldır">S</b></span>`;
