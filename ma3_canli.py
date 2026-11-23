@@ -159,29 +159,43 @@ _TC_TBK = (
     "local function E(x) if x.target then return end for _,r in ipairs(K(x)) do for _,u in ipairs(K(r)) do if #K(u)>0 then return end end end return 1 end "
     "local g=K(tc)[1] or tc:Append('TrackGroup') for _,x in ipairs(K(g)) do if E(x) and tostring(x.name):find('^Track') then t=x break end end "
     "t=t or g:Append('Track') t:Set('Name',ad) "
-    "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
+    "if sq then t:Set('Target',sq) end return t,true end "
 )
 
 
+_K_TANIM = ("local function K(o) local ok,r=pcall(function() return o:Children() end) "
+            "if ok and type(r)=='table' then return r end return {} end ")
+# sequence numarayla değil ADIYLA bulunur: şerit silinip eklense, numaralar kaysa da track hep kendi sequence'ine bağlanır
+_QA = "local function QA(a) for _,x in ipairs(K(DataPool().Sequences)) do if tostring(x.name)==a then return x end end end "
+
+
 def _seq_kur(no, ad, cues, restart=None):
-    """Konsolda sequence yoksa kurar (yeni şerit); varsa dokunmaz. Cue'lar programmer'dan /m ile oluşur:
-    programmer boş değilse içerik cue'lara girer, bu yüzden uyarı yazılır."""
+    """Sequence konsolda adıyla aranır. Varsa ona dokunulmaz (yalnız exe'de yeni eklenen cue'lar açılır). Yoksa
+    şeridin numarasına kurulur; o numara başka bir sequence'le doluysa ilk boş numaraya. Cue'lar programmer'dan /m ile oluşur."""
     n = max(1, len(cues))
+    a = _ad_temiz(ad)
     return _lua(
-        f"if not DataPool().Sequences[{no}] then "
-        f"Cmd('Store Sequence {no} Cue 1 Thru {n} /m /nc') Cmd('Label Sequence {no} \\034{_ad_temiz(ad)}\\034') "
-        f"Cmd('Set Sequence {no} Property \\034WrapAround\\034 \\034Yes\\034') "
-        + (f"Cmd('Set Sequence {no} Property \\034RestartMode\\034 \\034Next Cue\\034') " if restart == "next" else "") +
-        f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') "
+        _K_TANIM + _QA + f"local a='{a}' local q=QA(a) "
+        f"if not q then local n={int(no)} while DataPool().Sequences[n] do n=n+1 end "
+        f"if n~={int(no)} then Printf('MuzikAnaliz canli: sequence {int(no)} dolu, '..a..' '..n..' numaraya kuruluyor') end "
+        f"Cmd('Store Sequence '..n..' Cue 1 Thru {n} /m /nc') Cmd('Label Sequence '..n..' \\034'..a..'\\034') "
+        "Cmd('Set Sequence '..n..' Property \\034WrapAround\\034 \\034Yes\\034') "
+        + ("Cmd('Set Sequence '..n..' Property \\034RestartMode\\034 \\034Next Cue\\034') " if restart == "next" else "") +
+        f"Printf('MuzikAnaliz canli: yeni sequence '..n..' '..a..' kuruldu ({n} cue)') "
         # sequence vardı: exe'de eklenen yeni cue'lar konsolda yoksa açılır (timecode 'cue yok' demesin)
-        f"else local q=DataPool().Sequences[{no}] local var={{}} "
-        # numarada başka adlı bir sequence varsa (eski şeritten kalma) kullanıcı uyarılır: track onun cue'larını tetikler
-        f"if tostring(q.name)~='{_ad_temiz(ad)}' then Printf('MuzikAnaliz canli: DIKKAT sequence {no} adi '..tostring(q.name)..' (bu serit {_ad_temiz(ad)}): baska seridin sequence i olabilir, MA3e gonder penceresinden bos bir ilk sequence no ver') end "
-        "local ok,c=pcall(function() return q:Children() end) if ok and type(c)=='table' then for _,x in ipairs(c) do "
-        "local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end end local yeni={} "
+        "else local var={} for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end local yeni={} "
         f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do if not var[k] then "
-        f"Cmd('Store Sequence {no} Cue '..k..' /m /nc') yeni[#yeni+1]=k end end "
-        f"if #yeni>0 then Printf('MuzikAnaliz canli: sequence {no} yeni cue: '..table.concat(yeni,' ')) end end")
+        "Cmd('Store '..q:ToAddr()..' Cue '..k..' /m /nc') yeni[#yeni+1]=k end end "
+        "if #yeni>0 then Printf('MuzikAnaliz canli: '..a..' yeni cue: '..table.concat(yeni,' ')) end end")
+
+
+def _seq_cmd(ad, parcalar, n=20):
+    """Adıyla bulunan sequence üzerinde komutlar: parcalar = [(komut_bas, komut_son)] -> Cmd(bas..adres..son)."""
+    out = []
+    for i in range(0, len(parcalar), n):
+        cm = " ".join(f"Cmd('{b_}'..A..'{s_}')" for b_, s_ in parcalar[i:i + n])
+        out.append(_lua(_K_TANIM + _QA + f"local q=QA('{_ad_temiz(ad)}') if q then local A=q:ToAddr() {cm} end"))
+    return out
 
 
 def _cue_no(c):
@@ -235,9 +249,10 @@ def _renk_komutlari(s, an, bolum_app):
                 f'Set Appearance {no} Property "BackR" {r}', f'Set Appearance {no} Property "BackG" {g}',
                 f'Set Appearance {no} Property "BackB" {b}', f'Set Appearance {no} Property "BackAlpha" 255',
                 f'Set Appearance {no} Property "Color" "{r / 255:.3f},{g / 255:.3f},{b / 255:.3f},1"']
-    out = []
+    out, atama = [], []
     if len(s.get("renk") or "") == 7:
-        out += gor(an, s["renk"], s["ad"]) + [f'Assign Appearance {an} At Sequence {s["no"]}']
+        out += gor(an, s["renk"], s["ad"])
+        atama.append((f"Assign Appearance {an} At ", ""))
     for c in s.get("cues", []):
         hx = c.get("renk") or ""
         if len(hx) != 7:
@@ -245,26 +260,32 @@ def _renk_komutlari(s, an, bolum_app):
         if hx not in bolum_app:
             bolum_app[hx] = max(bolum_app.values(), default=_APP['bolum']) + 1
             out += gor(bolum_app[hx], hx, "Bolum " + str(c.get("bolum") or ""))
-        out.append(f'Assign Appearance {bolum_app[hx]} At Sequence {s["no"]} Cue {c["no"]}')
-    return out
+        atama.append((f"Assign Appearance {bolum_app[hx]} At ", f" Cue {c['no']}"))
+    return out + (_seq_cmd(s["ad"], atama) if atama else [])
 
 
-def _tc_sil(tc, ad, n_ev, seq_no=0, app=0):
-    return _lua(
-        "local ok,e=pcall(function() " + _TC_YARDIM + _TC_TBK +
-        f"local A='{ad}' local t,h=TBK({tc},A,{int(seq_no)}) if not t then P(h) return end "
-        "if h then P(A..': yeni track') end "
+def _tc_sil(tc, ad, n_ev, seq_ad="", app=0):
+    """İki satır (MA3 uzun Lua satırını kesiyor): 1) track'i bul / kur, hedefini adıyla bulunan sequence yap 2) eski olayları sil."""
+    yard = _TC_YARDIM.split(" local function SUB")[0] + " "
+    return [_lua(
+        "local ok,e=pcall(function() " + yard + _TC_TBK + _QA +
+        f"local A='{ad}' local q=QA('{_ad_temiz(seq_ad)}') local t,h=TBK({tc},A,q) if not t then P(h) return end "
+        "if h then P(A..': yeni track') elseif q and tostring(t.target and t.target:ToAddr())~=q:ToAddr() then t:Set('Target',q) P(A..': hedef sequence duzeltildi') end "
+        "if not q then P(A..': sequence bulunamadi') end "
         + (f"Cmd('Assign Appearance {int(app)} At '..t:ToAddr()) " if app else "") +
-        f"local s=SUB(t) if not s then P(A..': olay yazilamadi') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
-        f"P(A..': {n_ev} olay geliyor') "
-        "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
+        "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end"),
+        _lua("local ok,e=pcall(function() " + _TC_YARDIM +
+             f"local A='{ad}' local t=TB({tc},A) if not t then return end "
+             f"local s=SUB(t) if not s then P(A..': olay yazilamadi') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+             f"P(A..': {n_ev} olay geliyor') "
+             "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")]
 
 
-def _tc_ekle(tc, ad, olaylar, seq_no=0):
+def _tc_ekle(tc, ad, olaylar):
     ev = ",".join("{%.3f,'%s',%d}" % e for e in olaylar)
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM +
-        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) if not s then return end local q=DataPool().Sequences[{int(seq_no)}] or t.target "
+        f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) if not s then return end local q=t.target "
         ""
         "local function CB(no) for _,c in ipairs(K(q)) do "
         "local n=tonumber(c.no) if n==no or n==no*1000 then return c end end end "
@@ -422,21 +443,21 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart")))
         out.extend(renk_k)
         if renk_k and not any("renk kontrol" in x for x in out):
-            out.append(_lua("local ok,e=pcall(function() local a=ShowData().Appearances[%d] local q=DataPool().Sequences[%d] "
-                            "Printf('MuzikAnaliz canli: renk kontrol: appearance %d '..(a and ((a.name or '')..' R'..tostring(a.backr or a.BackR)) or 'YOK')"
-                            "..' / sequence %d appearance: '..tostring(q and (q.appearance or q.Appearance) or 'sequence yok')) end) "
-                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end" % (app0 + 1 + s.get("sira", i - 1), s["no"], app0 + 1 + s.get("sira", i - 1), s["no"])))
-        out.append(_tc_sil(tc, a, len(olaylar), s["no"], app0 + 1 + s.get("sira", i - 1) if len(s.get("renk") or "") == 7 else 0))
+            ano = app0 + 1 + s.get("sira", i - 1)
+            out.append(_lua("local ok,e=pcall(function() " + _K_TANIM + _QA + f"local a=ShowData().Appearances[{ano}] local q=QA('{_ad_temiz(s['ad'])}') "
+                            f"Printf('MuzikAnaliz canli: renk kontrol: appearance {ano} '..(a and ((a.name or '')..' R'..tostring(a.backr or a.BackR)) or 'YOK')"
+                            "..' / sequence '..tostring(q and q.no)..' appearance: '..tostring(q and (q.appearance or q.Appearance) or 'sequence yok')) end) "
+                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end"))
+        out.extend(_tc_sil(tc, a, len(olaylar), s["ad"], app0 + 1 + s.get("sira", i - 1) if len(s.get("renk") or "") == 7 else 0))
         # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
         i = 0
         while i < len(olaylar):
             n = min(parca, len(olaylar) - i)
-            while n > 1 and len(_tc_ekle(tc, a, olaylar[i:i + n], s["no"])) > sinir:
+            while n > 1 and len(_tc_ekle(tc, a, olaylar[i:i + n])) > sinir:
                 n -= max(1, n // 5)
-            out.append(_tc_ekle(tc, a, olaylar[i:i + n], s["no"]))
+            out.append(_tc_ekle(tc, a, olaylar[i:i + n]))
             i += n
-        for c in s["cues"]:  # cue adları da güncel kalsın
-            out.append(f'Label Sequence {s["no"]} Cue {c["no"]} "{_ad_temiz(c["ad"])}"')
+        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"]])  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")
     if istek is None:  # hepsi gönderilirken müzik de timecode'a eklenir (zaten varsa dokunulmaz)
         try:
