@@ -338,6 +338,7 @@ def _eski_track_sil(tc, adlar):
                 "end) if not ok then Printf('MuzikAnaliz canli hata (eski track): '..tostring(e)) end")
 
 
+SON_SIRA = {}  # son gönderimde şeritlere verilen kalıcı sıralar (editör kendi verisine işler)
 _APP = {"bolum": 950}  # bölüm renklerinin Appearance başlangıcı (gönderirken app_base + 49)
 
 
@@ -350,6 +351,15 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     if numara:
         data.setdefault("ma3", {}).update({k: int(v) for k, v in numara.items() if k in ("tc_no", "seq_base", "app_base") and str(v).strip().isdigit()})
         tc_no = data["ma3"].get("tc_no") or tc_no
+    yol = os.path.join(outdir, "seritler.json")
+    if serit.ma3_sira_ata(data) or numara:  # kalıcı sequence sıraları / numaralar şarkıya yazılır
+        try:
+            serit.kaydet(data, yol)
+        except OSError:
+            pass
+    SON_SIRA.clear()
+    SON_SIRA.update({"seritler": {L["id"]: L["ma3_sira"] for L in data["seritler"] if "ma3_sira" in L and L.get("id")},
+                     "ma3": data.get("ma3", {})})
     spec = serit.ma3_spec(data)
     app0 = int(spec.get("app_base") or 901) - 1
     _APP["bolum"] = app0 + 50
@@ -387,7 +397,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     bolum_app = _bolum_app_kur(spec, out)  # bölüm renkleri her gönderimde (hangi şerit giderse gitsin) önce kurulur
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
-        renk_k = _renk_komutlari(s, app0 + i, bolum_app)  # paketle aynı Appearance numaraları (900 + sıra, bölümler 950+)
+        renk_k = _renk_komutlari(s, app0 + 1 + s.get("sira", i - 1), bolum_app)  # paketle aynı Appearance numaraları (900 + sıra, bölümler 950+)
         if istek is not None and ad not in istek:
             continue
         olaylar = []
@@ -413,8 +423,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             out.append(_lua("local ok,e=pcall(function() local a=ShowData().Appearances[%d] local q=DataPool().Sequences[%d] "
                             "Printf('MuzikAnaliz canli: renk kontrol: appearance %d '..(a and ((a.name or '')..' R'..tostring(a.backr or a.BackR)) or 'YOK')"
                             "..' / sequence %d appearance: '..tostring(q and (q.appearance or q.Appearance) or 'sequence yok')) end) "
-                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end" % (app0 + i, s["no"], app0 + i, s["no"])))
-        out.append(_tc_sil(tc, a, len(olaylar), s["no"], app0 + i if len(s.get("renk") or "") == 7 else 0))
+                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end" % (app0 + 1 + s.get("sira", i - 1), s["no"], app0 + 1 + s.get("sira", i - 1), s["no"])))
+        out.append(_tc_sil(tc, a, len(olaylar), s["no"], app0 + 1 + s.get("sira", i - 1) if len(s.get("renk") or "") == 7 else 0))
         # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
         i = 0
         while i < len(olaylar):

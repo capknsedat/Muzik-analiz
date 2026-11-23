@@ -297,7 +297,7 @@ def macro_lines(spec, tc_files):
             L.append(f'Set Sequence {s["no"]} Property "RestartMode" "Next Cue"')
     for i, s in enumerate(spec["sequenceler"], 1):
         if len(s.get("renk") or "") == 7:
-            an = int(spec.get("app_base") or 901) - 1 + i
+            an = int(spec.get("app_base") or 901) + s.get("sira", i - 1)
             r, g, b = (int(s["renk"][k:k + 2], 16) for k in (1, 3, 5))
             L.append(f'Store Appearance {an} "{s["ad"]}" /o /nc')
             for k_, v_ in (("BackR", r), ("BackG", g), ("BackB", b), ("BackAlpha", 255)):  # özellik başına ayrı Set

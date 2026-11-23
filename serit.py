@@ -461,6 +461,50 @@ def katman_gecis(data, klasor=None):
 
 
 # ------------------------------------------------------------------ grandMA3 tarifi
+def _ma3_uygun(L):
+    return not L.get("bulgu") and L.get("acik", True) and any(not e.get("haric") for e in L.get("olaylar", []))
+
+
+def ma3_sira_ata(data):
+    """Her MA3 şeridine kalıcı bir sıra (sequence = seq_base + sıra, appearance = app_base + sıra). Şerit silinince
+    sonrakiler kaymaz (dolu sequence'ler yanlış şeride bağlanmasın); silinen şeridin numarası boş kalır ve aynı adla
+    yeniden eklenirse konsolda duran o sequence'e döner. İlk seferde eski düzen (sırayla) korunur. Değişti mi döner."""
+    cfg = data.setdefault("ma3", {})
+    ad_sira = cfg.setdefault("sira_ad", {})
+    seritler = [L for L in data.get("seritler", []) if not L.get("bulgu")]
+    degisti = False
+    if not any("ma3_sira" in L for L in seritler):  # eski şarkı: konsoldaki numaralar sırayla verilmişti
+        for k, L in enumerate([L for L in seritler if _ma3_uygun(L)]):
+            L["ma3_sira"] = k
+            degisti = True
+    kullanilan = set()
+    for L in seritler:  # kopyalanan şeritte aynı sıra iki kez olmasın
+        v = L.get("ma3_sira")
+        if isinstance(v, int) and v not in kullanilan:
+            kullanilan.add(v)
+        elif "ma3_sira" in L:
+            del L["ma3_sira"]
+            degisti = True
+    dolu = kullanilan | {v for v in ad_sira.values() if isinstance(v, int)}
+    for L in seritler:
+        if "ma3_sira" in L or not _ma3_uygun(L):
+            continue
+        v = ad_sira.get(L["ad"])
+        if not isinstance(v, int) or v in kullanilan:
+            v = 0
+            while v in dolu:
+                v += 1
+        L["ma3_sira"] = v
+        kullanilan.add(v)
+        dolu.add(v)
+        degisti = True
+    for L in seritler:
+        if "ma3_sira" in L and ad_sira.get(L["ad"]) != L["ma3_sira"]:
+            ad_sira[L["ad"]] = L["ma3_sira"]
+            degisti = True
+    return degisti
+
+
 def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
     """ma3.py yazıcılarının beklediği tarif. Olay türleri:
     ("goto", t, cue, ad), ("go+", t, None, None), ("flash", t, 1, ad, "On"|"Off"), ("temp", ...)"""
@@ -470,6 +514,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
     tc_no = tc_no or cfg.get("tc_no", 101)
     song = ma3.clean(data["parca"], 20) or "Parca"
     seqs = []
+    ma3_sira_ata(data)
     no = seq_base
     for L0 in data["seritler"]:
         L = dict(L0, olaylar=[e for e in L0["olaylar"] if not e.get("haric")])
@@ -589,9 +634,9 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 ev.append((L["tur"], e["bas"], 1, cues[0]["ad"], "On"))
                 ev.append((L["tur"], e["bit"], 1, cues[0]["ad"], "Off"))
             tur = L["tur"]
-        seqs.append({"no": no, "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
+        no = seq_base + int(L0.get("ma3_sira", no - seq_base))
+        seqs.append({"no": no, "sira": no - seq_base, "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
                      "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart")})
-        no += 1
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
     return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "seq_base": seq_base,

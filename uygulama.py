@@ -467,7 +467,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                                      c.get("tc_no") or None, int(c.get("ofset_kare") or 0),
                                                      numara=j.get("numara") if isinstance(j.get("numara"), dict) else None)
         bg.komutlar(kl, ara=0.03)
-        return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef},
+        return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef,
+                                       "sira": ma3_canli.SON_SIRA.get("seritler", {}), "ma3": ma3_canli.SON_SIRA.get("ma3", {})},
                                       ensure_ascii=False))
     import efekt
     _dimmersiz_yukle(efekt)
@@ -868,6 +869,13 @@ class Handler(BaseHTTPRequestHandler):
                 old = serit.yukle(fp)
                 for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari", "reaper", "kilit"):  # bunlar düzenleyiciden değişmez
                     data[k] = old.get(k)
+                # MA3 kalıcı sequence sıraları: düzenleyicide eksik kalsa da (eski açılmış pencere) kaybolmasın
+                eski_sira = {L.get("id"): L["ma3_sira"] for L in old.get("seritler", []) if "ma3_sira" in L}
+                for L in data.get("seritler", []):
+                    if "ma3_sira" not in L and L.get("id") in eski_sira:
+                        L["ma3_sira"] = eski_sira[L["id"]]
+                if isinstance(data.get("ma3"), dict) and "sira_ad" not in data["ma3"] and (old.get("ma3") or {}).get("sira_ad"):
+                    data["ma3"]["sira_ad"] = old["ma3"]["sira_ad"]
                 serit.kaydet(data, fp)
                 return self.send(200, json.dumps({"data": serit.yukle(fp)}, ensure_ascii=False))
             if kind == "reaper":
