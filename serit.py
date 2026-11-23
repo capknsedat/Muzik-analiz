@@ -532,6 +532,23 @@ def ma3_sira_ata(data):
     return degisti
 
 
+def _cue_listesi(L):
+    """Şerit ayarında elle düzenlenmiş cue listesi: [{no, ad, komut}] (numaralar seyrek olabilir: silinen cue'nun numarası boş kalır)."""
+    import ma3
+    out, gor = [], set()
+    for c in L.get("cueler") or []:
+        try:
+            no = int(c.get("no"))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if no < 1 or no in gor:
+            continue
+        gor.add(no)
+        ad = ma3.clean(str(c.get("ad") or ""), 48) or f"CUE {no}"
+        out.append({"no": no, "ad": ad, "ad0": ad, "fade": 0.0, "komut": ma3.komut_temiz(c.get("komut") or "")})
+    return sorted(out, key=lambda c: c["no"])
+
+
 def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
     """ma3.py yazıcılarının beklediği tarif. Olay türleri:
     ("goto", t, cue, ad), ("go+", t, None, None), ("flash", t, 1, ad, "On"|"Off"), ("temp", ...)"""
@@ -575,6 +592,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
             ncue = int(L.get("cue_sayisi") or ma3.STEP_CUES)
             cues = ([{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ADIM 1", "fade": 0.0}] if ncue == 1 else
                     [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, ncue + 1)])
+            if _cue_listesi(L):  # şerit ayarında elle düzenlenmiş cue listesi (ekle / sil / ad / komut)
+                cues = _cue_listesi(L)
             ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
         elif L["tur"] == "temp" and L["ad"] in COK_CUE:
@@ -656,27 +675,38 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 cues = [{"no": i, "ad": ma3.clean(f"{L['ad']} {i}", 30), "fade": 0.0} for i in range(1, ncue + 1)]
             else:
                 cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
+            if _cue_listesi(L):
+                cues = _cue_listesi(L)
+                ncue = len(cues)
             ev = []
             for i, e in enumerate(sorted(L["olaylar"], key=lambda x: x["bas"])):
                 if ncue > 1:
                     # N cue: her basış sırasıyla kendi cue'suna Goto, bırakınca Off. Next Cue'ya güvenilmez:
                     # timecode nereden oynatılırsa oynatılsın doğru cue gelir.
-                    k = i % ncue + 1
-                    ev.append(("goto", e["bas"], k, cues[k - 1]["ad"]))
-                    ev.append(("off", e["bit"], k, cues[k - 1]["ad"]))
+                    c = cues[i % ncue]
+                    ev.append(("goto", e["bas"], c["no"], c["ad"]))
+                    ev.append(("off", e["bit"], c["no"], c["ad"]))
                     continue
-                ev.append((L["tur"], e["bas"], 1, cues[0]["ad"], "On"))
-                ev.append((L["tur"], e["bit"], 1, cues[0]["ad"], "Off"))
+                ev.append((L["tur"], e["bas"], cues[0]["no"], cues[0]["ad"], "On"))
+                ev.append((L["tur"], e["bit"], cues[0]["no"], cues[0]["ad"], "Off"))
             tur = L["tur"]
         ova = L0.get("cue_adlari") or {}  # kullanıcının şerit ayarında verdiği cue adları (cue no -> ad)
+        kom = L0.get("cue_komut") or {}  # cue no -> MA komutu (cue'nun Command özelliği)
         for c in cues:
-            c["ad0"] = c["ad"]
+            c.setdefault("ad0", c["ad"])
             v = ova.get(str(c["no"])) if isinstance(ova, dict) else None
             if isinstance(v, str) and v.strip():
                 c["ad"] = ma3.clean(v.strip(), 48)
+            v = kom.get(str(c["no"])) if isinstance(kom, dict) else None
+            if isinstance(v, str):
+                c["komut"] = ma3.komut_temiz(v)
         no = seq_base + int(L0.get("ma3_sira", no - seq_base))
         seqs.append({"no": no, "sira": no - seq_base, "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
-                     "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart")})
+                     "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart"),
+                     "komut_var": bool(L0.get("cue_komut") or L0.get("cueler")),
+                     "cue_sil": [c for c in (L0.get("cue_sil") or []) if isinstance(c, (int, float))],
+                     "duzenlenebilir": L["tur"] not in ("go", "cuecue", "top") and not (L["tur"] == "temp" and L["ad"] in COK_CUE)
+                     and not (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP)})
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
     return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "seq_base": seq_base,

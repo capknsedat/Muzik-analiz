@@ -886,7 +886,8 @@ class Handler(BaseHTTPRequestHandler):
                 data["seritler"] = [dict(L, bulgu=False, acik=True)]
                 sp = serit.ma3_spec(data)
                 cues = sp["sequenceler"][0]["cues"] if sp["sequenceler"] else []
-                return self.send(200, json.dumps({"cueler": [{"no": c["no"], "ad": c["ad"], "ad0": c.get("ad0", c["ad"])} for c in cues]},
+                return self.send(200, json.dumps({"cueler": [{"no": c["no"], "ad": c["ad"], "ad0": c.get("ad0", c["ad"]), "komut": c.get("komut") or ""} for c in cues],
+                                                  "duzenlenebilir": bool(sp["sequenceler"] and sp["sequenceler"][0].get("duzenlenebilir"))},
                                                  ensure_ascii=False))
             if kind == "serit":
                 data = json.loads(body.decode("utf-8"))

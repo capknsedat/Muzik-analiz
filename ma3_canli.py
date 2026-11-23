@@ -169,7 +169,7 @@ _K_TANIM = ("local function K(o) local ok,r=pcall(function() return o:Children()
 _QA = "local function QA(a) for _,x in ipairs(K(DataPool().Sequences)) do if tostring(x.name)==a then return x end end end "
 
 
-def _seq_kur(no, ad, cues, restart=None):
+def _seq_kur(no, ad, cues, restart=None, sil=()):
     """Sequence konsolda adıyla aranır. Varsa ona dokunulmaz (yalnız exe'de yeni eklenen cue'lar açılır). Yoksa
     şeridin numarasına kurulur; o numara başka bir sequence'le doluysa ilk boş numaraya. Cue'lar programmer'dan /m ile oluşur."""
     n = max(1, len(cues))
@@ -178,7 +178,8 @@ def _seq_kur(no, ad, cues, restart=None):
         _K_TANIM + _QA + f"local a='{a}' local q=QA(a) "
         f"if not q then local n={int(no)} while DataPool().Sequences[n] do n=n+1 end "
         f"if n~={int(no)} then Printf('MuzikAnaliz canli: sequence {int(no)} dolu, '..a..' '..n..' numaraya kuruluyor') end "
-        f"Cmd('Store Sequence '..n..' Cue 1 Thru {n} /m /nc') Cmd('Label Sequence '..n..' \\034'..a..'\\034') "
+        f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do Cmd('Store Sequence '..n..' Cue '..k..' /m /nc') end "
+        "Cmd('Label Sequence '..n..' \\034'..a..'\\034') "
         "Cmd('Set Sequence '..n..' Property \\034WrapAround\\034 \\034Yes\\034') "
         + ("Cmd('Set Sequence '..n..' Property \\034RestartMode\\034 \\034Next Cue\\034') " if restart == "next" else "") +
         f"Printf('MuzikAnaliz canli: yeni sequence '..n..' '..a..' kuruldu ({n} cue)') "
@@ -186,7 +187,10 @@ def _seq_kur(no, ad, cues, restart=None):
         "else local var={} for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end local yeni={} "
         f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do if not var[k] then "
         "Cmd('Store '..q:ToAddr()..' Cue '..k..' /m /nc') yeni[#yeni+1]=k end end "
-        "if #yeni>0 then Printf('MuzikAnaliz canli: '..a..' yeni cue: '..table.concat(yeni,' ')) end end")
+        "if #yeni>0 then Printf('MuzikAnaliz canli: '..a..' yeni cue: '..table.concat(yeni,' ')) end "
+        # exe'de silinen cue'lar konsolda da silinir (yoksa sessizce geçilir)
+        + (f"for _,k in ipairs({{{','.join(str(_cue_no(x)) for x in sil)}}}) do if var[k] then Cmd('Delete '..q:ToAddr()..' Cue '..k..' /nc') Printf('MuzikAnaliz canli: '..a..' cue '..k..' silindi') end end " if sil else "")
+        + "end")
 
 
 def _seq_cmd(ad, parcalar, n=20):
@@ -440,7 +444,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             else:
                 olaylar.append((t, "Go+", 0))
         a = _ad_temiz(ad)
-        out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart")))
+        sil = [k for k in s.get("cue_sil") or [] if k not in {c["no"] for c in s["cues"]}]
+        out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
         out.extend(renk_k)
         if renk_k and not any("renk kontrol" in x for x in out):
             ano = app0 + 1 + s.get("sira", i - 1)
@@ -457,7 +462,9 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                 n -= max(1, n // 5)
             out.append(_tc_ekle(tc, a, olaylar[i:i + n]))
             i += n
-        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"]])  # cue adları da güncel kalsın
+        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"]]
+                        + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"]]
+                           if s.get("komut_var") else []))  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")
     if istek is None:  # hepsi gönderilirken müzik de timecode'a eklenir (zaten varsa dokunulmaz)
         try:
