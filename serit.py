@@ -484,7 +484,53 @@ def katman_gecis(data, klasor=None):
             data["katman_v"] = 3
         except (OSError, ValueError, KeyError):
             pass
+    if data.get("katman_v") == 3 and klasor:
+        # v4: bulgu katındaki KICK / SNARE / HAT vuruşları sesin gerçek uzunluğu kadar (decay) olur
+        try:
+            uzunluk_uygula(data, klasor)
+            data["katman_v"] = 4
+        except Exception as ex:  # ses okunamazsa eski sabit uzunluk kalır
+            print("vuruş uzunluğu ölçülemedi:", ex)
     return data
+
+
+UZ_SERIT = {"KICK": "kick", "SNARE": "snare", "HAT": "hat"}
+
+
+def uzunluk_uygula(data, klasor):
+    """Bulgu KICK/SNARE/HAT vuruşlarının bit'ini ölçülen ses uzunluğuna çeker. Ölçüm klasördeki
+    vurus_uzunluk.json'da saklanır (bir kere hesaplanır). Kullanıcının elle değiştirdiği vuruşa dokunmaz."""
+    import davul_uzunluk
+    lanes = [L for L in data.get("seritler", []) if L.get("bulgu") and L.get("ad") in UZ_SERIT]
+    if not lanes:
+        return
+    yol = os.path.join(klasor, "vurus_uzunluk.json")
+    try:
+        onbellek = json.load(open(yol, encoding="utf-8"))
+    except (OSError, ValueError):
+        onbellek = {}
+    eksik = {}
+    for L in lanes:
+        for e in L["olaylar"]:
+            c = e.get("ad") or UZ_SERIT[L["ad"]]
+            if str(e["bas"]) not in onbellek.get(c, {}):
+                eksik.setdefault(c, []).append(e["bas"])
+    if eksik:
+        mp3 = data.get("mp3") or ""
+        if not os.path.exists(mp3):
+            return
+        r = davul_uzunluk.uzunluklar(mp3, eksik)
+        for c, ts in eksik.items():
+            onbellek.setdefault(c, {}).update({str(t): v for t, v in zip(ts, r[c])})
+        with open(yol, "w", encoding="utf-8") as f:
+            json.dump(onbellek, f)
+    six = 60.0 / float(data.get("bpm") or 120) / 4
+    for L in lanes:
+        for e in L["olaylar"]:
+            v = onbellek.get(e.get("ad") or UZ_SERIT[L["ad"]], {}).get(str(e["bas"]))
+            # yalnız analizin verdiği sabit uzunluktaki (ya da sıfır uzunluklu) vuruşlar güncellenir
+            if v and (abs(e["bit"] - e["bas"]) < 0.005 or abs(e["bit"] - e["bas"] - six) < 0.006):
+                e["bit"] = round(e["bas"] + v, 3)
 
 
 # ------------------------------------------------------------------ grandMA3 tarifi

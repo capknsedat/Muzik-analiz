@@ -527,6 +527,7 @@ function bandCiz(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper mark
       if(px!==null&&Math.abs(px-x)<1){ctx.strokeStyle='rgba(200,200,200,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x,yy);ctx.stroke();ctx.lineWidth=2}
       ctx.strokeStyle=enR(e,1);ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x2,yy);ctx.stroke();px=x2;py=yy})}
 }
+function ubit(e){return e.bit>e.bas+.02?e.bit:e.bas+60/D.bpm/4}  // uzunluk görünümünde vuruşun sonu (sıfır uzunlukluya çeyrek vuruş)
 let UZ=false;try{UZ=localStorage.getItem('uz')==='1'}catch(_){}
 function draw(){
   if(!D)return;cv.style.left=sc.scrollLeft+'px';
@@ -564,8 +565,8 @@ function draw(){
     const off=s.acik===false;
     for(const e of s.olaylar){if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;
       ctx.globalAlpha=off?.3:1;
-      if(UZ){const ub=X(e.uz!=null?e.bas+e.uz:(e.bit>e.bas+.02?e.bit:e.bas+60/D.bpm/4)),uw=Math.max(3,ub-a),g=(off||e.haric?.15:1);
-        ctx.fillStyle=s.renk;ctx.globalAlpha=g*.28;ctx.fillRect(a,ly+4,uw,H.lane-9);ctx.globalAlpha=g*.55;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+H.lane-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,H.lane-9);
+      if(UZ){const ub=X(ubit(e)),uw=Math.max(3,ub-a),g=(off||e.haric?.15:1);
+        ctx.fillStyle=s.renk;ctx.globalAlpha=g*.16;ctx.fillRect(a,ly+4,uw,H.lane-9);ctx.globalAlpha=g*.32;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+H.lane-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,H.lane-9);
         ctx.globalAlpha=g;ctx.fillRect(a,ly+3,3,H.lane-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,H.lane-7);
         if(s.tur==='cuecue'&&uw>12){ctx.fillStyle='#e8eaed';ctx.fillText(String(e.cue),a+5,ly+H.lane/2+2)}}
       else if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){ctx.fillStyle=s.renk;ctx.fillRect(a-1,ly+3,3,H.lane-7);
@@ -602,9 +603,11 @@ function hit(x,y){
   const li=rowAt(y);if(li<0)return null;const s=D.seritler[li];if(!s)return null;
   const t=T(x),tol=5/pps;let best=null;
   for(const e of s.olaylar){
-    if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){if(Math.abs(e.bas-t)<=tol+3/pps)best={s,e,li,part:'move'}}
-    else if(t>=e.bas-tol&&t<=e.bit+tol){let part='move';const ew=(e.bit-e.bas)*pps;
-      if(ew>10){if(Math.abs(t-e.bas)*pps<6)part='l';else if(Math.abs(t-e.bit)*pps<6)part='r'}best={s,e,li,part}}}
+    const eb=UZ?ubit(e):e.bit;
+    if(!UZ&&(s.tur==='go'||s.tur==='gop'||s.tur==='top')){if(Math.abs(e.bas-t)<=tol+3/pps)best={s,e,li,part:'move'}}
+    else if(t>=e.bas-tol&&t<=eb+tol){let part='move';const ew=(eb-e.bas)*pps;
+      // baştan çekince yalnız baş, sondan çekince yalnız son oynar
+      if(ew>10){if(Math.abs(t-e.bas)*pps<6)part='l';else if(Math.abs(t-eb)*pps<6)part='r'}else if(UZ&&ew>4&&t>e.bas+ (eb-e.bas)*.6)part='r';best={s,e,li,part}}}
   return best||{s,e:null,li};
 }
 cv.addEventListener('mousedown',ev=>{
@@ -624,7 +627,7 @@ cv.addEventListener('mousedown',ev=>{
   sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
   // C basılıyken (ya da Ctrl) vuruşu tutup sürükle: kopyası taşınır, aslı yerinde kalır
   let kopya=false;if(h.part==='move'&&(KOPYA||ev.ctrlKey||ev.metaKey)){const k={...h.e,id:Math.random().toString(16).slice(2,12)};h.s.olaylar.push(k);sel.e=k;kopya=true}
-  drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false,kopya,asil:h.e};draw();
+  drag={part:h.part,x0:x,bas:h.e.bas,bit:UZ?ubit(h.e):h.e.bit,moved:false,kopya,asil:h.e};draw();
 });
 window.addEventListener('mousemove',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
@@ -633,7 +636,7 @@ window.addEventListener('mousemove',ev=>{
   if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=bandde(y)?null:hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(bandde(y)||y<chTop()||(y>=chTop()&&y<lanesTop())?'pointer':(y>=lanesTop()?'crosshair':'default'))}return}
   const e=sel.e,dt=(x-drag.x0)/pps;if(Math.abs(x-drag.x0)>2)drag.moved=true;if(!drag.moved)return;
   if(drag.part==='move'){const nb=snapT(Math.max(0,drag.bas+dt),ev);const len=drag.bit-drag.bas;e.bas=+nb.toFixed(3);e.bit=+(nb+len).toFixed(3)}
-  else if(drag.part==='l'){e.bas=+Math.min(snapT(drag.bas+dt,ev),e.bit-0.02).toFixed(3)}
+  else if(drag.part==='l'){if(e.bit<drag.bit)e.bit=drag.bit;e.bas=+Math.min(snapT(drag.bas+dt,ev),e.bit-0.02).toFixed(3)}  // son yerinde kalır
   else{e.bit=+Math.max(snapT(drag.bit+dt,ev),e.bas+0.02).toFixed(3)}
   insp();draw();
 });
@@ -733,7 +736,7 @@ function vsAc(){const s=vsKaynak(),ev=vsOlaylar(),a=Math.min(vsec.t0,vsec.t1),b=
   // MA3'E GİDEN şeridinden seçince vuruşlar taşınır (kopyalanmaz, aynı vuruş iki kez tetiklenmesin); bulgudan seçince kopya
   if(!vsec.duzen&&!vsec.tumu)$('#vs_tasi').checked=!s.bulgu;
   const n0=vsec.duzen&&(s.cue_sayisi||0)>1?s.cue_sayisi:vsec.duzen&&s.tur==='cuecue'?Math.max(...s.olaylar.map(e=>e.cue||1),1):ev.length;$('#vs_n').max=Math.max(1,ev.length);$('#vs_n').placeholder='boş = vuruş sayısı ('+ev.length+')';$('#vs_n').value=n0<ev.length?Math.max(1,n0):'';  // boş: her vuruş kendi cue'su
-  {const ds=ev.map(e=>e.bit-e.bas).filter(d=>d>0),ort=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0;$('#vs_sure').placeholder='boş = vuruşun kendi süresi'+(ort?' (ort. '+ort.toFixed(2)+' sn)':'');$('#vs_sure').value=vsec.duzen&&s.basma?s.basma:''}
+  {const ds=ev.map(e=>e.bit-e.bas).filter(d=>d>0),ort=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0;$('#vs_sure').placeholder='boş = sesin kendi uzunluğu (otomatik)'+(ort?' (ort. '+ort.toFixed(2)+' sn)':'');$('#vs_sure').value=vsec.duzen&&s.basma?s.basma:''}
   $('#vs_cuel').style.display=vsec.duzen?'':'none';$('#vs_cueler').innerHTML='';VCUE=null;if(vsec.duzen)vsCueYukle(s);
   $('#vs').style.display='block';vsGuncelle();if(!ev.length&&!vsBos())msg('Seçimde vuruş yok: başka bir aralık seç',2500)}
 function vsGuncelle(){const bos=!vsOlaylar().length&&vsBos(),n=vsOlaylar().length||(bos?1:0),ok=VS_TIP[VS.y];if(!ok.includes(VS.t))VS.t=ok[0];
