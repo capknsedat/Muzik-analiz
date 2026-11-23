@@ -199,6 +199,26 @@ def _oncelik_ver(surec=False):
         pass
 
 
+def _bos_ram_mb():
+    """Boştaki RAM (MB). Bilinemezse çok büyük say."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                            ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                            ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MS()
+            m.dwLength = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return m.ullAvailPhys / 1e6
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1e6
+    except Exception:
+        return 1e9
+
+
 class Parca:
     def __init__(self, dosya, sr):
         import ses
@@ -240,6 +260,7 @@ class Motor:
         _oncelik_ver(surec=True)
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
+        threading.Thread(target=self._hepsini_hazirla, daemon=True).start()
 
     # ---- kayıt ----
     def _yol(self, ad):
@@ -494,11 +515,50 @@ class Motor:
             p = Parca(it["dosya"], sr)
             self.onbellek[key] = p
             it["sure"] = round(p.sure, 2)
-            # bellek: en fazla 4 şarkı tut (şu anki, sonraki, önceki)
-            keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks - 1, self.indeks, self.indeks + 1, i)}
-            for k in [k for k in self.onbellek if k[0] not in keep]:
-                del self.onbellek[k]
+            self._bellek_temizle(i)
         return p
+
+    def _bellek_temizle(self, i=None):
+        """Setlistteki bütün şarkılar bellekte hazır tutulur (dış sinyal setin ortasındaki bir şarkıya atlarsa
+        dosya açılırken saniye kaybedilmesin). Setlistten çıkan şarkı bellekten de çıkar. RAM azalırsa yalnız
+        çalan, önceki ve sonraki tutulur."""
+        P = self.setlist["parcalar"]
+        if _bos_ram_mb() < 800:
+            keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks - 1, self.indeks, self.indeks + 1, i)}
+        else:
+            keep = {it.get("dosya") for it in P}
+        sr = int(self.ayar["sr"])
+        for k in [k for k in list(self.onbellek) if k[0] not in keep or k[1] != sr]:
+            self.onbellek.pop(k, None)
+
+    def _hepsini_hazirla(self):
+        """Arka planda, düşük öncelikle, setlistteki şarkıları tek tek belleğe alır. Çalmayı ve veri çıkışını
+        zorlamasın diye: şarkı değişirken beklenir, her şarkıdan sonra ara verilir, boş RAM 1,5 GB'ın altındaysa yüklenmez."""
+        try:
+            if os.name == "nt":
+                import ctypes
+                k = ctypes.windll.kernel32
+                k.SetThreadPriority(k.GetCurrentThread(), -2)  # THREAD_PRIORITY_LOWEST
+        except Exception:
+            pass
+        time.sleep(3)
+        while self._calis:
+            try:
+                self._bellek_temizle()
+                sr = int(self.ayar["sr"])
+                eksik = [it for it in list(self.setlist["parcalar"])
+                         if it.get("dosya") and (it["dosya"], sr) not in self.onbellek and os.path.isfile(it["dosya"])]
+                if eksik and self.durum != "yukleniyor" and _bos_ram_mb() > 1500:
+                    it = eksik[0]
+                    p = Parca(it["dosya"], sr)
+                    if (it["dosya"], sr) not in self.onbellek and any(x.get("dosya") == it["dosya"] for x in self.setlist["parcalar"]):
+                        self.onbellek[(it["dosya"], sr)] = p
+                        it["sure"] = round(p.sure, 2)
+                    time.sleep(1.0)
+                    continue
+            except Exception:
+                pass
+            time.sleep(3)
 
     def _on_yukle(self):
         try:
