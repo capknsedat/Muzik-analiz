@@ -289,6 +289,14 @@ class Motor:
             self.setlist = {"ad": str(sl.get("ad") or "Setlist")[:40], "parcalar": temiz}
             self.surum = getattr(self, "surum", 0) + 1
             self.indeks = yeni_i if yeni_i is not None else min(self.indeks, max(0, len(temiz) - 1))
+            # çalan şarkı setlistten silindiyse sesi durdur (yoksa silinen şarkı çalmaya devam ediyor,
+            # yeni eklenen şarkının videosu üstüne eski ses geliyordu)
+            it = temiz[self.indeks] if 0 <= self.indeks < len(temiz) else None
+            if self.parca is not None and (it is None or it["dosya"] != self.parca.dosya):
+                self.durum = "dur"
+                self.parca = None
+                self.pos = 0
+                self.bitti = False
         self.kaydet()
         threading.Thread(target=self._on_yukle, daemon=True).start()
 
