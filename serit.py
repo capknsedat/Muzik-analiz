@@ -486,8 +486,8 @@ def ma3_sira_ata(data):
             del L["ma3_sira"]
             degisti = True
     dolu = kullanilan | {v for v in ad_sira.values() if isinstance(v, int)}
-    for L in seritler:
-        if "ma3_sira" in L or not _ma3_uygun(L):
+    for L in seritler:  # tiki kapalı şerit de numarasını alır: tik açılıp kapanınca diğerleri kaymasın
+        if "ma3_sira" in L or not any(not e.get("haric") for e in L.get("olaylar", [])):
             continue
         v = ad_sira.get(L["ad"])
         if not isinstance(v, int) or v in kullanilan:
