@@ -298,7 +298,8 @@ class Motor:
             temiz.append({"ad": str(p.get("ad") or os.path.basename(p["dosya"]))[:80], "dosya": str(p["dosya"]),
                           "tc": str(p.get("tc") or "01:00:00:00"), "tc_in": str(p.get("tc_in") or ""), "sure": float(p.get("sure") or 0),
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
-                          "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit"))})
+                          "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit")),
+                          "kilit_in": bool(p.get("kilit_in"))})
         with self.kilit:
             # sıra değişince (sürükle bırak) çalan şarkı aynı kalsın: indeksi şarkının yeni yerine taşı
             eski = self.setlist["parcalar"][self.indeks] if 0 <= self.indeks < len(self.setlist.get("parcalar") or []) else None
