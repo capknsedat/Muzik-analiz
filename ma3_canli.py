@@ -143,11 +143,11 @@ def sarki_komutlari(outdir):
 # Yeni eklenen şeritte konsolda sequence yoksa kurulur, track yoksa timecode'un ilk grubuna açılır.
 
 _TC_YARDIM = (
-    "local function P(m) Printf('MuzikAnaliz canli: '..m) end local function K(o) local y=type(o) if y~='userdata' and y~='table' then return {} end "
+    "local function P(m) Printf('MuzikAnaliz canli: '..m) end local function K(o) "  # pcall nil / sayı gibi değerlerde de {} döndürür
     "local ok,r=pcall(function() return o:Children() end) if ok and type(r)=='table' then return r end return {} end "
-    "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'timecode '..no..' yok' end "
+    "local function TB(no,ad) local tc=DataPool().Timecodes[no] if not tc then return nil,'tc '..no..' yok' end "
     "for _,g in ipairs(K(tc)) do for _,t in ipairs(K(g)) do "
-    "if (t.name or t.Name)==ad then return t end end end return nil,'track yok: '..ad end "
+    "if (t.name or t.Name)==ad then return t end end end return nil,ad..' yok' end "
     "local function SUB(t) local r=K(t)[1] if not r then r=t:Append('TimeRange') r=K(t)[1] or r end if not r then return nil end "
     "local s=K(r)[1] if not s then s=r:Append('CmdSubTrack') s=K(r)[1] or s end return s end "
 )
@@ -155,7 +155,9 @@ _TC_TBK = (
     "local function TBK(no,ad,sq) local t,h=TB(no,ad) if t then return t,false end "
     "local tc=DataPool().Timecodes[no] if not tc then Cmd('Store Timecode '..no..' /nc') tc=DataPool().Timecodes[no] "
     "if tc then P('timecode '..no..' kuruldu') else return nil,h end end "
-    "local g=K(tc)[1] or tc:Append('TrackGroup') t=nil for _,x in ipairs(K(g)) do if not x.target and #K(x)==0 and tostring(x.name or ''):match('^Track ?%d*$') then t=x break end end "
+    # timecode kurulunca MA3'ün açtığı boş 'Track 1' (hedefsiz, içinde TimeRange olsa da olaysız) ilk şerit için kullanılır, boş kalmaz
+    "local function E(x) if x.target then return end for _,r in ipairs(K(x)) do for _,u in ipairs(K(r)) do if #K(u)>0 then return end end end return 1 end "
+    "local g=K(tc)[1] or tc:Append('TrackGroup') for _,x in ipairs(K(g)) do if E(x) and tostring(x.name):find('^Track') then t=x break end end "
     "t=t or g:Append('Track') t:Set('Name',ad) "
     "local q=DataPool().Sequences[sq] if q then t:Set('Target',q) end return t,true end "
 )
@@ -215,11 +217,11 @@ def _renk_komutlari(s, an, bolum_app):
 def _tc_sil(tc, ad, n_ev, seq_no=0, app=0):
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM + _TC_TBK +
-        f"local t,h=TBK({tc},'{ad}',{int(seq_no)}) if not t then P(h) return end "
-        f"if h then P('{ad} icin yeni track acildi') end "
+        f"local A='{ad}' local t,h=TBK({tc},A,{int(seq_no)}) if not t then P(h) return end "
+        "if h then P(A..': yeni track') end "
         + (f"Cmd('Assign Appearance {int(app)} At '..t:ToAddr()) " if app else "") +
-        f"local s=SUB(t) if not s then P('{ad}: olay yazilamadi, track sequence yok') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
-        f"P('{ad}: {n_ev} olay geliyor') "
+        f"local s=SUB(t) if not s then P(A..': olay yazilamadi') return end local c=K(s) for i=#c,1,-1 do Cmd('Delete '..c[i]:ToAddr()..' /nc') end "
+        f"P(A..': {n_ev} olay geliyor') "
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
 
 
