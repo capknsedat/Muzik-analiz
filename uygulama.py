@@ -464,7 +464,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
     if kind == "canli_tc":
         ad = j.get("seritler")
         kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
-                                                     c.get("tc_no") or None, int(c.get("ofset_kare") or 0))
+                                                     c.get("tc_no") or None, int(c.get("ofset_kare") or 0),
+                                                     numara=j.get("numara") if isinstance(j.get("numara"), dict) else None)
         bg.komutlar(kl, ara=0.03)
         return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef},
                                       ensure_ascii=False))

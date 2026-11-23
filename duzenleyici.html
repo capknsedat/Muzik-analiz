@@ -44,6 +44,7 @@ canvas{position:absolute;top:0;left:0;display:block}
 #insp label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
 #insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
 #insp .row{display:flex;gap:8px}#insp .row>label{flex:1}
+#gd{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:440px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#gd h3{margin:0 0 6px;font-size:14px}#gd .gdf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}#gd label{font-size:12px;color:var(--mut)}#gd input{width:100%;margin-top:3px}
 #kilitbant{display:none;position:fixed;top:6px;right:10px;z-index:8;background:#3a2e08;border:1px solid #8a7420;color:#e2be3c;font-size:12px;padding:3px 12px;border-radius:4px;pointer-events:auto}
 #vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:6;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
 #vkut video{width:100%;height:calc(100% - 20px);display:block;object-fit:contain;background:#000}
@@ -180,6 +181,11 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   </div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
+<div id="gd"><h3>MA3'e gönder</h3>
+  <div class="note" id="gd_ust"></div>
+  <div class="gdf"><label>Timecode no<input id="gd_tc" type="number" min="1" step="1"></label><label>İlk sequence no<input id="gd_seq" type="number" min="1" step="1"></label><label>İlk appearance no<input id="gd_app" type="number" min="1" step="1"></label></div>
+  <div class="note" id="gd_not"></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button id="gd_ok" class="main">Gönder</button><button id="gd_x">Vazgeç</button></div></div>
 <div id="kilitbant" title="Değiştirmek için ana ekranda soldaki listeden kilidi aç">🔒 Kilitli</div>
 <div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><span><button id="vayir" title="Ayrı pencereye al: her şeyin üstünde durur, istediğin yere ve başka monitöre taşınır, köşesinden büyür">⧉</button><button id="vkapat" title="Gizle">✕</button></span></div><video id="vv" muted playsinline preload="auto"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
 <script>
@@ -1142,14 +1148,25 @@ const CANLI={son:null,mesgul:false};
 function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)o[s.ad]=JSON.stringify([s.renk,s.tur,s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade])]);return o}  // renk / tip değişince de gönderilecek sayılır
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a])}
-async function ma3Gonder(liste){CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?' ('+liste.length+' şerit)':' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
-  try{if(!await save())return false;const {ok,j}=await efPost('canli_tc',{seritler:liste});
+async function ma3Gonder(liste,numara){CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?' ('+liste.length+' şerit)':' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
+  try{if(!await save())return false;const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null});
     if(ok){const im=seritImza();if(liste)liste.forEach(a=>CANLI.son[a]=im[a]);else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
 function bekleyenCiz(){const n=bekleyen().length;$('#gonder').textContent=n?`MA3'e gönder (${n})`:"MA3'e gönder";$('#gonder').classList.toggle('main2',n>0)}
-$('#gonder').onclick=async()=>{const b=bekleyen();if(!b.length&&!confirm('Bekleyen değişiklik yok. Bütün şeritler (sequence + timecode track) masaya gönderilsin mi?'))return;
-  const ok=await ma3Gonder(b.length?b:null);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on')}};
+// "MA3'e gönder": önce numaralar sorulur (timecode, ilk sequence, ilk appearance); şarkıya kaydedilir, bir dahaki sefer aynısı gelir.
+// Yanındaki (n): değişip henüz masaya gitmemiş şerit sayısı.
+function gdNot(){const n=D.seritler.filter(x=>!x.bulgu&&x.acik!==false).length,sq=+$('#gd_seq').value||101,ap=+$('#gd_app').value||901;
+  $('#gd_not').textContent=`${n} sequence: ${sq}–${sq+Math.max(0,n-1)} · renkler appearance ${ap}–${ap+Math.max(0,n-1)}, bölüm renkleri ${ap+49}'dan · timecode ${+$('#gd_tc').value||101}. Numara değişirse bütün şeritler yeniden gider; eski numaralardakiler konsolda kalır.`}
+['gd_tc','gd_seq','gd_app'].forEach(i=>$('#'+i).addEventListener('input',gdNot));
+$('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;
+  const b=bekleyen();$('#gd_ust').textContent=b.length?`Değişen ${b.length} şerit gidecek: ${b.slice(0,6).join(', ')}${b.length>6?'…':''}`:'Bekleyen değişiklik yok: bütün şeritler (sequence + timecode track) gidecek.';
+  gdNot();$('#gd').style.display='block'};
+$('#gd_x').onclick=()=>{$('#gd').style.display='none'};
+$('#gd_ok').onclick=async()=>{const m=D.ma3||{},yeni={tc_no:Math.max(1,parseInt($('#gd_tc').value)||101),seq_base:Math.max(1,parseInt($('#gd_seq').value)||101),app_base:Math.max(1,parseInt($('#gd_app').value)||901)};
+  const degisti=yeni.tc_no!==(m.tc_no||101)||yeni.seq_base!==(m.seq_base||101)||yeni.app_base!==(m.app_base||901);
+  $('#gd').style.display='none';if(degisti&&!KILIT){D.ma3={...m,...yeni};dirty=true}
+  const b=bekleyen();const ok=await ma3Gonder(b.length&&!degisti?b:null,yeni);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on')}};
 setInterval(async()=>{if(!D)return;if(!CANLI.mesgul)bekleyenCiz();if(!$('#canli').checked||CANLI.mesgul||drag)return;
   const b=bekleyen();if(!b.length)return;const ok=await ma3Gonder(b);if(!ok){$('#canli').checked=false;$('#canlil').classList.remove('on')}},700);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
@@ -1171,5 +1188,5 @@ function panelYap(el,tut){if(!el||!tut)return;const key='panel_'+el.id;
     const up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);kaydet()};addEventListener('mousemove',mv);addEventListener('mouseup',up);e.preventDefault();e.stopPropagation()});
   tut.addEventListener('dblclick',e=>{if(e.target.closest('button,input,select'))return;ls.set(key,null);['left','top','width','height','right','bottom','transform'].forEach(p=>el.style[p]='');delete el.dataset.sabit});
 }
-panelYap($('#ef'),$('#ef header'));panelYap($('#sq'),$('#sq header'));panelYap($('#vs'),$('#vs'));  // Seçim / MA3'e al: boş her yerinden tutup taşınır
+panelYap($('#ef'),$('#ef header'));panelYap($('#sq'),$('#sq header'));panelYap($('#vs'),$('#vs'));panelYap($('#gd'),$('#gd'));  // Seçim / MA3'e al: boş her yerinden tutup taşınır
 </script></body></html>

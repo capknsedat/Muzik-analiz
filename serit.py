@@ -594,7 +594,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
         no += 1
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
-    return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "tc_ad": f"{song} TC", "sure": data["sure"],
+    return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "seq_base": seq_base,
+            "app_base": int(cfg.get("app_base") or 901), "tc_ad": f"{song} TC", "sure": data["sure"],
             "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off"),
             "bolumler": [{"ad": b["ad"], "bas": b["bas"], "bit": b["bit"],
                           "renk": BOLUM_RENK.get((b.get("etiket") or "").split(" ")[0], "")}

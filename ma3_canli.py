@@ -206,7 +206,7 @@ def _renk_komutlari(s, an, bolum_app):
         if len(hx) != 7:
             continue
         if hx not in bolum_app:
-            bolum_app[hx] = 950 + len(bolum_app) + 1
+            bolum_app[hx] = _APP['bolum'] + len(bolum_app) + 1
             out += gor(bolum_app[hx], hx, "Bolum " + str(c.get("bolum") or ""))
         out.append(f'Assign Appearance {bolum_app[hx]} At Sequence {s["no"]} Cue {c["no"]}')
     return out
@@ -303,12 +303,21 @@ def _eski_track_sil(tc, adlar):
                 "end) if not ok then Printf('MuzikAnaliz canli hata (eski track): '..tostring(e)) end")
 
 
-def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400):
+_APP = {"bolum": 950}  # bölüm renklerinin Appearance başlangıcı (gönderirken app_base + 49)
+
+
+def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
     data = serit.yukle(os.path.join(outdir, "seritler.json"))
+    # "MA3'e gönder" penceresinde sorulan numaralar: timecode, ilk sequence, ilk appearance (şarkıya kaydedilir)
+    if numara:
+        data.setdefault("ma3", {}).update({k: int(v) for k, v in numara.items() if k in ("tc_no", "seq_base", "app_base") and str(v).strip().isdigit()})
+        tc_no = data["ma3"].get("tc_no") or tc_no
     spec = serit.ma3_spec(data)
+    app0 = int(spec.get("app_base") or 901) - 1
+    _APP["bolum"] = app0 + 50
     tc = int(tc_no or spec["tc_no"])
     bitis = bitis or spec.get("bitis", "off")
     ofs = (ofset_kare or 0) / 30.0
@@ -339,7 +348,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     bolum_app = {}
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
-        renk_k = _renk_komutlari(s, 900 + i, bolum_app)  # paketle aynı Appearance numaraları (900 + sıra, bölümler 950+)
+        renk_k = _renk_komutlari(s, app0 + i, bolum_app)  # paketle aynı Appearance numaraları (900 + sıra, bölümler 950+)
         if istek is not None and ad not in istek:
             continue
         olaylar = []
@@ -365,8 +374,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             out.append(_lua("local ok,e=pcall(function() local a=ShowData().Appearances[%d] local q=DataPool().Sequences[%d] "
                             "Printf('MuzikAnaliz canli: renk kontrol: appearance %d '..(a and ((a.name or '')..' R'..tostring(a.backr or a.BackR)) or 'YOK')"
                             "..' / sequence %d appearance: '..tostring(q and (q.appearance or q.Appearance) or 'sequence yok')) end) "
-                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end" % (900 + i, s["no"], 900 + i, s["no"])))
-        out.append(_tc_sil(tc, a, len(olaylar), s["no"], 900 + i if len(s.get("renk") or "") == 7 else 0))
+                            "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end" % (app0 + i, s["no"], app0 + i, s["no"])))
+        out.append(_tc_sil(tc, a, len(olaylar), s["no"], app0 + i if len(s.get("renk") or "") == 7 else 0))
         # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
         i = 0
         while i < len(olaylar):
@@ -408,7 +417,7 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
         hx = b.get("renk") or ""
         an = bolum_app.get(hx, 0) if len(hx) == 7 else 0
         if len(hx) == 7 and not an:  # ANA şeridi yoksa bölüm rengi burada kurulur
-            an = bolum_app[hx] = 950 + len(bolum_app) + 1
+            an = bolum_app[hx] = _APP['bolum'] + len(bolum_app) + 1
             r, g_, bb = (int(hx[k:k + 2], 16) for k in (1, 3, 5))
             out += [f'Store Appearance {an} "Bolum {_ad_temiz(b["ad"])}" /o /nc',
                     f'Set Appearance {an} Property "BackR" {r}', f'Set Appearance {an} Property "BackG" {g_}',
