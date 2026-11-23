@@ -665,9 +665,9 @@ au.onseeked=()=>syncCh(true);
 // ---- Video: düzenleyicide çalarken görüntü müziğe kilitli (sessiz) ----
 const vv=$('#vv'),vkut=$('#vkut');let VID=false;
 function videoGoster(a){VID=a;vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
-// Ana ekranda (gömülü) video sağ alttaki sabit Video panelinde ve sahne ekranında oynar; ayrı küçük pencere yalnız düzenleyici tek başına açıkken
+// Küçük pencere sürüklenir / boyutlanır; aynı anda sağ alttaki Video paneli ve sahne ekranı da düzenleyiciyi izler
 let VIDEO_URL='';
-function videoKur(u){VIDEO_URL=u||'';if(!u)return;if(document.body.classList.contains('gomulu'))return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
+function videoKur(u){VIDEO_URL=u||'';if(!u)return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
 // Düzenleyicinin çalma durumu sunucuya: video paneli / sahne ekranı setlist çalmıyorken bunu izler
 function duzBildir(){const b=JSON.stringify({jid:JID,konum:au.currentTime||0,cal:!au.paused&&!SETCAL,video:VIDEO_URL});
   fetch('/api/canli/duzenleyici',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}
