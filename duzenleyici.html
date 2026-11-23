@@ -31,7 +31,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #labels .l.hdr.hedef{background:#2e2a12;box-shadow:inset 0 0 0 2px var(--ma-gold)}
 #labels div.bulgu{opacity:.85}#labels div.bulgu b{font-weight:600}#labels .mal{margin-left:4px;padding:0 6px;font-size:10.5px}
 #labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
-#lwayr{width:6px;margin-left:-3px;margin-right:-3px;flex:none;cursor:col-resize;z-index:5;position:relative}#lwayr:hover,#lwayr.on{background:#e9c46a66}
+#b_uz.on{border-color:var(--acc);color:var(--acc)}#lwayr{width:6px;margin-left:-3px;margin-right:-3px;flex:none;cursor:col-resize;z-index:5;position:relative}#lwayr:hover,#lwayr.on{background:#e9c46a66}
 #scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
 #spacer{position:relative}
 canvas{position:absolute;top:0;left:0;display:block}
@@ -123,6 +123,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <span class="zgrp"><button id="zm" title="Uzaklaştır (Ctrl + tekerlek de olur)">−</button><input id="zoom" type="range" min="0" max="1000" value="500" title="Yakınlık" style="vertical-align:middle;width:80px"><button id="zp" title="Yakınlaştır">+</button><button id="zf" title="Bütün şarkıyı ekrana sığdır">Sığdır</button></span>
   <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option></select></label>
   <span class="sep"></span>
+  <button id="b_uz" title="Vuruşları uzunluklu göster: başı koyu çizgi, devamı sesin süresi kadar soluk kutu (MA3'te o kadar basılı kalır)">▮▭ Uzunluk</button>
   <button id="undo" title="Ctrl+Z">Geri al</button>
   <button id="save">Kaydet</button>
   <button id="sqb" title="Bulunan riff, desen ve break bloklarına karar ver">Bloklar</button>
@@ -526,6 +527,7 @@ function bandCiz(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper mark
       if(px!==null&&Math.abs(px-x)<1){ctx.strokeStyle='rgba(200,200,200,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x,yy);ctx.stroke();ctx.lineWidth=2}
       ctx.strokeStyle=enR(e,1);ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x2,yy);ctx.stroke();px=x2;py=yy})}
 }
+let UZ=false;try{UZ=localStorage.getItem('uz')==='1'}catch(_){}
 function draw(){
   if(!D)return;cv.style.left=sc.scrollLeft+'px';
   const w=sc.clientWidth,h=parseFloat(cv.style.height);ctx.clearRect(0,0,w,h);
@@ -562,7 +564,11 @@ function draw(){
     const off=s.acik===false;
     for(const e of s.olaylar){if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;
       ctx.globalAlpha=off?.3:1;
-      if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){ctx.fillStyle=s.renk;ctx.fillRect(a-1,ly+3,3,H.lane-7);
+      if(UZ){const ub=X(e.uz!=null?e.bas+e.uz:(e.bit>e.bas+.02?e.bit:e.bas+60/D.bpm/4)),uw=Math.max(3,ub-a),g=(off||e.haric?.15:1);
+        ctx.fillStyle=s.renk;ctx.globalAlpha=g*.28;ctx.fillRect(a,ly+4,uw,H.lane-9);ctx.globalAlpha=g*.55;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+H.lane-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,H.lane-9);
+        ctx.globalAlpha=g;ctx.fillRect(a,ly+3,3,H.lane-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,H.lane-7);
+        if(s.tur==='cuecue'&&uw>12){ctx.fillStyle='#e8eaed';ctx.fillText(String(e.cue),a+5,ly+H.lane/2+2)}}
+      else if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){ctx.fillStyle=s.renk;ctx.fillRect(a-1,ly+3,3,H.lane-7);
         if(s.tur==='go'){ctx.beginPath();ctx.moveTo(a,ly+3);ctx.lineTo(a+9,ly+3);ctx.lineTo(a,ly+12);ctx.fill();
           if(pps>25){const nx=s.olaylar[s.olaylar.indexOf(e)+1];const lim=nx?X(nx.bas)-a-14:w;
             if(lim>20){ctx.save();ctx.beginPath();ctx.rect(a,ly,lim+10,H.lane);ctx.clip();ctx.fillStyle='#e8eaed';ctx.fillText((e.cue?e.cue+' ':'')+(e.ad||''),a+11,ly+H.lane/2+2);ctx.restore()}}}}
@@ -805,6 +811,7 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});
 function doUndo(){const u=undo.pop();if(!u)return;const o=JSON.parse(u);if(Array.isArray(o))D.seritler=o;else{D.seritler=o.s;D.bloklar=o.b}BSEL=null;HL=null;sqDraw();sel=null;insp();labels();draw()}
 $('#undo').onclick=doUndo;
+$('#b_uz').onclick=()=>{UZ=!UZ;try{localStorage.setItem('uz',UZ?'1':'0')}catch(_){}$('#b_uz').classList.toggle('on',UZ);draw()};$('#b_uz').classList.toggle('on',UZ);
 function toggle(){au.paused?au.play():au.pause()}
 // Live setlist master: setlist çalarken düzenleyicide müzik çalınamaz (iki ses üst üste binmesin)
 let SETCAL=false;
