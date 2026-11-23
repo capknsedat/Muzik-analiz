@@ -176,7 +176,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   </div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
-<div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><button id="vkapat" title="Gizle">✕</button></div><video id="vv" muted playsinline preload="auto"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
+<div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><span><button id="vayir" title="Ayrı pencereye al: her şeyin üstünde durur, istediğin yere ve başka monitöre taşınır, köşesinden büyür">⧉</button><button id="vkapat" title="Gizle">✕</button></span></div><video id="vv" muted playsinline preload="auto"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
 <script>
 if(new URLSearchParams(location.search).has("gomulu"))document.body.classList.add("gomulu");
 const JID=location.pathname.split('/').filter(Boolean).pop();
@@ -664,7 +664,7 @@ au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdu
 au.onseeked=()=>syncCh(true);
 // ---- Video: düzenleyicide çalarken görüntü müziğe kilitli (sessiz) ----
 const vv=$('#vv'),vkut=$('#vkut');let VID=false;
-function videoGoster(a){VID=a;vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
+function videoGoster(a){VID=a;if(!a&&document.pictureInPictureElement===vv)document.exitPictureInPicture().catch(()=>{});vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
 // Küçük pencere sürüklenir / boyutlanır; aynı anda sağ alttaki Video paneli ve sahne ekranı da düzenleyiciyi izler
 let VIDEO_URL='';
 function videoKur(u){VIDEO_URL=u||'';if(!u)return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
@@ -680,12 +680,19 @@ function videoSenk(zorla){if(!VID||!vv.src||vv.readyState<1)return;if(SETCAL){if
   if(vv.paused)vv.play().catch(()=>{})}
 vv.volume=0;vv.addEventListener('volumechange',()=>{if(!vv.muted||vv.volume>0){vv.muted=true;vv.volume=0}});vv.addEventListener('contextmenu',e=>e.preventDefault());
 $('#b_vid').onclick=()=>videoGoster(!VID);$('#vkapat').onclick=()=>videoGoster(false);
+// ⧉ Ayrı pencere (tarayıcının resim içinde resim penceresi): her zaman üstte, ekranın / monitörlerin her yerine taşınır.
+// Video yine müziğe kilitli ve sessiz; kapatınca küçük kutuya geri döner.
+$('#vayir').onclick=async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else{await vv.requestPictureInPicture()}}catch(e){msg('Ayrı pencere açılamadı: '+e.message,5000)}};
+if(!document.pictureInPictureEnabled)$('#vayir').style.display='none';
+vv.addEventListener('enterpictureinpicture',()=>{vkut.style.visibility='hidden'});
+vv.addEventListener('leavepictureinpicture',()=>{vkut.style.visibility='';videoSenk(true)});
 const vH=t=>{$('#vhata').textContent=t;$('#vhata').style.display=t?'grid':'none'};
 vv.addEventListener('error',()=>vH((vv.error&&vv.error.code)===4?'Bu video biçimi açılamıyor (çoğunlukla H.265/HEVC ya da ProRes). H.264 mp4 olarak dışa aktarıp dene.':'Video yüklenemedi.'));
 vv.addEventListener('loadedmetadata',()=>{vH(vv.videoWidth?'':'Görüntü çözülemedi: codec desteklenmiyor olabilir (H.265 / ProRes). H.264 dene.');videoSenk(true)});au.addEventListener('seeked',()=>videoSenk(true));au.addEventListener('pause',()=>videoSenk(true));
 setInterval(()=>videoSenk(false),120);
 (()=>{let d=null;vkut.querySelector('.bas').addEventListener('mousedown',e=>{if(e.target.tagName==='BUTTON')return;const r=vkut.getBoundingClientRect();d={x:e.clientX-r.left,y:e.clientY-r.top};e.preventDefault()});
-  addEventListener('mousemove',e=>{if(!d)return;vkut.style.left=Math.max(0,e.clientX-d.x)+'px';vkut.style.top=Math.max(0,e.clientY-d.y)+'px';vkut.style.right='auto';vkut.style.bottom='auto'});
+  // ekran dışına kaçıp kaybolmasın: pencere sınırları içinde tut (dışarı / başka monitöre ⧉ ile ayrı pencere)
+  addEventListener('mousemove',e=>{if(!d)return;const w=vkut.offsetWidth,h=vkut.offsetHeight;vkut.style.left=Math.max(0,Math.min(innerWidth-Math.min(w,innerWidth),e.clientX-d.x))+'px';vkut.style.top=Math.max(0,Math.min(innerHeight-Math.min(h,innerHeight),e.clientY-d.y))+'px';vkut.style.right='auto';vkut.style.bottom='auto'});
   addEventListener('mouseup',()=>d=null)})();
 function tick(){if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
   if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
