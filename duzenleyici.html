@@ -356,7 +356,7 @@ function labels(){
       const sw=d.querySelector('.sw');sw.style.cursor='pointer';sw.title='Tıkla: rengi değiştir (MA3\'e gönderince sequence ve track rengi olur)';
       sw.onclick=()=>{snapshot();const ci=document.createElement('input');ci.type='color';ci.value=/^#[0-9a-f]{6}$/i.test(s.renk||'')?s.renk:'#888888';
         ci.style.cssText='position:fixed;left:'+sw.getBoundingClientRect().left+'px;top:'+sw.getBoundingClientRect().bottom+'px;opacity:0;width:1px;height:1px';document.body.appendChild(ci);
-        ci.oninput=()=>{s.renk=ci.value;sw.style.background=ci.value;draw()};ci.onchange=()=>{s.renk=ci.value;dirty=true;labels();draw();ci.remove();msg(s.ad+' rengi değişti: "MA3\'e gönder" ile masaya gider',3000)};
+        let rq=0;ci.oninput=()=>{s.renk=ci.value;sw.style.background=ci.value;if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})};  // seçici saniyede onlarca olay yollar: kare başına bir çizimci.onchange=()=>{s.renk=ci.value;dirty=true;labels();draw();ci.remove();msg(s.ad+' rengi değişti: "MA3\'e gönder" ile masaya gider',3000)};
         ci.addEventListener('blur',()=>setTimeout(()=>ci.remove(),300));ci.click()};
       d.style.cursor='grab';d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('input,button,b,.sw'))return;satirSurukle(e,s,d,true)});
       const bb=d.querySelector('b');bb.style.cursor='pointer';bb.title='Tıkla: sequence adı, yapı (tek / çok cue), tip (Go+, Flash, Temp...), sil';bb.onclick=()=>seritDuzen(s)}
