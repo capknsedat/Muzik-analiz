@@ -150,6 +150,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div><div class="vsh">Tip (MA3)</div><div class="tipler"><button class="tip" data-t="Go+">Go+</button><button class="tip" data-t="Goto">Goto</button><button class="tip" data-t="Temp">Temp</button><button class="tip" data-t="Flash">Flash</button><button class="tip" data-t="Swap">Swap</button><button class="tip" data-t="Toggle">Toggle</button><button class="tip" data-t="Top">Top</button></div></div></div>
   <label>Sequence adı<input id="vs_ad"></label>
   <label id="vs_nl">Cue sayısı <span class="mut" style="font-size:11px">(vuruşlar bu kadar cue'yu sırayla döner)</span><input id="vs_n" type="number" min="1" step="1"></label>
+  <label class="ck" id="vs_karel"><input type="checkbox" id="vs_kare"> Karenin tamamı tek basış (kare boyunca; işaretsizse her vuruşta)</label>
   <label id="vs_sl">Basma süresi (sn) <span class="mut" style="font-size:11px">(her vuruşta ne kadar basılı kalsın; sonraki vuruşa kadar kısalır)</span><input id="vs_sure" type="number" min="0.02" step="0.05"></label>
   <label class="ck" id="vs_tasil"><input type="checkbox" id="vs_tasi"> Seçtiğim vuruşları eski şeritten sil (aynı vuruş iki şeritte birden tetiklenmesin)</label>
   <div class="note" id="vs_not"></div>
@@ -556,7 +557,7 @@ function draw(){
   if(HL&&HL.araliklar){ctx.fillStyle='#e2be3c';for(const [a0,b0] of HL.araliklar){const a=X(a0),b=X(b0);if(b<0||a>w)continue;
     ctx.globalAlpha=.13;ctx.fillRect(a,H.ruler,Math.max(2,b-a),h-H.ruler);ctx.globalAlpha=.9;ctx.fillRect(a,H.ruler,2,h-H.ruler)}ctx.globalAlpha=1}
   // vuruş seçimi
-  if(vsec&&vsec.t1!=null){const ly=rowY(vsec.li),a=X(Math.min(vsec.t0,vsec.t1)),b=X(Math.max(vsec.t0,vsec.t1));
+  if(vsec&&vsec.t1!=null&&!vsec.blok){const ly=rowY(vsec.li),a=X(Math.min(vsec.t0,vsec.t1)),b=X(Math.max(vsec.t0,vsec.t1));
     ctx.fillStyle='#4cc9f0';ctx.globalAlpha=.18;ctx.fillRect(a,ly,b-a,H.lane);ctx.globalAlpha=1;ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,ly+1,b-a,H.lane-2);ctx.setLineDash([]);
     ctx.fillStyle='#fff';for(const e of vsOlaylar())ctx.fillRect(X(e.bas)-1,ly+H.lane-6,3,4)}
   // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
@@ -585,8 +586,7 @@ cv.addEventListener('mousedown',ev=>{
   if(y>=blkTop()&&y<lanesTop()){const ri=Math.floor((y-blkTop())/H.blk),t=T(x);
     if(ev.shiftKey){bdrag={ri,t0:snapT(t,ev),t1:null};return}
     const b=(D.bloklar||[]).find(b=>brOf(b)===ri&&t>=b.aralik[0]&&t<=b.aralik[1]);
-    if(b){BSEL=b;HL={araliklar:[b.aralik]};if($('#sq').style.display!=='flex')sqOpen();else sqDraw();draw();
-      setTimeout(()=>{const el=document.querySelector(`#sqbody .it[data-b="${CSS.escape(b.id)}"]`);if(el)el.scrollIntoView({block:'nearest'})},0);return}
+    if(b){BSEL=b;HL={araliklar:[b.aralik]};if($('#sq').style.display==='flex')sqDraw();blkAc(b);return}
     au.currentTime=Math.max(0,t);syncCh(true);draw();return}
   if(y<chTop()||(y>=chTop()&&y<lanesTop())||(y>=lanesTop()&&rowAt(y)<0)){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
   if(ev.shiftKey&&y>=lanesTop()){const li=rowAt(y);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none';draw();return}}
@@ -652,17 +652,30 @@ $('#snap').onchange=()=>{G=grid()};
 let vsec=null;
 // boş alan seçildiyse (içinde vuruş yok) seçilen aralık tek bir olay olur: Temp/Flash için baş-bitiş, Go+ için başlangıç
 function vsBos(){if(!vsec||vsec.t1==null||vsec.tumu||vsec.duzen)return null;const a=Math.min(vsec.t0,vsec.t1),b=Math.max(vsec.t0,vsec.t1);return b-a>=0.05?{bas:+a.toFixed(3),bit:+b.toFixed(3),guc:1,_bos:true}:null}
-function vsOlaylar(){if(!vsec||vsec.t1==null)return[];const s=D.seritler[vsec.li];if(!s)return[];const a=Math.min(vsec.t0,vsec.t1)-0.01,b=Math.max(vsec.t0,vsec.t1)+0.01;
+// Blok (riff / desen karesi): MA3'e al penceresiyle aynı form; vuruşlar karenin içindeki vuruşlar
+function blkAc(b){const r=BR[brOf(b)],ki=kanalOf(b),k=K[ki],per=60/D.bpm,[t0,t1]=b.aralik;
+  let H_=(b.vuruslar||[]).filter(t=>t>=t0-0.02&&t<=t1);if(!H_.length)H_=(D.vuruslar||[]).filter(t=>t>=t0-0.02&&t<t1-0.02);H_=[...new Set(H_)].sort((x,y)=>x-y);
+  const ol=H_.map((t,i)=>{const nx=i+1<H_.length?H_[i+1]:t1;return {bas:+t.toFixed(3),bit:+Math.max(t+0.05,Math.min(nx-0.02,t+per/2)).toFixed(3),guc:1}});
+  const ad=(b.karar&&b.karar.seq)||b.riff||b.ad;
+  vsec={li:-1,blok:b,sahte:{ad:String(ad),renk:ki>0&&k?k.renk:(r?r.renk:'#c77dff'),bulgu:true,olaylar:ol,tur:'temp'},t0,t1,tumu:true};
+  const o=b.karar||b.oneri||{};$('#vs_kare').checked=(o.basis||'kare')==='kare'&&!H_.length?true:o.basis==='kare';
+  if(o.tus){const t={Go:'Go+',Goto:'Goto',Temp:'Temp',Flash:'Flash',Swap:'Swap'}[o.tus];if(t)VS.t=t}
+  if((o.cue||1)>1)VS.y='cok';
+  $('#vs_tasi').checked=false;vsAc();if((o.cue||1)>1)$('#vs_n').value=o.cue;vsGuncelle();draw()}
+function vsKaynak(){return vsec?(vsec.blok?vsec.sahte:D.seritler[vsec.li]):null}
+function vsOlaylar(){if(!vsec||vsec.t1==null)return[];const s=vsKaynak();if(!s)return[];
+  if(vsec.blok&&$('#vs_kare').checked){const[a0,a1]=vsec.blok.aralik;return [{bas:+a0.toFixed(3),bit:+a1.toFixed(3),guc:1,_bos:true}]}const a=Math.min(vsec.t0,vsec.t1)-0.01,b=Math.max(vsec.t0,vsec.t1)+0.01;
   return s.olaylar.filter(e=>e.bas>=a&&e.bas<=b)}
 const VS={y:'tek',t:'Go+'};
 // yapı -> geçerli tipler
 const VS_TIP={tek:['Go+','Temp','Flash','Swap','Toggle','Top'],cok:['Go+','Goto','Temp','Flash','Swap'],ayri:['Go+','Temp','Flash','Swap','Toggle','Top']};
-function vsAc(){const s=D.seritler[vsec.li],ev=vsOlaylar(),a=Math.min(vsec.t0,vsec.t1),b=Math.max(vsec.t0,vsec.t1),bl=bolumAt(ev.length?ev[0].bas+0.06:a);
+function vsAc(){const s=vsKaynak(),ev=vsOlaylar(),a=Math.min(vsec.t0,vsec.t1),b=Math.max(vsec.t0,vsec.t1),bl=bolumAt(ev.length?ev[0].bas+0.06:a);
   $('#vs_t').textContent=`${s.ad} · ${ev.length} vuruş · ${bl} · ${fmt(a)} – ${fmt(b)}`;
   $('#vs_ad').value=vsec.tumu?s.ad.toUpperCase().slice(0,24):(s.ad+' '+String(bl||'').replace(/\s+/g,' ')).toUpperCase().slice(0,24).trim();
-  if(vsec.tumu)$('#vs_t').textContent=(vsec.duzen?'Şerit ayarı · ':'MA3\'e al · ')+`${s.ad} · ${ev.length} vuruş (hepsi)`;
+  if(vsec.tumu)$('#vs_t').textContent=(vsec.blok?'Blok · ':vsec.duzen?'Şerit ayarı · ':'MA3\'e al · ')+`${s.ad} · ${vsec.blok?vsec.sahte.olaylar.length:ev.length} vuruş`+(vsec.blok?` · ${fmt(vsec.t0)} – ${fmt(vsec.t1)}`:' (hepsi)');
+  $('#vs_karel').style.display=vsec.blok?'':'none';
   $('#vs_ok').textContent=vsec.duzen?'Uygula':'Ata';$('#vs_sil').style.display=vsec.duzen?'':'none';$('#vs_geri').style.display=vsec.duzen?'':'none';
-  $('#vs_tasil').style.display=vsec.duzen?'none':'';
+  $('#vs_tasil').style.display=vsec.duzen||vsec.blok?'none':'';
   // MA3'E GİDEN şeridinden seçince vuruşlar taşınır (kopyalanmaz, aynı vuruş iki kez tetiklenmesin); bulgudan seçince kopya
   if(!vsec.duzen&&!vsec.tumu)$('#vs_tasi').checked=!s.bulgu;
   const n0=vsec.duzen&&(s.cue_sayisi||0)>1?s.cue_sayisi:vsec.duzen&&s.tur==='cuecue'?Math.max(...s.olaylar.map(e=>e.cue||1),1):ev.length;$('#vs_n').max=Math.max(1,ev.length);$('#vs_n').placeholder='boş = vuruş sayısı ('+ev.length+')';$('#vs_n').value=n0<ev.length?Math.max(1,n0):'';  // boş: her vuruş kendi cue'su
@@ -677,12 +690,12 @@ function vsGuncelle(){const bos=!vsOlaylar().length&&vsBos(),n=vsOlaylar().lengt
   $('#vs_not').textContent=(bos?`Boş alan: seçtiğin ${fmt(bos.bas)} – ${fmt(bos.bit)} aralığı tek bir olay olur. `:'')+`${ne}; ${tn}. `+($('#canli').checked?'Live açık: atayınca masaya gider.':'Live kapalı: "MA3\'e gönder" ile paket halinde gidecek.');
   $('#vs_ok').disabled=!n}
 function vsN(n){return Math.max(1,Math.min(n||1,parseInt($('#vs_n').value)||n||1))}
-$('#vs_n').oninput=()=>vsGuncelle();
+$('#vs_n').oninput=()=>vsGuncelle();$('#vs_kare').onchange=()=>{vsGuncelle()};
 document.querySelectorAll('#vs .kart').forEach(k=>k.onclick=()=>{VS.y=k.dataset.y;vsGuncelle()});
 document.querySelectorAll('#vs .tip').forEach(b=>b.onclick=()=>{VS.t=b.dataset.t;vsGuncelle()});
 // Ad yalnız MA3'e giden şeritlerle çakışırsa numaralanır; exe'nin bulduklarındaki aynı adlı satır sayılmaz (o MA3'e gitmez)
 function vsAdBul(ad){ad=ad.trim().toUpperCase().replace(/['"\\]/g,'').slice(0,24)||'SECIM';const M=D.seritler.filter(x=>!x.bulgu);if(!M.some(x=>x.ad===ad))return ad;let i=2;while(M.some(x=>x.ad===ad+' '+i))i++;return ad+' '+i}
-function vsYap(){const s=D.seritler[vsec.li],bos=vsBos(),ev=vsOlaylar().length?vsOlaylar():(bos?[bos]:[]);if(!ev.length)return;snapshot();const per=60/D.bpm,rid=()=>Math.random().toString(16).slice(2,12);
+function vsYap(){const s=vsKaynak(),bos=vsBos(),ev=vsOlaylar().length?vsOlaylar():(bos?[bos]:[]);if(!ev.length)return;snapshot();const blok=vsec.blok;if(blok)blkTemizle(blok);const per=60/D.bpm,rid=()=>Math.random().toString(16).slice(2,12);
   const T0={'Go+':'gop','Goto':'cuecue','Temp':'temp','Flash':'flash','Swap':'swap','Toggle':'toggle','Top':'top'}[VS.t];
   const nokta=T0==='gop'||T0==='top';
   const N=VS.y==='cok'?vsN(ev.length):1;  // çok cue: vuruşlar N cue'yu sırayla döner
@@ -704,6 +717,8 @@ function vsYap(){const s=D.seritler[vsec.li],bos=vsBos(),ev=vsOlaylar().length?v
     if(!s.bulgu){// MA3 şeridinden seçildiyse yenisi hemen altına gelir; kaynak boş kaldıysa kaldırılır
       D.seritler=D.seritler.filter(x=>!yeni.includes(x));const i=D.seritler.indexOf(s);D.seritler.splice(i+1,0,...yeni);
       if(!s.olaylar.length)D.seritler=D.seritler.filter(x=>x!==s)}}
+  if(blok){yeni.forEach(L=>{L.blok_serit=true;L.olaylar.forEach(e=>e.blok=blok.id)});
+    blok.karar={seq:yeni[0].ad,tus:{'Go+':'Go',Goto:'Goto',Temp:'Temp',Flash:'Flash',Swap:'Swap'}[VS.t]||VS.t,cue:N,basis:$('#vs_kare').checked?'kare':'vurus'};blok.seq=yeni[0].ad;sqDraw()}
   vsec=null;$('#vs').style.display='none';dirty=true;labels();resize();draw();
   msg(`${yeni.length} sequence şeridi eklendi (${VS.t})`+($('#canli').checked?': masaya gidiyor':': "MA3\'e gönder" ile gönder'),4000)}
 $('#vs_ok').onclick=vsYap;
