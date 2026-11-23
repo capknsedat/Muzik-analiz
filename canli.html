@@ -54,7 +54,7 @@ body.ayar #ayarlar{height:100vh}
 <div id="kok">
  <div class="col" id="panelk">
   <div class="mawin" id="slw"><div class="mt">Live setlist <small id="sl_ad"></small><span class="sp"></span>
-    <select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button></div>
+    <select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button><button id="b_sldisa" title="Setlisti dışa aktar: sıra, Out / In TC ve müzik / video dosyaları tek dosyada (.setlist). Analiz ve cue'lar girmez. Başkasına verirsin, o da kendi exe'sinde açıp devam eder.">Dışa aktar</button><button id="b_slice" title="Dışa aktarılmış setlisti (.setlist) aç">İçe al</button><input type="file" id="sl_dosya" accept=".setlist" hidden></div>
    <div class="mb">
     <table class="sheet"><thead><tr><th>#</th><th>Şarkı</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th class="inb" title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
     <div class="ekle">
@@ -239,6 +239,19 @@ $('#analizler').onchange=async e=>{const id=e.target.value;e.target.value='';if(
 $('#b_dosya').onclick=()=>$('#dosya').click();
 $('#dosya').onchange=async e=>{for(const f of e.target.files){try{const j=await api('dosya?ad='+encodeURIComponent(f.name),f,true);SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:0,tc:yeniTc(),db:0})}catch(x){hata(f.name+': '+x.message)}}
   e.target.value='';slCiz();slYolla()};
+// Setlist dışa aktar / içe al (.setlist: setlist + müzik / video dosyaları, analizsiz)
+$('#b_sldisa').onclick=async()=>{const oner=(String(SL.ad||'setlist').replace(/[\\/:*?"<>|]/g,'_')||'setlist')+'.setlist';hata('');
+  if(!window.showSaveFilePicker){location.href='/api/disa/setlist';return}
+  let fh;try{fh=await showSaveFilePicker({suggestedName:oner,types:[{description:'Setlist (müzikleriyle)',accept:{'application/zip':['.setlist']}}]})}catch(e){if(e.name!=='AbortError')hata('Kaydet penceresi açılamadı: '+e.message);return}
+  const b=$('#b_sldisa'),y=b.textContent;b.textContent='Paketleniyor…';b.disabled=true;
+  try{const r=await fetch('/api/disa/setlist');if(!r.ok){let m=r.status;try{m=(await r.json()).hata||m}catch(e){}throw new Error(m)}
+    const w=await fh.createWritable();await r.body.pipeTo(w);b.textContent='Kaydedildi ✓';setTimeout(()=>{b.textContent=y},2500)}
+  catch(e){hata('Setlist dışa aktarılamadı: '+e.message);b.textContent=y}finally{b.disabled=false}};
+$('#b_slice').onclick=()=>$('#sl_dosya').click();
+$('#sl_dosya').onchange=async()=>{const f=$('#sl_dosya').files[0];$('#sl_dosya').value='';if(!f)return;hata('');const b=$('#b_slice'),y=b.textContent;b.textContent='Açılıyor…';b.disabled=true;
+  try{const r=await fetch('/api/ice?ad='+encodeURIComponent(f.name),{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+    if(j.tur!=='setlist')throw new Error('Bu bir setlist dosyası değil (proje ya da şarkıysa soldaki "Aç…" ile aç)');await yukle()}
+  catch(e){hata(f.name+': '+e.message)}finally{b.textContent=y;b.disabled=false}};
 $('#b_kaydet').onclick=async()=>{try{await api('setlist_kaydet',{ad:SL.ad});yukle()}catch(x){hata(x.message)}};
 $('#sl_ad').ondblclick=()=>{const v=window.prompt('Setlist adı',SL.ad);if(v){SL.ad=v;slCiz();slYolla()}};
 $('#sl_kayitli').onchange=async e=>{const ad=e.target.value;e.target.value='';if(ad){await api('setlist_ac',{ad});yukle()}};

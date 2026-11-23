@@ -4,7 +4,10 @@
 Proje paketi (.maproje): Live setlist + kayıtlı setlistler + soldaki listenin sırası + içindeki bütün şarkılar
 (+ setliste dışarıdan eklenmiş ses / video dosyaları). Bilgisayara özel ayarlar (ses kartı, IP, MIDI port) taşınmaz.
 
-İkisi de zip; içinde paket.json: {"tur": "sarki" | "proje", "surum": 1, ...}.
+Setlist paketi (.setlist): yalnız setlist (sıra, Out / In TC, kilitler, ses seviyesi) + şarkıların ses / video
+dosyaları. Analiz, şerit, cue yok: başka birine verilir, o da kendi exe'sinde açıp zamanlamaya / ışık masasına devam eder.
+
+Hepsi zip; içinde paket.json: {"tur": "sarki" | "proje" | "setlist", "surum": 1, ...}.
 """
 import json
 import os
@@ -76,6 +79,65 @@ def proje_paketle(out_root, motor, hedef, sira=None, hepsi=True):
     return len(idler)
 
 
+def setlist_paketle(motor, hedef):
+    """Çalan setlist: şarkı dosyaları medya/ altına, setlist.json'da yalnız dosya adları. Dönüş: setlist adı."""
+    sl = json.loads(json.dumps(motor.setlist))
+    medya, parcalar = {}, []
+    for p in sl.get("parcalar", []):
+        f = p.get("dosya") or ""
+        if not os.path.isfile(f):
+            continue
+        if f not in medya:
+            medya[f] = f"medya/{len(medya)}_{os.path.basename(f)}"
+        q = {k: v for k, v in p.items() if k != "analiz"}
+        q["dosya"] = medya[f]
+        parcalar.append(q)
+    if not parcalar:
+        raise ValueError("Setlist boş ya da dosyaları bulunamadı")
+    with zipfile.ZipFile(hedef, "w", allowZip64=True) as z:
+        z.writestr("paket.json", json.dumps({
+            "tur": "setlist", "surum": SURUM, "tarih": time.strftime("%Y-%m-%d %H:%M"),
+            "setlist": {"ad": sl.get("ad") or "Setlist", "parcalar": parcalar}}, ensure_ascii=False, indent=1))
+        for k, v in medya.items():
+            tip = zipfile.ZIP_STORED if os.path.splitext(k)[1].lower() in _SIKISMIS else zipfile.ZIP_DEFLATED
+            z.write(k, v, compress_type=tip)
+    return sl.get("ad") or "Setlist"
+
+
+def _setlist_ice(z, pk, out_root, motor):
+    sl = pk.get("setlist") or {}
+    ad = "".join(c for c in str(sl.get("ad") or "Setlist") if c.isalnum() or c in " _-").strip()[:40] or "Setlist"
+    kok = os.path.join(out_root, "canli", "setlist_dosyalari", re.sub(r"[^A-Za-z0-9_\-]+", "_", ad) + "_" + time.strftime("%Y%m%d_%H%M%S"))
+    yeni = {}
+    for p in sl.get("parcalar", []):
+        ic = str(p.get("dosya") or "")
+        if not ic or not _guvenli(ic) or ic in yeni:
+            continue
+        try:
+            info = z.getinfo(ic)
+        except KeyError:
+            continue
+        fp = os.path.join(kok, os.path.basename(ic).split("_", 1)[-1] or os.path.basename(ic))
+        if os.path.exists(fp):
+            fp = os.path.join(kok, os.path.basename(ic))
+        os.makedirs(kok, exist_ok=True)
+        with z.open(info) as src, open(fp, "wb") as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+        yeni[ic] = fp
+    parcalar = []
+    for p in sl.get("parcalar", []):
+        if str(p.get("dosya") or "") in yeni:
+            parcalar.append(dict(p, dosya=yeni[p["dosya"]], analiz=""))
+    yeni_sl = {"ad": ad, "parcalar": parcalar}
+    if motor is not None:
+        d = os.path.join(motor.kok, "setlistler")
+        os.makedirs(d, exist_ok=True)
+        json.dump(yeni_sl, open(os.path.join(d, ad + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        motor.setlist_ayarla(yeni_sl)
+        motor.setlist["ad"] = ad
+    return {"tur": "setlist", "sarkilar": [], "setlist": ad, "parca": len(parcalar)}
+
+
 def _guvenli(ad):
     return not (ad.startswith("/") or ad.startswith("\\") or ".." in ad.replace("\\", "/").split("/") or re.match(r"^[A-Za-z]:", ad))
 
@@ -127,6 +189,8 @@ def ice_al(zip_yol, out_root, motor=None):
             yeni = _yeni_id(out_root, jid)
             _cikar(z, "sarki/", os.path.join(out_root, yeni))
             return {"tur": "sarki", "sarkilar": [yeni], "ad": pk.get("ad")}
+        if pk.get("tur") == "setlist":
+            return _setlist_ice(z, pk, out_root, motor)
         if pk.get("tur") != "proje":
             raise ValueError("Bilinmeyen paket türü")
         harita = {}

@@ -580,7 +580,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps({"g": sahne.gorsel_al()}), extra={"Cache-Control": "no-store"})
         if len(parts) == 4 and parts[:3] == ["api", "canli", "medya"]:
             return canli_get(self, "medya:" + parts[3])
-        if (len(parts) == 4 and parts[:3] == ["api", "disa", "sarki"]) or u.path == "/api/disa/proje":
+        if (len(parts) == 4 and parts[:3] == ["api", "disa", "sarki"]) or u.path in ("/api/disa/proje", "/api/disa/setlist"):
             return self.disa_aktar(parts, parse_qs(u.query))
         if u.path == "/api/sarkilar":
             out = []
@@ -794,6 +794,10 @@ class Handler(BaseHTTPRequestHandler):
                 fp = os.path.join(d, jid + ".muzik")
                 ad = arsiv.sarki_paketle(OUT_ROOT, jid, fp)
                 isim = slug(ad) + ".muzik"
+            elif parts[2] == "setlist":  # yalnız setlist + müzik / video dosyaları (analizsiz), başkasına verilir
+                fp = os.path.join(d, "setlist.setlist")
+                ad = arsiv.setlist_paketle(motor(), fp)
+                isim = slug(ad) + "_" + time.strftime("%Y%m%d_%H%M") + ".setlist"
             else:
                 fp = os.path.join(d, "proje.maproje")
                 arsiv.proje_paketle(OUT_ROOT, motor(), fp, sira=_sira_oku(), hepsi=(q.get("hepsi", ["1"])[0] != "0"))
