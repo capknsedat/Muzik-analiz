@@ -37,7 +37,7 @@ canvas{position:absolute;top:0;left:0;display:block}
 #vs input:not([type=checkbox]){width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}
 #vs .vsg{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-top:6px}#vs .vsh{font-size:11.5px;color:var(--mut);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
 #vs .kart{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:5px;cursor:pointer}#vs .kart b{display:block;font-size:13px}#vs .kart span{font-size:11.5px;color:var(--mut)}
-#vs .kart.on{border-color:var(--acc);background:#1f2a30}#vs .tipler{display:grid;grid-template-columns:1fr 1fr;gap:5px}#vs .tip.on{border-color:var(--acc);color:var(--acc)}#vs .tip:disabled{opacity:.35}
+#vs .kart.on{border-color:var(--acc);background:#1f2a30}#vs .tipler{display:grid;grid-template-columns:1fr 1fr;gap:5px}#vs .tip.on{border-color:var(--acc)!important;background:var(--acc)!important;color:#111!important;font-weight:600}#vs .tip:disabled{opacity:.35}
 #vs .note{font-size:12px;color:var(--mut);margin-top:6px;min-height:16px}#vs .ck{display:flex;gap:6px;align-items:center}
 #insp label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
 #insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
@@ -102,7 +102,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:var(--ok);color:var(--ok)}
 #ef,#sq,#vs{overflow:hidden;min-width:300px;min-height:160px}#vs{overflow:auto}
 .pgrip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:5}
-#ef header,#sq header,#vs h3{cursor:move;user-select:none}
+#ef header,#sq header,#vs h3,#vs .vsh,#vs .note{cursor:move;user-select:none}
 .pgrip::after{content:'';position:absolute;right:2px;bottom:2px;width:12px;height:12px;pointer-events:none;background:linear-gradient(135deg,transparent 50%,#888 50%,#888 58%,transparent 58%,transparent 70%,#888 70%,#888 78%,transparent 78%)}
 .zgrp{display:inline-flex;align-items:center;gap:3px}.zgrp button{padding:2px 9px;min-width:28px}
 </style>
@@ -1120,7 +1120,7 @@ function panelYap(el,tut){if(!el||!tut)return;const key='panel_'+el.id;
     Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',right:'auto',bottom:'auto',transform:'none'});el.dataset.sabit=1};
   const kaydet=()=>{if(!el.dataset.sabit||el.offsetWidth<50)return;ls.set(key,{l:el.style.left,t:el.style.top,w:el.offsetWidth+'px',h:el.offsetHeight+'px'})};
   const k=ls.get(key,null);if(k){Object.assign(el.style,{left:k.l,top:k.t,width:k.w,height:k.h,right:'auto',bottom:'auto',transform:'none'});el.dataset.sabit=1}
-  tut.addEventListener('mousedown',e=>{if(e.button||e.target.closest('button,input,select,label'))return;sabitle();const sx=e.clientX-el.offsetLeft,sy=e.clientY-el.offsetTop;
+  tut.addEventListener('mousedown',e=>{if(e.button||e.target.closest('button,input,select,label,textarea,.kart,.pgrip'))return;sabitle();const sx=e.clientX-el.offsetLeft,sy=e.clientY-el.offsetTop;
     const mv=ev=>{el.style.left=Math.max(-el.offsetWidth+80,Math.min(innerWidth-80,ev.clientX-sx))+'px';el.style.top=Math.max(0,Math.min(innerHeight-30,ev.clientY-sy))+'px';const fz=el.offsetTop+el.offsetHeight-innerHeight+4;if(fz>0)el.style.height=Math.max(160,el.offsetHeight-fz)+'px'};
     const up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);kaydet()};addEventListener('mousemove',mv);addEventListener('mouseup',up);e.preventDefault()});
   const g=document.createElement('div');g.className='pgrip';g.title='Sürükle: büyüt / küçült';el.appendChild(g);
@@ -1129,5 +1129,5 @@ function panelYap(el,tut){if(!el||!tut)return;const key='panel_'+el.id;
     const up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);kaydet()};addEventListener('mousemove',mv);addEventListener('mouseup',up);e.preventDefault();e.stopPropagation()});
   tut.addEventListener('dblclick',e=>{if(e.target.closest('button,input,select'))return;ls.set(key,null);['left','top','width','height','right','bottom','transform'].forEach(p=>el.style[p]='');delete el.dataset.sabit});
 }
-panelYap($('#ef'),$('#ef header'));panelYap($('#sq'),$('#sq header'));panelYap($('#vs'),$('#vs_t'));
+panelYap($('#ef'),$('#ef header'));panelYap($('#sq'),$('#sq header'));panelYap($('#vs'),$('#vs'));  // Seçim / MA3'e al: boş her yerinden tutup taşınır
 </script></body></html>
