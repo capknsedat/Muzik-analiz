@@ -14,6 +14,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #tm{font:600 15px ui-monospace,monospace;min-width:150px}
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
+#labels .l.lsec{background:#3a3f5c!important;box-shadow:inset 3px 0 0 #ffd166}
 #labels .l.siraU{box-shadow:inset 0 2px 0 #ffd166}#labels .l.siraA{box-shadow:inset 0 -2px 0 #ffd166}
 #labels{width:var(--lw,180px);flex:none;position:relative;border-right:1px solid var(--line);background:var(--panel)}
 #lband{position:sticky;top:var(--hh,0px);z-index:3;background:var(--panel)}#lband div.l{background:#1e1e1e}
@@ -132,7 +133,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · C basılı tut (ya da Ctrl) + vuruşu sürükle: kopyala · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · C basılı tut (ya da Ctrl) + vuruşu sürükle: kopyala · MA3'e gidende Ctrl + tık / Shift + tık: çok şerit seç, Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="lwayr" title="Sürükle: şerit adları sütununu genişlet / daralt · çift tık: varsayılan"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -205,6 +206,7 @@ const bandH=()=>H.ruler+H.sec+H.wave+H.en;
 const laneH=li=>(D.seritler[li]&&D.seritler[li].bulgu?KAT.bul:KAT.ma3)?0:H.lane;
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
 let K=[],KA=[],HL=null;
+let LSEC=new Set(),LSON=null;  // MA3'e gidende Ctrl/Shift ile seçilen şeritler
 let D=null,peaks=null,pps=60,sel=null,aktif=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
@@ -381,7 +383,15 @@ function labels(){
       d.querySelector('.mal').onclick=()=>maAl(s);
       d.style.cursor='grab';d.title='Tutup aşağıdaki "MA3\'E GİDEN" katına sürükle ya da "MA3\'e al"a bas. İçinden bir kısmını seçmek için satırın üstünde soldan sağa çek. Kendi içinde yukarı / aşağı sürükle: sırayı değiştir.';
       d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;satirSurukle(e,s,d)})}
-    else{d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
+    else{if(LSEC.has(s))d.classList.add('lsec');
+      // Ctrl + tık: şeridi seçime ekle / çıkar · Shift + tık: aradakilerin hepsi · Delete: seçilenleri sil
+      d.addEventListener('click',e=>{if(e.target.closest('input'))return;
+        if(!(e.ctrlKey||e.metaKey||e.shiftKey)){if(LSEC.size){LSEC.clear();labels()}return}
+        e.preventDefault();e.stopPropagation();const M=D.seritler.filter(x=>!x.bulgu);
+        if(e.shiftKey&&LSON&&M.includes(LSON)){const a=M.indexOf(LSON),b=M.indexOf(s);M.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>LSEC.add(x))}
+        else{LSEC.has(s)?LSEC.delete(s):LSEC.add(s);LSON=s}
+        labels();if(LSEC.size)msg(`${LSEC.size} şerit seçili · Delete: sil · Esc: seçimi bırak`,4000)},true);
+      d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
       d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};
       // renk karesine tıkla: şeridin rengini seç (MA3'te sequence ve track rengi olur)
       const sw=d.querySelector('.sw');sw.style.cursor='pointer';sw.title='Tıkla: rengi değiştir (MA3\'e gönderince sequence ve track rengi olur)';
@@ -709,12 +719,18 @@ for(const k of ['ad','bas','bit','fade','cue'])$('#i_'+k).addEventListener('chan
   if(k==='ad')e.ad=v;else if(k==='cue'){const c=parseInt(v);if(c>0)e.cue=c}else if(!isNaN(parseFloat(v)))e[k]=+parseFloat(v).toFixed(3);
   if(e.bit<e.bas)e.bit=e.bas;sel.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();insp();draw()});
 $('#i_del').onclick=del;$('#i_close').onclick=()=>{sel=null;insp();draw()};
-let KOPYA=false;window.addEventListener('keyup',ev=>{if(ev.code==='KeyC')KOPYA=false});window.addEventListener('blur',()=>{KOPYA=false});
+let KOPYA=false;
+function seritleriSil(){const L=[...LSEC].filter(x=>D.seritler.includes(x));if(!L.length)return;
+  if(!confirm(L.length+' şerit silinsin mi? (MA3\'teki sequence\'ler silinmez, timecode track\'leri gönderince kalkar)'))return;
+  try{snapshot()}catch(e){return}D.seritler=D.seritler.filter(x=>!LSEC.has(x));LSEC.clear();dirty=true;afterLanes();msg(L.length+' şerit silindi',2500)}
+window.addEventListener('keyup',ev=>{if(ev.code==='KeyC')KOPYA=false});window.addEventListener('blur',()=>{KOPYA=false});
 window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes(ev.target.tagName))return;
   if(ev.code==='KeyC'&&!ev.ctrlKey&&!ev.metaKey){KOPYA=true;return}
   if(ev.code==='Space'){ev.preventDefault();toggle()}
   else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
   else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
+  else if((ev.key==='Delete'||ev.key==='Backspace')&&LSEC.size){ev.preventDefault();seritleriSil()}
+  else if(ev.key==='Escape'&&LSEC.size){LSEC.clear();labels()}
   else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});
