@@ -29,6 +29,12 @@ sys.path.insert(0, HERE)
 
 # exe olarak çalışırken sonuçlar exe'nin yanındaki sonuclar/ klasörüne yazılır
 OUT_ROOT = os.path.join(os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else HERE, "sonuclar")
+BOLUM_RENK_YOL = os.path.join(OUT_ROOT, "bolum_renkleri.json")
+try:
+    import serit as _serit_r
+    _serit_r.bolum_renk_yukle(BOLUM_RENK_YOL)
+except Exception:
+    pass
 MAX_BYTES = 300 * 1024 * 1024
 JOBS = {}
 JOBS_LOCK = threading.Lock()
@@ -315,6 +321,9 @@ _DUZ = {"jid": "", "konum": 0.0, "cal": False, "video": "", "t": 0.0}
 
 def canli_get(h, ad):
     import canli
+    if ad == "bolum_renk":  # bölüm renkleri (bütün şarkılarda ortak)
+        import serit
+        return h.send(200, json.dumps({"renk": serit.BOLUM_RENK, "varsayilan": serit.VARSAYILAN_BOLUM_RENK}))
     if ad == "duzenleyici":
         d = dict(_DUZ, yas=round(time.time() - _DUZ["t"], 3))
         d.pop("t", None)
@@ -347,6 +356,13 @@ def canli_get(h, ad):
 
 
 def canli_post(h, ad, q, body):
+    if ad == "bolum_renk":
+        import serit
+        try:
+            j = json.loads(body or b"{}")
+        except ValueError:
+            j = {}
+        return h.send(200, json.dumps({"renk": serit.bolum_renk_kaydet(BOLUM_RENK_YOL, j.get("renk") or {})}))
     if ad == "duzenleyici":  # düzenleyici çalıyor / durdu / atladı
         try:
             j = json.loads(body or b"{}")

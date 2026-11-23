@@ -61,6 +61,33 @@ def _yuzde(r):
     return int(max(30, min(100, round(r * 10) * 10)))
 
 
+VARSAYILAN_BOLUM_RENK = dict(BOLUM_RENK)
+
+
+def bolum_renk_yukle(yol):
+    """Kullanıcının seçtiği bölüm renkleri (bütün şarkılarda ortak; MA3'te bölüm appearance'ları da ortak)."""
+    try:
+        d = json.load(open(yol, encoding="utf-8"))
+        for k, v in d.items():
+            if k in BOLUM_RENK and isinstance(v, str) and len(v) == 7 and v.startswith("#"):
+                BOLUM_RENK[k] = v.lower()
+    except Exception:
+        pass
+
+
+def bolum_renk_kaydet(yol, yeni):
+    for k, v in (yeni or {}).items():
+        if k in BOLUM_RENK and isinstance(v, str) and len(v) == 7 and v.startswith("#"):
+            BOLUM_RENK[k] = v.lower()
+        elif k in BOLUM_RENK and v is None:  # varsayılana dön
+            BOLUM_RENK[k] = VARSAYILAN_BOLUM_RENK[k]
+    try:
+        json.dump(BOLUM_RENK, open(yol, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+    return dict(BOLUM_RENK)
+
+
 def bolum_rengi(data, t):
     return BOLUM_RENK.get(bolum_at(data, t), "")
 
