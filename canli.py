@@ -180,6 +180,25 @@ def ma3_bpm_komutu(master, bpm):
     return f"Master 3.{int(m.group(1))} At BPM {b:g}" if b == round(b, 2) else f"Master 3.{int(m.group(1))} At BPM {b:.2f}"
 
 
+def _oncelik_ver(surec=False):
+    """Öncelik veri çıkışında (ses, LTC, MTC, Art-Net): ekran / analiz yükü bunları geciktirmesin.
+    Windows'ta süreç 'yüksek', zamanlama iş parçacıkları 'en yüksek' önceliğe alınır; Python'un iş parçacıkları
+    arası geçişi de 1 ms'ye iner (ekran için büyük bir dosya hazırlanırken saat iş parçacığı beklemesin)."""
+    try:
+        import sys
+        if surec:
+            sys.setswitchinterval(0.001)
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.windll.kernel32
+            if surec:
+                k.SetPriorityClass(k.GetCurrentProcess(), 0x80)  # HIGH_PRIORITY_CLASS
+            else:
+                k.SetThreadPriority(k.GetCurrentThread(), 15)  # THREAD_PRIORITY_TIME_CRITICAL
+    except Exception:
+        pass
+
+
 class Parca:
     def __init__(self, dosya, sr):
         import ses
@@ -218,6 +237,7 @@ class Motor:
         self.mtc_okuyucu = None
         self._midi_cikis_ad = ""
         self._mtc_son = None
+        _oncelik_ver(surec=True)
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
 
@@ -686,6 +706,7 @@ class Motor:
 
     # ---- arka plan döngüsü: otomatik devam, Art-Net, chase ----
     def _dongu(self):
+        _oncelik_ver()
         son_artnet = 0.0
         bosluk_bitis = None
         while self._calis:
@@ -720,6 +741,7 @@ class Motor:
     def _mtc_dongu(self):
         """MTC çeyrek kareleri: saniyede fps*4 mesaj, ses saatine bağlı. Atlamada tam kare SysEx."""
         import mtc
+        _oncelik_ver()
         while self._calis:
             time.sleep(0.002)
             o = self.midi_cikis

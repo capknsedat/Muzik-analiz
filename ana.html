@@ -338,7 +338,8 @@ function setlistTakip(d){if(d.durum!=='caliyor'||!d.analiz)return;const k=d.inde
   if(SEC===d.analiz||!LISTE.sarkilar.find(b=>b.id===d.analiz))return;
   let kirli=false;try{const ed=$('#ed');kirli=ed.style.display!=='none'&&ed.contentWindow&&ed.contentWindow.eval('typeof dirty!=="undefined"&&dirty')}catch(e){}
   if(kirli){durum('Setlist '+d.ad+' çalıyor · açık şarkıda kaydedilmemiş değişiklik var, o yüzden geçilmedi');return}
-  sec(d.analiz)}
+  // önce veri: şarkı başlarken ses / timecode rahat aksın, soldaki analiz 2 sn sonra açılır
+  setTimeout(()=>{if(TAKIP_SON===k&&SEC!==d.analiz)sec(d.analiz)},2000)}
 setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();UD=d;USAAT.ver(d);setlistTakip(d);
   $('#a_ses').innerHTML=d.ses==='kapalı'?'<span>Ses kapalı</span>':'<span class="ok">Ses açık</span> · '+esc(d.ses);
   if(d.hata)hata(d.hata);}catch(e){}},250);
