@@ -665,7 +665,14 @@ au.onseeked=()=>syncCh(true);
 // ---- Video: düzenleyicide çalarken görüntü müziğe kilitli (sessiz) ----
 const vv=$('#vv'),vkut=$('#vkut');let VID=false;
 function videoGoster(a){VID=a;vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
-function videoKur(u){if(!u)return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
+// Ana ekranda (gömülü) video sağ alttaki sabit Video panelinde ve sahne ekranında oynar; ayrı küçük pencere yalnız düzenleyici tek başına açıkken
+let VIDEO_URL='';
+function videoKur(u){VIDEO_URL=u||'';if(!u)return;if(document.body.classList.contains('gomulu'))return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
+// Düzenleyicinin çalma durumu sunucuya: video paneli / sahne ekranı setlist çalmıyorken bunu izler
+function duzBildir(){const b=JSON.stringify({jid:JID,konum:au.currentTime||0,cal:!au.paused&&!SETCAL,video:VIDEO_URL});
+  fetch('/api/canli/duzenleyici',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}
+['play','pause','seeked'].forEach(e=>au.addEventListener(e,duzBildir));setInterval(()=>{if(!au.paused)duzBildir()},300);
+addEventListener('pagehide',()=>{try{navigator.sendBeacon('/api/canli/duzenleyici',new Blob([JSON.stringify({jid:JID,konum:au.currentTime||0,cal:false,video:VIDEO_URL})],{type:'application/json'}))}catch(e){}});
 function videoSenk(zorla){if(!VID||!vv.src||vv.readyState<1)return;if(SETCAL){if(!vv.paused)vv.pause();return}
   const f=vv.currentTime-au.currentTime;
   if(au.paused){if(!vv.paused)vv.pause();if(zorla||Math.abs(f)>0.04)vv.currentTime=au.currentTime;return}

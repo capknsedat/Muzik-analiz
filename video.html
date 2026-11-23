@@ -46,7 +46,10 @@ async function adim(){
   const t0=performance.now();let d;
   try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json()}catch(e){return}
   const rtt=(performance.now()-t0)/1000;
-  const anah=d.indeks+':'+d.surum;
+  // Setlist çalmıyorsa düzenleyicide çalınan / açık şarkının videosu (varsa) gösterilir
+  let src='/api/canli/medya/'+d.indeks+'?s='+d.surum,anah=d.indeks+':'+d.surum;
+  if(d.durum!=='caliyor'){let e=null;try{e=await (await fetch('/api/canli/duzenleyici',{cache:'no-store'})).json()}catch(x){}
+    if(e&&e.video&&e.yas<1800){const cal=e.cal&&e.yas<2;d={...d,video:true,durum:cal?'caliyor':'duraklat',konum:e.konum+(cal?e.yas+rtt/2:0),tc:'düzenleyici'};src=e.video;anah='d:'+e.video}}
   if(!d.video){
     if(medya!==null){v.removeAttribute('src');v.load();medya=null}
     v.style.display='none';sahne(false);
@@ -54,10 +57,10 @@ async function adim(){
     return;
   }
   if(medya!==anah){vhata='';}
-  if(vhata){yazi.innerHTML=TAM?'':`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small style="color:#e66">${vhata}</small>`;v.style.display='none'}else{yazi.textContent='';v.style.display='block'}
-  if(medya!==anah){medya=anah;v.src='/api/canli/medya/'+d.indeks+'?s='+d.surum;v.playbackRate=1}
+  if(vhata){yazi.innerHTML=TAM?'':`${anah.startsWith('d:')?'Düzenleyici':(d.indeks+1)+'. '+d.ad.replace(/</g,'&lt;')}<small style="color:#e66">${vhata}</small>`;v.style.display='none'}else{yazi.textContent='';v.style.display='block'}
+  if(medya!==anah){medya=anah;v.src=src;v.playbackRate=1}
   if(v.readyState<1){sahne(false);return}
-  const hedef=Math.max(0,d.konum+(d.durum==='caliyor'?rtt/2:0));
+  const hedef=Math.max(0,d.konum+(d.durum==='caliyor'&&!anah.startsWith('d:')?rtt/2:0));
   const fark=v.currentTime-hedef;
   if(d.durum==='caliyor'&&d.konum>=-0.06){  // play() ~50 ms geç başlar: biraz önce başlat
     if(Math.abs(fark)>0.35){v.currentTime=hedef;v.playbackRate=1}

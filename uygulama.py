@@ -308,8 +308,16 @@ def _bpm_doldur(sl):
     return deg
 
 
+# Düzenleyicide çalınan şarkı (setlist değil): video önizlemesi ve sahne ekranı onu da gösterir
+_DUZ = {"jid": "", "konum": 0.0, "cal": False, "video": "", "t": 0.0}
+
+
 def canli_get(h, ad):
     import canli
+    if ad == "duzenleyici":
+        d = dict(_DUZ, yas=round(time.time() - _DUZ["t"], 3))
+        d.pop("t", None)
+        return h.send(200, json.dumps(d, ensure_ascii=False))
     m = motor()
     if ad == "durum":
         return h.send(200, json.dumps(m.durum_json(), ensure_ascii=False))
@@ -338,6 +346,14 @@ def canli_get(h, ad):
 
 
 def canli_post(h, ad, q, body):
+    if ad == "duzenleyici":  # düzenleyici çalıyor / durdu / atladı
+        try:
+            j = json.loads(body or b"{}")
+        except ValueError:
+            j = {}
+        _DUZ.update(jid=str(j.get("jid") or ""), konum=float(j.get("konum") or 0), cal=bool(j.get("cal")),
+                    video=str(j.get("video") or ""), t=time.time())
+        return h.send(200, '{"ok":true}')
     m = motor()
     if ad == "dosya":  # setliste dışarıdan ses / video dosyası
         d = os.path.join(OUT_ROOT, "canli", "dosyalar")
