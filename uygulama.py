@@ -253,6 +253,7 @@ def sarki_bilgi(jid):
          "bolum": len(d.get("bolumler") or []), "serit": len(d.get("seritler") or []),
          "olay": sum(len(x.get("olaylar") or []) for x in d.get("seritler") or []),
          "blok": len(d.get("bloklar") or []), "karar": sum(1 for x in d.get("bloklar") or [] if x.get("karar")),
+         "kilit": bool(d.get("kilit")),
          "video": os.path.splitext(ses)[1].lower() in VIDEO_EXT or bool(_video_yani(os.path.join(outdir, ses))), "zaman": int(jid.split("_")[0]) if jid.split("_")[0].isdigit() else 0}
     _BILGI[jid] = (mt, b)
     return b
@@ -669,7 +670,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
-        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc"):
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -853,10 +854,18 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if 0 < n <= 50 * 2**20 else b""
         try:
+            if kind in ("serit", "reaper", "kilit"):
+                eski_k = serit.yukle(fp)
+                if kind == "kilit":  # soldaki listede şarkı kilidi: kilitliyken kararlar (MA3'e giden vs.) değişmez
+                    eski_k["kilit"] = bool(json.loads(body.decode("utf-8") or "{}").get("kilit"))
+                    serit.kaydet(eski_k, fp)
+                    return self.send(200, json.dumps({"kilit": eski_k["kilit"]}))
+                if eski_k.get("kilit"):
+                    return self.send(409, json.dumps({"hata": "Şarkı kilitli: değiştirmek için soldaki listeden kilidi aç"}, ensure_ascii=False))
             if kind == "serit":
                 data = json.loads(body.decode("utf-8"))
                 old = serit.yukle(fp)
-                for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari", "reaper"):  # bunlar düzenleyiciden değişmez
+                for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari", "reaper", "kilit"):  # bunlar düzenleyiciden değişmez
                     data[k] = old.get(k)
                 serit.kaydet(data, fp)
                 return self.send(200, json.dumps({"data": serit.yukle(fp)}, ensure_ascii=False))

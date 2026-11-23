@@ -39,6 +39,7 @@ body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-
 .sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
 
 .s button{padding:1px 7px;font-size:11.5px}
+.s button.kl{background:none!important;border:0!important;opacity:.45;padding:1px 3px}.s button.kl.on{opacity:1}
 .s .bar{height:3px;background:#333;margin-top:4px;border-radius:2px;overflow:hidden}
 .s .bar i{display:block;height:100%;width:35%;background:var(--ma-gold);animation:mv 1.4s infinite ease-in-out}
 @keyframes mv{0%{margin-left:-35%}100%{margin-left:100%}}
@@ -243,7 +244,7 @@ async function listeYenile(){
      <small>${j.durum==='hata'?'hata':j.durum==='sirada'?'sırada bekliyor':esc(j.adim||'başlıyor')} · ${fmt(j.gecen)}</small>${j.durum==='hata'?'':'<div class="bar"><i></i></div>'}</div>
      <span class="tag ${j.durum==='hata'?'e':'w'}">${j.durum==='hata'?'hata':'analiz'}</span>${j.durum==='hata'?'<button data-k="sil" title="Listeden sil">×</button>':''}</div>`).join('');
   const T=LISTE.sarkilar.map(b=>`<div class="s sk${b.id===SEC?' sel':''}" data-id="${esc(b.id)}" title="Tutup sürükleyerek sırala"><div class="n" title="${esc(b.ad)}">${b.video?'🎬 ':''}${esc(b.ad)}</div>
-     <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="disa" title="Dışa aktar: analiz, stem'ler ve kararlar tek dosya (.muzik). Silsen de bu dosyayı açınca geri gelir.">⤓</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
+     <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="kilit" class="kl${b.kilit?' on':''}" title="${b.kilit?'Kilitli: MA3\'e giden ve diğer kararlar değişmez. Tıkla: kilidi aç':'Kilitle: bu şarkıda iş bitti, kilidi açmadan değişmesin'}">${b.kilit?'🔒':'🔓'}</button><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="disa" title="Dışa aktar: analiz, stem'ler ve kararlar tek dosya (.muzik). Silsen de bu dosyayı açınca geri gelir.">⤓</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
   const H=T+S;if(H!==listeYenile.son){listeYenile.son=H;  // değişmediyse dokunma (tutulan satır yerinde kalsın)
   $('#liste').innerHTML=H||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>'}
   $('#adet').textContent=LISTE.sarkilar.length+' şarkı'+(LISTE.suren.length?' · '+LISTE.suren.length+' analizde':'');
@@ -251,6 +252,7 @@ async function listeYenile(){
 }
 $('#liste').addEventListener('click',async e=>{const r=e.target.closest('.s');if(!r)return;
   if(e.target.dataset.k==='sl')return setlisteEkle(r.dataset.id);
+  if(e.target.dataset.k==='kilit')return kilitDegis(r.dataset.id);
   if(e.target.dataset.k==='disa'){const ad=r.querySelector('.n').textContent.replace(/^🎬\s*/,'').trim();farkliKaydet('/api/disa/sarki/'+encodeURIComponent(r.dataset.id),(ad||'sarki').replace(/[\\/:*?"<>|]/g,'_')+'.muzik','Müzik Analiz şarkısı','.muzik','Paketleniyor: '+ad+' (büyükse biraz sürer)');return}
   if(e.target.dataset.k==='sil')return sarkiSil(r.dataset.id,r.querySelector('.n').textContent);sec(r.dataset.id)});
 async function sarkiSil(id,ad){
@@ -260,14 +262,24 @@ async function sarkiSil(id,ad){
     if(!SEC)location.reload()}catch(e){hata('Silinemedi: '+e.message)}}
 
 let secili=null,ilerTimer=null;
+// Şarkı kilidi (soldaki 🔒): kilitliyken düzenleyici kaydetmez, sunucu da yazmayı reddeder
+async function kilitDegis(id){const b=LISTE.sarkilar.find(x=>x.id===id);if(!b)return;const k=!b.kilit;
+  if(k&&SEC===id&&edKirli())await edKaydet();  // kilitlemeden önce son hali kaydedilsin
+  try{const r=await fetch('/api/kilit/'+encodeURIComponent(id),{method:'POST',body:JSON.stringify({kilit:k})});if(!r.ok)throw new Error((await r.json()).hata||r.status);b.kilit=k}catch(e){return hata('Kilit değişmedi: '+e.message)}
+  try{const ed=$('#ed');if(ed.dataset.id===id&&ed.contentWindow.kilitAyarla)ed.contentWindow.kilitAyarla(k)}catch(e){}
+  listeYenile.son='';await listeYenile();durum(b.ad+(k?' kilitlendi':' kilidi açıldı'))}
+function edKirli(){try{const ed=$('#ed');return ed.style.display!=='none'&&!!ed.contentWindow&&ed.contentWindow.eval('typeof dirty!=="undefined"&&dirty&&!KILIT')}catch(e){return false}}
+// Başka şarkıya geçerken (elle ya da setlist tetikleyince) açık şarkıdaki iş kendiliğinden kaydedilir: dönünce kaldığın yerden
+async function edKaydet(){try{const w=$('#ed').contentWindow;if(w&&w.save){const ok=await w.save();if(!ok)return false}}catch(e){return false}return true}
 async function sec(id){
+  if(SEC&&SEC!==id&&edKirli()){const ad=(LISTE.sarkilar.find(x=>x.id===SEC)||{}).ad||'';if(!await edKaydet()){hata('Açık şarkı kaydedilemedi, geçilmedi: '+ad);return}durum(ad+' kaydedildi')}
   SEC=id;ls.set('sec',id);secili=id;
   document.querySelectorAll('#liste .s').forEach(x=>x.classList.toggle('sel',x.dataset.id===id));
   const sur=LISTE.suren.find(j=>j.id===id);
   clearTimeout(ilerTimer);
   if(sur||!LISTE.sarkilar.find(b=>b.id===id)){return ilerlemeGoster(id)}
   $('#bos').style.display='none';$('#ilerleme').style.display='none';
-  const ed=$('#ed');const src='/duzenle/'+encodeURIComponent(id)+'?gomulu=1';
+  const ed=$('#ed');const src='/duzenle/'+encodeURIComponent(id)+'?gomulu=1'+((LISTE.sarkilar.find(x=>x.id===id)||{}).kilit?'&kilit=1':'');
   if(ed.dataset.id!==id){ed.src=src;ed.dataset.id=id}
   ed.style.display='block';
   bilgiGoster(id);
@@ -332,12 +344,10 @@ const USAAT=akanSaat();let UD=null;
   $('#tdurum').className=renk==='yesil'?'on':renk==='sari'?'ed':'';$('#tdurum').title=renk==='yesil'?'Live setlist çalıyor':renk==='sari'?'Düzenleyici çalıyor':'Durdu';
   requestAnimationFrame(ciz)})();
 // Setlist yeni şarkıya geçince (analizi varsa) soldaki listede o şarkı açılır; düzenleyicide çizgi setlistle yürür.
-// Kaydedilmemiş düzenleme varsa açılmaz (kaybolmasın).
+// Açık şarkıda kaydedilmemiş iş varsa önce kaydedilir (sec içinde), sonra geçilir.
 let TAKIP_SON='';
 function setlistTakip(d){if(d.durum!=='caliyor'||!d.analiz)return;const k=d.indeks+':'+d.analiz;if(k===TAKIP_SON)return;TAKIP_SON=k;
   if(SEC===d.analiz||!LISTE.sarkilar.find(b=>b.id===d.analiz))return;
-  let kirli=false;try{const ed=$('#ed');kirli=ed.style.display!=='none'&&ed.contentWindow&&ed.contentWindow.eval('typeof dirty!=="undefined"&&dirty')}catch(e){}
-  if(kirli){durum('Setlist '+d.ad+' çalıyor · açık şarkıda kaydedilmemiş değişiklik var, o yüzden geçilmedi');return}
   // önce veri: şarkı başlarken ses / timecode rahat aksın, soldaki analiz 2 sn sonra açılır
   setTimeout(()=>{if(TAKIP_SON===k&&SEC!==d.analiz)sec(d.analiz)},2000)}
 setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();UD=d;USAAT.ver(d);setlistTakip(d);

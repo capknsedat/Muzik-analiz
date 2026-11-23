@@ -42,6 +42,7 @@ canvas{position:absolute;top:0;left:0;display:block}
 #insp label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
 #insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
 #insp .row{display:flex;gap:8px}#insp .row>label{flex:1}
+#kilitbant{display:none;position:fixed;top:6px;right:10px;z-index:8;background:#3a2e08;border:1px solid #8a7420;color:#e2be3c;font-size:12px;padding:3px 12px;border-radius:4px;pointer-events:auto}
 #vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:6;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
 #vkut video{width:100%;height:calc(100% - 20px);display:block;object-fit:contain;background:#000}
 #vkut .bas{height:20px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;font-size:11px;color:#aaa;background:#151515;cursor:move;user-select:none}
@@ -177,6 +178,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   </div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
+<div id="kilitbant" title="Değiştirmek için ana ekranda soldaki listeden kilidi aç">🔒 Kilitli</div>
 <div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><span><button id="vayir" title="Ayrı pencereye al: her şeyin üstünde durur, istediğin yere ve başka monitöre taşınır, köşesinden büyür">⧉</button><button id="vkapat" title="Gizle">✕</button></span></div><video id="vv" muted playsinline preload="auto"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
 <script>
 if(new URLSearchParams(location.search).has("gomulu"))document.body.classList.add("gomulu");
@@ -197,7 +199,12 @@ const nB=()=>{let n=0;while(D&&n<D.seritler.length&&D.seritler[n].bulgu)n++;retu
 const rowY=li=>lanesTop()+li*H.lane+(li>=nB()?H.hdr:0);
 const rowAt=y=>{const d=y-lanesTop();if(d<0)return -1;const b=nB()*H.lane;if(d<b)return Math.floor(d/H.lane);if(d<b+H.hdr)return -1;return Math.floor((d-H.hdr)/H.lane)};
 function katmanSirala(){if(!D)return;const B=D.seritler.filter(s=>s.bulgu&&s.olaylar.length);D.seritler=B.concat(D.seritler.filter(s=>!s.bulgu))}  // bulunmayan (boş) bulgu satırı gösterilmez
-function snapshot(){undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[]}));if(undo.length>80)undo.shift();dirty=true}
+// Şarkı kilidi (ana ekranda soldaki 🔒): kilitliyken hiçbir karar değişmez, kaydedilmez
+let KILIT=new URLSearchParams(location.search).has('kilit');
+function kilitAyarla(k){KILIT=!!k;document.body.classList.toggle('kilitli',KILIT);const b=$('#kilitbant');if(b)b.style.display=KILIT?'block':'none';$('#save').disabled=KILIT;if(KILIT){dirty=false;sel=null;try{insp()}catch(e){}}}
+function kilitUyar(){msg('🔒 Şarkı kilitli: değiştirmek için soldaki listeden kilidi aç',2500);setTimeout(()=>{try{labels();draw()}catch(e){}},0)}
+addEventListener('error',e=>{if(e.message&&e.message.includes('KILITLI'))e.preventDefault()});addEventListener('unhandledrejection',e=>{if(String(e.reason&&e.reason.message).includes('KILITLI'))e.preventDefault()});
+function snapshot(){if(KILIT){kilitUyar();throw new Error('KILITLI')}undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[]}));if(undo.length>80)undo.shift();dirty=true}
 function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
   if(n===16){return D.olcu_baslari}
   for(let i=0;i<b.length;i++){const p=(b[i+1]??b[i]+(b[i]-b[i-1]))-b[i];for(let k=0;k<n;k++)out.push(b[i]+p*k/n)}return out}
@@ -206,7 +213,7 @@ function snapT(t,ev){if(ev&&ev.altKey||!G)return t;let lo=0,hi=G.length-1;while(
   const c=Math.abs(G[lo]-t)<Math.abs(G[hi]-t)?G[lo]:G[hi];return Math.abs(c-t)*pps<12?c:t}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
-  const j=await r.json();D=j.data;katmanSirala();peaks=j.peaks;au.src=j.ses;videoKur(j.video);
+  const j=await r.json();D=j.data;katmanSirala();peaks=j.peaks;au.src=j.ses;videoKur(j.video);kilitAyarla(KILIT||!!D.kilit);
   const base=j.ses.slice(0,j.ses.lastIndexOf('/')+1);
   K=[{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).map(k=>({...k,m:true,s:false})));
   KA=K.slice(1).map(k=>{const a=new Audio(base+k.dosya);a.preload='auto';return a});mixApply();
@@ -704,7 +711,7 @@ setInterval(()=>videoSenk(false),120);
 function tick(){if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
   if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=au.currentTime*pps-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
-async function save(){const r=await fetch('/api/serit/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
+async function save(){if(KILIT){dirty=false;return true}const r=await fetch('/api/serit/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
   const j=await r.json();if(!r.ok){msg('Kaydedilemedi: '+(j.hata||r.status),5000);return false}D=j.data;katmanSirala();dirty=false;labels();draw();msg('Kaydedildi');return true}
 $('#save').onclick=save;
 $('#gen').onclick=async()=>{if(!await save())return;msg('Dosyalar üretiliyor…',10000);const r=await fetch('/api/yaz/'+JID,{method:'POST'});const j=await r.json();
