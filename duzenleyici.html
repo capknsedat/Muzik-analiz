@@ -311,6 +311,8 @@ function blkTemizle(b){for(const L of D.seritler)L.olaylar=L.olaylar.filter(e=>e
   D.seritler=D.seritler.filter(L=>!(L.blok_serit&&!L.olaylar.length))}
 function blkUygula(b,f,toplu){const tur=TUR_OF[f.tus];if(!tur)return false;
   // Go + birden çok cue + 'kare boyunca' tek bir Go+ demekti (cue sayısı boşa gidiyordu): her vuruşta Go+, cue'lar sırayla
+  // kare boyunca tek basış: ikinci cue açılmasın (Next Cue ile timecode her oynatışta başka cue'dan başlıyordu)
+  if(tur!=='gop'&&tur!=='cuecue'&&f.cue>1&&f.basis==='kare')f={...f,cue:1};
   if(tur==='gop'&&f.cue>1&&f.basis==='kare'){f={...f,basis:'vurus'};msg('Go + '+f.cue+' cue: her vuruşta Go+ yazıldı (kare boyunca tek Go olurdu)',4000)}
   // bu bloğun kendi eski şeridi sayılmaz (tipini değiştirmek serbest): yalnız başka olayları olan şeritle çakışma uyarısı
   let L=D.seritler.find(s=>s.ad.toUpperCase()===f.seq&&s.olaylar.some(e=>e.blok!==b.id));
