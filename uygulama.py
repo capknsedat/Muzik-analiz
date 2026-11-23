@@ -39,6 +39,7 @@ MAX_BYTES = 300 * 1024 * 1024
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # tek analiz birden
+PORT = 8765
 
 
 def slug(name):
@@ -571,6 +572,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
         if u.path == "/klasik":
             return self.send(200, PAGE, "text/html; charset=utf-8")
+        if u.path == "/api/sahne/durum":  # exe'nin kendi (hep üstte) sahne penceresi var mı, açık mı
+            import sahne
+            return self.send(200, json.dumps({"destek": sahne.destek(), "acik": sahne.acik()}))
+        if u.path == "/api/sahne/gorsel":
+            import sahne
+            return self.send(200, json.dumps({"g": sahne.gorsel_al()}), extra={"Cache-Control": "no-store"})
         if len(parts) == 4 and parts[:3] == ["api", "canli", "medya"]:
             return canli_get(self, "medya:" + parts[3])
         if (len(parts) == 4 and parts[:3] == ["api", "disa", "sarki"]) or u.path == "/api/disa/proje":
@@ -700,6 +707,24 @@ class Handler(BaseHTTPRequestHandler):
                 return canli_post(self, parts[2], q, body)
             except Exception as e:
                 return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        if len(parts) == 3 and parts[:2] == ["api", "sahne"]:  # sahne penceresi: ac / kapat / gorsel
+            import sahne
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 20 * 1024 * 1024:
+                return self.send(400, '{"hata":"çok büyük"}')
+            try:
+                q = json.loads(self.rfile.read(n) or b"{}") if n else {}
+            except Exception:
+                q = {}
+            if "gorsel" in q:
+                sahne.gorsel_ver(q.get("gorsel") or "")
+            if parts[2] == "ac":
+                ok, hata = sahne.ac(PORT, q.get("x", 0), q.get("y", 0), q.get("w", 1920), q.get("h", 1080),
+                                    os.path.join(OUT_ROOT, "canli", "sahne_profil"))
+                return self.send(200 if ok else 400, json.dumps({"ok": ok, "hata": hata}, ensure_ascii=False))
+            if parts[2] == "kapat":
+                sahne.kapat()
+            return self.send(200, '{"ok":true}')
         if u.path == "/api/ice":  # .muzik (şarkı) ya da .maproje (proje) paketini içe al
             return self.ice_al()
         if u.path == "/api/sira":  # soldaki şarkı listesinin sırası (sürükle bırak)
@@ -1062,6 +1087,10 @@ def main():
     ap.add_argument("--tarayici-yok", action="store_true", help="tarayıcıyı kendiliğinden açma")
     a = ap.parse_args()
     os.makedirs(OUT_ROOT, exist_ok=True)
+    global PORT
+    PORT = a.port
+    import atexit
+    atexit.register(lambda: __import__("sahne").kapat())  # exe kapanınca sahne penceresi de kapansın
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     url = f"http://localhost:{a.port}"
     print(f"Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")

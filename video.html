@@ -32,9 +32,14 @@ v.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListene
 // ?tam=1: başka ekrana basılan sahne penceresi. İmleç yok, yazı yok; tarayıcı izin verirse kendiliğinden tam ekran,
 // vermezse ilk tıklamada (ya da herhangi bir tuşta) tam ekran olur. Görüntü yokken siyah kalır.
 const TAM=new URLSearchParams(location.search).has('tam');
+// &exe=1: exe'nin açtığı ayrı sahne penceresi (kiosk, hep üstte). Tam ekranı tarayıcı yapar; görsel sunucudan gelir (ayrı profil)
+const EXE=new URLSearchParams(location.search).has('exe');
 // sahne: video yalnız setlist ÇALARKEN görünür; gerisi siyah ya da seçilen varsayılan görsel (localStorage 'sahne_gorsel')
 const gorsel=document.getElementById('gorsel');
-function gorselYukle(){let g='';try{g=localStorage.getItem('sahne_gorsel')||''}catch(e){}if(g)gorsel.src=g;else gorsel.removeAttribute('src');gorsel.dataset.var=g?'1':''}
+function gorselKoy(g){if((gorsel.getAttribute('src')||'')===g&&gorsel.dataset.var===(g?'1':''))return;if(g)gorsel.src=g;else gorsel.removeAttribute('src');gorsel.dataset.var=g?'1':''}
+function gorselYukle(){if(EXE){fetch('/api/sahne/gorsel',{cache:'no-store'}).then(r=>r.json()).then(j=>gorselKoy(j.g||'')).catch(()=>{});return}
+  let g='';try{g=localStorage.getItem('sahne_gorsel')||''}catch(e){}gorselKoy(g)}
+if(EXE)setInterval(gorselYukle,2000);
 // Video → video geçişinde eski videonun son karesi yenisi hazır olana kadar ekranda kalır (arada logo / siyah görünmesin)
 const don=document.getElementById('don');
 function dondur(){try{if(v.readyState<2||!v.videoWidth||v.style.display==='none'||getComputedStyle(v).visibility==='hidden')return;don.width=v.videoWidth;don.height=v.videoHeight;don.getContext('2d').drawImage(v,0,0);don.style.display='block'}catch(e){don.style.display='none'}}
@@ -44,7 +49,8 @@ function sahne(videoGorunur){if(don.style.display==='block'){if(!videoGorunur||(
 if(TAM||ONIZ){gorselYukle();addEventListener('storage',e=>{if(e.key==='sahne_gorsel')gorselYukle()})}
 if(TAM){
   ['contextmenu','mousedown','wheel','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{if(t!=='mousedown'||document.fullscreenElement)e.preventDefault()},{passive:false}))}
-if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
+if(TAM&&EXE){document.body.classList.add('tam');document.title='MuzikAnaliz Sahne';document.addEventListener('keydown',e=>{if(e.key==='Escape')e.preventDefault()})}
+else if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
   const tamYap=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
   const ipucu=()=>{document.getElementById('tamipucu').style.display=document.fullscreenElement?'none':'block'};
   tamYap();setTimeout(ipucu,600);document.addEventListener('fullscreenchange',ipucu);
