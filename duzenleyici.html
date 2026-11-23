@@ -132,7 +132,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · C basılı tut (ya da Ctrl) + vuruşu sürükle: kopyala · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="lwayr" title="Sürükle: şerit adları sütununu genişlet / daralt · çift tık: varsayılan"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -583,7 +583,9 @@ cv.addEventListener('mousedown',ev=>{
     if(y>=lanesTop()){const li=rowAt(y);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none'}}
     draw();return}
   sel={s:h.s,e:h.e};insp();snapshot();dirty=true;
-  drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false};draw();
+  // C basılıyken (ya da Ctrl) vuruşu tutup sürükle: kopyası taşınır, aslı yerinde kalır
+  let kopya=false;if(h.part==='move'&&(KOPYA||ev.ctrlKey||ev.metaKey)){const k={...h.e,id:Math.random().toString(16).slice(2,12)};h.s.olaylar.push(k);sel.e=k;kopya=true}
+  drag={part:h.part,x0:x,bas:h.e.bas,bit:h.e.bit,moved:false,kopya,asil:h.e};draw();
 });
 window.addEventListener('mousemove',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
@@ -601,7 +603,8 @@ window.addEventListener('mouseup',()=>{if(vsec&&vsec.surukle){vsec.surukle=false
     snapshot();const b={id:'u'+Math.random().toString(16).slice(2,10),ad:`Elle · ${r.ad} · ${bolumAt(t0)}`,riff:'Elle seçilen',kaynak:r.kaynak,bolum:bolumAt(t0),aralik:[t0,t1],
       vuruslar:hitsIn(r.kaynak,t0,t1),tekrar:1,seq:'YENI',oneri:{cue:1,tus:'Temp',basis:'kare'},karar:null,elle:true};
     (D.bloklar=D.bloklar||[]).push(b);D.bloklar.sort((x,y)=>x.aralik[0]-y.aralik[0]);BSEL=b;HL={araliklar:[b.aralik]};labels();sqOpen();msg('Yeni blok: sağdaki panelden karar ver')}draw();return}
-  if(drag){if(!drag.moved)undo.pop();else sel.s.olaylar.sort((a,b)=>a.bas-b.bas);drag=null;draw()}});
+  if(drag){if(!drag.moved){undo.pop();if(drag.kopya){sel.s.olaylar=sel.s.olaylar.filter(x=>x!==sel.e);sel.e=drag.asil;insp()}}
+    else{sel.s.olaylar.sort((a,b)=>a.bas-b.bas);if(drag.kopya){renumber();msg('Vuruş kopyalandı',1500)}}drag=null;labels();draw()}});
 function addAt(ln,t,secili){snapshot();const per=60/D.bpm;t=+t.toFixed(3);
   const len=ln.tur==='flash'||ln.tur==='swap'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'||ln.tur==='toggle'?per*4:0);
   const cc=ln.tur==='cuecue'?Math.max(0,...ln.olaylar.map(o=>o.cue||1))+1:1;
@@ -706,7 +709,9 @@ for(const k of ['ad','bas','bit','fade','cue'])$('#i_'+k).addEventListener('chan
   if(k==='ad')e.ad=v;else if(k==='cue'){const c=parseInt(v);if(c>0)e.cue=c}else if(!isNaN(parseFloat(v)))e[k]=+parseFloat(v).toFixed(3);
   if(e.bit<e.bas)e.bit=e.bas;sel.s.olaylar.sort((a,b)=>a.bas-b.bas);renumber();insp();draw()});
 $('#i_del').onclick=del;$('#i_close').onclick=()=>{sel=null;insp();draw()};
+let KOPYA=false;window.addEventListener('keyup',ev=>{if(ev.code==='KeyC')KOPYA=false});window.addEventListener('blur',()=>{KOPYA=false});
 window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes(ev.target.tagName))return;
+  if(ev.code==='KeyC'&&!ev.ctrlKey&&!ev.metaKey){KOPYA=true;return}
   if(ev.code==='Space'){ev.preventDefault();toggle()}
   else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
   else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
