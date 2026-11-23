@@ -27,6 +27,35 @@ def fmt(t):
     return f"{int(t // 60)}:{t % 60:04.1f}"
 
 
+def _enerji_renk(e):
+    """düşük mavi -> yeşil -> sarı -> yüksek kırmızı (düzenleyicideki renkler)"""
+    import colorsys
+    h = (210 - (min(10, max(1, float(e))) - 1) / 9 * 210) / 360
+    r, g, b = colorsys.hls_to_rgb(h, 0.55, 0.85)
+    return (r, g, b)
+
+
+def _tepeler(d):
+    """Dalga: düzenleyicinin önbelleği (.onbellek/tepeler.json) ya da sesten (saniyede 100 tepe)."""
+    out = _OUT.get("dir") or ""
+    fp = os.path.join(out, ".onbellek", "tepeler.json")
+    try:
+        if os.path.isfile(fp):
+            return json.load(open(fp, encoding="utf-8"))
+        import numpy as np
+        import librosa
+        y, sr = librosa.load(d["mp3"], sr=22050, mono=True)
+        hop = sr // 100
+        n = len(y) // hop
+        v = np.abs(y[: n * hop]).reshape(n, hop).max(1)
+        return {"fps": 100, "v": (v / (v.max() + 1e-9)).tolist()}
+    except Exception:
+        return None
+
+
+_OUT = {}
+
+
 def _page(pdf, title, sub=""):
     fig = plt.figure(figsize=A4, facecolor=BG)
     fig.text(0.04, 0.955, title, fontsize=17, weight="bold", color=TX)
@@ -41,24 +70,43 @@ def _summary(pdf, d, sj):
     fig = _page(pdf, d["parca"], f"{fmt(d['sure'])}  ·  {d['bpm']} BPM  ·  {k.get('ad', '')} ({k.get('camelot', '')})"
                 f"  ·  {len(d['olcu_baslari'])} ölçü  ·  {tur}"
                 + (f"  ·  {sj['ses']['lufs']} LUFS, crest {sj['ses']['crest_db']} dB" if sj.get("ses") else ""))
-    # bölüm şeridi + enerji
-    ax = fig.add_axes([0.04, 0.62, 0.92, 0.25])
+    # en üstte: bölümler, dalga, renkli enerji (düzenleyicideki gibi)
     dur = d["sure"]
+    axs = fig.add_axes([0.04, 0.835, 0.92, 0.045])
     for s in d["bolumler"]:
-        ax.add_patch(Rectangle((s["bas"], 10.6), s["bit"] - s["bas"], 1.6, color=SEC_COL.get(s["etiket"], "#999"), lw=0))
-        ax.text((s["bas"] + s["bit"]) / 2, 11.4, s["ad"], ha="center", va="center", fontsize=8, color=TX, clip_on=True)
-    xs, ys = [], []
+        axs.add_patch(Rectangle((s["bas"], 0), s["bit"] - s["bas"], 1, color=SEC_COL.get(s["etiket"], "#999"), lw=0))
+        axs.text((s["bas"] + s["bit"]) / 2, 0.5, s["ad"], ha="center", va="center", fontsize=8, color=TX, clip_on=True)
+    axs.set_xlim(0, dur)
+    axs.set_ylim(0, 1)
+    axs.axis("off")
+    axw = fig.add_axes([0.04, 0.715, 0.92, 0.115])
+    tp = _tepeler(d)
+    if tp:
+        import numpy as np
+        v = np.asarray(tp["v"], dtype=float)
+        fps = float(tp.get("fps") or 100)
+        k = max(1, int(len(v) / 2400))  # sayfa genişliğine indir (tepe korunur)
+        n = len(v) // k
+        v = v[: n * k].reshape(n, k).max(1) if n else v
+        t = np.arange(len(v)) * k / fps
+        axw.fill_between(t, -v, v, color="#5c6b7a", lw=0)
+    axw.set_xlim(0, dur)
+    axw.set_ylim(-1.05, 1.05)
+    axw.axis("off")
+    axw.text(-0.004, 0.5, "dalga", transform=axw.transAxes, ha="right", va="center", fontsize=9, color=MUT)
+    ax = fig.add_axes([0.04, 0.6, 0.92, 0.11])
+    bars = d["olcu_baslari"]
     for i, e in enumerate(d.get("enerji", [])):
-        if i < len(d["olcu_baslari"]):
-            a = d["olcu_baslari"][i]
-            b = d["olcu_baslari"][i + 1] if i + 1 < len(d["olcu_baslari"]) else dur
-            xs += [a, b]
-            ys += [e, e]
-    ax.fill_between(xs, 0, ys, color="#f9c74f", alpha=0.35, lw=0)
-    ax.plot(xs, ys, color="#e09f00", lw=1.4)
+        if i < len(bars):
+            a = bars[i]
+            b = bars[i + 1] if i + 1 < len(bars) else dur
+            c = _enerji_renk(e)
+            ax.add_patch(Rectangle((a, 0), b - a, e, color=c, alpha=0.28, lw=0))
+            ax.plot([a, b], [e, e], color=c, lw=1.8, solid_capstyle="butt")
     ax.set_xlim(0, dur)
-    ax.set_ylim(0, 12.4)
+    ax.set_ylim(0, 10.5)
     ax.set_yticks([1, 5, 10])
+    ax.tick_params(axis="y", labelsize=8)
     ax.set_ylabel("enerji", fontsize=9, color=MUT)
     ax.set_xticks([t for t in range(0, int(dur) + 1, 30)])
     ax.set_xticklabels([fmt(t)[:-2] for t in range(0, int(dur) + 1, 30)], fontsize=8)
@@ -203,6 +251,7 @@ def yaz(outdir):
     sp = os.path.join(outdir, "sonuc.json")
     sj = json.load(open(sp, encoding="utf-8")) if os.path.isfile(sp) else {}
     path = os.path.join(outdir, f"{d['parca']}_rapor.pdf")
+    _OUT["dir"] = outdir
     plt.rcParams["font.family"] = "DejaVu Sans"
     with PdfPages(path) as pdf:
         _summary(pdf, d, sj)
@@ -211,7 +260,7 @@ def yaz(outdir):
         _image(pdf, os.path.join(outdir, "harita.png"), "Analiz haritası (bloklar)")
         _image(pdf, os.path.join(outdir, "harita_vurus.png"), "Analiz haritası (vuruş vuruş)")
         _image(pdf, os.path.join(outdir, "bloklar.png"), "Bloklar haritası (vuruşlar ve kareler)")
-        _image(pdf, os.path.join(outdir, "timecode_gorunum.png"), "grandMA3 timecode görünümü")
+        # grandMA3 timecode görünümü artık rapora girmez: kullanıcı MA3'e gidenleri düzenleyip değiştiriyor
         info = pdf.infodict()
         info["Title"] = f"{d['parca']} analiz raporu"
     return path
