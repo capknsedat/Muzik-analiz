@@ -48,6 +48,7 @@ label.cb{display:flex;align-items:center;gap:7px;color:#ddd}label.cb input{width
 .note{color:#888;font-size:12px;margin:8px 0 0;line-height:1.5}
 #ayarlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:3px;align-content:start;overflow-y:auto}
 body.ayar #ayarlar{height:100vh}
+#sl .al{padding:0 5px;margin-left:3px;font-size:10.5px;color:#ff5a5a!important;background:none!important;border:1px solid #6a2a2a!important;border-radius:3px;cursor:pointer}#sl .al:hover{background:#3a1515!important}#sl .al:disabled{opacity:.35;cursor:default}
 #sl .kilit{padding:0 4px;margin-left:3px;font-size:11px;background:none;border:0;cursor:pointer;opacity:.5}#sl .kilit.on{opacity:1}#sl input:disabled{opacity:.7}
 </style></head><body>
 <div id="kok">
@@ -185,7 +186,7 @@ function slCiz(){
   const P=SL.parcalar;
   $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}"><td class="no" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider)">${i+1}</td>
    <td><input data-k="ad" value="${esc(p.ad)}" title="${esc(p.dosya)}"></td><td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
-   <td class="tcc"><input data-k="tc_in" value="${esc(p.tc_in||'')}" placeholder="= Out"${p.kilit_in?' disabled title="Kilitli: değiştirmek için kilidi aç"':' title="Dış senkronda bu şarkı için gelecek timecode. Boş = Out ile aynı"'}><button data-a="kilit_in" class="kilit${p.kilit_in?' on':''}" title="${p.kilit_in?'Kilidi aç':'In TC\'yi kilitle'}">${p.kilit_in?'🔒':'🔓'}</button></td>
+   <td class="tcc"><input data-k="tc_in" value="${esc(p.tc_in||'')}" placeholder="= Out"${p.kilit_in?' disabled title="Kilitli: değiştirmek için kilidi aç"':' title="Dış senkronda bu şarkı için gelecek timecode. Boş = Out ile aynı"'}><button data-a="al" class="al"${p.kilit_in?' disabled':''} title="Al: şu an dışarıdan gelen saati bu şarkının In TC'sine yaz (karşı taraf şarkının başında play'e basınca)">al</button><button data-a="kilit_in" class="kilit${p.kilit_in?' on':''}" title="${p.kilit_in?'Kilidi aç':'In TC\'yi kilitle'}">${p.kilit_in?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="bpm" value="${p.bpm?(+p.bpm).toFixed(1).replace(/\.0$/,''):''}" placeholder="–" style="width:4.5em"></td>
    <td>${p.sure?fmt(p.sure):'–'}</td>
    <td class="btn"><button data-a="git" title="Git ve çal">▶</button><button data-a="sil" title="Çıkar">✕</button></td></tr>`).join('')
@@ -198,6 +199,7 @@ $('#sl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.a==='git')return komut('git',i);
   if(b.dataset.a==='kilit')P[i].kilit=!P[i].kilit;
   if(b.dataset.a==='kilit_in')P[i].kilit_in=!P[i].kilit_in;
+  if(b.dataset.a==='al'){if(P[i].kilit_in)return;if(!D.dis_tc){b.textContent='sinyal yok';b.title='Gelen timecode yok: Ayarlar › Dış senkron açık mı, karşı taraf play\'de mi?';setTimeout(()=>{b.textContent='al'},1500);return}P[i].tc_in=D.dis_tc}
   if(b.dataset.a==='sil')P.splice(i,1);
   if(b.dataset.a==='yuk'&&i>0)[P[i-1],P[i]]=[P[i],P[i-1]];
   if(b.dataset.a==='as'&&i<P.length-1)[P[i+1],P[i]]=[P[i],P[i+1]];

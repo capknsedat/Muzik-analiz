@@ -677,7 +677,8 @@ class Motor:
         # In TC: dışarıdan bu şarkı için gelecek saat (Ableton 1. saatte, biz 2. saatte gönderiyoruz gibi);
         # boşsa Out TC. Konum gelen - In; çıkışımız (LTC / Art-Net / MTC) Out TC + konum olarak kalır.
         for i, it in enumerate(self.setlist["parcalar"]):
-            bas = tc_saniye(it.get("tc_in") or it["tc"], fps)
+            # In TC gelen sinyalin kare hızıyla yazılır (karşı taraf 25 fps gönderiyorsa kareler 25'lik)
+            bas = tc_saniye(it["tc_in"], dis[2]) if it.get("tc_in") else tc_saniye(it["tc"], fps)
             if bas - pre <= t < bas + (it.get("sure") or 3600) + post:
                 hedef = (i, t - bas)
                 break
