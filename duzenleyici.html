@@ -155,7 +155,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label class="ck" id="vs_karel"><input type="checkbox" id="vs_kare"> Karenin tamamı tek basış (kare boyunca; işaretsizse her vuruşta)</label>
   <label id="vs_sl">Basma süresi (sn) <span class="mut" style="font-size:11px">(her vuruşta ne kadar basılı kalsın; sonraki vuruşa kadar kısalır)</span><input id="vs_sure" type="number" min="0.02" step="0.05"></label>
   <label class="ck" id="vs_tasil"><input type="checkbox" id="vs_tasi"> Seçtiğim vuruşları eski şeritten sil (aynı vuruş iki şeritte birden tetiklenmesin)</label>
-  <div id="vs_cuel" style="display:none;margin-top:8px"><div class="vsh">Cue'lar <span class="mut" style="font-size:11px;font-weight:normal">(ad boşsa exe'nin verdiği ad; MA3'e gönderince cue'lara yazılır)</span></div><div id="vs_cueler" style="max-height:180px;overflow:auto"></div></div>
+  <div id="vs_cuel" style="display:none;margin-top:8px"><div class="vsh">Cue'lar <span class="mut" style="font-size:11px;font-weight:normal">(ad boşsa exe'nin verdiği ad; süre boşsa vuruşun kutusu kadar basılı kalır)</span></div><div id="vs_cueler" style="max-height:180px;overflow:auto"></div></div>
   <div class="note" id="vs_not"></div>
   <div style="margin-top:8px;display:flex;gap:8px"><button id="vs_ok" class="main">Ata</button><button id="vs_x">Kapat</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button></div>
 </div>
@@ -701,17 +701,18 @@ function blkAc(b){const r=BR[brOf(b)],ki=kanalOf(b),k=K[ki],per=60/D.bpm,[t0,t1]
 let VCUE=null;
 async function vsCueYukle(s){const kutu=$('#vs_cueler');kutu.innerHTML='<span class="mut" style="font-size:12px">yükleniyor…</span>';VCUE=null;
   try{const r=await fetch('/api/cueler/'+JID,{method:'POST',body:JSON.stringify({serit:s})});const j=await r.json();const ca=s.cue_adlari||{},ck=s.cue_komut||{};
-    VCUE={duz:!!j.duzenlenebilir,degisti:false,sil:new Set(),list:(j.cueler||[]).map(c=>({no:c.no,ad0:c.ad0,ad:s.cueler?c.ad:(ca[c.no]||''),komut:s.cueler?c.komut:(ck[c.no]??'')}))};vsCueCiz()}
+    VCUE={duz:!!j.duzenlenebilir,sureli:['temp','flash','swap','toggle','cuecue'].includes(s.tur),degisti:false,sil:new Set(),list:(j.cueler||[]).map(c=>({no:c.no,ad0:c.ad0,ad:s.cueler?c.ad:(ca[c.no]||''),komut:s.cueler?c.komut:(ck[c.no]??''),sure:(s.cue_sure||{})[c.no]||''}))};vsCueCiz()}
   catch(e){kutu.innerHTML='<span class="mut" style="font-size:12px">cue listesi alınamadı</span>'}}
 function vsCueCiz(){const kutu=$('#vs_cueler');if(!VCUE)return;const q=v=>String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   kutu.innerHTML=VCUE.list.map((c,i)=>`<div style="display:flex;gap:4px;align-items:center;margin:2px 0;font-size:12px"><span style="width:44px" class="mut">Cue ${c.no}</span>`+
     `<input data-i="${i}" data-f="ad" value="${q(c.ad)}" placeholder="${q(c.ad0)}" style="flex:1;min-width:0" title="Cue adı">`+
     `<input data-i="${i}" data-f="komut" value="${q(c.komut)}" placeholder="komut (ör. Go+ Sequence 5)" style="flex:1;min-width:0" title="Cue çalınca MA'nın çalıştıracağı komut">`+
+    (VCUE.sureli?`<input data-i="${i}" data-f="sure" type="number" min="0" step="0.01" value="${q(c.sure)}" placeholder="kutu" style="width:58px" title="Basma süresi (sn). Boş = vuruşun kutusu kadar basılı kalır">`:'')+
     (VCUE.duz?`<button data-sil="${i}" title="Bu cue'yu sil (MA3'te de silinir)" style="padding:2px 6px">🗑</button>`:'')+'</div>').join('')+
     (VCUE.duz?'<button id="vs_cueekle" style="margin-top:4px">+ Cue ekle</button>':'<div class="mut" style="font-size:11px;margin-top:2px">Bu şeritte cue\'lar vuruşlardan gelir: cue eklemek / silmek için vuruş ekle / sil. Ad ve komut değişir.</div>');
   kutu.querySelectorAll('input[data-i]').forEach(inp=>inp.oninput=()=>{VCUE.list[+inp.dataset.i][inp.dataset.f]=inp.value;VCUE.degisti=true});
   kutu.querySelectorAll('button[data-sil]').forEach(bt=>bt.onclick=()=>{if(VCUE.list.length<=1){msg('En az bir cue kalmalı',2000);return}const c=VCUE.list.splice(+bt.dataset.sil,1)[0];VCUE.sil.add(c.no);VCUE.degisti=true;vsCueCiz()});
-  const ek=$('#vs_cueekle');if(ek)ek.onclick=()=>{const no=Math.max(0,...VCUE.list.map(c=>c.no),...VCUE.sil)+1;VCUE.list.push({no,ad0:'CUE '+no,ad:'',komut:''});VCUE.sil.delete(no);VCUE.degisti=true;vsCueCiz()}}
+  const ek=$('#vs_cueekle');if(ek)ek.onclick=()=>{const no=Math.max(0,...VCUE.list.map(c=>c.no),...VCUE.sil)+1;VCUE.list.push({no,ad0:'CUE '+no,ad:'',komut:'',sure:''});VCUE.sil.delete(no);VCUE.degisti=true;vsCueCiz()}}
 function vsCueUygula(L,eski){const tem=v=>String(v||'').trim().replace(/['"\\]/g,'');
   if(!VCUE){['cueler','cue_sil','cue_adlari','cue_komut'].forEach(k=>{if(eski[k])L[k]=eski[k]});return}
   if(VCUE.duz){if(!VCUE.degisti){if(eski.cueler&&(L.cue_sayisi||1)===eski.cueler.length){L.cueler=eski.cueler;if(eski.cue_sil)L.cue_sil=eski.cue_sil}return}
@@ -719,6 +720,20 @@ function vsCueUygula(L,eski){const tem=v=>String(v||'').trim().replace(/['"\\]/g
     const var_=new Set(L.cueler.map(c=>c.no));L.cue_sil=[...new Set([...(eski.cue_sil||[]),...VCUE.sil])].filter(k=>!var_.has(k));if(L.cue_sayisi>1&&['temp','flash','swap'].includes(L.tur))L.restart='next';return}
   const ad={},kom={};let kv=!!eski.cue_komut;VCUE.list.forEach(c=>{const a=tem(c.ad);if(a)ad[c.no]=a.slice(0,48);const k=tem(c.komut);if(k)kv=true;kom[c.no]=k.slice(0,80)});
   if(Object.keys(ad).length)L.cue_adlari=ad;if(kv)L.cue_komut=kom}
+// cue başına basma süresi: L.cue_sure = {cue no: sn}. Boş = vuruşun kendi kutusu (uzunluk görünümündeki soluk kutu).
+// Doluysa o cue'ya düşen her vuruş bu kadar basılı kalır; bir sonraki vuruştan 0.02 sn önce bırakılır.
+function vsSureUygula(L,eski){
+  if(!['temp','flash','swap','toggle','cuecue'].includes(L.tur)){delete L.cue_sure;return}
+  let cs={};if(VCUE&&VCUE.sureli){VCUE.list.forEach(c=>{const v=parseFloat(c.sure);if(v>0)cs[c.no]=Math.round(v*1000)/1000})}else if(eski&&eski.cue_sure)cs={...eski.cue_sure};
+  if(Object.keys(cs).length)L.cue_sure=cs;else delete L.cue_sure;cueSureUygula(L)}
+// bit0 = vuruşun kendi kutusu (süre verilmeden önceki), bitz = süreyle verilen bitiş. Süre silinince ya da vuruş başka cue'ya
+// düşünce kutu eski haline döner; kullanıcı kutuyu elle çektiyse (bit != bitz) onun çektiği kalır.
+function cueSureUygula(L){const cs=L.cue_sure||{};
+  const sira=[...L.olaylar].sort((a,b)=>a.bas-b.bas),n=Math.max(1,L.cue_sayisi||1),nos=L.cueler&&L.cueler.length?L.cueler.map(c=>c.no):null;
+  sira.forEach((e,i)=>{const no=L.tur==='cuecue'?(e.cue||1):(n>1?(nos?nos[i%nos.length]:i%n+1):(nos?nos[0]:1));const v=cs[no];
+    if(!(v>0)){if(e.bit0!=null){if(e.bit===e.bitz)e.bit=e.bit0;delete e.bit0;delete e.bitz}return}
+    if(e.bit0==null||e.bit!==e.bitz)e.bit0=e.bit;
+    const son=i<sira.length-1?sira[i+1].bas-0.02:Infinity;e.bit=e.bitz=+Math.max(e.bas+0.02,Math.min(e.bas+v,son)).toFixed(3)})}
 function vsKaynak(){return vsec?(vsec.blok?vsec.sahte:D.seritler[vsec.li]):null}
 function vsOlaylar(){if(!vsec||vsec.t1==null)return[];const s=vsKaynak();if(!s)return[];
   if(vsec.blok&&$('#vs_kare').checked){const[a0,a1]=vsec.blok.aralik;return [{bas:+a0.toFixed(3),bit:+a1.toFixed(3),guc:1,_bos:true}]}const a=Math.min(vsec.t0,vsec.t1)-0.01,b=Math.max(vsec.t0,vsec.t1)+0.01;
@@ -761,7 +776,7 @@ function vsYap(){const s=vsKaynak(),bos=vsBos(),ev=vsOlaylar().length?vsOlaylar(
   const sira=[...ev].sort((a,b)=>a.bas-b.bas),sonraki=e=>{const k=sira.indexOf(e);return k>=0&&k<sira.length-1?sira[k+1].bas:Infinity};
   // basma süresi verildiyse her vuruş o kadar basılı; bir sonraki vuruştan 0.02 sn önce bırakılır (üst üste binip Off'u kesmesin)
   const bitis=e=>basma?Math.max(e.bas+0.02,Math.min(e.bas+basma,sonraki(e)-0.02)):(e.bit>e.bas+0.02?e.bit:e.bas+per/4);
-  const ol=(e,i,ad)=>({id:rid(),bas:e.bas,bit:nokta?e.bas:+bitis(e).toFixed(3),ad:T0==='cuecue'?ad+' '+(i%N+1):ad.toLowerCase(),cue:T0==='cuecue'?i%N+1:1,fade:0,guc:e.guc??1});
+  const ol=(e,i,ad)=>({id:rid(),bas:e.bas,bit:nokta?e.bas:+bitis(e).toFixed(3),ad:T0==='cuecue'?ad+' '+(i%N+1):ad.toLowerCase(),cue:T0==='cuecue'?i%N+1:1,fade:0,guc:e.guc??1,...(e.bit0!=null?{bit0:e.bit0,bitz:e.bitz}:{})});
   const kok=$('#vs_ad').value||'SECIM',yeni=[];
   if(VS.y==='ayri')ev.forEach((e,i)=>{const ad=vsAdBul(kok.slice(0,20)+' '+(i+1));const L={id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:[ol(e,0,ad)],aciklama:`${s.ad} şeridinden vuruş ${i+1}`};if(basma)L.basma=basma;if(T0==='gop')L.cue_sayisi=1;D.seritler.push(L);yeni.push(L)});
   else{const ad=vsec.duzen&&kok.trim().toUpperCase()===s.ad?s.ad:vsAdBul(kok);const L={id:vsec.duzen?s.id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:ev.map((e,i)=>ol(e,i,ad)),aciklama:`${s.ad} şeridinden ${ev.length} vuruş`};
@@ -769,6 +784,7 @@ function vsYap(){const s=vsKaynak(),bos=vsBos(),ev=vsOlaylar().length?vsOlaylar(
     if(vsec.duzen)vsCueUygula(L,s);
     if(T0==='gop')L.cue_sayisi=VS.y==='tek'?1:N;
     if(VS.y==='cok'&&['temp','flash','swap'].includes(T0)){L.cue_sayisi=N;if(N>1)L.restart='next'}
+    if(vsec.duzen)vsSureUygula(L,s);
     D.seritler.push(L);yeni.push(L)}
   if(vsec.duzen){// eski şeridin yerine (aynı sırada) yenisi / yenileri
     D.seritler=D.seritler.filter(x=>!yeni.includes(x));const i=D.seritler.indexOf(s);yeni.forEach(L=>{L.renk=s.renk;if(s.aciklama)L.aciklama=s.aciklama});D.seritler.splice(i,1,...yeni)}
