@@ -14,6 +14,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #tm{font:600 15px ui-monospace,monospace;min-width:150px}
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
+#labels .l.siraU{box-shadow:inset 0 2px 0 #ffd166}#labels .l.siraA{box-shadow:inset 0 -2px 0 #ffd166}
 #labels{width:var(--lw,180px);flex:none;position:relative;border-right:1px solid var(--line);background:var(--panel)}
 #lband{position:sticky;top:var(--hh,0px);z-index:3;background:var(--panel)}#lband div.l{background:#1e1e1e}
 #labels .katb{cursor:pointer;user-select:none}#labels .katb:hover{color:var(--ma-gold,#e2be3c)}
@@ -374,10 +375,10 @@ function labels(){
     d.onclick=()=>{const ki=kanalOf({kaynak:r.kaynak});K.forEach(o=>o.s=false);if(ki>0)K[ki].s=true;mixApply();labels()};L.appendChild(d)});
   const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE',toggle:'TOGGLE',top:'TOP'};
   const nb=nB();
-  const nm=D.seritler.length-nb;D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN',KAT.ma3?nm+' şerit':'','ma3');if(s.bulgu?KAT.bul:KAT.ma3)return;const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.style.height=H.lane+'px';d.title=s.aciklama||'';
+  const nm=D.seritler.length-nb;D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN',KAT.ma3?nm+' şerit':'','ma3');if(s.bulgu?KAT.bul:KAT.ma3)return;const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.dataset.i=i;d.style.height=H.lane+'px';d.title=s.aciklama||'';
     if(s.bulgu){d.innerHTML=`<span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${s.olaylar.length}</span><button class="mal" title="Bu satırın hepsini MA3'e giden şerit yap (içinden seçmek için fareyle sürükle)">MA3'e al</button>`;
       d.querySelector('.mal').onclick=()=>maAl(s);
-      d.style.cursor='grab';d.title='Tutup aşağıdaki "MA3\'E GİDEN" katına sürükle ya da "MA3\'e al"a bas. İçinden bir kısmını seçmek için satırın üstünde soldan sağa çek.';
+      d.style.cursor='grab';d.title='Tutup aşağıdaki "MA3\'E GİDEN" katına sürükle ya da "MA3\'e al"a bas. İçinden bir kısmını seçmek için satırın üstünde soldan sağa çek. Kendi içinde yukarı / aşağı sürükle: sırayı değiştir.';
       d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;satirSurukle(e,s,d)})}
     else{d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>`;
       d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};
@@ -387,7 +388,7 @@ function labels(){
         ci.style.cssText='position:fixed;left:'+sw.getBoundingClientRect().left+'px;top:'+sw.getBoundingClientRect().bottom+'px;opacity:0;width:1px;height:1px';document.body.appendChild(ci);
         let rq=0;ci.oninput=()=>{s.renk=ci.value;sw.style.background=ci.value;if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})};  // seçici saniyede onlarca olay yollar: kare başına bir çizimci.onchange=()=>{s.renk=ci.value;dirty=true;labels();draw();ci.remove();msg(s.ad+' rengi değişti: "MA3\'e gönder" ile masaya gider',3000)};
         ci.addEventListener('blur',()=>setTimeout(()=>ci.remove(),300));ci.click()};
-      d.style.cursor='grab';d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('input,button,b,.sw'))return;satirSurukle(e,s,d,true)});
+      d.style.cursor='grab';d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('input,button,.sw'))return;satirSurukle(e,s,d,true)});
       const bb=d.querySelector('b');bb.style.cursor='pointer';bb.title='Tıkla: sequence adı, yapı (tek / çok cue), tip (Go+, Flash, Temp...), sil';bb.onclick=()=>seritDuzen(s)}
     L.appendChild(d)});
   if(nb===D.seritler.length)bas('MA3\'E GİDEN','','ma3');
@@ -399,16 +400,29 @@ function seritDuzen(s){const li=D.seritler.indexOf(s);if(li<0)return;vsec={li,t0
   const ty={gop:'Go+',cuecue:'Goto',go:'Goto',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle',top:'Top'}[s.tur]||'Go+';
   VS.t=ty;VS.y=(s.tur==='cuecue'||s.tur==='go'||(s.cue_sayisi||1)>1)?'cok':'tek';vsAc();draw()}
 // bulgu satırını adından tutup "MA3'E GİDEN" katına sürükle bırak
-function satirSurukle(e,s,d,yukari){  // yukari: MA3'E GİDEN şeridini yukarı (exe'nin bulduklarına) geri sürükle
-  e.preventDefault();const y0=e.clientY;let hay=null,aktif=false;
+function satirSurukle(e,s,d,yukari){  // yukari: MA3'E GİDEN şeridi. Kendi katında sürükle: sırala · katlar arası: MA3'e al / geri
+  e.preventDefault();const y0=e.clientY;let hay=null,aktif=false,hedef=null,oto=0,sonY=y0,sonX=e.clientX;
   const hdr=()=>[...document.querySelectorAll('#labels .l.hdr')].find(h=>/MA3'E GİDEN/.test(h.textContent));
-  const mv=ev=>{if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;document.body.style.cursor='grabbing';
-      hay=document.createElement('div');hay.textContent=s.ad;hay.style.cssText=`position:fixed;z-index:9999;pointer-events:none;padding:4px 10px;border-radius:3px;background:${s.renk};color:#000;font:600 12px Segoe UI,Arial;box-shadow:0 2px 10px #000`;document.body.appendChild(hay);d.style.opacity=.4}
-    hay.style.left=(ev.clientX+12)+'px';hay.style.top=(ev.clientY-10)+'px';
-    const h=hdr();const ic=h&&(yukari?ev.clientY<h.getBoundingClientRect().top:ev.clientY>=h.getBoundingClientRect().top);if(h)h.classList.toggle('hedef',!!ic);hay.textContent=(ic?(yukari?'↑ MA3\'e gitmesin: ':'↓ MA3\'e al: '):'')+s.ad};
-  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.style.cursor='';if(!aktif)return;
-    hay&&hay.remove();d.style.opacity='';const h=hdr();if(h)h.classList.remove('hedef');
-    if(!h)return;const ust=ev.clientY<h.getBoundingClientRect().top;if(yukari){if(ust)bulguyaGeri(s)}else if(!ust)maAl(s)};
+  const temizle=()=>document.querySelectorAll('#labels .l.siraU,#labels .l.siraA').forEach(x=>x.classList.remove('siraU','siraA'));
+  const bak=(cx,cy)=>{const h=hdr();const ic=h&&(yukari?cy<h.getBoundingClientRect().top:cy>=h.getBoundingClientRect().top);if(h)h.classList.toggle('hedef',!!ic);temizle();hedef=null;
+    if(!ic){  // aynı kat içinde: üstüne gelinen satırın üstüne / altına yerleşir
+      const satir=[...document.querySelectorAll('#labels .l[data-i]')].filter(x=>D.seritler[+x.dataset.i]&&!!D.seritler[+x.dataset.i].bulgu===!!s.bulgu);
+      for(const x of satir){const r=x.getBoundingClientRect();if(cy>=r.top&&cy<r.bottom){const alt=cy>r.top+r.height/2;hedef={i:+x.dataset.i,alt};x.classList.add(alt?'siraA':'siraU');break}}
+      if(!hedef&&satir.length){const r0=satir[0].getBoundingClientRect(),r1=satir[satir.length-1].getBoundingClientRect();
+        if(cy<r0.top){hedef={i:+satir[0].dataset.i,alt:false};satir[0].classList.add('siraU')}else if(cy>=r1.bottom){hedef={i:+satir[satir.length-1].dataset.i,alt:true};satir[satir.length-1].classList.add('siraA')}}}
+    hay.textContent=(ic?(yukari?'↑ MA3\'e gitmesin: ':'↓ MA3\'e al: '):'↕ ')+s.ad};
+  const kaydir=()=>{oto=0;if(!aktif)return;const k=40,H_=innerHeight;let dy=0;if(sonY<k)dy=-Math.ceil((k-sonY)/3);else if(sonY>H_-k)dy=Math.ceil((sonY-(H_-k))/3);
+    if(dy){scrollBy(0,dy);bak(sonX,sonY)}oto=requestAnimationFrame(kaydir)};  // pencerenin kenarına gelince sayfa kendiliğinden kayar
+  const mv=ev=>{sonY=ev.clientY;sonX=ev.clientX;if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;document.body.style.cursor='grabbing';
+      hay=document.createElement('div');hay.style.cssText=`position:fixed;z-index:9999;pointer-events:none;padding:4px 10px;border-radius:3px;background:${s.renk};color:#000;font:600 12px Segoe UI,Arial;box-shadow:0 2px 10px #000`;document.body.appendChild(hay);d.style.opacity=.4;oto=requestAnimationFrame(kaydir)}
+    hay.style.left=(ev.clientX+12)+'px';hay.style.top=(ev.clientY-10)+'px';bak(ev.clientX,ev.clientY)};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.style.cursor='';if(oto)cancelAnimationFrame(oto);if(!aktif)return;
+    const yut=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',yut,true);setTimeout(()=>removeEventListener('click',yut,true),0);  // sürükleme bitince ada tıklanmış sayılmasın
+    hay&&hay.remove();d.style.opacity='';temizle();const h=hdr();if(h)h.classList.remove('hedef');
+    const ust=h?ev.clientY<h.getBoundingClientRect().top:!!s.bulgu;
+    if(yukari&&ust){bulguyaGeri(s);return}if(!yukari&&h&&!ust){maAl(s);return}
+    if(hedef){const a=D.seritler.indexOf(s),t=D.seritler[hedef.i];if(t===s||a<0)return;
+      try{snapshot()}catch(er){return}D.seritler.splice(a,1);let j=D.seritler.indexOf(t)+(hedef.alt?1:0);D.seritler.splice(j,0,s);afterLanes()}};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function chLabels(L,before){
   K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';
