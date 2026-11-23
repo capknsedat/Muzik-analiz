@@ -1097,7 +1097,7 @@ def main():
     atexit.register(lambda: __import__("sahne").kapat())  # exe kapanınca sahne penceresi de kapansın
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     url = f"http://localhost:{a.port}"
-    print(f"Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
+    print(f"MuzikAnaliz v4 · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
     if not a.tarayici_yok:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

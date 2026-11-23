@@ -8,7 +8,6 @@ Windows dışında ya da tarayıcı bulunamazsa destek yok: arayüz eski usul a�
 """
 import os
 import subprocess
-import sys
 import threading
 import time
 
