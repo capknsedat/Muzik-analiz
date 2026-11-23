@@ -175,6 +175,8 @@ def _seq_kur(no, ad, cues, restart=None):
         f"Printf('MuzikAnaliz canli: yeni sequence {no} {_ad_temiz(ad)} kuruldu ({n} cue)') "
         # sequence vardı: exe'de eklenen yeni cue'lar konsolda yoksa açılır (timecode 'cue yok' demesin)
         f"else local q=DataPool().Sequences[{no}] local var={{}} "
+        # numarada başka adlı bir sequence varsa (eski şeritten kalma) kullanıcı uyarılır: track onun cue'larını tetikler
+        f"if tostring(q.name)~='{_ad_temiz(ad)}' then Printf('MuzikAnaliz canli: DIKKAT sequence {no} adi '..tostring(q.name)..' (bu serit {_ad_temiz(ad)}): baska seridin sequence i olabilir, MA3e gonder penceresinden bos bir ilk sequence no ver') end "
         "local ok,c=pcall(function() return q:Children() end) if ok and type(c)=='table' then for _,x in ipairs(c) do "
         "local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end end local yeni={} "
         f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do if not var[k] then "
