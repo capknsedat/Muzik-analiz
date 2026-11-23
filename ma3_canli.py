@@ -191,6 +191,39 @@ def _cue_no(c):
         return 1
 
 
+def _bolum_app_kur(spec, out):
+    """Bölüm renklerinin Appearance'ları: sabit sıra (intro, groove, verse, nakarat, breakdown, build-up, drop, outro aynı renkse
+    aynı numara), her gönderimde yeniden yazılır. Önceden yalnız ANA giderken kuruluyordu; ANA gitmeyince marker'lar
+    boş Appearance'a bağlanıp renksiz kalıyordu."""
+    try:
+        from serit import BOLUM_RENK
+    except Exception:
+        BOLUM_RENK = {}
+    adlar = {}
+    for ad, hx in BOLUM_RENK.items():
+        adlar.setdefault(hx.lower(), ad)
+    for b in spec.get("bolumler") or []:
+        hx = (b.get("renk") or "").lower()
+        if len(hx) == 7:
+            adlar.setdefault(hx, (b.get("ad") or "").split(" ")[0])
+    for s in spec.get("sequenceler") or []:
+        for c in s.get("cues", []):
+            hx = (c.get("renk") or "").lower()
+            if len(hx) == 7:
+                adlar.setdefault(hx, str(c.get("bolum") or ""))
+    bolum_app = {}
+    for k, (hx, ad) in enumerate(adlar.items(), 1):
+        an = _APP['bolum'] + k
+        r, g, b = (int(hx[j:j + 2], 16) for j in (1, 3, 5))
+        bolum_app[hx] = bolum_app[hx.upper()] = an
+        out += [f'Store Appearance {an} "Bolum {_ad_temiz(ad)}" /o /nc',
+                f'Set Appearance {an} Property "Name" "Bolum {_ad_temiz(ad)}"',
+                f'Set Appearance {an} Property "BackR" {r}', f'Set Appearance {an} Property "BackG" {g}',
+                f'Set Appearance {an} Property "BackB" {b}', f'Set Appearance {an} Property "BackAlpha" 255',
+                f'Set Appearance {an} Property "Color" "{r / 255:.3f},{g / 255:.3f},{b / 255:.3f},1"']
+    return bolum_app
+
+
 def _renk_komutlari(s, an, bolum_app):
     """Şerit rengi (PDF / Reaper ile aynı) sequence'a, ANA cue'larına bölüm rengi."""
     def gor(no, hx, ad):
@@ -208,7 +241,7 @@ def _renk_komutlari(s, an, bolum_app):
         if len(hx) != 7:
             continue
         if hx not in bolum_app:
-            bolum_app[hx] = _APP['bolum'] + len(bolum_app) + 1
+            bolum_app[hx] = max(bolum_app.values(), default=_APP['bolum']) + 1
             out += gor(bolum_app[hx], hx, "Bolum " + str(c.get("bolum") or ""))
         out.append(f'Assign Appearance {bolum_app[hx]} At Sequence {s["no"]} Cue {c["no"]}')
     return out
@@ -344,10 +377,14 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         ozet.append(f"{len(giden)} eski track silindi")
     try:
         os.makedirs(os.path.dirname(kayit), exist_ok=True)
-        _js.dump(simdiki, open(kayit, "w", encoding="utf-8"), ensure_ascii=False)
+        # kayıt: bu timecode'a gerçekten gönderilmiş adlar. Daha önce hiç gitmemiş şerit (ör. hiç değişmediği için
+        # yalnız değişenler gönderilirken atlanan ANA) bu gönderime kendiliğinden eklenir.
+        if istek is not None:
+            istek |= {a for a in simdiki if a not in onceki}
+        _js.dump([a for a in simdiki if istek is None or a in onceki or a in istek], open(kayit, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError:
         pass
-    bolum_app = {}
+    bolum_app = _bolum_app_kur(spec, out)  # bölüm renkleri her gönderimde (hangi şerit giderse gitsin) önce kurulur
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
         renk_k = _renk_komutlari(s, app0 + i, bolum_app)  # paketle aynı Appearance numaraları (900 + sıra, bölümler 950+)
@@ -419,15 +456,16 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
         hx = b.get("renk") or ""
         an = bolum_app.get(hx, 0) if len(hx) == 7 else 0
         if len(hx) == 7 and not an:  # ANA şeridi yoksa bölüm rengi burada kurulur
-            an = bolum_app[hx] = _APP['bolum'] + len(bolum_app) + 1
+            an = bolum_app[hx] = max(bolum_app.values(), default=_APP['bolum']) + 1
             r, g_, bb = (int(hx[k:k + 2], 16) for k in (1, 3, 5))
             out += [f'Store Appearance {an} "Bolum {_ad_temiz(b["ad"])}" /o /nc',
                     f'Set Appearance {an} Property "BackR" {r}', f'Set Appearance {an} Property "BackG" {g_}',
                     f'Set Appearance {an} Property "BackB" {bb}', f'Set Appearance {an} Property "BackAlpha" 255',
                     f'Set Appearance {an} Property "Color" "{r / 255:.3f},{g_ / 255:.3f},{bb / 255:.3f},1"']
-        L.append((max(0.0, b["bas"] + ofs), max(0.1, b["bit"] - b["bas"]), _ad_temiz(b["ad"])[:24], an))
+        rk = ",".join(f"{int(hx[k:k + 2], 16) / 255:.2f}" for k in (1, 3, 5)) + ",1" if len(hx) == 7 else ""
+        L.append((max(0.0, b["bas"] + ofs), max(0.1, b["bit"] - b["bas"]), _ad_temiz(b["ad"])[:24], an, rk))
     for i in range(0, len(L), parca):
-        ev = ",".join("{%.3f,%.3f,'%s',%d}" % x for x in L[i:i + parca])
+        ev = ",".join("{%.3f,%.3f,'%s',%d,'%s'}" % x for x in L[i:i + parca])
         out.append(_lua(
             "local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
             f"local tc=DataPool().Timecodes[{tc}] if not tc then return end local g=K(tc)[1] if not g then return end "
@@ -436,7 +474,9 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
             # MA3 marker: saniye 'Start' (iç birim RawStart = saniye * 2^24; konsolda denendi, ikisi de tutuyor)
             "pcall(function() k:Set('Duration',string.format('%.3f',x[2])) end) "
             "if not pcall(function() k:Set('RawStart',math.floor(x[1]*16777216+0.5)) end) then pcall(function() k:Set('Start',string.format('%.3f',x[1])) end) end "
-            "if x[4]>0 then Cmd('Assign Appearance '..x[4]..' At '..k:ToAddr()) end end "
+            # renk: Appearance bağla, olmazsa marker'ın kendi Color özelliği (bölüm rengi editördeki gibi)
+            "if x[4]>0 then Cmd('Assign Appearance '..x[4]..' At '..k:ToAddr()) pcall(function() k:Set('Appearance',ShowData().Appearances[x[4]]) end) end "
+            "if x[5]~='' then pcall(function() k:Set('Color',x[5]) end) end end "
             + ("local k=K(m)[1] if k then P('marker 1: start='..(tonumber((k:Get('RawStart'))) or 0)/16777216 ..' dur='..tostring(k.duration)) end " if i == 0 else "") +
             "end) if not ok then Printf('MuzikAnaliz canli hata (marker): '..tostring(e)) end"))
     return out
