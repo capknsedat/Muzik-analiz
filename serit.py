@@ -657,10 +657,23 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
             else:
                 cues = [{"no": 1, "ad": ma3.clean(L["ad"], 30) or "ON", "fade": 0.0}]
             ev = []
-            for e in L["olaylar"]:
+            for i, e in enumerate(sorted(L["olaylar"], key=lambda x: x["bas"])):
+                if ncue > 1:
+                    # N cue: her basış sırasıyla kendi cue'suna Goto, bırakınca Off. Next Cue'ya güvenilmez:
+                    # timecode nereden oynatılırsa oynatılsın doğru cue gelir.
+                    k = i % ncue + 1
+                    ev.append(("goto", e["bas"], k, cues[k - 1]["ad"]))
+                    ev.append(("off", e["bit"], k, cues[k - 1]["ad"]))
+                    continue
                 ev.append((L["tur"], e["bas"], 1, cues[0]["ad"], "On"))
                 ev.append((L["tur"], e["bit"], 1, cues[0]["ad"], "Off"))
             tur = L["tur"]
+        ova = L0.get("cue_adlari") or {}  # kullanıcının şerit ayarında verdiği cue adları (cue no -> ad)
+        for c in cues:
+            c["ad0"] = c["ad"]
+            v = ova.get(str(c["no"])) if isinstance(ova, dict) else None
+            if isinstance(v, str) and v.strip():
+                c["ad"] = ma3.clean(v.strip(), 48)
         no = seq_base + int(L0.get("ma3_sira", no - seq_base))
         seqs.append({"no": no, "sira": no - seq_base, "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
                      "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart")})

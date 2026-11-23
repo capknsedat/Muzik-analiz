@@ -688,7 +688,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
-        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit"):
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit", "cueler"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -880,6 +880,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, json.dumps({"kilit": eski_k["kilit"]}))
                 if eski_k.get("kilit"):
                     return self.send(409, json.dumps({"hata": "Şarkı kilitli: değiştirmek için soldaki listeden kilidi aç"}, ensure_ascii=False))
+            if kind == "cueler":  # şerit ayarında cue adları: bu şerit MA3'e hangi cue'larla gider (yazmaz)
+                L = json.loads(body.decode("utf-8") or "{}").get("serit") or {}
+                data = serit.yukle(fp)
+                data["seritler"] = [dict(L, bulgu=False, acik=True)]
+                sp = serit.ma3_spec(data)
+                cues = sp["sequenceler"][0]["cues"] if sp["sequenceler"] else []
+                return self.send(200, json.dumps({"cueler": [{"no": c["no"], "ad": c["ad"], "ad0": c.get("ad0", c["ad"])} for c in cues]},
+                                                 ensure_ascii=False))
             if kind == "serit":
                 data = json.loads(body.decode("utf-8"))
                 old = serit.yukle(fp)

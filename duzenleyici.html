@@ -154,6 +154,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label class="ck" id="vs_karel"><input type="checkbox" id="vs_kare"> Karenin tamamı tek basış (kare boyunca; işaretsizse her vuruşta)</label>
   <label id="vs_sl">Basma süresi (sn) <span class="mut" style="font-size:11px">(her vuruşta ne kadar basılı kalsın; sonraki vuruşa kadar kısalır)</span><input id="vs_sure" type="number" min="0.02" step="0.05"></label>
   <label class="ck" id="vs_tasil"><input type="checkbox" id="vs_tasi"> Seçtiğim vuruşları eski şeritten sil (aynı vuruş iki şeritte birden tetiklenmesin)</label>
+  <div id="vs_cuel" style="display:none;margin-top:8px"><div class="vsh">Cue adları <span class="mut" style="font-size:11px;font-weight:normal">(boş = exe'nin verdiği ad; MA3'e gönderince cue'lara yazılır)</span></div><div id="vs_cueler" style="max-height:180px;overflow:auto"></div></div>
   <div class="note" id="vs_not"></div>
   <div style="margin-top:8px;display:flex;gap:8px"><button id="vs_ok" class="main">Ata</button><button id="vs_x">Kapat</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button></div>
 </div>
@@ -687,6 +688,12 @@ function blkAc(b){const r=BR[brOf(b)],ki=kanalOf(b),k=K[ki],per=60/D.bpm,[t0,t1]
   if(o.tus){const t={Go:'Go+',Goto:'Goto',Temp:'Temp',Flash:'Flash',Swap:'Swap'}[o.tus];if(t)VS.t=t}
   if((o.cue||1)>1)VS.y='cok';
   $('#vs_tasi').checked=false;vsAc();if((o.cue||1)>1)$('#vs_n').value=o.cue;vsGuncelle();draw()}
+// şerit ayarı: bu şeridin MA3'teki cue'ları ve adları (sunucu ma3_spec ile hesaplar)
+async function vsCueYukle(s){const kutu=$('#vs_cueler');kutu.innerHTML='<span class="mut" style="font-size:12px">yükleniyor…</span>';
+  try{const r=await fetch('/api/cueler/'+JID,{method:'POST',body:JSON.stringify({serit:s})});const j=await r.json();const ca=s.cue_adlari||{};
+    kutu.innerHTML=(j.cueler||[]).map(c=>`<label style="display:flex;gap:6px;align-items:center;margin:2px 0;font-size:12px"><span style="width:52px" class="mut">Cue ${c.no}</span><input data-no="${c.no}" value="${String(ca[c.no]||'').replace(/"/g,'&quot;')}" placeholder="${String(c.ad0).replace(/"/g,'&quot;')}" style="flex:1"></label>`).join('')||'<span class="mut" style="font-size:12px">cue yok</span>'}
+  catch(e){kutu.innerHTML='<span class="mut" style="font-size:12px">cue listesi alınamadı</span>'}}
+function vsCueAdlari(){const o={};document.querySelectorAll('#vs_cueler input[data-no]').forEach(i=>{const v=i.value.trim().replace(/['"\\]/g,'');if(v)o[i.dataset.no]=v.slice(0,48)});return Object.keys(o).length?o:null}
 function vsKaynak(){return vsec?(vsec.blok?vsec.sahte:D.seritler[vsec.li]):null}
 function vsOlaylar(){if(!vsec||vsec.t1==null)return[];const s=vsKaynak();if(!s)return[];
   if(vsec.blok&&$('#vs_kare').checked){const[a0,a1]=vsec.blok.aralik;return [{bas:+a0.toFixed(3),bit:+a1.toFixed(3),guc:1,_bos:true}]}const a=Math.min(vsec.t0,vsec.t1)-0.01,b=Math.max(vsec.t0,vsec.t1)+0.01;
@@ -705,6 +712,7 @@ function vsAc(){const s=vsKaynak(),ev=vsOlaylar(),a=Math.min(vsec.t0,vsec.t1),b=
   if(!vsec.duzen&&!vsec.tumu)$('#vs_tasi').checked=!s.bulgu;
   const n0=vsec.duzen&&(s.cue_sayisi||0)>1?s.cue_sayisi:vsec.duzen&&s.tur==='cuecue'?Math.max(...s.olaylar.map(e=>e.cue||1),1):ev.length;$('#vs_n').max=Math.max(1,ev.length);$('#vs_n').placeholder='boş = vuruş sayısı ('+ev.length+')';$('#vs_n').value=n0<ev.length?Math.max(1,n0):'';  // boş: her vuruş kendi cue'su
   {const ds=ev.map(e=>e.bit-e.bas).filter(d=>d>0),ort=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0;$('#vs_sure').placeholder='boş = vuruşun kendi süresi'+(ort?' (ort. '+ort.toFixed(2)+' sn)':'');$('#vs_sure').value=vsec.duzen&&s.basma?s.basma:''}
+  $('#vs_cuel').style.display=vsec.duzen?'':'none';$('#vs_cueler').innerHTML='';if(vsec.duzen)vsCueYukle(s);
   $('#vs').style.display='block';vsGuncelle();if(!ev.length&&!vsBos())msg('Seçimde vuruş yok: başka bir aralık seç',2500)}
 function vsGuncelle(){const bos=!vsOlaylar().length&&vsBos(),n=vsOlaylar().length||(bos?1:0),ok=VS_TIP[VS.y];if(!ok.includes(VS.t))VS.t=ok[0];
   document.querySelectorAll('#vs .kart').forEach(k=>k.classList.toggle('on',k.dataset.y===VS.y));
@@ -733,6 +741,7 @@ function vsYap(){const s=vsKaynak(),bos=vsBos(),ev=vsOlaylar().length?vsOlaylar(
   if(VS.y==='ayri')ev.forEach((e,i)=>{const ad=vsAdBul(kok.slice(0,20)+' '+(i+1));const L={id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:[ol(e,0,ad)],aciklama:`${s.ad} şeridinden vuruş ${i+1}`};if(basma)L.basma=basma;if(T0==='gop')L.cue_sayisi=1;D.seritler.push(L);yeni.push(L)});
   else{const ad=vsec.duzen&&kok.trim().toUpperCase()===s.ad?s.ad:vsAdBul(kok);const L={id:vsec.duzen?s.id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:ev.map((e,i)=>ol(e,i,ad)),aciklama:`${s.ad} şeridinden ${ev.length} vuruş`};
     if(basma)L.basma=basma;
+    if(vsec.duzen){const ca=vsCueAdlari();if(ca)L.cue_adlari=ca}
     if(T0==='gop')L.cue_sayisi=VS.y==='tek'?1:N;
     if(VS.y==='cok'&&['temp','flash','swap'].includes(T0)){L.cue_sayisi=N;if(N>1)L.restart='next'}
     D.seritler.push(L);yeni.push(L)}
@@ -1232,7 +1241,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
-function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)o[s.ad]=JSON.stringify([s.renk,s.tur,s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade])]);return o}  // renk / tip değişince de gönderilecek sayılır
+function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade])]);return o}  // renk / tip değişince de gönderilecek sayılır
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a])}
 async function ma3Gonder(liste,numara){CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?' ('+liste.length+' şerit)':' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
