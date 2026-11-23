@@ -219,6 +219,7 @@ function surukle(kap,satirSec,tutSec,bitti){
     const tut=e.target.closest(tutSec||satirSec);if(!tut||!kap.contains(tut))return;
     const row=tut.closest(satirSec);if(!row)return;
     const S=[...kap.querySelectorAll(satirSec)],from=S.indexOf(row),y0=e.clientY;let aktif=false,ins=from;
+    window.SURUK=true;  // basılı tutarken liste yenilenmesin (3 sn'lik yenileme satırları değiştirip sürüklemeyi bozuyordu)
     const temiz=()=>S.forEach(s=>s.classList.remove('sk_ust','sk_alt'));
     const mv=ev=>{
       if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;window.SURUK=true;row.classList.add('sk_tut');document.body.style.cursor='grabbing'}
@@ -227,7 +228,7 @@ function surukle(kap,satirSec,tutSec,bitti){
       const kr=kap.getBoundingClientRect();if(ev.clientY<kr.top+20)kap.scrollTop-=8;else if(ev.clientY>kr.bottom-20)kap.scrollTop+=8;
       ev.preventDefault()};
     const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);temiz();row.classList.remove('sk_tut');document.body.style.cursor='';
-      if(!aktif)return;window.SURUK=false;
+      window.SURUK=false;if(!aktif)return;
       kap.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
       const to=ins>from?ins-1:ins;if(to!==from)bitti(from,to)};
     addEventListener('pointermove',mv);addEventListener('pointerup',up)});
@@ -243,7 +244,8 @@ async function listeYenile(){
      <span class="tag ${j.durum==='hata'?'e':'w'}">${j.durum==='hata'?'hata':'analiz'}</span>${j.durum==='hata'?'<button data-k="sil" title="Listeden sil">×</button>':''}</div>`).join('');
   const T=LISTE.sarkilar.map(b=>`<div class="s sk${b.id===SEC?' sel':''}" data-id="${esc(b.id)}" title="Tutup sürükleyerek sırala"><div class="n" title="${esc(b.ad)}">${b.video?'🎬 ':''}${esc(b.ad)}</div>
      <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="disa" title="Dışa aktar: analiz, stem'ler ve kararlar tek dosya (.muzik). Silsen de bu dosyayı açınca geri gelir.">⤓</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
-  $('#liste').innerHTML=T+S||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>';
+  const H=T+S;if(H!==listeYenile.son){listeYenile.son=H;  // değişmediyse dokunma (tutulan satır yerinde kalsın)
+  $('#liste').innerHTML=H||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>'}
   $('#adet').textContent=LISTE.sarkilar.length+' şarkı'+(LISTE.suren.length?' · '+LISTE.suren.length+' analizde':'');
   if(SEC&&!secili)sec(SEC);
 }

@@ -9,12 +9,14 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 #bilgi{position:absolute;left:8px;bottom:6px;font:12px Consolas,monospace;color:#e2be3c;background:#000a;padding:2px 6px;border-radius:3px;opacity:0;transition:opacity .3s}
 body:hover #bilgi{opacity:1}
 body.onizleme #bilgi{display:none}
+body.logolu #yazi{place-items:start center;padding-top:6px;font-size:14px;color:#eee;text-shadow:0 0 4px #000,0 0 2px #000}body.logolu #yazi small{color:#bbb}
 body.tam,body.tam *{cursor:none!important;user-select:none}body.tam #bilgi{display:none}body.tam video{pointer-events:none}
+#don{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none}
 #gorsel{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none}
 #tamipucu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#888;background:#111;border:1px solid #333;padding:14px 22px;border-radius:6px;display:none}
 </style></head><body>
 <video id="v" muted playsinline preload="auto"></video>
-<img id="gorsel" alt=""><div id="yazi"></div><div id="bilgi"></div><div id="tamipucu">Bir kez tıkla: tam ekran</div>
+<canvas id="don"></canvas><img id="gorsel" alt=""><div id="yazi"></div><div id="bilgi"></div><div id="tamipucu">Bir kez tıkla: tam ekran</div>
 <script>
 // Görüntü canlı moddaki çalmayı izler: ses ses kartından çıkar, video sessizdir ve konumu ona göre ayarlanır.
 const v=document.getElementById('v'),yazi=document.getElementById('yazi'),bilgi=document.getElementById('bilgi');
@@ -33,8 +35,14 @@ const TAM=new URLSearchParams(location.search).has('tam');
 // sahne: video yalnız setlist ÇALARKEN görünür; gerisi siyah ya da seçilen varsayılan görsel (localStorage 'sahne_gorsel')
 const gorsel=document.getElementById('gorsel');
 function gorselYukle(){let g='';try{g=localStorage.getItem('sahne_gorsel')||''}catch(e){}if(g)gorsel.src=g;else gorsel.removeAttribute('src');gorsel.dataset.var=g?'1':''}
-function sahne(videoGorunur){if(!TAM)return;v.style.visibility=videoGorunur?'visible':'hidden';gorsel.style.display=(!videoGorunur&&gorsel.dataset.var)?'block':'none'}
-if(TAM){gorselYukle();addEventListener('storage',e=>{if(e.key==='sahne_gorsel')gorselYukle()});
+// Video → video geçişinde eski videonun son karesi yenisi hazır olana kadar ekranda kalır (arada logo / siyah görünmesin)
+const don=document.getElementById('don');
+function dondur(){try{if(v.readyState<2||!v.videoWidth||v.style.display==='none'||getComputedStyle(v).visibility==='hidden')return;don.width=v.videoWidth;don.height=v.videoHeight;don.getContext('2d').drawImage(v,0,0);don.style.display='block'}catch(e){don.style.display='none'}}
+function cozul(){don.style.display='none'}
+// Sağ alttaki önizleme de sahneyle aynı: video çalmıyorsa logo (seçildiyse) ve üstte şarkı adı
+function sahne(videoGorunur){if(don.style.display==='block'){if(!videoGorunur||(v.readyState>=2&&!v.seeking))cozul();else{gorsel.style.display='none';return}}if(!TAM&&!ONIZ)return;v.style.visibility=videoGorunur?'visible':'hidden';const lg=!videoGorunur&&!!gorsel.dataset.var;gorsel.style.display=lg?'block':'none';document.body.classList.toggle('logolu',lg&&ONIZ)}
+if(TAM||ONIZ){gorselYukle();addEventListener('storage',e=>{if(e.key==='sahne_gorsel')gorselYukle()})}
+if(TAM){
   ['contextmenu','mousedown','wheel','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{if(t!=='mousedown'||document.fullscreenElement)e.preventDefault()},{passive:false}))}
 if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
   const tamYap=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
@@ -46,20 +54,22 @@ async function adim(){
   const t0=performance.now();let d;
   try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json()}catch(e){return}
   const rtt=(performance.now()-t0)/1000;
+  if(d.durum==='yukleniyor')return;  // şarkı değişirken bir an: ekranı olduğu gibi tut
   // Setlist çalmıyorsa düzenleyicide çalınan / açık şarkının videosu (varsa) gösterilir
   let src='/api/canli/medya/'+d.indeks+'?s='+d.surum,anah=d.indeks+':'+d.surum;
   if(d.durum!=='caliyor'){let e=null;try{e=await (await fetch('/api/canli/duzenleyici',{cache:'no-store'})).json()}catch(x){}
     if(e&&e.video&&e.yas<1800){const cal=e.cal&&e.yas<2;d={...d,video:true,durum:cal?'caliyor':'duraklat',konum:e.konum+(cal?e.yas+rtt/2:0),tc:'düzenleyici'};src=e.video;anah='d:'+e.video}}
   if(!d.video){
-    if(medya!==null){v.removeAttribute('src');v.load();medya=null}
+    cozul();if(medya!==null){v.removeAttribute('src');v.load();medya=null}
     v.style.display='none';sahne(false);
     yazi.innerHTML=TAM?'':d.ad?`${d.indeks+1}. ${d.ad.replace(/</g,'&lt;')}<small>${d.durum==='caliyor'?'çalıyor · ':''}görüntü yok</small>`:'';
     return;
   }
   if(medya!==anah){vhata='';}
   if(vhata){yazi.innerHTML=TAM?'':`${anah.startsWith('d:')?'Düzenleyici':(d.indeks+1)+'. '+d.ad.replace(/</g,'&lt;')}<small style="color:#e66">${vhata}</small>`;v.style.display='none'}else{yazi.textContent='';v.style.display='block'}
-  if(medya!==anah){medya=anah;v.src=src;v.playbackRate=1}
-  if(v.readyState<1){sahne(false);return}
+  if(medya!==anah){if(medya!==null)dondur();medya=anah;v.src=src;v.playbackRate=1}
+  if(vhata)cozul();
+  if(v.readyState<1){if(don.style.display!=='block')sahne(false);return}  // yeni video yüklenirken eski son kare kalsın
   const hedef=Math.max(0,d.konum+(d.durum==='caliyor'&&!anah.startsWith('d:')?rtt/2:0));
   const fark=v.currentTime-hedef;
   if(d.durum==='caliyor'&&d.konum>=-0.06){  // play() ~50 ms geç başlar: biraz önce başlat
