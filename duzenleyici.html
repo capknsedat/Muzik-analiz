@@ -269,7 +269,7 @@ $('#sqx').onclick=()=>{$('#sq').style.display='none';HL=null;draw()};
 function laneOf(a){return D.seritler.find(s=>s.aday===a.id)}
 // ---- Bloklar: riff / desen / break kareleri -> kullanıcının kararı -> sequence ----
 const BRDEF=[['_kick','Kick','#d62828'],['_snare','Snare','#3a86ff'],['_clap','Clap','#5aa9ff'],['_hat','Hat','#8d99ae'],['bass','Bas','#7b2cbf'],
-  ['guitar','Gitar','#f4a261'],['piano','Piyano','#2a9d8f'],['other6','Synth','#e9c46a'],['other','Diğer','#bdb2ff'],['lead','Vokal / lead','#52b788'],
+  ['guitar','Gitar','#f4a261'],['piano','Piyano','#2a9d8f'],['other6','Synth','#e9c46a'],['other','Diğer','#bdb2ff'],['lead','Ana vokal','#52b788'],
   ['vocals','Vokal','#52b788'],['','Genel / break','#adb5bd']];
 let BR=[],BSEL=null,BFILT='hepsi',bdrag=null;
 const TUR_OF={Temp:'temp',Flash:'flash',Swap:'swap',Goto:'cuecue',Go:'gop'};
@@ -397,9 +397,9 @@ function labels(){
   if(!KAT.ses)chLabels(L,null);
   bas('EXE\'NİN BULDUKLARI',KAT.bul?nB()+' satır':'','bul');
   if(!KAT.bul)BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
-    d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';d.style.cursor='pointer';
+    d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';
     d.innerHTML=`<span class="sw" style="background:${r.renk};border-radius:2px;outline:1px solid #fff4"></span><span>▢ ${r.ad}</span><span class="ty">${n}</span>`;
-    d.onclick=()=>{const ki=kanalOf({kaynak:r.kaynak});K.forEach(o=>o.s=false);if(ki>0)K[ki].s=true;mixApply();labels()};L.appendChild(d)});
+    L.appendChild(d)});  // adına tıklayınca solo olmaz (kullanıcı isteği): solo için kanaldaki S, dinlemek için karenin "dinle"si
   const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE',toggle:'TOGGLE',top:'TOP'};
   const nb=nB();
   const nm=D.seritler.length-nb;D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN',KAT.ma3?nm+' şerit':'','ma3');if(s.bulgu?KAT.bul:KAT.ma3)return;const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.dataset.i=i;d.style.height=H.lane+'px';d.title=s.aciklama||'';
