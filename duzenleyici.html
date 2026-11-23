@@ -15,6 +15,8 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
 #labels{width:var(--lw,180px);flex:none;position:relative;border-right:1px solid var(--line);background:var(--panel)}
+#lband{position:sticky;top:var(--hh,0px);z-index:3;background:var(--panel)}#lband div.l{background:#1e1e1e}
+#labels .katb{cursor:pointer;user-select:none}#labels .katb:hover{color:var(--ma-gold,#e2be3c)}
 #labels div.l{display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);font-size:12.5px;overflow:hidden;white-space:nowrap}
 #labels div.l input{margin:0}
 #labels .sw{width:10px;height:10px;border-radius:3px;flex:none}
@@ -186,18 +188,24 @@ const JID=location.pathname.split('/').filter(Boolean).pop();
 const $=s=>document.querySelector(s);
 const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
 const H={ruler:22,sec:26,wave:56,en:26,lane:30,ch:24,blk:28,hdr:22};
+// Bölümler katlanır: muz (bölümler+dalga+enerji), ses (kanallar), bul (exe'nin buldukları), ma3 (MA3'e giden). Kalıcı.
+let KAT={muz:false,ses:false,bul:false,ma3:false};try{Object.assign(KAT,JSON.parse(localStorage.getItem('ed_kat')||'{}'))}catch(e){}
+function katUygula(){H.sec=KAT.muz?0:26;H.wave=KAT.muz?0:56;H.en=KAT.muz?0:26;H.ch=KAT.ses?0:24;H.blk=KAT.bul?0:28}katUygula();
+function katDegis(k){KAT[k]=!KAT[k];try{localStorage.setItem('ed_kat',JSON.stringify(KAT))}catch(e){}katUygula();if(D){labels();resize()}}
+const bandH=()=>H.ruler+H.sec+H.wave+H.en;
+const laneH=li=>(D.seritler[li]&&D.seritler[li].bulgu?KAT.bul:KAT.ma3)?0:H.lane;
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
 let K=[],KA=[],HL=null;
 let D=null,peaks=null,pps=60,sel=null,aktif=null,drag=null,undo=[],dirty=false;
 const cv=$('#cv'),ctx=cv.getContext('2d'),sc=$('#scroller'),sp=$('#spacer'),au=$('#au');
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')};
 const msg=(s,ms=2500)=>{const m=$('#msg');m.textContent=s;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
-const chTop=()=>H.ruler+H.sec+H.wave+H.en;
+const chTop=()=>bandH()+H.hdr;  // Müzik bandı + KANALLAR başlığı
 const lanesTop=()=>chTop()+K.length*H.ch+H.hdr+BR.length*H.blk;
 // Katlar: SES (mp3 + ayrışmış kanallar) · EXE'NİN BULDUKLARI (desenler + bulgu şeritleri, MA3'e gitmez) · MA3'E GİDEN
 const nB=()=>{let n=0;while(D&&n<D.seritler.length&&D.seritler[n].bulgu)n++;return n};
-const rowY=li=>lanesTop()+li*H.lane+(li>=nB()?H.hdr:0);
-const rowAt=y=>{const d=y-lanesTop();if(d<0)return -1;const b=nB()*H.lane;if(d<b)return Math.floor(d/H.lane);if(d<b+H.hdr)return -1;return Math.floor((d-H.hdr)/H.lane)};
+const rowY=li=>{const nb=nB(),hb=KAT.bul?0:H.lane,hm=KAT.ma3?0:H.lane;return lanesTop()+(li<nb?li*hb:nb*hb+H.hdr+(li-nb)*hm)};
+const rowAt=y=>{const d=y-lanesTop();if(d<0)return -1;const nb=nB(),hb=KAT.bul?0:H.lane,hm=KAT.ma3?0:H.lane,b=nb*hb;if(d<b)return Math.floor(d/hb);if(d<b+H.hdr||!hm)return -1;const i=nb+Math.floor((d-b-H.hdr)/hm);return i<D.seritler.length?i:-1};
 function katmanSirala(){if(!D)return;const B=D.seritler.filter(s=>s.bulgu&&s.olaylar.length);D.seritler=B.concat(D.seritler.filter(s=>!s.bulgu))}  // bulunmayan (boş) bulgu satırı gösterilmez
 // Şarkı kilidi (ana ekranda soldaki 🔒): kilitliyken hiçbir karar değişmez, kaydedilmez
 let KILIT=new URLSearchParams(location.search).has('kilit');
@@ -342,18 +350,24 @@ $('#addl').onclick=()=>{const ad=prompt('Yeni şeridin adı?','YENI');if(!ad)ret
   msg('Şerit eklendi: boş yere çift tıklayarak olay ekle')};
 function labels(){
   const L=$('#labels');L.innerHTML='';
+  // Müzik bandı (ölçü, bölümler, dalga, enerji): aşağı inince de en üstte kalır (sticky)
+  const LB=document.createElement('div');LB.id='lband';L.appendChild(LB);
   const fixed=[['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
-  for(const [t,h] of fixed){const d=document.createElement('div');d.className='l';d.style.height=h+'px';d.innerHTML='<span class="mut">'+t+'</span>';L.appendChild(d)}
-  const bas=(t,alt)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b>${t}</b><span class="ty">${alt}</span>`;L.appendChild(d)};
-  chLabels(L,null);
-  bas('EXE\'NİN BULDUKLARI','');
-  BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
+  for(const [t,h] of fixed){if(!h)continue;const d=document.createElement('div');d.className='l';d.style.height=h+'px';
+    d.innerHTML=t==='Ölçü'?`<b class="katb" title="Müzik bandını katla / aç (bölümler, dalga, enerji)">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">ölçü</span>`:'<span class="mut">'+t+'</span>';LB.appendChild(d)}
+  LB.querySelector('.katb').onclick=()=>katDegis('muz');
+  const bas=(t,alt,k)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b class="katb" title="Tıkla: katla / aç">${k&&KAT[k]?'▸':'▾'} ${t}</b><span class="ty">${alt}</span>`;
+    if(k)d.querySelector('.katb').onclick=()=>katDegis(k);L.appendChild(d)};
+  bas('KANALLAR',KAT.ses?K.length+' kanal':'','ses');
+  if(!KAT.ses)chLabels(L,null);
+  bas('EXE\'NİN BULDUKLARI',KAT.bul?nB()+' satır':'','bul');
+  if(!KAT.bul)BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
     d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';d.style.cursor='pointer';
     d.innerHTML=`<span class="sw" style="background:${r.renk};border-radius:2px;outline:1px solid #fff4"></span><span>▢ ${r.ad}</span><span class="ty">${n}</span>`;
     d.onclick=()=>{const ki=kanalOf({kaynak:r.kaynak});K.forEach(o=>o.s=false);if(ki>0)K[ki].s=true;mixApply();labels()};L.appendChild(d)});
   const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE',toggle:'TOGGLE',top:'TOP'};
   const nb=nB();
-  D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN','');const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.style.height=H.lane+'px';d.title=s.aciklama||'';
+  const nm=D.seritler.length-nb;D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN',KAT.ma3?nm+' şerit':'','ma3');if(s.bulgu?KAT.bul:KAT.ma3)return;const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.style.height=H.lane+'px';d.title=s.aciklama||'';
     if(s.bulgu){d.innerHTML=`<span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${s.olaylar.length}</span><button class="mal" title="Bu satırın hepsini MA3'e giden şerit yap (içinden seçmek için fareyle sürükle)">MA3'e al</button>`;
       d.querySelector('.mal').onclick=()=>maAl(s);
       d.style.cursor='grab';d.title='Tutup aşağıdaki "MA3\'E GİDEN" katına sürükle ya da "MA3\'e al"a bas. İçinden bir kısmını seçmek için satırın üstünde soldan sağa çek.';
@@ -369,7 +383,7 @@ function labels(){
       d.style.cursor='grab';d.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('input,button,b,.sw'))return;satirSurukle(e,s,d,true)});
       const bb=d.querySelector('b');bb.style.cursor='pointer';bb.title='Tıkla: sequence adı, yapı (tek / çok cue), tip (Go+, Flash, Temp...), sil';bb.onclick=()=>seritDuzen(s)}
     L.appendChild(d)});
-  if(nb===D.seritler.length)bas('MA3\'E GİDEN','');
+  if(nb===D.seritler.length)bas('MA3\'E GİDEN','','ma3');
 }
 // MA3'e al / aşağı sürükle: satırın bütün vuruşları seçili olarak "Seçim" formu açılır (sequence adı, yapı, tip)
 function maAl(s){const li=D.seritler.indexOf(s);if(li<0)return;vsec={li,t0:0,t1:D.sure,tumu:true};$('#vs_tasi').checked=false;vsAc();draw()}
@@ -410,7 +424,8 @@ function syncCh(force){const t=au.currentTime;KA.forEach(a=>{if(force||Math.abs(
     addEventListener('pointermove',mv);addEventListener('pointerup',up)});
   a.addEventListener('dblclick',()=>{uygula(180);if(D)resize()})})();
 function resize(){
-  const h=lanesTop()+D.seritler.length*H.lane+H.hdr+2;try{$('#zoom').value=z2s(pps)}catch(_){}
+  {const hd=document.querySelector('header');if(hd)document.documentElement.style.setProperty('--hh',hd.offsetHeight+'px')}
+  const h=rowY(D.seritler.length)+2;try{$('#zoom').value=z2s(pps)}catch(_){}
   sp.style.width=Math.ceil(D.sure*pps+40)+'px';sp.style.height=h+'px';
   const w=sc.clientWidth,dpr=window.devicePixelRatio||1;
   cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);draw();
@@ -419,10 +434,7 @@ const X=t=>(t*pps)-sc.scrollLeft, T=x=>(x+sc.scrollLeft)/pps;
 function baslik(y,w,t,c){ctx.fillStyle='#000';ctx.fillRect(0,y,w,H.hdr);ctx.fillStyle=c;ctx.fillRect(0,y+H.hdr-2,w,2);
   ctx.save();ctx.font='600 11.5px system-ui';ctx.fillStyle=c;ctx.textBaseline='middle';ctx.fillText(t,8,y+H.hdr/2);ctx.restore()}
 function renkKoyu(c){const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return false;const v=parseInt(m[1],16);return (0.299*(v>>16)+0.587*(v>>8&255)+0.114*(v&255))<140}
-function draw(){
-  if(!D)return;cv.style.left=sc.scrollLeft+'px';
-  const w=sc.clientWidth,h=parseFloat(cv.style.height);ctx.clearRect(0,0,w,h);
-  const t0=T(0),t1=T(w);
+function bandCiz(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper marker'ları, dalga, enerji (h: dikey çizgilerin boyu)
   // ölçü çizgileri + numara
   ctx.font='11px system-ui';ctx.textBaseline='middle';
   D.olcu_baslari.forEach((b,i)=>{if(b<t0-5||b>t1)return;const x=X(b);const big=i%8===0;
@@ -433,7 +445,7 @@ function draw(){
   let y=H.ruler;
   // Reaper projesinden açıldıysa bölüm satırında Reaper'daki region'lar (adı ve rengiyle) görünür
   const RB=D.reaper&&D.reaper.bolgeler&&D.reaper.bolgeler.length?D.reaper.bolgeler:null;
-  for(const s of (RB||D.bolumler)){const a=X(s.bas),b=X(s.bit);if(b<0||a>w)continue;const c=RB?(s.renk||'#8a8f98'):(SEC_COL[s.etiket]||'#888');ctx.fillStyle=c;
+  if(H.sec)for(const s of (RB||D.bolumler)){const a=X(s.bas),b=X(s.bit);if(b<0||a>w)continue;const c=RB?(s.renk||'#8a8f98'):(SEC_COL[s.etiket]||'#888');ctx.fillStyle=c;
     ctx.fillRect(a,y+2,b-a-1,H.sec-4);ctx.fillStyle=RB&&renkKoyu(c)?'#fff':'#111';ctx.save();ctx.beginPath();ctx.rect(a,y,b-a,H.sec);ctx.clip();
     ctx.fillText(RB?s.ad:s.ad+'  E'+s.enerji,a+5,y+H.sec/2);ctx.restore()}
   // Reaper marker'ları: rengiyle ince dikey çizgi, adı ölçü cetvelinde
@@ -445,23 +457,30 @@ function draw(){
     ctx.restore()})}
   y+=H.sec;
   // dalga
-  if(peaks){const n=peaks.v.length,fps=peaks.fps||100,mid=y+H.wave/2;ctx.fillStyle='#5c6b7a';
+  if(peaks&&H.wave){const n=peaks.v.length,fps=peaks.fps||100,mid=y+H.wave/2;ctx.fillStyle='#5c6b7a';
     for(let x=0;x<w;x++){const i0=Math.floor(T(x)*fps),i1=Math.max(i0+1,Math.floor(T(x+1)*fps));let m=0;
       for(let i=i0;i<i1&&i<n;i++)if(i>=0&&peaks.v[i]>m)m=peaks.v[i];const hh=m*H.wave/2;ctx.fillRect(x,mid-hh,1,hh*2||1)}}
   y+=H.wave;
   // enerji
   // enerji: düşük mavi → yeşil → sarı → yüksek kırmızı; altı aynı renkte soluk dolu
-  if(D.enerji&&D.enerji.length){const enR=(e,a)=>`hsla(${Math.round(210-(Math.min(10,Math.max(1,e))-1)/9*210)},85%,55%,${a})`;
+  if(D.enerji&&D.enerji.length&&H.en){const enR=(e,a)=>`hsla(${Math.round(210-(Math.min(10,Math.max(1,e))-1)/9*210)},85%,55%,${a})`;
     let px=null,py=null;ctx.lineWidth=2;
     D.enerji.forEach((e,i)=>{const b=D.olcu_baslari[i];if(b===undefined)return;const x=X(b),nb=D.olcu_baslari[i+1]??D.sure,x2=X(nb);
       if(x2<0||x>cv.width)return;const yy=y+H.en-2-(e-1)/9*(H.en-4);
       ctx.fillStyle=enR(e,.22);ctx.fillRect(x,yy,x2-x,y+H.en-yy);
       if(px!==null&&Math.abs(px-x)<1){ctx.strokeStyle='rgba(200,200,200,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x,yy);ctx.stroke();ctx.lineWidth=2}
       ctx.strokeStyle=enR(e,1);ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x2,yy);ctx.stroke();px=x2;py=yy})}
-  y+=H.en;
+}
+function draw(){
+  if(!D)return;cv.style.left=sc.scrollLeft+'px';
+  const w=sc.clientWidth,h=parseFloat(cv.style.height);ctx.clearRect(0,0,w,h);
+  const t0=T(0),t1=T(w);
+  bandCiz(w,h,t0,t1);
+  let y=bandH();
+  baslik(y,w,'KANALLAR  ·  M = sustur  ·  S = yalnız onu dinle'+(KAT.ses?'  ·  katlı (soldan aç)':''),'#90be6d');y+=H.hdr;
   // kanallar (ayrılmış sesler)
   const anyS=K.some(k=>k.s);
-  K.forEach((k,i)=>{const cy=y+i*H.ch,on=anyS?k.s:!k.m;ctx.fillStyle=i%2?'#1e2126':'#1a1c20';ctx.fillRect(0,cy,w,H.ch);
+  if(H.ch)K.forEach((k,i)=>{const cy=y+i*H.ch,on=anyS?k.s:!k.m;ctx.fillStyle=i%2?'#1e2126':'#1a1c20';ctx.fillRect(0,cy,w,H.ch);
     ctx.fillStyle='#161616';ctx.fillRect(0,cy+H.ch-1,w,1);
     const pk=i===0?(peaks&&peaks.v):k.tepe,fps=i===0?(peaks?.fps||100):(k.fps||50);if(!pk)return;
     const mid=cy+H.ch/2;ctx.fillStyle=k.renk;ctx.globalAlpha=on?.95:.25;const n=pk.length;
@@ -472,8 +491,8 @@ function draw(){
   baslik(y,w,'EXE\'NİN BULDUKLARI  ·  MA3\'e gitmez  ·  bir kısmını almak için satırın üstünde soldan sağa çekip vuruşları seç  ·  hepsi için soldaki "MA3\'e al"','#8ab4f8');y+=H.hdr;
   // bloklar: her kanal için satır, vuruşlar çizgi, blok kare
   const BL=D.bloklar||[];
-  BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#0b0b0b':'#080808';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#161616';ctx.fillRect(0,by+H.blk-1,w,1)});
-  for(const b of BL){const ri=brOf(b);if(ri<0)continue;const [b0,b1]=b.aralik;if(b1<t0||b0>t1)continue;const by=y+ri*H.blk,a=X(b0),bb=X(b1),r=BR[ri];
+  if(H.blk)BR.forEach((r,ri)=>{const by=y+ri*H.blk;ctx.fillStyle=ri%2?'#0b0b0b':'#080808';ctx.fillRect(0,by,w,H.blk);ctx.fillStyle='#161616';ctx.fillRect(0,by+H.blk-1,w,1)});
+  if(H.blk)for(const b of BL){const ri=brOf(b);if(ri<0)continue;const [b0,b1]=b.aralik;if(b1<t0||b0>t1)continue;const by=y+ri*H.blk,a=X(b0),bb=X(b1),r=BR[ri];
     if(b.karar){ctx.fillStyle=r.renk;ctx.globalAlpha=.22;ctx.fillRect(a,by+2,bb-a,H.blk-5);ctx.globalAlpha=1}
     ctx.strokeStyle=BSEL===b?'#4cc9f0':(b.karar?'#fff':r.renk);ctx.lineWidth=BSEL===b?2.5:(b.karar?1.8:1.2);ctx.strokeRect(a+.5,by+2.5,Math.max(3,bb-a-1),H.blk-6);
     ctx.fillStyle=r.renk;for(const t of b.vuruslar||[]){const x=X(t);if(x<a-1||x>bb+1)continue;ctx.fillRect(x,by+H.blk*.45,1.5,H.blk*.42)}
@@ -481,9 +500,9 @@ function draw(){
       ctx.fillText(b.karar?`${b.karar.seq} · ${b.karar.tus} ${b.karar.cue} cue`:(b.riff||b.ad),a+4,by+9);ctx.restore()}}
   if(bdrag&&bdrag.t1!=null){const by=y+bdrag.ri*H.blk,a=X(Math.min(bdrag.t0,bdrag.t1)),bb=X(Math.max(bdrag.t0,bdrag.t1));ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,by+2,bb-a,H.blk-5);ctx.setLineDash([])}
   y+=BR.length*H.blk;
-  baslik(lanesTop()+nB()*H.lane,w,'MA3\'E GİDEN  ·  her satır bir sequence ve timecode\'da bir track  ·  soldaki tik kapalıysa gönderilmez','#f9c74f');
+  baslik(rowY(nB())-H.hdr,w,'MA3\'E GİDEN  ·  her satır bir sequence ve timecode\'da bir track  ·  soldaki tik kapalıysa gönderilmez','#f9c74f');
   // şeritler
-  D.seritler.forEach((s,li)=>{const ly=rowY(li);ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
+  D.seritler.forEach((s,li)=>{if(!laneH(li))return;const ly=rowY(li);ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
     ctx.fillStyle='#1a1a1a';ctx.fillRect(0,ly+H.lane-1,w,1);
     const off=s.acik===false;
     for(const e of s.olaylar){if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;
@@ -506,9 +525,17 @@ function draw(){
   if(vsec&&vsec.t1!=null){const ly=rowY(vsec.li),a=X(Math.min(vsec.t0,vsec.t1)),b=X(Math.max(vsec.t0,vsec.t1));
     ctx.fillStyle='#4cc9f0';ctx.globalAlpha=.18;ctx.fillRect(a,ly,b-a,H.lane);ctx.globalAlpha=1;ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,ly+1,b-a,H.lane-2);ctx.setLineDash([]);
     ctx.fillStyle='#fff';for(const e of vsOlaylar())ctx.fillRect(X(e.bas)-1,ly+H.lane-6,3,4)}
+  // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
+  const off=bandOff();if(off>0){const bh=bandH();ctx.save();ctx.translate(0,off);ctx.fillStyle='#16181c';ctx.fillRect(0,0,w,bh);ctx.beginPath();ctx.rect(0,0,w,bh);ctx.clip();
+    bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
   // oynatma çizgisi
   const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h);
 }
+// bant ne kadar aşağıda çizilmeli (canvas koordinatı): yapışkan başlığın altı - düzenleyici alanının üstü
+function bandOff(){const hd=document.querySelector('header'),r=cv.getBoundingClientRect();const hb=hd?hd.getBoundingClientRect().bottom:0;
+  return Math.max(0,Math.min(r.height-bandH(),hb-r.top))}
+const bandde=y=>{const o=bandOff();return o>0&&y>=o&&y<o+bandH()};  // tıklanan yer sabit bandın üstü mü
+{let rq=0;addEventListener('scroll',()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()});const hd=document.querySelector('header');if(hd)document.documentElement.style.setProperty('--hh',hd.offsetHeight+'px')},{passive:true})}
 function hit(x,y){
   const li=rowAt(y);if(li<0)return null;const s=D.seritler[li];if(!s)return null;
   const t=T(x),tol=5/pps;let best=null;
@@ -520,13 +547,14 @@ function hit(x,y){
 }
 cv.addEventListener('mousedown',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  if(bandde(y)){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}  // sabit bant: oraya git
   if(y>=blkTop()&&y<lanesTop()){const ri=Math.floor((y-blkTop())/H.blk),t=T(x);
     if(ev.shiftKey){bdrag={ri,t0:snapT(t,ev),t1:null};return}
     const b=(D.bloklar||[]).find(b=>brOf(b)===ri&&t>=b.aralik[0]&&t<=b.aralik[1]);
     if(b){BSEL=b;HL={araliklar:[b.aralik]};if($('#sq').style.display!=='flex')sqOpen();else sqDraw();draw();
       setTimeout(()=>{const el=document.querySelector(`#sqbody .it[data-b="${CSS.escape(b.id)}"]`);if(el)el.scrollIntoView({block:'nearest'})},0);return}
     au.currentTime=Math.max(0,t);syncCh(true);draw();return}
-  if(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())||(y>=lanesTop()&&rowAt(y)<0)){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
+  if(y<chTop()||(y>=chTop()&&y<lanesTop())||(y>=lanesTop()&&rowAt(y)<0)){au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
   if(ev.shiftKey&&y>=lanesTop()){const li=rowAt(y);if(D.seritler[li]){vsec={li,t0:snapT(T(x),ev),t1:null,surukle:true};$('#vs').style.display='none';draw();return}}
   const h=hit(x,y);if(h&&h.s)aktif=h.s;if(!h||!h.e){sel=null;insp();
     // boş yerden fareyle sürükle: bölge / vuruş seçimi (Shift'le de olur)
@@ -539,7 +567,7 @@ window.addEventListener('mousemove',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
   if(bdrag){bdrag.t1=snapT(T(x),ev);draw();return}
   if(vsec&&vsec.surukle){vsec.t1=snapT(T(x),ev);draw();return}
-  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(y<H.ruler+H.sec+H.wave||(y>=chTop()&&y<lanesTop())?'pointer':(y>=lanesTop()?'crosshair':'default'))}return}
+  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=bandde(y)?null:hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(bandde(y)||y<chTop()||(y>=chTop()&&y<lanesTop())?'pointer':(y>=lanesTop()?'crosshair':'default'))}return}
   const e=sel.e,dt=(x-drag.x0)/pps;if(Math.abs(x-drag.x0)>2)drag.moved=true;if(!drag.moved)return;
   if(drag.part==='move'){const nb=snapT(Math.max(0,drag.bas+dt),ev);const len=drag.bit-drag.bas;e.bas=+nb.toFixed(3);e.bit=+(nb+len).toFixed(3)}
   else if(drag.part==='l'){e.bas=+Math.min(snapT(drag.bas+dt,ev),e.bit-0.02).toFixed(3)}
@@ -558,7 +586,7 @@ function addAt(ln,t,secili){snapshot();const per=60/D.bpm;t=+t.toFixed(3);
   const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:ln.tur==='go'?'yeni cue':(ln.tur==='cuecue'?ln.ad+' '+cc:ln.ad.toLowerCase()),cue:cc,fade:0,guc:1};
   ln.acik=true;ln.olaylar.push(e);ln.olaylar.sort((a,b)=>a.bas-b.bas);renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
 cv.addEventListener('dblclick',ev=>{
-  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;const h=hit(x,y);if(h&&h.e)return;
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;if(bandde(y))return;const h=hit(x,y);if(h&&h.e)return;
   // çift tık: EXE'NİN BULDUKLARI satırlarında ve başlıklarda çalma imleci oraya gider (aşağıdayken yukarı çıkmadan ileri-geri);
   // MA3'E GİDEN şeridinin boş yerinde eskisi gibi olay eklenir
   if(!h||h.s.bulgu){if(vsec&&!vsec.surukle){vsec=null;$('#vs').style.display='none'}au.currentTime=Math.max(0,T(x));syncCh(true);draw();return}
