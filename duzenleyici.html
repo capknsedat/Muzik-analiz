@@ -149,6 +149,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div><div class="vsh">Tip (MA3)</div><div class="tipler"><button class="tip" data-t="Go+">Go+</button><button class="tip" data-t="Goto">Goto</button><button class="tip" data-t="Temp">Temp</button><button class="tip" data-t="Flash">Flash</button><button class="tip" data-t="Swap">Swap</button><button class="tip" data-t="Toggle">Toggle</button><button class="tip" data-t="Top">Top</button></div></div></div>
   <label>Sequence adı<input id="vs_ad"></label>
   <label id="vs_nl">Cue sayısı <span class="mut" style="font-size:11px">(vuruşlar bu kadar cue'yu sırayla döner)</span><input id="vs_n" type="number" min="1" step="1"></label>
+  <label id="vs_sl">Basma süresi (sn) <span class="mut" style="font-size:11px">(her vuruşta ne kadar basılı kalsın; sonraki vuruşa kadar kısalır)</span><input id="vs_sure" type="number" min="0.02" step="0.05"></label>
   <label class="ck" id="vs_tasil"><input type="checkbox" id="vs_tasi"> Seçtiğim vuruşları eski şeritten sil (aynı vuruş iki şeritte birden tetiklenmesin)</label>
   <div class="note" id="vs_not"></div>
   <div style="margin-top:8px;display:flex;gap:8px"><button id="vs_ok" class="main">Ata</button><button id="vs_x">Kapat</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button></div>
@@ -648,11 +649,12 @@ function vsAc(){const s=D.seritler[vsec.li],ev=vsOlaylar(),a=Math.min(vsec.t0,vs
   // MA3'E GİDEN şeridinden seçince vuruşlar taşınır (kopyalanmaz, aynı vuruş iki kez tetiklenmesin); bulgudan seçince kopya
   if(!vsec.duzen&&!vsec.tumu)$('#vs_tasi').checked=!s.bulgu;
   const n0=vsec.duzen&&(s.cue_sayisi||0)>1?s.cue_sayisi:vsec.duzen&&s.tur==='cuecue'?Math.max(...s.olaylar.map(e=>e.cue||1),1):ev.length;$('#vs_n').max=Math.max(1,ev.length);$('#vs_n').placeholder='boş = vuruş sayısı ('+ev.length+')';$('#vs_n').value=n0<ev.length?Math.max(1,n0):'';  // boş: her vuruş kendi cue'su
+  {const ds=ev.map(e=>e.bit-e.bas).filter(d=>d>0),ort=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0;$('#vs_sure').placeholder='boş = vuruşun kendi süresi'+(ort?' (ort. '+ort.toFixed(2)+' sn)':'');$('#vs_sure').value=vsec.duzen&&s.basma?s.basma:''}
   $('#vs').style.display='block';vsGuncelle();if(!ev.length)msg('Seçimde vuruş yok: başka bir aralık seç',2500)}
 function vsGuncelle(){const n=vsOlaylar().length,ok=VS_TIP[VS.y];if(!ok.includes(VS.t))VS.t=ok[0];
   document.querySelectorAll('#vs .kart').forEach(k=>k.classList.toggle('on',k.dataset.y===VS.y));
   document.querySelectorAll('#vs .tip').forEach(b=>{b.disabled=!ok.includes(b.dataset.t);b.classList.toggle('on',b.dataset.t===VS.t)});
-  $('#vs_nl').style.display=VS.y==='cok'?'':'none';const N=vsN(n);
+  $('#vs_nl').style.display=VS.y==='cok'?'':'none';$('#vs_sl').style.display=['Temp','Flash','Swap','Toggle','Goto'].includes(VS.t)?'':'none';const N=vsN(n);
   const ne={tek:'1 sequence, 1 cue',cok:`1 sequence, ${N} cue`+(N<n?` (${n} vuruş sırayla döner)`:''),ayri:`${n} sequence, her biri 1 cue`}[VS.y];
   const tn={'Go+':'her vuruşta Go+','Goto':'her vuruş kendi cue\'suna Goto, bitince Off','Temp':'vuruş boyunca Temp','Flash':'vuruş boyunca Flash','Swap':'vuruş boyunca Swap (diğerlerini keser)','Toggle':'vuruşta Toggle aç, bitince kapat','Top':'her vuruşta Top (baştan)'}[VS.t];
   $('#vs_not').textContent=`${ne}; ${tn}. `+($('#canli').checked?'Live açık: atayınca masaya gider.':'Live kapalı: "MA3\'e gönder" ile paket halinde gidecek.');
@@ -667,10 +669,15 @@ function vsYap(){const s=D.seritler[vsec.li],ev=vsOlaylar();if(!ev.length)return
   const T0={'Go+':'gop','Goto':'cuecue','Temp':'temp','Flash':'flash','Swap':'swap','Toggle':'toggle','Top':'top'}[VS.t];
   const nokta=T0==='gop'||T0==='top';
   const N=VS.y==='cok'?vsN(ev.length):1;  // çok cue: vuruşlar N cue'yu sırayla döner
-  const ol=(e,i,ad)=>({id:rid(),bas:e.bas,bit:nokta?e.bas:+(e.bit>e.bas+0.02?e.bit:e.bas+per/4).toFixed(3),ad:T0==='cuecue'?ad+' '+(i%N+1):ad.toLowerCase(),cue:T0==='cuecue'?i%N+1:1,fade:0,guc:e.guc??1});
+  const bs=parseFloat($('#vs_sure').value),basma=bs>0&&$('#vs_sl').style.display!=='none'?bs:0;
+  const sira=[...ev].sort((a,b)=>a.bas-b.bas),sonraki=e=>{const k=sira.indexOf(e);return k>=0&&k<sira.length-1?sira[k+1].bas:Infinity};
+  // basma süresi verildiyse her vuruş o kadar basılı; bir sonraki vuruştan 0.02 sn önce bırakılır (üst üste binip Off'u kesmesin)
+  const bitis=e=>basma?Math.max(e.bas+0.02,Math.min(e.bas+basma,sonraki(e)-0.02)):(e.bit>e.bas+0.02?e.bit:e.bas+per/4);
+  const ol=(e,i,ad)=>({id:rid(),bas:e.bas,bit:nokta?e.bas:+bitis(e).toFixed(3),ad:T0==='cuecue'?ad+' '+(i%N+1):ad.toLowerCase(),cue:T0==='cuecue'?i%N+1:1,fade:0,guc:e.guc??1});
   const kok=$('#vs_ad').value||'SECIM',yeni=[];
-  if(VS.y==='ayri')ev.forEach((e,i)=>{const ad=vsAdBul(kok.slice(0,20)+' '+(i+1));const L={id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:[ol(e,0,ad)],aciklama:`${s.ad} şeridinden vuruş ${i+1}`};if(T0==='gop')L.cue_sayisi=1;D.seritler.push(L);yeni.push(L)});
+  if(VS.y==='ayri')ev.forEach((e,i)=>{const ad=vsAdBul(kok.slice(0,20)+' '+(i+1));const L={id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:[ol(e,0,ad)],aciklama:`${s.ad} şeridinden vuruş ${i+1}`};if(basma)L.basma=basma;if(T0==='gop')L.cue_sayisi=1;D.seritler.push(L);yeni.push(L)});
   else{const ad=vsec.duzen&&kok.trim().toUpperCase()===s.ad?s.ad:vsAdBul(kok);const L={id:vsec.duzen?s.id:rid(),ad,tur:T0,renk:s.renk||'#c77dff',acik:true,olaylar:ev.map((e,i)=>ol(e,i,ad)),aciklama:`${s.ad} şeridinden ${ev.length} vuruş`};
+    if(basma)L.basma=basma;
     if(T0==='gop')L.cue_sayisi=VS.y==='tek'?1:N;
     if(VS.y==='cok'&&['temp','flash','swap'].includes(T0)){L.cue_sayisi=N;if(N>1)L.restart='next'}
     D.seritler.push(L);yeni.push(L)}
