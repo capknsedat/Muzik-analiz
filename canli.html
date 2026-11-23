@@ -53,7 +53,7 @@ body.ayar #ayarlar{height:100vh}
   <div class="mawin" id="slw"><div class="mt">Live setlist <small id="sl_ad"></small><span class="sp"></span>
     <select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button></div>
    <div class="mb">
-    <table class="sheet"><thead><tr><th>#</th><th>Şarkı</th><th>TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
+    <table class="sheet"><thead><tr><th>#</th><th>Şarkı</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
     <div class="ekle">
       <select id="analizler"><option value="">+ Analizden ekle…</option></select>
       <button id="b_dosya">+ Dosya</button>
@@ -128,9 +128,7 @@ body.ayar #ayarlar{height:100vh}
     <label class="artgir" style="grid-column:1/-1">Dinlenecek ağ kartı<select id="a_chase_artnet_ip" class="agk" data-bos="Hepsi (0.0.0.0)" data-bosd="0.0.0.0"></select></label>
     <label>Yeniden kilit eşiği (kare)<input id="a_chase_kilit_kare" type="number" min="1" step="1"></label>
     <label>Timecode kesilince dur (ms)<input id="a_chase_birak_ms" type="number" min="200" step="50"></label>
-    <label style="grid-column:1/-1">Gelen TC ofseti (in offset)<input id="a_chase_giris_ofset" placeholder="ör. +01:00:00:00 · boş = yok" spellcheck="false"></label>
-  </div><p class="note">Ofset gelen zamana eklenir: Ableton / klavyeci 01:00:00:00'dan gönderiyor, bizim setlist ve MA3 02:00:00:00'dan başlıyorsa +01:00:00:00 yaz. Geri almak için başına - koy. Setlist, MA3 timecode'ları ve bizim LTC / Art-Net / MTC çıkışımız değişmez.</p>
-  <p class="note">Gelen zaman hangi şarkının TC aralığındaysa o şarkı o noktadan çalar; timecode durunca müzik de durur. Art-Net dinlerken kendi Art-Net gönderimimiz kapanır.</p>
+  </div><p class="note">Gelen zaman hangi şarkının In TC aralığındaysa (In boşsa Out TC) o şarkı o noktadan çalar, biz de o şarkının Out TC'sinden göndeririz; timecode durunca müzik de durur. Art-Net dinlerken kendi Art-Net gönderimimiz kapanır.</p>
   <p class="note">Denemek için: <a href="/api/canli/ltc_test.wav" style="color:var(--acc)">deneme LTC dosyası indir</a> (01:00:00:00'dan 4 dk, kare hızı yukarıdaki gibi). Telefondan ya da başka bir çıkıştan kabloyla ses kartının girişine çal, ya da sanal ses kablosuyla (VB-Cable) aynı bilgisayarda dene.</p></div></div>
  </div>
 </div>
@@ -148,7 +146,7 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk'];
-const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms','giris_ofset'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','osc_satir','dinle_port']};
+const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','osc_satir','dinle_port']};
 let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}
@@ -185,14 +183,15 @@ function slCiz(){
   const P=SL.parcalar;
   $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}"><td class="no" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider)">${i+1}</td>
    <td><input data-k="ad" value="${esc(p.ad)}" title="${esc(p.dosya)}"></td><td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
+   <td class="tcc"><input data-k="tc_in" value="${esc(p.tc_in||'')}" placeholder="= Out" title="Dış senkronda bu şarkı için gelecek timecode. Boş = Out ile aynı"></td>
    <td class="tcc"><input data-k="bpm" value="${p.bpm?(+p.bpm).toFixed(1).replace(/\.0$/,''):''}" placeholder="–" style="width:4.5em"></td>
    <td>${p.sure?fmt(p.sure):'–'}</td>
    <td class="btn"><button data-a="git" title="Git ve çal">▶</button><button data-a="sil" title="Çıkar">✕</button></td></tr>`).join('')
-   :'<tr><td colspan="6" class="bos">Setlist boş. Soldaki listeden "+ Setlist" ya da aşağıdan ekle.</td></tr>';
+   :'<tr><td colspan="7" class="bos">Setlist boş. Soldaki listeden "+ Setlist" ya da aşağıdan ekle.</td></tr>';
 }
 async function slYolla(){try{goster(await api('setlist',SL))}catch(e){hata(e.message)}}
 $('#sl').addEventListener('change',e=>{const t=e.target,i=+t.closest('tr').dataset.i;if(!t.dataset.k)return;
-  let v=t.value;if(t.dataset.k==='tc')v=tcDuz(v);if(t.dataset.k==='bpm')v=parseFloat(v.replace(',','.'))||0;SL.parcalar[i][t.dataset.k]=v;slCiz();slYolla()});
+  let v=t.value;if(t.dataset.k==='tc')v=tcDuz(v);if(t.dataset.k==='tc_in')v=v.trim()?tcDuz(v):'';if(t.dataset.k==='bpm')v=parseFloat(v.replace(',','.'))||0;SL.parcalar[i][t.dataset.k]=v;slCiz();slYolla()});
 $('#sl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,P=SL.parcalar;
   if(b.dataset.a==='git')return komut('git',i);
   if(b.dataset.a==='kilit')P[i].kilit=!P[i].kilit;
@@ -279,7 +278,7 @@ function goster(d){
     P('p_mtc',o.mtc&&o.mtc_acik,!o.mtc?'MTC: kapalı':o.mtc_acik?'MTC: '+o.mtc_port:'MTC: port açılamadı','MIDI timecode çıkışı',o.mtc&&!o.mtc_acik?' e':'');
     const KA={ltc:'LTC',artnet:'Art-Net',mtc:'MTC'}[o.kaynak]||'',ky=o.kaynak==='mtc'?o.giris_port:o.kaynak==='artnet'?((AG.find(k=>k.ip===o.giris_ip)||{}).ad||(o.giris_ip&&o.giris_ip!=='0.0.0.0'?o.giris_ip:'tüm kartlar')):'ses girişi';
     P('p_chase',A.chase.acik&&d.dis_tc,!A.chase.acik?'Dış senkron: kapalı':'Dış senkron: '+KA+', '+(ky||'?')+(d.dis_tc?' · geliyor ●':' · sinyal yok'),'Dış senkron (chase) girişi',A.chase.acik&&!d.dis_tc?' w':'')}
-  $('#dis').textContent=d.dis_tc?(d.dis_ham?`Gelen ${d.dis_kaynak}: ${d.dis_ham} → ofsetle ${d.dis_tc} @ ${d.dis_fps} fps`:`Gelen ${d.dis_kaynak}: ${d.dis_tc} @ ${d.dis_fps} fps`):'';
+  $('#dis').textContent=d.dis_tc?`Gelen ${d.dis_kaynak}: ${d.dis_tc} @ ${d.dis_fps} fps`:'';
   const k=Math.max(0,d.konum);$('#bar i').style.width=(d.sure?Math.min(100,k/d.sure*100):0)+'%';
   $('#z0').textContent=(d.konum<0?'-':'')+fmt(Math.abs(d.konum));$('#z1').textContent=fmt(d.sure);
   hata(d.hata);

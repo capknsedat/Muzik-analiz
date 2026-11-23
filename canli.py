@@ -42,7 +42,7 @@ VARSAYILAN = {
     "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False, "kart": ""},  # kart: gönderilecek ağ kartının IP'si (boş = Windows seçer)
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
-              "artnet_ip": "0.0.0.0", "midi_port": "", "giris_ofset": ""},  # giris_ofset: gelen TC'ye eklenir ("+01:00:00:00")
+              "artnet_ip": "0.0.0.0", "midi_port": ""},
     "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": "",
             "tc_no": "", "ofset_kare": 0, "osc_satir": 2, "dinle_port": 8001},
 }
@@ -129,18 +129,6 @@ def _cihaz_bul(ad, cikis=True):
         if f"{d['ad']} ({d['api']})" == ad and (d["cikis"] if cikis else d["giris"]):
             return d["no"]
     raise RuntimeError(f"ses cihazı bulunamadı: {ad}")
-
-
-def ofset_saniye(s, fps=25):
-    """Giriş ofseti: '+01:00:00:00', '-00:30:00:00', '01:00:00:00' (işaretsiz = artı) -> saniye. Boş = 0."""
-    s = str(s or "").strip().replace(" ", "")
-    if not s:
-        return 0.0
-    isaret = -1.0 if s[0] == "-" else 1.0
-    try:
-        return isaret * tc_saniye(s.lstrip("+-"), fps)
-    except ValueError:
-        return 0.0
 
 
 def tc_saniye(s, fps=25):
@@ -308,7 +296,7 @@ class Motor:
             if not p.get("dosya"):
                 continue
             temiz.append({"ad": str(p.get("ad") or os.path.basename(p["dosya"]))[:80], "dosya": str(p["dosya"]),
-                          "tc": str(p.get("tc") or "01:00:00:00"), "sure": float(p.get("sure") or 0),
+                          "tc": str(p.get("tc") or "01:00:00:00"), "tc_in": str(p.get("tc_in") or ""), "sure": float(p.get("sure") or 0),
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
                           "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit"))})
         with self.kilit:
@@ -621,9 +609,6 @@ class Motor:
         dis = self._dis()
         if dis:
             d["dis_tc"] = tc_yazi(dis[0], dis[2])
-            ofs = ofset_saniye(self.ayar["chase"].get("giris_ofset"), dis[2])
-            if ofs:
-                d["dis_ham"] = tc_yazi((dis[0] - ofs) % 86400.0, dis[2])
             d["dis_fps"] = dis[2]
             d["dis_kaynak"] = dis[3]
         return d
@@ -646,10 +631,7 @@ class Motor:
         yas = time.monotonic() - t
         if yas * 1000 > max(200.0, float(c.get("birak_ms") or 600)):
             return None
-        # giriş ofseti: dışarıdaki saat farklıysa (Ableton 1. saatten gönderiyor, setlist / MA3 2. saatte) gelen TC kaydırılır;
-        # setlist, MA3 timecode'ları ve bizim LTC / Art-Net / MTC çıkışımız olduğu gibi kalır
-        ofs = ofset_saniye(c.get("giris_ofset"), fps)
-        return (tc + yas + ofs) % 86400.0, time.monotonic(), fps, kay
+        return tc + yas, time.monotonic(), fps, kay
 
     def _artnet_dinle_ac(self, ip):
         try:
@@ -691,8 +673,10 @@ class Motor:
         fps = int(self.ayar["fps"])
         pre, post = float(self.ayar["on_ltc"]), float(self.ayar["son_ltc"])
         hedef = None
+        # In TC: dışarıdan bu şarkı için gelecek saat (Ableton 1. saatte, biz 2. saatte gönderiyoruz gibi);
+        # boşsa Out TC. Konum gelen - In; çıkışımız (LTC / Art-Net / MTC) Out TC + konum olarak kalır.
         for i, it in enumerate(self.setlist["parcalar"]):
-            bas = tc_saniye(it["tc"], fps)
+            bas = tc_saniye(it.get("tc_in") or it["tc"], fps)
             if bas - pre <= t < bas + (it.get("sure") or 3600) + post:
                 hedef = (i, t - bas)
                 break
