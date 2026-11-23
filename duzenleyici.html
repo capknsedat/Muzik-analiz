@@ -600,7 +600,8 @@ function vsGuncelle(){const n=vsOlaylar().length,ok=VS_TIP[VS.y];if(!ok.includes
   $('#vs_ok').disabled=!n}
 document.querySelectorAll('#vs .kart').forEach(k=>k.onclick=()=>{VS.y=k.dataset.y;vsGuncelle()});
 document.querySelectorAll('#vs .tip').forEach(b=>b.onclick=()=>{VS.t=b.dataset.t;vsGuncelle()});
-function vsAdBul(ad){ad=ad.trim().toUpperCase().replace(/['"\\]/g,'').slice(0,24)||'SECIM';if(!D.seritler.some(x=>x.ad===ad))return ad;let i=2;while(D.seritler.some(x=>x.ad===ad+' '+i))i++;return ad+' '+i}
+// Ad yalnız MA3'e giden şeritlerle çakışırsa numaralanır; exe'nin bulduklarındaki aynı adlı satır sayılmaz (o MA3'e gitmez)
+function vsAdBul(ad){ad=ad.trim().toUpperCase().replace(/['"\\]/g,'').slice(0,24)||'SECIM';const M=D.seritler.filter(x=>!x.bulgu);if(!M.some(x=>x.ad===ad))return ad;let i=2;while(M.some(x=>x.ad===ad+' '+i))i++;return ad+' '+i}
 function vsYap(){const s=D.seritler[vsec.li],ev=vsOlaylar();if(!ev.length)return;snapshot();const per=60/D.bpm,rid=()=>Math.random().toString(16).slice(2,12);
   const T0={'Go+':'gop','Goto':'cuecue','Temp':'temp','Flash':'flash','Swap':'swap','Toggle':'toggle','Top':'top'}[VS.t];
   const nokta=T0==='gop'||T0==='top';
