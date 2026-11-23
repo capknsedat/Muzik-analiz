@@ -587,7 +587,10 @@ class Motor:
         Art-Net / MTC çıkışı ve ekrandaki TC bunu kullanır (LTC ses ile aynı tampondan çıktığı için zaten aynı)."""
         k = self.konum_sn()
         if self.durum == "caliyor" and self.stream is not None:
+            k0 = k
             k -= min(float(getattr(self.stream, "latency", 0) or 0), 0.5)
+            if k0 >= 0 > k:  # şarkı başında gecikme yüzünden saat şarkının saatinden geriye düşmesin (…:59 görünmesin)
+                k = 0.0
         return k
 
     def durum_json(self):
