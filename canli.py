@@ -575,6 +575,8 @@ class Motor:
         p = self.parca
         if p is None:
             return 0.0
+        if self.durum == "yukleniyor":  # yeni şarkı yüklenirken eski şarkının konumu yeni şarkının saatine eklenmesin
+            return -self._on_sn()
         k = self.pos / p.sr
         if self.durum == "caliyor":
             k += min(0.2, time.monotonic() - self.pos_t)
