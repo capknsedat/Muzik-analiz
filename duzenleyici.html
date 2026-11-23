@@ -591,7 +591,7 @@ function vsAc(){const s=D.seritler[vsec.li],ev=vsOlaylar(),a=Math.min(vsec.t0,vs
   $('#vs_tasil').style.display=vsec.duzen?'none':'';
   // MA3'E GİDEN şeridinden seçince vuruşlar taşınır (kopyalanmaz, aynı vuruş iki kez tetiklenmesin); bulgudan seçince kopya
   if(!vsec.duzen&&!vsec.tumu)$('#vs_tasi').checked=!s.bulgu;
-  const n0=vsec.duzen&&(s.cue_sayisi||0)>1?s.cue_sayisi:vsec.duzen&&s.tur==='cuecue'?Math.max(...s.olaylar.map(e=>e.cue||1),1):ev.length;$('#vs_n').max=Math.max(1,ev.length);$('#vs_n').value=Math.max(1,Math.min(n0,ev.length||1));
+  const n0=vsec.duzen&&(s.cue_sayisi||0)>1?s.cue_sayisi:vsec.duzen&&s.tur==='cuecue'?Math.max(...s.olaylar.map(e=>e.cue||1),1):ev.length;$('#vs_n').max=Math.max(1,ev.length);$('#vs_n').placeholder='boş = vuruş sayısı ('+ev.length+')';$('#vs_n').value=n0<ev.length?Math.max(1,n0):'';  // boş: her vuruş kendi cue'su
   $('#vs').style.display='block';vsGuncelle();if(!ev.length)msg('Seçimde vuruş yok: başka bir aralık seç',2500)}
 function vsGuncelle(){const n=vsOlaylar().length,ok=VS_TIP[VS.y];if(!ok.includes(VS.t))VS.t=ok[0];
   document.querySelectorAll('#vs .kart').forEach(k=>k.classList.toggle('on',k.dataset.y===VS.y));
