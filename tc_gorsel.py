@@ -245,7 +245,7 @@ def ciz(data, spec, path, mp3=None, t0=0.0, t1=None, baslik=None, imlec=None):
             continue
         a, b = tx(max(s["bas"], t0)), tx(min(s["bit"], t1))
         # Marker'ın kendi Appearance'ı var (plugin bölüm rengini atar), bu yüzden yatayda renkli.
-        renk = _rgb(BOLUM_RENK.get((s.get("etiket") or "").split(" ")[0], "") or "#606068")
+        renk = _rgb(s.get("renk") or BOLUM_RENK.get((s.get("etiket") or "").split(" ")[0], "") or "#606068")
         d.rounded_rectangle([a + 1, gy + 9, b - 2, gy + GH - 9], radius=5, fill=renk, outline=(20, 20, 20), width=2)
         etk = _kisalt(d, s["ad"], f_m, b - a - 10)
         yazi = (15, 15, 15) if sum(renk) > 450 else (245, 245, 245)

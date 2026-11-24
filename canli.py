@@ -35,8 +35,8 @@ VARSAYILAN = {
     "ltc_kanal": 0,
     "muzik_db": 0.0, "ltc_db": -12.0,
     "fps": 30,  # MA3 timecode ile aynı (ofset de 30 fps)
-    "on_ltc": 2.0,  # şarkıdan önce LTC kaç saniye önce başlasın (konsol kilitlensin)
-    "son_ltc": 1.0,
+    "on_ltc": 0.0,  # şarkıdan önce LTC kaç saniye önce başlasın (konsol kilitlensin)
+    "son_ltc": 0.0,
     "otomatik_devam": False,
     "bosluk": 2.0,  # otomatik devamda şarkılar arası sessizlik (saniye, ön LTC dahil değil)
     "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False, "kart": ""},  # kart: gönderilecek ağ kartının IP'si (boş = Windows seçer)
@@ -541,23 +541,33 @@ class Motor:
                 k.SetThreadPriority(k.GetCurrentThread(), -2)  # THREAD_PRIORITY_LOWEST
         except Exception:
             pass
-        time.sleep(3)
+        time.sleep(5)
+        basarisiz = set()  # açılamayan dosya bir daha denenmez (eskiden 3 sn'de bir aynı dosya baştan çözülüyordu)
         while self._calis:
+            it = None
             try:
                 self._bellek_temizle()
                 sr = int(self.ayar["sr"])
-                eksik = [it for it in list(self.setlist["parcalar"])
-                         if it.get("dosya") and (it["dosya"], sr) not in self.onbellek and os.path.isfile(it["dosya"])]
+                pl = list(self.setlist["parcalar"])
+                # sıra: önce çalan şarkıdan sonraki 2 şarkı, sonra (yalnız çalmıyorken) kalanlar
+                n, i0 = len(pl), max(self.indeks, 0)
+                once = [pl[(i0 + k) % n] for k in (1, 2, 0)] if n else []
+                kalan = [] if self.durum == "caliyor" or not self.ayar.get("hepsini_hazirla", True) else pl
+                eksik = [x for x in once + kalan
+                         if x.get("dosya") and (x["dosya"], sr) not in self.onbellek and x["dosya"] not in basarisiz
+                         and os.path.isfile(x["dosya"])]
                 if eksik and self.durum != "yukleniyor" and _bos_ram_mb() > 1500:
                     it = eksik[0]
                     p = Parca(it["dosya"], sr)
                     if (it["dosya"], sr) not in self.onbellek and any(x.get("dosya") == it["dosya"] for x in self.setlist["parcalar"]):
                         self.onbellek[(it["dosya"], sr)] = p
                         it["sure"] = round(p.sure, 2)
-                    time.sleep(1.0)
+                    time.sleep(2.0)
                     continue
-            except Exception:
-                pass
+            except Exception as ex:
+                if it is not None:
+                    basarisiz.add(it.get("dosya"))
+                    print("arka planda açılamadı:", it.get("dosya"), ex)
             time.sleep(3)
 
     def _on_yukle(self):
@@ -582,7 +592,8 @@ class Motor:
             return
         with self.kilit:
             self.parca = p
-            self.pos = int((-self._on_sn() if konum is None else konum) * p.sr)
+            # seçince (dururken) saat tam Out TC (konum 0); ön LTC payı yalnız çalmaya başlarken
+            self.pos = int(((-self._on_sn() if cal else 0.0) if konum is None else konum) * p.sr)
             self.pos_t = time.monotonic()
             self.bitti = False
             self.durum = "caliyor" if cal else ("duraklat" if onceki in ("caliyor", "duraklat") and konum else "dur")
@@ -611,6 +622,8 @@ class Motor:
             if self.parca is None or self.durum == "dur" and self.pos >= self.parca.n:
                 self.git(self.indeks, cal=True)
             else:
+                if self.durum == "dur" and self.pos == 0 and self._on_sn() > 0:
+                    self.pos = int(-self._on_sn() * self.parca.sr)  # baştan çalarken ön LTC payı
                 self.durum = "caliyor"
         elif k == "duraklat":
             if self.durum == "caliyor":
@@ -618,7 +631,7 @@ class Motor:
         elif k == "dur":
             self.durum = "dur"
             if self.parca:
-                self.pos = int(-self._on_sn() * self.parca.sr)
+                self.pos = 0
         elif k == "sonraki":
             self.git(self.indeks + 1, cal=self.durum == "caliyor")
         elif k == "onceki":
@@ -636,7 +649,7 @@ class Motor:
         if p is None:
             return 0.0
         if self.durum == "yukleniyor":  # yeni şarkı yüklenirken eski şarkının konumu yeni şarkının saatine eklenmesin
-            return -self._on_sn()
+            return 0.0
         k = self.pos / p.sr
         if self.durum == "caliyor":
             k += min(0.2, time.monotonic() - self.pos_t)

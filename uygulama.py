@@ -96,6 +96,12 @@ def run_job(job, path, outdir, opts, rp=None):
                 _reaper_uygula(outdir, rp, job["log"].append)
             g = os.path.join(outdir, "grandma3")
             shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", g)
+            try:  # dalga (düzenleyici ve PDF raporu aynı önbelleği kullanır): rapor yazılmadan önce hazır olsun
+                import ses
+                import serit as _s
+                ses.tepeler(outdir, _s.yukle(os.path.join(outdir, "seritler.json"))["mp3"])
+            except Exception:
+                job["log"].append("Dalga çıkarılamadı: " + traceback.format_exc()[-300:])
             try:
                 import pdf_rapor
                 job["log"].append("PDF rapor")
@@ -146,20 +152,8 @@ def find_job(jid):
 
 def peaks(outdir, data):
     """Düzenleyicideki dalga için saniyede 100 tepe değeri (önbellekli)."""
-    fp = os.path.join(outdir, ".onbellek", "tepeler.json")
-    if os.path.isfile(fp):
-        return json.load(open(fp, encoding="utf-8"))
-    import numpy as np
-    import librosa
-    y, sr = librosa.load(data["mp3"], sr=22050, mono=True)
-    hop = sr // 100
-    n = len(y) // hop
-    v = np.abs(y[: n * hop]).reshape(n, hop).max(1)
-    v = v / (v.max() + 1e-9)
-    out = {"fps": 100, "v": [round(float(x), 3) for x in v]}
-    os.makedirs(os.path.dirname(fp), exist_ok=True)
-    json.dump(out, open(fp, "w", encoding="utf-8"))
-    return out
+    import ses
+    return ses.tepeler(outdir, data["mp3"])
 
 
 def regenerate(job):
@@ -574,10 +568,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PAGE, "text/html; charset=utf-8")
         if u.path == "/api/sahne/durum":  # exe'nin kendi (hep üstte) sahne penceresi var mı, açık mı
             import sahne
-            return self.send(200, json.dumps({"destek": sahne.destek(), "acik": sahne.acik()}))
+            return self.send(200, json.dumps({"destek": sahne.destek(), "acik": sahne.acik(), "teshis": sahne.teshis(), "gno": sahne.gorsel_no()}))
         if u.path == "/api/sahne/gorsel":
             import sahne
-            return self.send(200, json.dumps({"g": sahne.gorsel_al()}), extra={"Cache-Control": "no-store"})
+            return self.send(200, json.dumps({"g": sahne.gorsel_al(), "no": sahne.gorsel_no()}), extra={"Cache-Control": "no-store"})
         if len(parts) == 4 and parts[:3] == ["api", "canli", "medya"]:
             return canli_get(self, "medya:" + parts[3])
         if (len(parts) == 4 and parts[:3] == ["api", "disa", "sarki"]) or u.path in ("/api/disa/proje", "/api/disa/setlist"):
@@ -695,7 +689,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
-        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit", "cueler"):
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit", "cueler", "kanal_sil", "etiketler"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -901,7 +895,7 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if 0 < n <= 50 * 2**20 else b""
         try:
-            if kind in ("serit", "reaper", "kilit"):
+            if kind in ("serit", "reaper", "kilit", "kanal_sil"):
                 eski_k = serit.yukle(fp)
                 if kind == "kilit":  # soldaki listede şarkı kilidi: kilitliyken kararlar (MA3'e giden vs.) değişmez
                     eski_k["kilit"] = bool(json.loads(body.decode("utf-8") or "{}").get("kilit"))
@@ -909,6 +903,33 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, json.dumps({"kilit": eski_k["kilit"]}))
                 if eski_k.get("kilit"):
                     return self.send(409, json.dumps({"hata": "Şarkı kilitli: değiştirmek için soldaki listeden kilidi aç"}, ensure_ascii=False))
+            if kind == "etiketler":  # düzenleyicide MA3'E GİDEN kutularının üstüne yazılan "(cue no) ad": MA3'e gidecek haliyle
+                q = json.loads(body.decode("utf-8") or "{}")
+                data = serit.yukle(fp)
+                if isinstance(q.get("seritler"), list):
+                    data["seritler"] = q["seritler"]
+                if isinstance(q.get("bolumler"), list):
+                    data["bolumler"] = q["bolumler"]
+                sp = serit.ma3_spec(data)
+                out = {}
+                for sq in sp["sequenceler"]:
+                    lst = out.setdefault(sq.get("id") or "", [])
+                    for ev in sq.get("olaylar") or []:
+                        try:
+                            lst.append([round(float(ev[1]), 3), ev[2], ev[3] or "", ev[0], sq["no"]])
+                        except (TypeError, ValueError, IndexError):
+                            pass
+                return self.send(200, json.dumps({"etiket": out}, ensure_ascii=False))
+            if kind == "kanal_sil":  # düzenleyicide kanal (stem) "gizle ve dosyayı sil": dosya diskten silinir, listeden kalkar
+                dosya = str(json.loads(body.decode("utf-8") or "{}").get("dosya") or "").replace("\\", "/")
+                if not dosya.startswith("kanallar/") or "/" in dosya[9:] or ".." in dosya:
+                    return self.send(400, json.dumps({"hata": "geçersiz kanal"}, ensure_ascii=False))
+                yol = os.path.join(job["outdir"], "kanallar", os.path.basename(dosya))
+                if os.path.isfile(yol):
+                    os.remove(yol)
+                eski_k["kanallar"] = [k for k in eski_k.get("kanallar") or [] if k.get("dosya") != dosya]
+                serit.kaydet(eski_k, fp)
+                return self.send(200, json.dumps({"kanallar": eski_k["kanallar"]}, ensure_ascii=False))
             if kind == "cueler":  # şerit ayarında cue adları: bu şerit MA3'e hangi cue'larla gider (yazmaz)
                 L = json.loads(body.decode("utf-8") or "{}").get("serit") or {}
                 data = serit.yukle(fp)
@@ -921,6 +942,16 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "serit":
                 data = json.loads(body.decode("utf-8"))
                 old = serit.yukle(fp)
+                # Reaper region'larının adı / rengi düzenleyiciden değişebilir (bölüm penceresi); geri kalan Reaper bilgisi değişmez
+                yeni_rb = ((data.get("reaper") or {}).get("bolgeler") or []) if isinstance(data.get("reaper"), dict) else []
+                eski_rb = (old.get("reaper") or {}).get("bolgeler") or []
+                if yeni_rb and len(yeni_rb) == len(eski_rb):
+                    for e_, y_ in zip(eski_rb, yeni_rb):
+                        if isinstance(y_, dict):
+                            if isinstance(y_.get("ad"), str):
+                                e_["ad"] = y_["ad"][:60]
+                            if isinstance(y_.get("renk"), str) and re.fullmatch(r"#[0-9a-fA-F]{6}", y_["renk"]):
+                                e_["renk"] = y_["renk"].lower()
                 for k in ("mp3", "parca", "sure", "vuruslar", "olcu_baslari", "reaper", "kilit"):  # bunlar düzenleyiciden değişmez
                     data[k] = old.get(k)
                 # MA3 kalıcı sequence sıraları: düzenleyicide eksik kalsa da (eski açılmış pencere) kaybolmasın
@@ -1097,7 +1128,7 @@ def main():
     atexit.register(lambda: __import__("sahne").kapat())  # exe kapanınca sahne penceresi de kapansın
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     url = f"http://localhost:{a.port}"
-    print(f"MuzikAnaliz v4 · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
+    print(f"MuzikAnaliz v5 · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
     if not a.tarayici_yok:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

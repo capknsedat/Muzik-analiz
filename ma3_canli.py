@@ -169,28 +169,60 @@ _K_TANIM = ("local function K(o) local ok,r=pcall(function() return o:Children()
 _QA = "local function QA(a) for _,x in ipairs(K(DataPool().Sequences)) do if tostring(x.name)==a then return x end end end "
 
 
+def _lua_dizi(ad, nolar):
+    """Cue numaraları -> kısa Lua: ardışık tam sayılar aralık olur (389 cue = 'R(1,389)'). Eskiden {1,2,...,389} tek satırda
+    MA3'ün satır sınırını (~1830 karakter) aşıp kesiliyor, KICK gibi çok cue'lu sequence hiç kurulmuyordu."""
+    nolar = [_cue_no(c) for c in nolar]
+    parca, i = [], 0
+    while i < len(nolar):
+        a = nolar[i]
+        j = i
+        while isinstance(a, int) and j + 1 < len(nolar) and nolar[j + 1] == nolar[j] + 1 and isinstance(nolar[j + 1], int):
+            j += 1
+        parca.append(f"R({a},{nolar[j]})" if j > i else f"R({a},{a})" if isinstance(a, int) else f"{ad}[#{ad}+1]={a}")
+        i = j + 1
+    return f"local {ad}={{}} local function R(a,b) for k=a,b do {ad}[#{ad}+1]=k end end " + " ".join(parca) + " "
+
+
 def _seq_kur(no, ad, cues, restart=None, sil=()):
     """Sequence konsolda adıyla aranır. Varsa ona dokunulmaz (yalnız exe'de yeni eklenen cue'lar açılır). Yoksa
     şeridin numarasına kurulur; o numara başka bir sequence'le doluysa ilk boş numaraya. Cue'lar programmer'dan /m ile oluşur."""
     n = max(1, len(cues))
     a = _ad_temiz(ad)
     return _lua(
-        _K_TANIM + _QA + f"local a='{a}' local q=QA(a) "
+        _K_TANIM + _QA + _lua_dizi("C", cues or [1]) + (_lua_dizi("D", sil).replace("function R(", "function RD(").replace(" R(", " RD(") if sil else "")
+        + f"local a='{a}' local q=QA(a) "
         f"if not q then local n={int(no)} while DataPool().Sequences[n] do n=n+1 end "
         f"if n~={int(no)} then Printf('MuzikAnaliz canli: sequence {int(no)} dolu, '..a..' '..n..' numaraya kuruluyor') end "
-        f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do Cmd('Store Sequence '..n..' Cue '..k..' /m /nc') end "
+        "for _,k in ipairs(C) do Cmd('Store Sequence '..n..' Cue '..k..' /m /nc') end "
         "Cmd('Label Sequence '..n..' \\034'..a..'\\034') "
         "Cmd('Set Sequence '..n..' Property \\034WrapAround\\034 \\034Yes\\034') "
         + ("Cmd('Set Sequence '..n..' Property \\034RestartMode\\034 \\034Next Cue\\034') " if restart == "next" else "") +
         f"Printf('MuzikAnaliz canli: yeni sequence '..n..' '..a..' kuruldu ({n} cue)') "
         # sequence vardı: exe'de eklenen yeni cue'lar konsolda yoksa açılır (timecode 'cue yok' demesin)
         "else local var={} for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end local yeni={} "
-        f"for _,k in ipairs({{{','.join(str(_cue_no(c)) for c in cues) or '1'}}}) do if not var[k] then "
+        "for _,k in ipairs(C) do if not var[k] then "
         "Cmd('Store '..q:ToAddr()..' Cue '..k..' /m /nc') yeni[#yeni+1]=k end end "
-        "if #yeni>0 then Printf('MuzikAnaliz canli: '..a..' yeni cue: '..table.concat(yeni,' ')) end "
+        "if #yeni>0 then Printf('MuzikAnaliz canli: '..a..' yeni cue: '..#yeni) end "
         # exe'de silinen cue'lar konsolda da silinir (yoksa sessizce geçilir)
-        + (f"for _,k in ipairs({{{','.join(str(_cue_no(x)) for x in sil)}}}) do if var[k] then Cmd('Delete '..q:ToAddr()..' Cue '..k..' /nc') Printf('MuzikAnaliz canli: '..a..' cue '..k..' silindi') end end " if sil else "")
+        + ("for _,k in ipairs(D) do if var[k] then Cmd('Delete '..q:ToAddr()..' Cue '..k..' /nc') Printf('MuzikAnaliz canli: '..a..' cue '..k..' silindi') end end " if sil else "")
         + "end")
+
+
+def _seq_yedek(ad, cues):
+    """Yapı değişti mi (konsoldaki sequence'te exe'de olmayan cue'lar var): önce sequence'in YEDEĞİ boş bir numaraya
+    kopyalanır, sonra fazla cue'lar silinir (Go+ eski cue'lara gitmesin). Yedek, kullanıcı silene kadar pool'da kalır.
+    Ayrı Lua satırı: _seq_kur ile birlikte MA3'ün satır sınırını aşmasın."""
+    a = _ad_temiz(ad)
+    return _lua(
+        _K_TANIM + _QA + _lua_dizi("C", cues or [1]) + f"local a='{a}' local q=QA(a) if not q then return end "
+        "local ist={} for _,k in ipairs(C) do ist[k]=true end local fz={} "
+        "for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k and k>0 and not ist[k] and not ist[k/1000] then fz[#fz+1]=(k>=1000 and k%1000==0) and k/1000 or k end end "
+        "if #fz>0 then local y=q.no+1 while DataPool().Sequences[y] do y=y+1 end "
+        "local tr='' pcall(function() tr=os.date('%d.%m %H:%M') end) "
+        "Cmd('Copy '..q:ToAddr()..' At Sequence '..y..' /nc') Cmd('Label Sequence '..y..' \\034'..a..' YEDEK '..tr..'\\034') "
+        "for _,k in ipairs(fz) do Cmd('Delete '..q:ToAddr()..' Cue '..k..' /nc') end "
+        "Printf('MuzikAnaliz canli: '..a..' yapisi degisti: yedek sequence '..y..', '..#fz..' eski cue silindi') end ")
 
 
 def _seq_cmd(ad, parcalar, n=20):
@@ -446,6 +478,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         a = _ad_temiz(ad)
         sil = [k for k in s.get("cue_sil") or [] if k not in {c["no"] for c in s["cues"]}]
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
+        out.append(_seq_yedek(s["ad"], s["cues"]))
         out.extend(renk_k)
         if renk_k and not any("renk kontrol" in x for x in out):
             ano = app0 + 1 + s.get("sira", i - 1)
@@ -476,7 +509,27 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     if spec.get("bolumler"):  # bölüm marker'ları her gönderimde (Live'da tek şerit gitse de) tazelenir; az komut bölüm marker'ları da (renkli, bölüm bölüm)
         out += _marker_komutlari(tc, spec["bolumler"], bolum_app, ofs)
         ozet.append(f"{len(spec['bolumler'])} bölüm marker")
+    # satır sırası her gönderimde: en üstte bölümler (marker), hemen altında müzik, sonra şeritler exe'deki sırayla
+    out.append(_sira_kur(tc, [_ad_temiz(x.get("satir") or x["ad"]) for x in spec["sequenceler"]]))
     return out, ozet, tc
+
+
+def _sira_kur(tc, adlar):
+    """Timecode içindeki track sırası: müzik (hedefi Sound olan track) 1. sırada, ardından şeritler 'adlar' sırasıyla,
+    kalanlar en sonda. Move ile tek tek yer değiştirir; her adımda liste yeniden okunur (Move yer takası da yapsa
+    araya sokma da yapsa sonuç aynı). Marker satırı (Bolumler) hep en üstte kalır, ona dokunulmaz."""
+    liste = ",".join("'" + a.replace("'", "")[:40] + "'" for a in adlar[:60])
+    return _lua("local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
+                f"local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end local g=K(tc)[1] if not g then return end "
+                "local function MT(x) local ok,c=pcall(function() return x:GetClass() end) return (x.name or '')=='Bolumler' or (ok and c=='MarkerTrack') end "
+                "local function SES(x) local ok,c=pcall(function() return x.target:GetClass() end) return (ok and c=='Sound') or tostring(x.name or ''):find('^%[')~=nil end "
+                "local function TR() local r={} for _,x in ipairs(K(g)) do if not MT(x) then r[#r+1]=x end end return r end "
+                f"local ist={{{liste}}} local pos,n=1,0 "
+                "local function YER(f) local t=TR() for i=pos,#t do if f(t[i]) then if i~=pos then Cmd('Move '..t[i]:ToAddr()..' At '..t[pos]:ToAddr()) n=n+1 end pos=pos+1 return end end end "
+                "YER(SES) for _,a in ipairs(ist) do YER(function(x) return (x.name or '')==a end) end "
+                "local s={} for _,x in ipairs(TR()) do s[#s+1]=tostring(x.name) end "
+                "P('timecode sirasi'..(n>0 and (' duzeltildi ('..n..' tasima)') or ' dogru')..': '..table.concat(s,' | ')) "
+                "end) if not ok then Printf('MuzikAnaliz canli hata (sira): '..tostring(e)) end")
 
 
 def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
@@ -529,13 +582,13 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
 # 8000'i o tuttuğu için geri bilgi ayrı porttan gelir.
 # Mesajlar: /muzik/g "no;ad"   /muzik/f "gno;sira;x;y;z;fid;tip;ad;dimmer(1/0)"   /muzik/son "n"
 
-def rig_oku_lua(osc_satir=2, en_cok=60):
+def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
     return _lua(
         "local Q=string.char(34) "
         "local function T(s) return (tostring(s or ''):gsub('[,;|%c]',' '):gsub(Q,'')) end "
         # SendOSC bazı kurulumlarda reddediliyor (2.5.1 onPC: Illegal object): ilk ret sonrası OSC denenmez, satırlar
         # %TEMP%\\muzik_rig.txt dosyasına da yazılır; exe aynı bilgisayardaysa oradan okur
-        "local B={} local OK=true "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
         f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
         "if tostring(r):lower():find('illegal') then OK=false end end end "
                 "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
@@ -588,6 +641,13 @@ def rol_tahmin(grup_ad, tipler):
     return "diger"
 
 
+def _yerel_ipler():
+    try:
+        return {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None)}
+    except OSError:
+        return set()
+
+
 def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     """Komutu yollar, cevapları bekler. Dönüş: gruplar [{no, ad, rol, fikstur: [{sira, x, y, z, fid, tip, ad}]}], hata,
     presetler [{havuz (4 renk, 1 dimmer), no, ad}]."""
@@ -598,7 +658,10 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     except OSError as e:
         return [], f"{dinle_port} portu dinlenemedi: {e}", []
     s.settimeout(0.5)
-    baglanti.komut(rig_oku_lua(osc_satir))
+    # konsol bu bilgisayardaysa (onPC) geri bilgi dosyadan okunur, SendOSC hiç denenmez (bazı kurulumlar
+    # "Illegal property: SendOSC" diye kırmızı satır basıyordu). Uzak konsolda OSC denenir.
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_rig.txt")
     t0 = time.time()

@@ -51,3 +51,27 @@ def konsol_icin(path, outdir, sr=44100):
     hedef = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + ".wav")
     sf.write(hedef, y.T, sr, subtype="PCM_16")
     return hedef
+
+
+def tepeler(outdir, yol):
+    """Dalga için saniyede 100 tepe değeri; outdir/.onbellek/tepeler.json'a yazılır (düzenleyici ve PDF aynı veriyi kullanır).
+    mp4 / mov gibi dosyalarda ses PyAV ile çıkarılır (oku)."""
+    import json
+    fp = os.path.join(outdir, ".onbellek", "tepeler.json")
+    if os.path.isfile(fp):
+        try:
+            return json.load(open(fp, encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    sr = 22050
+    y = oku(yol, sr, mono=True)
+    hop = sr // 100
+    n = len(y) // hop
+    if n <= 0:
+        raise ValueError("ses çok kısa / boş")
+    v = np.abs(y[: n * hop]).reshape(n, hop).max(1)
+    v = v / (v.max() + 1e-9)
+    out = {"fps": 100, "v": [round(float(x), 3) for x in v]}
+    os.makedirs(os.path.dirname(fp), exist_ok=True)
+    json.dump(out, open(fp, "w", encoding="utf-8"))
+    return out

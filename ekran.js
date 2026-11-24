@@ -24,9 +24,16 @@ async function _sahnePost(yol,v){try{const r=await fetch('/api/sahne/'+yol,{meth
 async function _sahneAc(ek){
   if(ek){const d=await _sahneDurum();if(d.destek){
     const j=await _sahnePost('ac',{x:ek.left,y:ek.top,w:ek.width,h:ek.height,gorsel:_gorsel()});
-    if(j.ok){try{if(SAHNE_W&&!SAHNE_W.closed)SAHNE_W.close()}catch(e){}SAHNE_W=null;return}
+    if(j.ok){try{if(SAHNE_W&&!SAHNE_W.closed)SAHNE_W.close()}catch(e){}SAHNE_W=null;
+      setTimeout(async()=>{const s2=await _sahneDurum();const t=s2.teshis||{};if(!(t.pencere>0&&t.ustte))alert('Sahne penceresi açıldı ama '+(t.pencere>0?'hep üstte yapılamadı':'bulunamadı')+'. ('+(t.aciklama||'')+') Bu mesajı Claude\'a yaz.')},6000);return}
     alert('Sahne penceresi açılamadı ('+(j.hata||'?')+'). Tarayıcı penceresiyle açılıyor.')}}
   _sahneAcTarayici(ek)}
+// teşhis: exe'nin sahne penceresi bulundu mu, hep üstte mi (sorun olursa kullanıcı tek bakışta söyleyebilsin)
+function _sahneTeshisYazi(sd,tarayici){const t=sd.teshis||{};
+  if(tarayici&&!sd.acik)return '<div class="not" style="color:#e8c547">Durum: sahne TARAYICI penceresinde açık (hep üstte değil).</div>';
+  if(!sd.acik&&!t.istek)return sd.destek?'':'<div class="not">Durum: Edge / Chrome bulunamadı, sahne tarayıcı penceresinde açılır (hep üstte olamaz).</div>';
+  const ok=t.pencere>0&&t.ustte;
+  return `<div class="not" style="color:${ok?'#6fd89a':'#e86a6a'}">Durum: exe sahne penceresi ${t.pencere>0?'bulundu ('+t.pencere+')':'bulunamadı'} · hep üstte: ${t.ustte?'evet':'HAYIR'}${t.aciklama?' · '+t.aciklama:''}</div>`}
 function _sahneAcTarayici(ek){
   const o=ek?`left=${ek.availLeft},top=${ek.availTop},width=${ek.availWidth},height=${ek.availHeight}`:'width=960,height=560';
   const w=window.open('/video?tam=1','mavideo','popup,'+o+(ek?',fullscreen':''));
@@ -48,6 +55,7 @@ async function ekranaBagla(){
     <div class="g">Video yokken: <img id="ekr_img" style="display:none"><span id="ekr_siyah">siyah</span>
       <button class="b" id="ekr_sec">Görsel seç…</button><button class="b" id="ekr_kald">Siyah olsun</button><input type="file" id="ekr_dosya" accept="image/*" hidden></div>
     <div class="not">Sahne ekranı hep siyah (ya da seçtiğin görsel) durur. Setlist videolu şarkıyı çalarken görüntü gelir, durunca yine siyaha döner. Fare imleci orada görünmez, tıklamak bir şey yapmaz.${sd.destek?' Sahne exe\'nin kendi penceresinde açılır: tam ekran ve hep üstte, başka program üstüne çıkamaz. Kapatmak için buradan "Sahneyi kapat".':' Çıkmak: o ekranda Esc ya da buradan "Sahneyi kapat".'}</div>
+    ${_sahneTeshisYazi(sd,SAHNE_W&&!SAHNE_W.closed)}
     <div class="alt">${acik?'<button class="b" id="ekr_kapat">Sahneyi kapat</button>':''}<button class="b" id="ekr_vaz">Vazgeç</button></div></div>`;
   document.body.appendChild(m);
   const kapa=()=>m.remove();
@@ -59,3 +67,42 @@ async function ekranaBagla(){
   const kb=m.querySelector('#ekr_kapat');if(kb)kb.onclick=()=>{try{if(SAHNE_W)SAHNE_W.close()}catch(e){}SAHNE_W=null;_sahnePost('kapat');kapa()};
   m.querySelectorAll('.e').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;kapa();_sahneAc(i>=0?ekr[i]:null)});
 }
+
+// ---- Sütun genişliği: başlık hücresinin sağ kenarından sürükle (çift tık: varsayılan). Kalıcı (tarayıcıda).
+// kap: CSS değişkenlerinin yazıldığı kutu; cs: [{el, v:'--degisken', def, min, max}]
+function sutunlar(kap,anahtar,cs){let ls={};try{ls=JSON.parse(localStorage.getItem('sut_'+anahtar)||'{}')}catch(e){}
+  const kaydet=()=>{try{localStorage.setItem('sut_'+anahtar,JSON.stringify(ls))}catch(e){}};
+  if(!document.getElementById('sut_stil')){const st=document.createElement('style');st.id='sut_stil';
+    st.textContent='.sutayr{position:absolute;right:-4px;top:0;bottom:0;width:9px;cursor:col-resize;z-index:3}.sutayr:hover,.sutayr.on{background:linear-gradient(90deg,transparent 3px,#e8c547 3px,#e8c547 5px,transparent 5px)}'
+      +'.kisayr{height:7px;cursor:row-resize;flex:0 0 7px;background:linear-gradient(transparent 2px,#333 2px,#333 4px,transparent 4px)}.kisayr:hover,.kisayr.on{background:linear-gradient(transparent 2px,#e8c547 2px,#e8c547 4px,transparent 4px)}';
+    document.head.appendChild(st)}
+  cs.forEach(c=>{kap.style.setProperty(c.v,(ls[c.v]??c.def)+'px');if(!c.el)return;
+    if(getComputedStyle(c.el).position==='static')c.el.style.position='relative';
+    const h=document.createElement('span');h.className='sutayr';h.title='Sürükle: genişlet / daralt · çift tık: varsayılan';if(c.sol){h.style.left='-5px';h.style.right='auto'}c.el.appendChild(h);
+    h.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();h.classList.add('on');const x0=e.clientX,w0=ls[c.v]??c.def;
+      const mv=ev=>{const w=Math.round(Math.max(c.min??20,Math.min(c.max??700,w0+(c.sol?x0-ev.clientX:ev.clientX-x0))));ls[c.v]=w;kap.style.setProperty(c.v,w+'px')};
+      const up=()=>{h.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up);kaydet()};
+      addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+    h.addEventListener('click',e=>e.stopPropagation());
+    h.addEventListener('dblclick',e=>{e.stopPropagation();delete ls[c.v];kap.style.setProperty(c.v,c.def+'px');kaydet()})})}
+// ---- Kutu yüksekliği: kutunun üst kenarındaki çizgiden yukarı-aşağı sürükle (çift tık: varsayılan). Kalıcı.
+// el: boyu değişen kutu; ust: true = tutamaç kutunun üstünde (yukarı çekince büyür)
+function yukseklik(el,anahtar,def,ust){let h0=def;try{h0=+localStorage.getItem('yuk_'+anahtar)||def}catch(e){}
+  if(!document.getElementById('sut_stil'))sutunlar(document.body,'_',[]);
+  const ayar=v=>{el.style.flex='0 0 '+v+'px';el.style.height=v+'px'};if(h0)ayar(h0);
+  const t=document.createElement('div');t.className='kisayr';t.title='Sürükle: büyüt / küçült · çift tık: varsayılan';
+  if(ust)el.parentNode.insertBefore(t,el);else el.after(t);
+  t.addEventListener('pointerdown',e=>{e.preventDefault();t.classList.add('on');const y0=e.clientY,b0=el.getBoundingClientRect().height;
+    const mv=ev=>{const v=Math.max(0,Math.round(b0+(ust?y0-ev.clientY:ev.clientY-y0)));ayar(v);try{localStorage.setItem('yuk_'+anahtar,v)}catch(e){}};
+    const up=()=>{t.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+  t.addEventListener('dblclick',()=>{try{localStorage.removeItem('yuk_'+anahtar)}catch(e){}el.style.flex='';el.style.height='';if(def)ayar(def)})}
+// ---- Pencere başlığına tıkla: kıs / aç (kalıcı). Başlıktaki düğmeler ve seçimler etkilenmez.
+function katla(win,anahtar){const mt=win.querySelector(':scope>.mt');if(!mt)return;
+  if(!document.getElementById('katla_stil')){const st=document.createElement('style');st.id='katla_stil';
+    st.textContent='.mawin.katli>.mb,.mawin.katli>#hata{display:none!important}.mawin.katli{flex:0 0 auto!important;height:auto!important;min-height:0!important}.mawin>.mt .ok{display:inline-block;width:12px;color:#ddd;cursor:pointer}.mawin.katli+.kisayr,.kisayr:has(+.mawin.katli){display:none}.kisayr:has(+[style*="display: none"]){display:none}';
+    document.head.appendChild(st)}
+  const ok=document.createElement('span');ok.className='ok';mt.prepend(ok);mt.style.cursor='pointer';mt.title='Tıkla: kıs / aç';
+  const koy=k=>{win.classList.toggle('katli',k);ok.textContent=k?'▸':'▾'};
+  let k=false;try{k=localStorage.getItem('katla_'+anahtar)==='1'}catch(e){}koy(k);
+  mt.addEventListener('click',e=>{if(e.target.closest('button,select,input,label,a'))return;k=!win.classList.contains('katli');koy(k);try{localStorage.setItem('katla_'+anahtar,k?'1':'0')}catch(e){}})}

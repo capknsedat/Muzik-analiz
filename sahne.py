@@ -15,6 +15,9 @@ BASLIK = "MuzikAnaliz Sahne"
 _proc = None
 _lock = threading.Lock()
 _gorsel = ""  # sahne penceresi ayrı tarayıcı profilinde: varsayılan görsel buradan okunur
+_gorsel_no = 0  # görsel her değişince artar: sahne penceresi yalnız değişince indirir
+_istek = False  # sahne açık olmalı mı (tarayıcı süreci kendini başka sürece devredip kapanabiliyor)
+_teshis = {"pencere": 0, "ustte": False, "surec": False, "aciklama": ""}
 
 
 def tarayici():
@@ -37,7 +40,12 @@ def destek():
 
 
 def acik():
-    return _proc is not None and _proc.poll() is None
+    return _istek and (_teshis["pencere"] > 0 or (_proc is not None and _proc.poll() is None))
+
+
+def teshis():
+    """Arayüzde gösterilir: pencere bulundu mu, hep üstte mi."""
+    return dict(_teshis, istek=_istek)
 
 
 def arguman(exe, url, x, y, w, h, profil):
@@ -49,7 +57,7 @@ def arguman(exe, url, x, y, w, h, profil):
 
 def ac(port, x, y, w, h, profil):
     """Sahne penceresini seçilen ekranın sol üst köşesine (x, y: ekranın tarayıcıdaki koordinatı) açar."""
-    global _proc
+    global _proc, _istek
     exe = tarayici()
     if not exe:
         return False, "Edge ya da Chrome bulunamadı"
@@ -59,14 +67,18 @@ def ac(port, x, y, w, h, profil):
         url = f"http://localhost:{port}/video?tam=1&exe=1"
         bayrak = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: arkada konsol açılmasın
         _proc = subprocess.Popen(arguman(exe, url, x, y, w, h, profil), creationflags=bayrak)
+        _istek = True
+        _teshis.update(pencere=0, ustte=False, surec=True, aciklama="")
         p = _proc
     threading.Thread(target=_ustte_tut, args=(p,), daemon=True).start()
     return True, ""
 
 
 def kapat():
-    global _proc
+    global _proc, _istek
+    _istek = False
     p, _proc = _proc, None
+    _pencereleri_kapat()
     if p and p.poll() is None:
         try:
             p.terminate()
@@ -78,16 +90,10 @@ def kapat():
                 pass
 
 
-def _ustte_tut(p):
-    """Pencere açılınca (ve açık kaldıkça birkaç saniyede bir) Windows'a "hep üstte" denir.
-    Konum / boyuta dokunulmaz (SWP_NOMOVE | SWP_NOSIZE): ekranı tarayıcı --window-position ile seçer, kiosk tam ekran yapar;
-    ölçekleme (%125, %150) farklı ekranlarda koordinat karışmaz."""
-    if os.name != "nt":
-        return
+def _win():
     import ctypes
     from ctypes import wintypes
     u = ctypes.windll.user32
-    HWND_TOPMOST, SWP = -1, 0x0001 | 0x0002 | 0x0040  # NOSIZE | NOMOVE | SHOWWINDOW
     ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def bul():
@@ -104,18 +110,57 @@ def _ustte_tut(p):
             return True
         u.EnumWindows(ENUM(cb), 0)
         return out
+    return u, bul
 
-    t0 = time.time()
-    while p.poll() is None:
+
+def _pencereleri_kapat():
+    if os.name != "nt":
+        return
+    try:
+        u, bul = _win()
         for h in bul():
-            u.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP)
-        time.sleep(0.5 if time.time() - t0 < 15 else 3)
+            u.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE: süreç başka sürece devrettiyse pencere yine kapansın
+    except Exception:
+        pass
+
+
+def _ustte_tut(p):
+    """Sahne açık olmalı oldukça (tarayıcının ilk süreci kapansa da: Edge kendini devredebiliyor) pencere başlığıyla
+    bulunur; "hep üstte" değilse yeniden verilir. Konum / boyuta, odağa dokunulmaz (NOMOVE|NOSIZE|NOACTIVATE),
+    pencere yeniden çizdirilmez: video kasmasın. Durum _teshis'e yazılır (arayüzde görünür)."""
+    if os.name != "nt":
+        return
+    u, bul = _win()
+    HWND_TOPMOST, SWP = -1, 0x0001 | 0x0002 | 0x0010  # NOSIZE | NOMOVE | NOACTIVATE
+    GWL_EXSTYLE, WS_EX_TOPMOST = -20, 0x0008
+    t0 = time.time()
+    while _istek and _proc is p:
+        try:
+            hs = bul()
+            ust = True
+            for h in hs:
+                if not (u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST):
+                    u.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP)
+                    ust = bool(u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST) and ust
+            _teshis.update(pencere=len(hs), ustte=bool(hs) and ust, surec=p.poll() is None,
+                           aciklama="" if hs else ("pencere bekleniyor" if time.time() - t0 < 20 else "pencere bulunamadı"))
+            if not hs and p.poll() is not None and time.time() - t0 > 20:
+                break  # tarayıcı kapandı / hiç açılmadı
+        except Exception as ex:
+            _teshis["aciklama"] = str(ex)[:120]
+        time.sleep(0.5)
 
 
 def gorsel_al():
     return _gorsel
 
 
+def gorsel_no():
+    return _gorsel_no
+
+
 def gorsel_ver(g):
-    global _gorsel
-    _gorsel = g if isinstance(g, str) and (g == "" or g.startswith("data:image/")) else _gorsel
+    global _gorsel, _gorsel_no
+    yeni = g if isinstance(g, str) and (g == "" or g.startswith("data:image/")) else _gorsel
+    if yeni != _gorsel:
+        _gorsel, _gorsel_no = yeni, _gorsel_no + 1
