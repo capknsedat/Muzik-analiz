@@ -9,13 +9,19 @@ import numpy as np
 DOGRUDAN = (".mp3", ".wav")  # MA3 ses havuzu ve Reaper bunları doğrudan alır
 
 
-def _av_oku(path, sr):
+class Iptal(Exception):
+    """Arka plan okuması yarıda bırakıldı (öncelikli bir iş geldi)."""
+
+
+def _av_oku(path, sr, iptal=None):
     import av
     parcalar = []
     with av.open(path) as c:
         st = next(s for s in c.streams if s.type == "audio")
         rs = av.AudioResampler(format="fltp", layout="stereo", rate=sr)
-        for fr in c.decode(st):
+        for i, fr in enumerate(c.decode(st)):
+            if iptal is not None and i % 50 == 0 and iptal():
+                raise Iptal()
             for f2 in rs.resample(fr):
                 parcalar.append(f2.to_ndarray())
         for f2 in rs.resample(None):
@@ -25,8 +31,8 @@ def _av_oku(path, sr):
     return np.concatenate(parcalar, axis=1).astype(np.float32)
 
 
-def oku(path, sr, mono=False):
-    """(kanal, örnek) float32; mono=True ise (örnek,)"""
+def oku(path, sr, mono=False, iptal=None):
+    """(kanal, örnek) float32; mono=True ise (örnek,). iptal: arada sorulur, True dönerse Iptal fırlatılır (yalnız PyAV yolu)."""
     ext = os.path.splitext(path)[1].lower()
     y = None
     if ext in (".mp3", ".wav", ".flac", ".ogg", ".aif", ".aiff"):
@@ -36,7 +42,7 @@ def oku(path, sr, mono=False):
         except Exception:
             y = None
     if y is None:
-        y = _av_oku(path, sr)
+        y = _av_oku(path, sr, iptal)
     if y.ndim == 1:
         y = np.stack([y, y])
     return y.mean(0) if mono else y

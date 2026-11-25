@@ -189,6 +189,37 @@ def regenerate(job):
 
 
 _MOTOR = None
+_UI = {}  # açık arayüz sayfaları: id -> son işaret zamanı
+_UI_KILIT = threading.Lock()
+
+
+def _ui_isaret(sid, gule):
+    """Arayüz sayfaları 2 sn'de bir 'merhaba' der. Son sayfa düzgünce kapatılınca ('güle güle') ve 5 sn içinde
+    yenisi açılmazsa (sayfa yenileme değilse) müzik durur, sahne penceresi kapanır. Tarayıcı çökerse 'güle güle'
+    gelmez: gösteri ortasında müzik kesilmesin diye o durumda dokunulmaz."""
+    with _UI_KILIT:
+        if gule:
+            _UI.pop(sid, None)
+        else:
+            _UI[sid] = time.time()
+    if not gule:
+        return
+
+    def kontrol():
+        with _UI_KILIT:
+            canli_var = any(time.time() - t < 6 for t in _UI.values())
+        if canli_var or _MOTOR is None:
+            return
+        try:
+            if _MOTOR.durum in ("caliyor", "duraklat", "bekliyor"):
+                _MOTOR.komut("dur")
+        except Exception as e:
+            print("kapanışta müzik durdurulamadı:", e)
+        try:
+            __import__("sahne").kapat()
+        except Exception:
+            pass
+    threading.Timer(5.0, kontrol).start()
 _BILGI = {}
 RPP = {}  # çözülmüş Reaper projeleri (müzik yüklenene kadar)
 
@@ -719,6 +750,14 @@ class Handler(BaseHTTPRequestHandler):
             if parts[2] == "kapat":
                 sahne.kapat()
             return self.send(200, '{"ok":true}')
+        if u.path in ("/api/ui/merhaba", "/api/ui/gule"):  # arayüz sayfası açık mı (kapatınca müzik dursun)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                sid = str(json.loads(self.rfile.read(n) or b"{}").get("id") or "")[:40] if n < 4096 else ""
+            except Exception:
+                sid = ""
+            _ui_isaret(sid, u.path.endswith("gule"))
+            return self.send(200, '{"ok":true}')
         if u.path == "/api/ice":  # .muzik (şarkı) ya da .maproje (proje) paketini içe al
             return self.ice_al()
         if u.path == "/api/sira":  # soldaki şarkı listesinin sırası (sürükle bırak)
@@ -1126,9 +1165,31 @@ def main():
     PORT = a.port
     import atexit
     atexit.register(lambda: __import__("sahne").kapat())  # exe kapanınca sahne penceresi de kapansın
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    if os.name == "nt":  # siyah pencere (cmd) X ile kapatılınca atexit çalışmaz: Windows'un kapanma sinyalinde sahneyi kapat
+        try:
+            import ctypes
+            _HANDLER = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)
+
+            def _konsol_kapandi(tur):
+                try:
+                    __import__("sahne").kapat()
+                except Exception:
+                    pass
+                return 0
+            main._konsol_cb = _HANDLER(_konsol_kapandi)  # çöp toplayıcı silmesin
+            ctypes.windll.kernel32.SetConsoleCtrlHandler(main._konsol_cb, True)
+        except Exception:
+            pass
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    except OSError:  # program zaten açık: ikinci kopya arkada sessizce kalmasın, açık olanı göster ve çık
+        print(f"MuzikAnaliz zaten açık (port {a.port}). Açık olan pencere tarayıcıda gösteriliyor.")
+        if not a.tarayici_yok:
+            webbrowser.open(f"http://localhost:{a.port}")
+        time.sleep(3)
+        return
     url = f"http://localhost:{a.port}"
-    print(f"MuzikAnaliz v5 · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
+    print(f"MuzikAnaliz v5.1 · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
     if not a.tarayici_yok:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

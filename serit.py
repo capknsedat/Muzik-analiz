@@ -519,7 +519,6 @@ def _uzunluk_arkada(data, klasor):
 
     def is_():
         try:
-            _dusuk_oncelik()
             uzunluk_uygula(kopya, klasor, olc=True)
         except Exception as ex:
             print("vuruş uzunluğu ölçülemedi:", ex)

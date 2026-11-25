@@ -181,22 +181,9 @@ def ma3_bpm_komutu(master, bpm):
 
 
 def _oncelik_ver(surec=False):
-    """Öncelik veri çıkışında (ses, LTC, MTC, Art-Net): ekran / analiz yükü bunları geciktirmesin.
-    Windows'ta süreç 'yüksek', zamanlama iş parçacıkları 'en yüksek' önceliğe alınır; Python'un iş parçacıkları
-    arası geçişi de 1 ms'ye iner (ekran için büyük bir dosya hazırlanırken saat iş parçacığı beklemesin)."""
-    try:
-        import sys
-        if surec:
-            sys.setswitchinterval(0.001)
-        if os.name == "nt":
-            import ctypes
-            k = ctypes.windll.kernel32
-            if surec:
-                k.SetPriorityClass(k.GetCurrentProcess(), 0x80)  # HIGH_PRIORITY_CLASS
-            else:
-                k.SetThreadPriority(k.GetCurrentThread(), 15)  # THREAD_PRIORITY_TIME_CRITICAL
-    except Exception:
-        pass
+    """v3'teki gibi: öncelik ayarı YAPILMAZ. (v4-v5'te süreç 'yüksek', zamanlama iş parçacıkları 'en yüksek' ve
+    Python iş parçacığı geçişi 1 ms yapılmıştı; GIL yüzünden şarkı açma ve arayüz dakikalarca kilitleniyordu.)"""
+    return
 
 
 def _bos_ram_mb():
@@ -220,11 +207,11 @@ def _bos_ram_mb():
 
 
 class Parca:
-    def __init__(self, dosya, sr):
+    def __init__(self, dosya, sr, iptal=None):
         import ses
         self.dosya = dosya
         self.sr = sr
-        self.muzik = np.ascontiguousarray(ses.oku(dosya, sr), dtype=np.float32)  # (2, n)
+        self.muzik = np.ascontiguousarray(ses.oku(dosya, sr, iptal=iptal), dtype=np.float32)  # (2, n)
         self.n = self.muzik.shape[1]
         self.sure = self.n / sr
 
@@ -249,6 +236,8 @@ class Motor:
         self.okuyucu = None
         self.dis = None  # (tc_sn, monotonic, fps, kaynak)
         self.onbellek = {}
+        self._yuk = {}  # (dosya, sr) -> Event: o dosya şu an çözülüyor (aynı dosya iki iş parçacığında birden çözülmesin)
+        self._yuk_kilit = threading.Lock()
         self.ses_bilgi = ""
         self._artnet_sock = None
         self._artnet_dinle = None
@@ -509,14 +498,38 @@ class Motor:
         if it is None:
             return None
         sr = int(self.ayar["sr"])
-        key = (it["dosya"], sr)
-        p = self.onbellek.get(key)
-        if p is None:
-            p = Parca(it["dosya"], sr)
-            self.onbellek[key] = p
-            it["sure"] = round(p.sure, 2)
-            self._bellek_temizle(i)
+        p = self._parca_yukle(it["dosya"], sr)
+        it["sure"] = round(p.sure, 2)
+        self._bellek_temizle(i)
         return p
+
+    def _parca_yukle(self, dosya, sr, iptal=None):
+        """Dosyayı bir kez çözer. Başka bir iş parçacığı aynı dosyayı çözüyorsa onu bekler (eskiden şarkıya geçerken
+        arka plan yüklemesiyle aynı dosya 2-3 kez birden çözülüyor, geçiş dakikalarca sürüyordu)."""
+        key = (dosya, sr)
+        while True:
+            with self._yuk_kilit:
+                p = self.onbellek.get(key)
+                if p is not None:
+                    return p
+                ev = self._yuk.get(key)
+                if ev is None:
+                    ev = self._yuk[key] = threading.Event()
+                    sahip = True
+                else:
+                    sahip = False
+            if not sahip:
+                ev.wait(180)
+                continue
+            try:
+                p = Parca(dosya, sr, iptal)
+                with self._yuk_kilit:
+                    self.onbellek[key] = p
+                return p
+            finally:
+                with self._yuk_kilit:
+                    self._yuk.pop(key, None)
+                ev.set()
 
     def _bellek_temizle(self, i=None):
         """Setlistteki bütün şarkılar bellekte hazır tutulur (dış sinyal setin ortasındaki bir şarkıya atlarsa
@@ -534,17 +547,15 @@ class Motor:
     def _hepsini_hazirla(self):
         """Arka planda, düşük öncelikle, setlistteki şarkıları tek tek belleğe alır. Çalmayı ve veri çıkışını
         zorlamasın diye: şarkı değişirken beklenir, her şarkıdan sonra ara verilir, boş RAM 1,5 GB'ın altındaysa yüklenmez."""
-        try:
-            if os.name == "nt":
-                import ctypes
-                k = ctypes.windll.kernel32
-                k.SetThreadPriority(k.GetCurrentThread(), -2)  # THREAD_PRIORITY_LOWEST
-        except Exception:
-            pass
+        # Not: iş parçacığına düşük öncelik VERİLMEZ. Python'da düşük öncelikli iş parçacığı GIL'i tutarken
+        # yüksek öncelikli ses / sunucu iş parçacıkları onu bekliyor, her şey kilitleniyordu (v4-v5 kasması).
         time.sleep(5)
         basarisiz = set()  # açılamayan dosya bir daha denenmez (eskiden 3 sn'de bir aynı dosya baştan çözülüyordu)
         while self._calis:
             it = None
+            if not self.ayar.get("hepsini_hazirla", False):  # varsayılan KAPALI (v4-v5'te kasmanın sebebiydi): v3 gibi
+                time.sleep(3)
+                continue
             try:
                 self._bellek_temizle()
                 sr = int(self.ayar["sr"])
@@ -552,25 +563,33 @@ class Motor:
                 # sıra: önce çalan şarkıdan sonraki 2 şarkı, sonra (yalnız çalmıyorken) kalanlar
                 n, i0 = len(pl), max(self.indeks, 0)
                 once = [pl[(i0 + k) % n] for k in (1, 2, 0)] if n else []
-                kalan = [] if self.durum == "caliyor" or not self.ayar.get("hepsini_hazirla", True) else pl
+                kalan = pl
                 eksik = [x for x in once + kalan
                          if x.get("dosya") and (x["dosya"], sr) not in self.onbellek and x["dosya"] not in basarisiz
                          and os.path.isfile(x["dosya"])]
-                if eksik and self.durum != "yukleniyor" and _bos_ram_mb() > 1500:
+                # çalarken arka planda dosya çözülmez (ses takılmasın, geçiş kasmasın); durunca / duraklatınca hazırlanır
+                if eksik and self.durum in ("dur", "duraklat") and _bos_ram_mb() > 1500:
                     it = eksik[0]
-                    p = Parca(it["dosya"], sr)
-                    if (it["dosya"], sr) not in self.onbellek and any(x.get("dosya") == it["dosya"] for x in self.setlist["parcalar"]):
-                        self.onbellek[(it["dosya"], sr)] = p
+                    # şarkıya geçilir / çalmaya başlanırsa arka plan okuması hemen bırakılır: iki çözme aynı anda
+                    # GIL için yarışınca geçiş dakikalara uzuyordu
+                    p = self._parca_yukle(it["dosya"], sr, iptal=lambda: self.durum not in ("dur", "duraklat"))
+                    if not any(x.get("dosya") == it["dosya"] for x in self.setlist["parcalar"]):
+                        self.onbellek.pop((it["dosya"], sr), None)
+                    else:
                         it["sure"] = round(p.sure, 2)
                     time.sleep(2.0)
                     continue
             except Exception as ex:
+                if type(ex).__name__ == "Iptal":
+                    time.sleep(1)
+                    continue
                 if it is not None:
                     basarisiz.add(it.get("dosya"))
                     print("arka planda açılamadı:", it.get("dosya"), ex)
             time.sleep(3)
 
     def _on_yukle(self):
+        # v3'teki gibi: çalan ve sonraki şarkı hazır tutulur (aynı dosya iki kez çözülmez: _parca_yukle)
         try:
             for j in (self.indeks, self.indeks + 1):
                 self._parca_al(j)

@@ -22,6 +22,8 @@ function _gorselKaydet(dosya,bitti){const im=new Image();im.onload=()=>{const k=
 async function _sahneDurum(){try{return await (await fetch('/api/sahne/durum',{cache:'no-store'})).json()}catch(e){return {destek:false,acik:false}}}
 async function _sahnePost(yol,v){try{const r=await fetch('/api/sahne/'+yol,{method:'POST',body:JSON.stringify(v||{})});return await r.json()}catch(e){return {ok:false,hata:String(e)}}}
 async function _sahneAc(ek){
+  if(ek&&screen&&Math.abs((ek.left||0)-(screen.availLeft??screen.left??0))<4&&Math.abs((ek.top||0)-(screen.availTop??screen.top??0))<40&&
+     !confirm('Bu ekran şu an kullandığın ekran: sahne her şeyin üstünde tam ekran açılır.\nKapatmak için sahnedeyken Esc\'ye İKİ kez bas.\nDevam edilsin mi?'))return;
   if(ek){const d=await _sahneDurum();if(d.destek){
     const j=await _sahnePost('ac',{x:ek.left,y:ek.top,w:ek.width,h:ek.height,gorsel:_gorsel()});
     if(j.ok){try{if(SAHNE_W&&!SAHNE_W.closed)SAHNE_W.close()}catch(e){}SAHNE_W=null;
@@ -106,3 +108,9 @@ function katla(win,anahtar){const mt=win.querySelector(':scope>.mt');if(!mt)retu
   const koy=k=>{win.classList.toggle('katli',k);ok.textContent=k?'▸':'▾'};
   let k=false;try{k=localStorage.getItem('katla_'+anahtar)==='1'}catch(e){}koy(k);
   mt.addEventListener('click',e=>{if(e.target.closest('button,select,input,label,a'))return;k=!win.classList.contains('katli');koy(k);try{localStorage.setItem('katla_'+anahtar,k?'1':'0')}catch(e){}})}
+
+// ---- Arayüz açık mı: ana pencere kapatılınca müzik de dursun (yenilemede durmaz, tarayıcı çökünce de durmaz)
+(function(){if(window.top!==window)return;const id=Math.random().toString(36).slice(2,12);
+  const de=y=>{try{fetch('/api/ui/'+y,{method:'POST',body:JSON.stringify({id}),keepalive:true}).catch(()=>{})}catch(e){}};
+  de('merhaba');setInterval(()=>de('merhaba'),2000);
+  addEventListener('pagehide',()=>{try{navigator.sendBeacon('/api/ui/gule',JSON.stringify({id}))}catch(e){de('gule')}})})();

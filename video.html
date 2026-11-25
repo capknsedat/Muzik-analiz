@@ -50,7 +50,13 @@ function sahne(videoGorunur){if(don.style.display==='block'){if(!videoGorunur||(
 if(TAM||ONIZ){gorselYukle();addEventListener('storage',e=>{if(e.key==='sahne_gorsel')gorselYukle()})}
 if(TAM){
   ['contextmenu','mousedown','wheel','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{if(t!=='mousedown'||document.fullscreenElement)e.preventDefault()},{passive:false}))}
-if(TAM&&EXE){document.body.classList.add('tam');document.title='MuzikAnaliz Sahne';document.addEventListener('keydown',e=>{if(e.key==='Escape')e.preventDefault()})}
+if(TAM&&EXE){document.body.classList.add('tam');document.title='MuzikAnaliz Sahne';
+  // Kapatma: Esc'ye 1,5 sn içinde İKİ kez bas (tek Esc yanlışlıkla kapatmasın). Tek ekranda denerken çıkış yolu buydu, yoktu.
+  const ip=document.getElementById('tamipucu');const ipGoster=(t,ms)=>{ip.textContent=t;ip.style.display='block';clearTimeout(ipGoster.z);ipGoster.z=setTimeout(()=>ip.style.display='none',ms)};
+  ipGoster('Sahneyi kapatmak için Esc\'ye iki kez bas',4000);let escSon=0;
+  const sahneKapat=()=>{fetch('/api/sahne/kapat',{method:'POST',body:'{}'}).catch(()=>{});setTimeout(()=>{try{window.close()}catch(e){}},300)};
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();const t=performance.now();if(t-escSon<1500)sahneKapat();else{escSon=t;ipGoster('Kapatmak için bir kez daha Esc',1500)}});
+  window.SUNUCU_YOK=()=>sahneKapat()}
 else if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
   const tamYap=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
   const ipucu=()=>{document.getElementById('tamipucu').style.display=document.fullscreenElement?'none':'block'};
@@ -59,7 +65,9 @@ else if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
 document.addEventListener('dblclick',()=>{if(ONIZ||TAM)return;document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})});
 async function adim(){
   const t0=performance.now();let d;
-  try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json()}catch(e){return}
+  try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();adim.hata=0}catch(e){
+    // uygulama kapandıysa (cmd kapatıldı / görev yöneticisi) exe'nin sahne penceresi ekranda asılı kalmasın
+    if(EXE&&++adim.hata>80){try{window.close()}catch(_){}}return}
   const rtt=(performance.now()-t0)/1000;
   if(d.durum==='yukleniyor')return;  // şarkı değişirken bir an: ekranı olduğu gibi tut
   // Setlist çalmıyorsa düzenleyicide çalınan / açık şarkının videosu (varsa) gösterilir
@@ -96,7 +104,7 @@ async function adim(){
   sahne(d.durum==='caliyor'&&!vhata);
   bilgi.textContent=`${d.tc} · fark ${(fark*1000).toFixed(0)} ms`;
 }
-const SK={h:null,ht:0,sicra:-1e9,son:-1e9,bas:0,sure:0.15,n:0};
+const SK={h:null,ht:0,sicra:-1e9,son:-1e9,bas:0,sure:0.15,n:0};adim.hata=0;
 v.addEventListener('seeked',()=>{SK.n++;if(SK.bas){const g=(performance.now()-SK.bas)/1000;SK.sure=Math.min(1.2,Math.max(0.05,SK.sure*0.6+g*0.4));SK.bas=0}});
 (async function dongu(){await adim();setTimeout(dongu,ONIZ?120:60)})();
 </script></body></html>
