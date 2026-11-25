@@ -64,7 +64,7 @@ def yaz(data, path):
     # Region: her bölüm (intro 1, verse 1, nakarat 2 ...), bölüm rengiyle; tekrar eden bölümler aynı renk + numara
     bols = data.get("bolumler", [])
     for i, s in enumerate(bols, 1):
-        rc = _col(serit.BOLUM_RENK.get(s.get("etiket", ""), "#888888"))
+        rc = _col(s.get("renk") or serit.BOLUM_RENK.get(s.get("etiket", ""), "#888888"))
         L.append(f"  MARKER {i} {s['bas']:.6f} {_q(s['ad'] + ' (E' + str(s.get('enerji', '')) + ')')} 1 {rc} 1")
         L.append(f"  MARKER {i} {s['bit']:.6f} \"\" 1")
     # Marker: ANA şeridindeki her Goto cue (cue no + ad), ölçü başına oturmuş; MA3'teki cue'larla birebir

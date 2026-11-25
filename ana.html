@@ -33,8 +33,10 @@ body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-
 .s{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--ma-cell);border-bottom:1px solid #000;cursor:pointer}
 .s:hover{background:#262626}
 .s.sel{background:#2e2a12}.s.sel .n{color:var(--ma-gold)}
-.s .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s .n{flex:1;min-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .s small{color:#8f8f8f;white-space:nowrap}
+.s .cb,.s .cs{flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;text-align:right}.s .cb{width:var(--lb,34px)}.s .cs{width:var(--ls,40px)}.s .bt{flex:0 0 auto;display:flex;gap:6px;align-items:center}
+#liste_bas{cursor:default;background:var(--ma-head);font-size:11.5px;color:#aaa;padding-top:3px;padding-bottom:3px;position:sticky;top:0;z-index:2}#liste_bas:hover{background:var(--ma-head)}#liste_bas>span{position:relative;flex:0 0 auto;text-align:right}#liste_bas .n{position:relative}#liste_bas>span.n{flex:1;min-width:0}
 .mtb{margin-left:6px;padding:1px 7px!important;font-size:11.5px!important}
 .sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
 
@@ -81,11 +83,11 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 
 <div id="muzik" class="sayfa on">
   <div class="col" id="sol"><div class="ayr" id="ayr_sol" style="right:-6px" title="Sürükleyerek genişlet / daralt · çift tık: varsayılan"></div>
-    <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small><button id="b_projekaydet" class="mtb" title="Bütün şarkıları (analiz, stem, kararlar) ve setlistleri tek dosyaya kaydet (.maproje)">Projeyi kaydet</button><button id="b_ac" class="mtb" title="Şarkı (.muzik) ya da proje (.maproje) dosyası aç">Aç…</button><input id="paket" type="file" accept=".muzik,.maproje" hidden></div>
+    <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small><button id="b_projekaydet" class="mtb" title="Bütün şarkıları (analiz, stem, kararlar) ve setlistleri tek dosyaya kaydet (.maproje)">Projeyi kaydet</button><button id="b_ac" class="mtb" title="Şarkı (.muzik) ya da proje (.maproje) dosyası aç">Aç…</button><input id="paket" type="file" accept=".muzik,.maproje,.setlist" hidden></div>
       <div class="mb" style="padding:6px;display:flex;flex-direction:column;min-height:0">
         <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · Reaper projesi (.rpp, müziğiyle birlikte) · .muzik / .maproje · tıklayıp seç</small>
           <input id="file" type="file" multiple hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv,.rpp,.muzik,.maproje"></div>
-        <div id="liste"></div>
+        <div id="liste_bas" class="s"><span class="n" style="text-align:left">Şarkı</span><span class="cb">BPM</span><span class="cs">Süre</span><span class="bt" id="liste_bt"></span></div><div id="liste"></div>
       </div></div>
     <div class="mawin" id="bilgiw" style="display:none"><div class="mt" id="bilgit">Şarkı</div><div class="mb" id="bilgi"></div></div>
   </div>
@@ -113,6 +115,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 <div id="alt"><span class="malogo" style="width:24px;height:18px;font-size:10px">M<i>A</i></span><span id="a_durum">Hazır</span><span id="a_ses"></span><span class="sp" style="flex:1"></span><span id="a_hata" class="e"></span></div>
 
 <script src="/ekran.js"></script>
+<script>{const h=document.getElementById('liste_bas');sutunlar(document.getElementById('sol'),'liste',[{v:'--lb',def:34,min:20,max:120,sol:1,el:h.querySelector('.cb')},{v:'--ls',def:40,min:24,max:120,sol:1,el:h.querySelector('.cs')}]);const b=document.getElementById('bilgiw');katla(b,'bilgi');yukseklik(b,'bilgi',0,true);document.getElementById('bilgi').style.overflow='auto'}</script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -154,7 +157,7 @@ inp.onchange=()=>{dosyalar([...inp.files]);inp.value=''};
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop',ev=>dosyalar([...ev.dataTransfer.files]));
 // şarkı / proje paketleri: dışa aktar, aç
-const PAKET=/\.(muzik|maproje)$/i;
+const PAKET=/\.(muzik|maproje|setlist)$/i;
 // Projeyi kaydet: Chrome / Edge'de "Farklı kaydet" penceresi açılır (ad ve yer sen seçersin; açtığın projenin adı önerilir).
 // Paket diske akarak yazılır (stem'lerle büyük olsa da belleği doldurmaz). Desteklemeyen tarayıcıda İndirilenler'e iner.
 const lsP={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
@@ -176,6 +179,7 @@ async function paketAc(f){
   try{const r=await fetch('/api/ice?ad='+encodeURIComponent(f.name),{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
     await listeYenile();
     if(j.tur==='sarki'){durum((j.ad||'Şarkı')+(j.zaten?' zaten listede':' geri geldi'));sec(j.sarkilar[0])}
+    else if(j.tur==='setlist'){durum('Setlist açıldı: "'+j.setlist+'", '+j.parca+' şarkı');const pf=$('#panel');if(pf&&pf.contentWindow)pf.contentWindow.location.reload();setlistGoster(true)}
     else{durum('Proje açıldı: '+j.sarkilar.length+' şarkı'+(j.setlist?', setlist "'+j.setlist+'"':''));const pf=$('#panel');if(pf&&pf.contentWindow)pf.contentWindow.location.reload();setlistGoster(true)}
   }catch(e){hata(f.name+': '+e.message)}
 }
@@ -235,18 +239,26 @@ function surukle(kap,satirSec,tutSec,bitti){
     addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 }
 surukle($('#liste'),'.s.sk',null,async(a,b)=>{const L=LISTE.sarkilar;L.splice(b,0,L.splice(a,1)[0]);
-  try{await fetch('/api/sira',{method:'POST',body:JSON.stringify({ids:L.map(x=>x.id)})})}catch(e){}listeYenile()});
+  // yeni sıra HEMEN ekranda (sunucu meşgulse bile geri zıplamasın); kayıt bitene kadar 3 sn'lik yenileme bekler
+  const kap=$('#liste'),S=[...kap.querySelectorAll('.s.sk')],row=S[a];S.splice(a,1);
+  if(b<S.length)kap.insertBefore(row,S[b]);else if(S.length)S[S.length-1].after(row);
+  window.SIRA_BEKLE=true;
+  for(let k=0;k<3;k++){try{const r=await fetch('/api/sira',{method:'POST',body:JSON.stringify({ids:L.map(x=>x.id)})});if(r.ok)break}catch(e){}await new Promise(r=>setTimeout(r,800))}
+  window.SIRA_BEKLE=false;listeYenile.son='';listeYenile()});
+function listeBasHizala(){const l=$('#liste'),bt=l.querySelector('.s.sk .bt'),h=$('#liste_bas');h.style.display=bt?'flex':'none';if(!bt)return;$('#liste_bt').style.width=bt.offsetWidth+'px';h.style.paddingRight=(8+l.offsetWidth-l.clientWidth)+'px'}
+addEventListener('resize',()=>listeBasHizala());
 async function listeYenile(){
-  if(window.SURUK)return;
+  if(window.SURUK||window.SIRA_BEKLE)return;
   try{LISTE=await (await fetch('/api/sarkilar')).json()}catch(e){return}
-  if(window.SURUK)return;
+  if(window.SURUK||window.SIRA_BEKLE)return;
   const S=LISTE.suren.map(j=>`<div class="s${j.id===SEC?' sel':''}" data-id="${esc(j.id)}"><div style="flex:1;min-width:0"><div class="n">${esc(j.ad)}</div>
      <small>${j.durum==='hata'?'hata':j.durum==='sirada'?'sırada bekliyor':esc(j.adim||'başlıyor')} · ${fmt(j.gecen)}</small>${j.durum==='hata'?'':'<div class="bar"><i></i></div>'}</div>
      <span class="tag ${j.durum==='hata'?'e':'w'}">${j.durum==='hata'?'hata':'analiz'}</span>${j.durum==='hata'?'<button data-k="sil" title="Listeden sil">×</button>':''}</div>`).join('');
   const T=LISTE.sarkilar.map(b=>`<div class="s sk${b.id===SEC?' sel':''}" data-id="${esc(b.id)}" title="Tutup sürükleyerek sırala"><div class="n" title="${esc(b.ad)}">${b.video?'🎬 ':''}${esc(b.ad)}</div>
-     <small>${b.bpm?Math.round(b.bpm)+' BPM · ':''}${fmt(b.sure)}</small><button data-k="kilit" class="kl${b.kilit?' on':''}" title="${b.kilit?'Kilitli: MA3\'e giden ve diğer kararlar değişmez. Tıkla: kilidi aç':'Kilitle: bu şarkıda iş bitti, kilidi açmadan değişmesin'}">${b.kilit?'🔒':'🔓'}</button><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="disa" title="Dışa aktar: analiz, stem'ler ve kararlar tek dosya (.muzik). Silsen de bu dosyayı açınca geri gelir.">⤓</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></div>`).join('');
+     <small class="cb">${b.bpm?Math.round(b.bpm):'–'}</small><small class="cs">${fmt(b.sure)}</small><span class="bt"><button data-k="kilit" class="kl${b.kilit?' on':''}" title="${b.kilit?'Kilitli: MA3\'e giden ve diğer kararlar değişmez. Tıkla: kilidi aç':'Kilitle: bu şarkıda iş bitti, kilidi açmadan değişmesin'}">${b.kilit?'🔒':'🔓'}</button><button data-k="sl" title="Live setliste ekle">+ Setlist</button><button data-k="disa" title="Dışa aktar: analiz, stem'ler ve kararlar tek dosya (.muzik). Silsen de bu dosyayı açınca geri gelir.">⤓</button><button data-k="sil" title="Şarkıyı ve tüm çıktılarını sil">×</button></span></div>`).join('');
   const H=T+S;if(H!==listeYenile.son){listeYenile.son=H;  // değişmediyse dokunma (tutulan satır yerinde kalsın)
   $('#liste').innerHTML=H||'<div class="note" style="padding:10px">Henüz analiz yok. Bir dosya bırak.</div>'}
+  listeBasHizala();
   $('#adet').textContent=LISTE.sarkilar.length+' şarkı'+(LISTE.suren.length?' · '+LISTE.suren.length+' analizde':'');
   if(SEC&&!secili)sec(SEC);
 }
@@ -354,6 +366,6 @@ setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'
   $('#a_ses').innerHTML=d.ses==='kapalı'?'<span>Ses kapalı</span>':'<span class="ok">Ses açık</span> · '+esc(d.ses);
   if(d.hata)hata(d.hata);}catch(e){}},250);
 listeYenile();setInterval(listeYenile,3000);
-document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+document.addEventListener('keydown',e=>{const hd=(e.composedPath&&e.composedPath()[0])||e.target;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||/INPUT|SELECT|TEXTAREA/.test(hd.tagName||''))return;
   if(e.key==='F9'){e.preventDefault();$('#b_setlist').click()}});
 </script></body></html>

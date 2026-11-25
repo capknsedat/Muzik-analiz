@@ -11,6 +11,7 @@ yazıcısı hep bu dosyayı okur/yazar. Analiz yeniden çalışınca kullanıcı
 diye ayrı dosya: seritler.json varsa analiz onu ezmez (bkz. olustur(..., ustune_yaz=False)).
 """
 import json
+import threading
 import re
 import os
 import uuid
@@ -89,7 +90,11 @@ def bolum_renk_kaydet(yol, yeni):
 
 
 def bolum_rengi(data, t):
-    return BOLUM_RENK.get(bolum_at(data, t), "")
+    """Bölümün rengi: düzenleyicide o bölüme tek tek verilen renk (b["renk"]) yoksa bölüm türünün ortak rengi."""
+    for b in data.get("bolumler", []):
+        if b["bas"] - 0.05 <= t < b["bit"]:
+            return b.get("renk") or BOLUM_RENK.get(b["etiket"], "") or BOLUM_RENK.get(b["etiket"].split(" ")[0], "")
+    return ""
 
 
 SERITLER = [
@@ -486,24 +491,66 @@ def katman_gecis(data, klasor=None):
             pass
     if data.get("katman_v") == 3 and klasor:
         # v4: bulgu katındaki KICK / SNARE / HAT vuruşları sesin gerçek uzunluğu kadar (decay) olur
+        # Ölçüm (tam şarkıyı okumak, ~30 sn) açılışı BEKLETMEZ: önbellek tamamsa hemen uygulanır, değilse arka planda
+        # bir kez ölçülür ve sonraki açılışta uygulanır. Ölçüm hata verirse bir daha denenmez (katman_v 4 olur).
         try:
-            uzunluk_uygula(data, klasor)
-            data["katman_v"] = 4
+            if uzunluk_uygula(data, klasor, olc=False):
+                data["katman_v"] = 4
+            else:
+                _uzunluk_arkada(data, klasor)
         except Exception as ex:  # ses okunamazsa eski sabit uzunluk kalır
-            print("vuruş uzunluğu ölçülemedi:", ex)
+            print("vuruş uzunluğu uygulanamadı:", ex)
+            data["katman_v"] = 4
     return data
+
+
+_UZ_KUYRUK = set()
+_UZ_KILIT = threading.Lock()
+
+
+def _uzunluk_arkada(data, klasor):
+    """vurus_uzunluk.json'u arka planda (düşük öncelik, tek iş parçacığı) bir kez hazırlar."""
+    with _UZ_KILIT:
+        if klasor in _UZ_KUYRUK:
+            return
+        _UZ_KUYRUK.add(klasor)
+    kopya = json.loads(json.dumps({"mp3": data.get("mp3"), "bpm": data.get("bpm"),
+                                   "seritler": [L for L in data.get("seritler", []) if L.get("bulgu") and L.get("ad") in UZ_SERIT]}))
+
+    def is_():
+        try:
+            uzunluk_uygula(kopya, klasor, olc=True)
+        except Exception as ex:
+            print("vuruş uzunluğu ölçülemedi:", ex)
+            try:  # bir daha denenmesin: boş işaret
+                yol = os.path.join(klasor, "vurus_uzunluk.json")
+                if not os.path.exists(yol):
+                    with open(yol, "w", encoding="utf-8") as f:
+                        json.dump({"_hata": str(ex)[:200]}, f)
+            except OSError:
+                pass
+    threading.Thread(target=is_, daemon=True).start()
+
+
+def _dusuk_oncelik():
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetThreadPriority(ctypes.windll.kernel32.GetCurrentThread(), -2)
+        except Exception:
+            pass
 
 
 UZ_SERIT = {"KICK": "kick", "SNARE": "snare", "HAT": "hat"}
 
 
-def uzunluk_uygula(data, klasor):
+def uzunluk_uygula(data, klasor, olc=True):
     """Bulgu KICK/SNARE/HAT vuruşlarının bit'ini ölçülen ses uzunluğuna çeker. Ölçüm klasördeki
-    vurus_uzunluk.json'da saklanır (bir kere hesaplanır). Kullanıcının elle değiştirdiği vuruşa dokunmaz."""
-    import davul_uzunluk
+    vurus_uzunluk.json'da saklanır (bir kere hesaplanır). Kullanıcının elle değiştirdiği vuruşa dokunmaz.
+    olc=False: ölçmez; önbellekte eksik varsa False döner (bir şey değiştirmeden). Ölçüm hata vermişse (_hata) True."""
     lanes = [L for L in data.get("seritler", []) if L.get("bulgu") and L.get("ad") in UZ_SERIT]
     if not lanes:
-        return
+        return True
     yol = os.path.join(klasor, "vurus_uzunluk.json")
     try:
         onbellek = json.load(open(yol, encoding="utf-8"))
@@ -515,10 +562,15 @@ def uzunluk_uygula(data, klasor):
             c = e.get("ad") or UZ_SERIT[L["ad"]]
             if str(e["bas"]) not in onbellek.get(c, {}):
                 eksik.setdefault(c, []).append(e["bas"])
+    if onbellek.get("_hata"):
+        return True
     if eksik:
+        if not olc:
+            return False
+        import davul_uzunluk
         mp3 = data.get("mp3") or ""
         if not os.path.exists(mp3):
-            return
+            raise OSError("ses dosyası yok: " + mp3)
         r = davul_uzunluk.uzunluklar(mp3, eksik)
         for c, ts in eksik.items():
             onbellek.setdefault(c, {}).update({str(t): v for t, v in zip(ts, r[c])})
@@ -531,6 +583,7 @@ def uzunluk_uygula(data, klasor):
             # yalnız analizin verdiği sabit uzunluktaki (ya da sıfır uzunluklu) vuruşlar güncellenir
             if v and (abs(e["bit"] - e["bas"]) < 0.005 or abs(e["bit"] - e["bas"] - six) < 0.006):
                 e["bit"] = round(e["bas"] + v, 3)
+    return True
 
 
 # ------------------------------------------------------------------ grandMA3 tarifi
@@ -670,7 +723,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 ev.append(("off", e["bit"], k, nos[k]))
             cues = [{"no": k, "ad": nos[k], "fade": 0.0} for k in sorted(nos)]
             tur = "cuecue"
-        elif L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP:
+        elif (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP) and not L.get("yapi"):
+            # (kullanıcı şerit ayarında yapı seçtiyse — tek cue / çok cue — o geçerli; bu özel yol yalnız analizin varsayılanı)
             # Bölüm başına cue (adında önerilen yoğunluk): sakin bölümde hafif, doruğa (drop) tam güç saklanır.
             cues, ev, nos = [], [], {}
             sinir = sorted({b["bas"] for b in data.get("bolumler", [])})
@@ -759,5 +813,5 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
             "app_base": int(cfg.get("app_base") or 901), "tc_ad": f"{song} TC", "sure": data["sure"],
             "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off"),
             "bolumler": [{"ad": b["ad"], "bas": b["bas"], "bit": b["bit"],
-                          "renk": BOLUM_RENK.get((b.get("etiket") or "").split(" ")[0], "")}
+                          "renk": b.get("renk") or BOLUM_RENK.get((b.get("etiket") or "").split(" ")[0], "")}
                          for b in data.get("bolumler", [])]}

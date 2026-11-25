@@ -32,9 +32,15 @@ v.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListene
 // ?tam=1: başka ekrana basılan sahne penceresi. İmleç yok, yazı yok; tarayıcı izin verirse kendiliğinden tam ekran,
 // vermezse ilk tıklamada (ya da herhangi bir tuşta) tam ekran olur. Görüntü yokken siyah kalır.
 const TAM=new URLSearchParams(location.search).has('tam');
+// &exe=1: exe'nin açtığı ayrı sahne penceresi (kiosk, hep üstte). Tam ekranı tarayıcı yapar; görsel sunucudan gelir (ayrı profil)
+const EXE=new URLSearchParams(location.search).has('exe');
 // sahne: video yalnız setlist ÇALARKEN görünür; gerisi siyah ya da seçilen varsayılan görsel (localStorage 'sahne_gorsel')
 const gorsel=document.getElementById('gorsel');
-function gorselYukle(){let g='';try{g=localStorage.getItem('sahne_gorsel')||''}catch(e){}if(g)gorsel.src=g;else gorsel.removeAttribute('src');gorsel.dataset.var=g?'1':''}
+function gorselKoy(g){if((gorsel.getAttribute('src')||'')===g&&gorsel.dataset.var===(g?'1':''))return;if(g)gorsel.src=g;else gorsel.removeAttribute('src');gorsel.dataset.var=g?'1':''}
+let GNO=-1;  // görsel yalnız değişince indirilir (her 2 sn büyük resim çekmek videoyu kasıyordu)
+function gorselYukle(){if(EXE){fetch('/api/sahne/durum',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.gno===GNO)return;fetch('/api/sahne/gorsel',{cache:'no-store'}).then(r=>r.json()).then(j=>{GNO=j.no;gorselKoy(j.g||'')})}).catch(()=>{});return}
+  let g='';try{g=localStorage.getItem('sahne_gorsel')||''}catch(e){}gorselKoy(g)}
+if(EXE)setInterval(gorselYukle,2000);
 // Video → video geçişinde eski videonun son karesi yenisi hazır olana kadar ekranda kalır (arada logo / siyah görünmesin)
 const don=document.getElementById('don');
 function dondur(){try{if(v.readyState<2||!v.videoWidth||v.style.display==='none'||getComputedStyle(v).visibility==='hidden')return;don.width=v.videoWidth;don.height=v.videoHeight;don.getContext('2d').drawImage(v,0,0);don.style.display='block'}catch(e){don.style.display='none'}}
@@ -44,7 +50,14 @@ function sahne(videoGorunur){if(don.style.display==='block'){if(!videoGorunur||(
 if(TAM||ONIZ){gorselYukle();addEventListener('storage',e=>{if(e.key==='sahne_gorsel')gorselYukle()})}
 if(TAM){
   ['contextmenu','mousedown','wheel','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{if(t!=='mousedown'||document.fullscreenElement)e.preventDefault()},{passive:false}))}
-if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
+if(TAM&&EXE){document.body.classList.add('tam');document.title='MuzikAnaliz Sahne';
+  // Kapatma: Esc'ye 1,5 sn içinde İKİ kez bas (tek Esc yanlışlıkla kapatmasın). Tek ekranda denerken çıkış yolu buydu, yoktu.
+  const ip=document.getElementById('tamipucu');const ipGoster=(t,ms)=>{ip.textContent=t;ip.style.display='block';clearTimeout(ipGoster.z);ipGoster.z=setTimeout(()=>ip.style.display='none',ms)};
+  ipGoster('Sahneyi kapatmak için Esc\'ye iki kez bas',4000);let escSon=0;
+  const sahneKapat=()=>{fetch('/api/sahne/kapat',{method:'POST',body:'{}'}).catch(()=>{});setTimeout(()=>{try{window.close()}catch(e){}},300)};
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();const t=performance.now();if(t-escSon<1500)sahneKapat();else{escSon=t;ipGoster('Kapatmak için bir kez daha Esc',1500)}});
+  window.SUNUCU_YOK=()=>sahneKapat()}
+else if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
   const tamYap=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
   const ipucu=()=>{document.getElementById('tamipucu').style.display=document.fullscreenElement?'none':'block'};
   tamYap();setTimeout(ipucu,600);document.addEventListener('fullscreenchange',ipucu);
@@ -52,7 +65,9 @@ if(TAM){document.body.classList.add('tam');document.title='Sahne videosu';
 document.addEventListener('dblclick',()=>{if(ONIZ||TAM)return;document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})});
 async function adim(){
   const t0=performance.now();let d;
-  try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json()}catch(e){return}
+  try{d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();adim.hata=0}catch(e){
+    // uygulama kapandıysa (cmd kapatıldı / görev yöneticisi) exe'nin sahne penceresi ekranda asılı kalmasın
+    if(EXE&&++adim.hata>80){try{window.close()}catch(_){}}return}
   const rtt=(performance.now()-t0)/1000;
   if(d.durum==='yukleniyor')return;  // şarkı değişirken bir an: ekranı olduğu gibi tut
   // Setlist çalmıyorsa düzenleyicide çalınan / açık şarkının videosu (varsa) gösterilir
@@ -71,17 +86,25 @@ async function adim(){
   if(vhata)cozul();
   if(v.readyState<1){if(don.style.display!=='block')sahne(false);return}  // yeni video yüklenirken eski son kare kalsın
   const hedef=Math.max(0,d.konum+(d.durum==='caliyor'&&!anah.startsWith('d:')?rtt/2:0));
-  const fark=v.currentTime-hedef;
+  const fark=v.currentTime-hedef,simdi=performance.now();
+  // Sarma (ileri-geri) kasmasın: atlama sürerken (v.seeking) yeni atlama yok; art arda sarmada konum durulana kadar
+  // (~180 ms) beklenir; atlama, mp4'ün atlama süresi kadar ileriye yapılır (bitince fark yine büyük kalıp döngüye girmesin)
+  const bekl=SK.h==null?hedef:SK.h+(d.durum==='caliyor'?(simdi-SK.ht)/1000:0);
+  if(Math.abs(hedef-bekl)>0.5)SK.sicra=simdi;
+  SK.h=hedef;SK.ht=simdi;
+  const sakin=!v.seeking&&simdi-SK.sicra>180&&simdi-SK.son>250;
   if(d.durum==='caliyor'&&d.konum>=-0.06){  // play() ~50 ms geç başlar: biraz önce başlat
-    if(Math.abs(fark)>0.35){v.currentTime=hedef;v.playbackRate=1}
-    else v.playbackRate=Math.min(1.08,Math.max(0.92,1-fark*0.8));  // küçük kaymayı hızla düzelt
+    if(Math.abs(fark)>0.35){if(sakin){SK.son=simdi;SK.bas=simdi;v.currentTime=hedef+SK.sure;v.playbackRate=1}}
+    else if(!v.seeking)v.playbackRate=Math.min(1.08,Math.max(0.92,1-fark*0.8));  // küçük kaymayı hızla düzelt
     if(v.paused)v.play().catch(()=>{});
   }else{
     if(!v.paused)v.pause();
-    if(Math.abs(fark)>0.04)v.currentTime=hedef;
+    if(Math.abs(fark)>0.04&&sakin){SK.son=simdi;SK.bas=0;v.currentTime=hedef}
   }
   sahne(d.durum==='caliyor'&&!vhata);
   bilgi.textContent=`${d.tc} · fark ${(fark*1000).toFixed(0)} ms`;
 }
+const SK={h:null,ht:0,sicra:-1e9,son:-1e9,bas:0,sure:0.15,n:0};adim.hata=0;
+v.addEventListener('seeked',()=>{SK.n++;if(SK.bas){const g=(performance.now()-SK.bas)/1000;SK.sure=Math.min(1.2,Math.max(0.05,SK.sure*0.6+g*0.4));SK.bas=0}});
 (async function dongu(){await adim();setTimeout(dongu,ONIZ?120:60)})();
 </script></body></html>

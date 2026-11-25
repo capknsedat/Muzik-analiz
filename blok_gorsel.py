@@ -12,7 +12,7 @@ from tc_gorsel import _font, _kisalt, _rgb, _zaman
 SATIRLAR = [("_kick", "Kick", "#d62828"), ("_snare", "Snare", "#3a86ff"), ("_clap", "Clap", "#5aa9ff"),
             ("_hat", "Hat", "#8d99ae"), ("bass", "Bas", "#7b2cbf"), ("guitar", "Gitar", "#f4a261"),
             ("piano", "Piyano", "#2a9d8f"), ("other6", "Synth", "#e9c46a"), ("other", "Diğer", "#bdb2ff"),
-            ("lead", "Vokal / lead", "#52b788"), ("vocals", "Vokal", "#52b788"), ("", "Break / genel", "#adb5bd")]
+            ("lead", "Ana vokal", "#52b788"), ("vocals", "Vokal", "#52b788"), ("", "Break / genel", "#adb5bd")]
 SEC = {"intro": "#4a78c8", "groove": "#3aa05a", "verse": "#3aa05a", "nakarat": "#e0c000", "breakdown": "#8a5ad0",
        "build-up": "#e02a2a", "drop": "#e0c000", "outro": "#4a78c8"}
 

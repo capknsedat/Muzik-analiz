@@ -70,6 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force dist/MuzikAnaliz/sonuclar | Out-Null
           Copy-Item KURULUM_EXE.txt dist/MuzikAnaliz/OKU_BENI.txt
           # GitHub release dosya sınırı 2 GB: 7-Zip ile 1,9 GB'lık parçalar (.7z.001, .7z.002 ...)
+          Copy-Item SURUM.txt dist/MuzikAnaliz/SURUM.txt
           7z a -t7z -mx=5 -v1900m MuzikAnaliz_GPU_windows.7z dist/MuzikAnaliz
 
       - name: Release (yalnız depo sahibi görür; depo private)
@@ -77,5 +78,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="gpu-$(date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
-          gh release create "$TAG" MuzikAnaliz_GPU_windows.7z.* --title "MuzikAnaliz GPU $TAG" --notes "NVIDIA ekran kartlı sürüm (CUDA 12.6). Tüm parçaları indirip .7z.001 dosyasını 7-Zip ile açın. 53 kanal modeli ilk analizde indirilir (1,4 GB). Otomatik derleme: ${GITHUB_SHA::7}"
+          SURUM="$(tr -d '[:space:]' < SURUM.txt 2>/dev/null)"
+          TAG="${SURUM:+$SURUM-}gpu-$(date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          gh release create "$TAG" MuzikAnaliz_GPU_windows.7z.* --title "MuzikAnaliz ${SURUM:+$SURUM }GPU $TAG" --notes "NVIDIA ekran kartlı sürüm (CUDA 12.6). Tüm parçaları indirip .7z.001 dosyasını 7-Zip ile açın. 53 kanal modeli ilk analizde indirilir (1,4 GB). Otomatik derleme: ${GITHUB_SHA::7}"

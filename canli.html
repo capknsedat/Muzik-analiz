@@ -15,6 +15,10 @@ body.panel #ayarlar,body.ayar #panelk{display:none}
 #slw .mb{overflow-y:auto;padding:0}
 td.tcc{white-space:nowrap}
 td.tcc input{font-family:Consolas,ui-monospace,monospace;width:104px}
+#slt{table-layout:fixed;min-width:calc(var(--s1) + var(--s3) + var(--s4) + var(--s5) + var(--s6) + var(--s7) + 40px)}#slw .mb{overflow-x:auto}
+#slt th:nth-child(1){width:var(--s1)}#slt th:nth-child(3){width:var(--s3)}#slt th:nth-child(4){width:var(--s4)}#slt th:nth-child(5){width:var(--s5)}#slt th:nth-child(6){width:var(--s6)}#slt th:nth-child(7){width:var(--s7)}
+#slt td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#slt td.tcc{padding-left:3px;padding-right:2px}#slt td.tcc input{padding-left:3px;padding-right:2px}#slt td input[data-k="ad"]{width:100%}#slt tr.vid td input[data-k="ad"]{width:calc(100% - 20px);color:#8fd0ff!important}#slt tr.vid td:nth-child(2){box-shadow:inset 3px 0 0 #3a9be8}#slt .vk{font-size:11px;margin-right:2px}#slt td.tcc input[data-k="tc"]{width:calc(100% - 30px)}#slt td.tcc input[data-k="tc_in"]{width:calc(100% - 60px)}#slt td.tcc input[data-k="bpm"]{width:100%!important}
+#slt td.no{width:auto}
 #sl td.tcc input[data-k="tc_in"]{color:#ff5a5a!important}#sl td.tcc input[data-k="tc_in"]::placeholder{color:#a05050}table.sheet th.inb{color:#ff5a5a!important}
 #dis_ayar{font:22px Consolas,ui-monospace,monospace;color:#ff5a5a;background:#000;border:1px solid #333;border-radius:4px;padding:8px 12px;margin:8px 0 4px;text-align:center}#dis_ayar small{display:block;font:11px 'Segoe UI',Arial,sans-serif;color:#999;margin-top:3px}#dis_ayar.yok{color:#666;font-size:14px}
 td input{width:100%;font:inherit;padding:2px 4px}
@@ -38,7 +42,7 @@ td.no{width:1%;text-align:center;color:#aaa;cursor:grab;user-select:none}td.no:h
 .pills{display:flex;flex-wrap:wrap;gap:4px}
 .pill{display:inline-block;padding:2px 7px;font-size:11.5px}
 .pl{font-size:11px;color:var(--mut);width:3.4em;align-self:center}
-#vidw .mb{padding:0}
+#vidw .mb{padding:0}#vidw[style*="height"] #vid{max-height:none;height:100%;aspect-ratio:auto}
 #vid{width:100%;aspect-ratio:16/9;max-height:34vh;border:0;display:block;background:#000}
 #hata{display:none;color:#ff8a8a;font-size:12px;white-space:pre-wrap;padding:6px 10px;border-top:1px solid #000;background:#1a0c0c}
 .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 10px}
@@ -54,9 +58,9 @@ body.ayar #ayarlar{height:100vh}
 <div id="kok">
  <div class="col" id="panelk">
   <div class="mawin" id="slw"><div class="mt">Live setlist <small id="sl_ad"></small><span class="sp"></span>
-    <select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button></div>
+    <select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button><button id="b_sldisa" style="white-space:nowrap" title="Setlisti dışa aktar: sıra, Out / In TC ve müzik / video dosyaları tek dosyada (.setlist). Analiz ve cue'lar girmez. Başkasına verirsin, o da kendi exe'sinde açıp devam eder.">Dışa aktar</button><button id="b_slice" style="white-space:nowrap" title="Dışa aktarılmış setlisti (.setlist) aç">İçe al</button><input type="file" id="sl_dosya" accept=".setlist" hidden></div>
    <div class="mb">
-    <table class="sheet"><thead><tr><th>#</th><th>Şarkı</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th class="inb" title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
+    <table class="sheet" id="slt"><thead><tr><th>#</th><th>Şarkı</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th class="inb" title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
     <div class="ekle">
       <select id="analizler"><option value="">+ Analizden ekle…</option></select>
       <button id="b_dosya">+ Dosya</button>
@@ -64,7 +68,7 @@ body.ayar #ayarlar{height:100vh}
       <button id="b_tc" title="1. şarkı 01:00:00:00, 2. şarkı 02:00:00:00 …">TC'leri sırala</button>
     </div>
    </div></div>
-  <div class="mawin"><div class="mt">Çalan<span class="sp"></span><small id="durumt">durdu</small></div><div class="mb">
+  <div class="mawin" id="calw"><div class="mt">Çalan<span class="sp"></span><small id="durumt">durdu</small></div><div class="mb">
     <div id="ad">–</div>
     <div id="tc">--:--:--:--</div>
     <div id="dis"></div>
@@ -136,6 +140,8 @@ body.ayar #ayarlar{height:100vh}
  </div>
 </div>
 <script src="/ekran.js"></script>
+<script>{const t=document.getElementById('slt'),th=t.querySelectorAll('th');sutunlar(t,'setlist',[{v:'--s1',def:28,min:24,el:th[0]},{v:'--s3',def:112,min:70,el:th[2]},{v:'--s4',def:132,min:80,el:th[3]},{v:'--s5',def:44,min:36,el:th[4]},{v:'--s6',def:44,min:36,el:th[5]},{v:'--s7',def:52,min:40}]);th[1].style.position='relative';
+ {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true);yukseklik(v,'video',0,true);c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0'}}</script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -184,8 +190,9 @@ function slCiz(){
   if(window.SURUK)return;
   $('#sl_ad').textContent='· '+SL.ad;
   const P=SL.parcalar;
-  $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}"><td class="no" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider)">${i+1}</td>
-   <td><input data-k="ad" value="${esc(p.ad)}" title="${esc(p.dosya)}"></td><td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
+  const VID=/\.(mp4|mov|mkv|webm|m4v)$/i;
+  $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}${VID.test(p.dosya||'')?' vid':''}"><td class="no" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider)">${i+1}</td>
+   <td>${VID.test(p.dosya||'')?'<span class="vk" title="Video (görüntü + ses)">🎬</span>':''}<input data-k="ad" value="${esc(p.ad)}" title="${esc(p.dosya)}"></td><td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="tc_in" value="${esc(p.tc_in||'')}" placeholder="= Out"${p.kilit_in?' disabled title="Kilitli: değiştirmek için kilidi aç"':' title="Dış senkronda bu şarkı için gelecek timecode. Boş = Out ile aynı"'}><button data-a="al" class="al"${p.kilit_in?' disabled':''} title="Al: şu an dışarıdan gelen saati bu şarkının In TC'sine yaz (karşı taraf şarkının başında play'e basınca)">al</button><button data-a="kilit_in" class="kilit${p.kilit_in?' on':''}" title="${p.kilit_in?'Kilidi aç':'In TC\'yi kilitle'}">${p.kilit_in?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="bpm" value="${p.bpm?(+p.bpm).toFixed(1).replace(/\.0$/,''):''}" placeholder="–" style="width:4.5em"></td>
    <td>${p.sure?fmt(p.sure):'–'}</td>
@@ -239,6 +246,19 @@ $('#analizler').onchange=async e=>{const id=e.target.value;e.target.value='';if(
 $('#b_dosya').onclick=()=>$('#dosya').click();
 $('#dosya').onchange=async e=>{for(const f of e.target.files){try{const j=await api('dosya?ad='+encodeURIComponent(f.name),f,true);SL.parcalar.push({ad:j.ad,dosya:j.dosya,sure:0,tc:yeniTc(),db:0})}catch(x){hata(f.name+': '+x.message)}}
   e.target.value='';slCiz();slYolla()};
+// Setlist dışa aktar / içe al (.setlist: setlist + müzik / video dosyaları, analizsiz)
+$('#b_sldisa').onclick=async()=>{const oner=(String(SL.ad||'setlist').replace(/[\\/:*?"<>|]/g,'_')||'setlist')+'.setlist';hata('');
+  if(!window.showSaveFilePicker){location.href='/api/disa/setlist';return}
+  let fh;try{fh=await showSaveFilePicker({suggestedName:oner,types:[{description:'Setlist (müzikleriyle)',accept:{'application/zip':['.setlist']}}]})}catch(e){if(e.name!=='AbortError')hata('Kaydet penceresi açılamadı: '+e.message);return}
+  const b=$('#b_sldisa'),y=b.textContent;b.textContent='Paketleniyor…';b.disabled=true;
+  try{const r=await fetch('/api/disa/setlist');if(!r.ok){let m=r.status;try{m=(await r.json()).hata||m}catch(e){}throw new Error(m)}
+    const w=await fh.createWritable();await r.body.pipeTo(w);b.textContent='Kaydedildi ✓';setTimeout(()=>{b.textContent=y},2500)}
+  catch(e){hata('Setlist dışa aktarılamadı: '+e.message);b.textContent=y}finally{b.disabled=false}};
+$('#b_slice').onclick=()=>$('#sl_dosya').click();
+$('#sl_dosya').onchange=async()=>{const f=$('#sl_dosya').files[0];$('#sl_dosya').value='';if(!f)return;hata('');const b=$('#b_slice'),y=b.textContent;b.textContent='Açılıyor…';b.disabled=true;
+  try{const r=await fetch('/api/ice?ad='+encodeURIComponent(f.name),{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+    if(j.tur!=='setlist')throw new Error('Bu bir setlist dosyası değil (proje ya da şarkıysa soldaki "Aç…" ile aç)');await yukle()}
+  catch(e){hata(f.name+': '+e.message)}finally{b.textContent=y;b.disabled=false}};
 $('#b_kaydet').onclick=async()=>{try{await api('setlist_kaydet',{ad:SL.ad});yukle()}catch(x){hata(x.message)}};
 $('#sl_ad').ondblclick=()=>{const v=window.prompt('Setlist adı',SL.ad);if(v){SL.ad=v;slCiz();slYolla()}};
 $('#sl_kayitli').onchange=async e=>{const ad=e.target.value;e.target.value='';if(ad){await api('setlist_ac',{ad});yukle()}};

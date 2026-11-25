@@ -239,6 +239,9 @@ def temizle(k):
 
 
 # ---- Gelişmiş (MA3'teki gibi): MAtricks X/Y/Z ve phaser katman değerleri. Boş = otomatik (panelin kendi hesabı) ----
+# MAtricks sıfırlama: "MAtricksReset" bazı MA3 sürümlerinde komut değil ("Object not found: Fixture MAtricksReset").
+# Onun yerine seçimin MAtricks özellikleri tek tek sıfırlanır (seçim yapıldıktan sonra).
+MX_SIFIR = [f'Set Selection MAtricks "{ax}{oz}" 0' for ax in "XY" for oz in ("Group", "Block", "Wings", "Shuffle", "Shift")]
 MX_OZ = ("Group", "Block", "Wings", "Width", "Shuffle", "Shift", "PhaseFrom", "PhaseTo")
 PX_OZ = ("Accel", "Decel", "Transition", "Width")
 _ILERI_ARALIK = {"Group": (0, 64), "Block": (0, 64), "Wings": (0, 64), "Width": (0, 64), "Shuffle": (0, 9999),
@@ -493,7 +496,7 @@ def katman_komutlari(k, bpm, tek_attr=False):
         gk = _grup_komutu(g)
         if not gk:
             continue
-        out += ["ClearSelection", "MAtricksReset", gk]
+        out += ["ClearSelection", gk] + MX_SIFIR
         e = k["eksen"]
         ym, faz_katman = yayilim_komutlari(k, k["faz"], e)
         wings = k["wings"] or (2 if k["sekil"] == "fan" and not any("Wings" in x for x in ym) else 0)
@@ -839,7 +842,7 @@ def piksel_komutlari(k, bpm):
         gk = _grup_komutu(g)
         if not gk:
             continue
-        out += ["ClearSelection", "MAtricksReset", gk]
+        out += ["ClearSelection", gk] + MX_SIFIR
         dimsiz = dimmersiz_mi(g)
         for i, (v, r) in enumerate(temel, 1):
             out.append(_adim(i))
@@ -849,7 +852,7 @@ def piksel_komutlari(k, bpm):
                 out.append("Next")
                 for s_ in kuyruk:
                     out += [_adim(s_ + 1)] + _parlak_rgb(ozel[(p, s_)], temel[s_][1], dimsiz)
-            out += ["ClearSelection", "MAtricksReset", gk]
+            out += ["ClearSelection", gk] + MX_SIFIR
         e = k["eksen"]
         faz = 360 * k["tekrar"]
         if k["sekil"] == "cift_kuyruklu":

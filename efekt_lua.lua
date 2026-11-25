@@ -87,8 +87,13 @@ end
 
 local function sec(g)
   K("ClearSelection")
-  K("MAtricksReset")
   K(string.format('Group "%s"', g.ad))
+  -- "MAtricksReset" bazı sürümlerde komut değil: özellikler tek tek sıfırlanır
+  for _, ax in ipairs({"X", "Y"}) do
+    for _, oz in ipairs({"Group", "Block", "Wings", "Shuffle", "Shift"}) do
+      K(string.format('Set Selection MAtricks "%s%s" 0', ax, oz))
+    end
+  end
   if g.diz == 2 then K("MAtricksWings 2") elseif g.diz == 3 then K("MAtricksGroups 2") end
 end
 

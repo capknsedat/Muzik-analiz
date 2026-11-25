@@ -38,18 +38,14 @@ def _enerji_renk(e):
 def _tepeler(d):
     """Dalga: düzenleyicinin önbelleği (.onbellek/tepeler.json) ya da sesten (saniyede 100 tepe)."""
     out = _OUT.get("dir") or ""
-    fp = os.path.join(out, ".onbellek", "tepeler.json")
     try:
-        if os.path.isfile(fp):
-            return json.load(open(fp, encoding="utf-8"))
-        import numpy as np
-        import librosa
-        y, sr = librosa.load(d["mp3"], sr=22050, mono=True)
-        hop = sr // 100
-        n = len(y) // hop
-        v = np.abs(y[: n * hop]).reshape(n, hop).max(1)
-        return {"fps": 100, "v": (v / (v.max() + 1e-9)).tolist()}
-    except Exception:
+        import ses
+        yol = d.get("mp3") or ""
+        if yol and not os.path.isabs(yol) and not os.path.isfile(yol):
+            yol = os.path.join(out, os.path.basename(yol))
+        return ses.tepeler(out, yol)
+    except Exception as e:  # sessizce boş kalmasın: sebebi loga
+        print("PDF dalga çizilemedi:", type(e).__name__, e)
         return None
 
 
@@ -74,7 +70,7 @@ def _summary(pdf, d, sj):
     dur = d["sure"]
     axs = fig.add_axes([0.04, 0.835, 0.92, 0.045])
     for s in d["bolumler"]:
-        axs.add_patch(Rectangle((s["bas"], 0), s["bit"] - s["bas"], 1, color=SEC_COL.get(s["etiket"], "#999"), lw=0))
+        axs.add_patch(Rectangle((s["bas"], 0), s["bit"] - s["bas"], 1, color=s.get("renk") or SEC_COL.get(s["etiket"], "#999"), lw=0))
         axs.text((s["bas"] + s["bit"]) / 2, 0.5, s["ad"], ha="center", va="center", fontsize=8, color=TX, clip_on=True)
     axs.set_xlim(0, dur)
     axs.set_ylim(0, 1)
@@ -178,7 +174,7 @@ def _lanes(pdf, d, bars_per_row=16, rows_per_page=2):
                 if s["bit"] < a or s["bas"] > b:
                     continue
                 x0, x1 = max(a, s["bas"]), min(b, s["bit"])
-                ax.add_patch(Rectangle((x0, 0.05), x1 - x0, 0.8, color=SEC_COL.get(s["etiket"], "#999"), lw=0))
+                ax.add_patch(Rectangle((x0, 0.05), x1 - x0, 0.8, color=s.get("renk") or SEC_COL.get(s["etiket"], "#999"), lw=0))
                 ax.text(x0 + 0.1, 0.45, f"{s['ad']} · E{s.get('enerji', '')}", fontsize=7, va="center", color=TX,
                         clip_on=True)
             # ölçü çizgileri
