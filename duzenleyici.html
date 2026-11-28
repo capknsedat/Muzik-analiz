@@ -287,9 +287,13 @@ function snapT(t,ev){if(ev&&ev.altKey||!G)return t;const xo=XOFF;t+=xo;let lo=0,
   const c=Math.abs(G[lo]-t)<Math.abs(G[hi]-t)?G[lo]:G[hi];return (Math.abs(c-t)*pps<12?c:t)-xo}
 // Kanal sesleri SIRAYLA yüklenir (19 dosyayı aynı anda istemek tarayıcıda takılıyor, bazı kanallar sessiz kalıyordu).
 // Durum K[i].yuk: '' bekliyor · 'yuk' yükleniyor · 'ok' hazır · 'hata'. Solo / M kaldırılan kanal sıranın önüne geçer.
+// Ses / video dosyaları ayrı adresten (localhost <-> 127.0.0.1): tarayıcı bir adrese en çok 6 bağlantı açıyor; çalan ses ve
+// video bağlantıyı açık tutunca setlist / Dur / analiz istekleri sırada bekliyordu (asıl takılma buydu)
+const MEDYA=(location.hostname==='localhost'?'http://127.0.0.1:':location.hostname==='127.0.0.1'?'http://localhost:':null);
+const medyaUrl=u=>(MEDYA&&u&&u[0]==='/')?MEDYA+location.port+u:u;
 let KQ=[],KQB=false;let KBASE='';
 // Kanal listesini (gizlenenler hariç) kur; M / S durumları korunur
-function kanallariKur(){const eski={};K.forEach(k=>eski[k.dosya||k.id]=k);KA.forEach(a=>{try{a.pause();a.removeAttribute('src');a.load()}catch(e){}});
+function kanallariKur(){const eski={};K.forEach(k=>eski[k.dosya||k.id]=k);KA.forEach(a=>{try{const u=a.src;a.pause();a.removeAttribute('src');a.load();if(u&&u.startsWith('blob:'))URL.revokeObjectURL(u)}catch(e){}});
   K=[eski.mp3||{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).filter(k=>!k.gizli).map(k=>({...k,m:eski[k.dosya]?eski[k.dosya].m:true,s:eski[k.dosya]?eski[k.dosya].s:false})));
   kanalYukle(KBASE);mixApply()}
 function kanalGizle(k,dosyaSil){const ad=k.ad;
@@ -312,10 +316,11 @@ function kanalSirada(){if(KQB)return;const i=KQ.shift();if(i==null)return;const 
   const son=d=>{if(bitti)return;bitti=true;k.yuk=d;KQB=false;labels();if(d==='ok'){try{a.currentTime=au.currentTime}catch(e){}syncCh(true)}setTimeout(kanalSirada,30)};
   a.addEventListener('canplaythrough',()=>son('ok'),{once:true});a.addEventListener('error',()=>son('hata'),{once:true});
   setTimeout(()=>{if(!bitti)son(a.readyState>=2?'ok':'hata')},60000);
-  a.preload='auto';a.src=a.dataset.src;a.load()}
+  // kanal dosyası bütünüyle indirilip bellekten çalınır: bağlantı hemen boşalır (6 kanal 6 bağlantıyı kilitlemesin)
+  fetch(a.dataset.src).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{a.preload='auto';a.src=URL.createObjectURL(b);a.load()}).catch(()=>son('hata'))}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
-  const j=await r.json();D=j.data;zamanVars();katmanSirala();peaks=j.peaks;au.src=j.ses;videoKur(j.video);kilitAyarla(KILIT||!!D.kilit);
+  const j=await r.json();D=j.data;zamanVars();katmanSirala();peaks=j.peaks;au.src=medyaUrl(j.ses);videoKur(medyaUrl(j.video));kilitAyarla(KILIT||!!D.kilit);
   KBASE=j.ses.slice(0,j.ses.lastIndexOf('/')+1);kanallariKur();
   $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
   brBuild();labels();resize();yakinlikGeri();
