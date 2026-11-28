@@ -554,7 +554,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                         + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"]]
                            if s.get("komut_var") else []))  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")
-    if istek is None:  # hepsi gönderilirken müzik de timecode'a eklenir (zaten varsa dokunulmaz)
+    if True:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)
         try:
             sk, notu = ses_komutlari(outdir, tc, data, spec)
         except Exception as e:

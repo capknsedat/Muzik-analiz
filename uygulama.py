@@ -84,40 +84,78 @@ def _tc_yazi(sn, fps=30):
     return f"{k // 3600 % 24:02d}:{k // 60 % 60:02d}:{k % 60:02d}:{f:02d}"
 
 
+def _analiz_cocuk(path, outdir, opts, rp, slug_, q):
+    """AYRI İŞLEMDE çalışır: analiz, Reaper, zip, dalga ve PDF. Setlist / ses / arayüz ana işlemde kalır;
+    analiz işlemciyi (Python GIL'i) ne kadar meşgul ederse etsin müzik, Dur ve setlist düğmeleri beklemez."""
+    if os.name == "nt":
+        try:  # analiz düşük öncelikte: işlemciyi önce setlist ve ses kullansın
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+        except Exception:
+            pass
+    log = lambda s: q.put(("log", str(s)))
+    try:
+        import analiz
+        an, report = analiz.analyze(path, outdir, log=log, ma3_opts=opts)
+        if rp:
+            _reaper_uygula(outdir, rp, log)
+        g = os.path.join(outdir, "grandma3")
+        shutil.make_archive(os.path.join(outdir, slug_ + "_grandma3"), "zip", g)
+        q.put(("bitti", ozet(an), report))
+    except Exception:
+        q.put(("hata", traceback.format_exc()[-1500:]))
+        return
+    try:  # dalga (düzenleyici ve PDF raporu aynı önbelleği kullanır): rapor yazılmadan önce hazır olsun
+        import ses
+        import serit as _s
+        ses.tepeler(outdir, _s.yukle(os.path.join(outdir, "seritler.json"))["mp3"])
+    except Exception:
+        log("Dalga çıkarılamadı: " + traceback.format_exc()[-300:])
+    try:
+        import pdf_rapor
+        pdf_rapor.yaz(outdir)
+    except Exception:
+        log("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
+
+
 def run_job(job, path, outdir, opts, rp=None):
     job["durum"] = "sirada"
     with RUN_LOCK:
         job["durum"] = "calisiyor"
         job["basladi"] = time.time()
+        import multiprocessing as mp
+        import queue as _queue
+        ctx = mp.get_context("spawn")
+        q = ctx.Queue()
+        pr = ctx.Process(target=_analiz_cocuk, args=(path, outdir, opts, rp, job["slug"], q), daemon=True)
         try:
-            import analiz
-            an, report = analiz.analyze(path, outdir, log=lambda s: job["log"].append(s), ma3_opts=opts)
-            if rp:
-                _reaper_uygula(outdir, rp, job["log"].append)
-            g = os.path.join(outdir, "grandma3")
-            shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", g)
-            job["ozet"] = ozet(an)
-            job["rapor"] = report
-            job["durum"] = "bitti"  # sonuçlar hazır: ekranda hemen "bitti" (dalga ve PDF aşağıda, arkada yazılır)
+            pr.start()
         except Exception:
             job["durum"] = "hata"
-            job["hata"] = traceback.format_exc()[-1500:]
-        job["bitti"] = time.time()
-    if job["durum"] != "bitti":
-        return
-    # dalga ve PDF rapor: analiz bitmiş sayılır, setlist / düzenleyici beklemez (eskiden bunlar bitene kadar "analiz ediliyor" görünüyordu)
-    with RUN_LOCK:
-        try:  # dalga (düzenleyici ve PDF raporu aynı önbelleği kullanır): rapor yazılmadan önce hazır olsun
-            import ses
-            import serit as _s
-            ses.tepeler(outdir, _s.yukle(os.path.join(outdir, "seritler.json"))["mp3"])
-        except Exception:
-            job["log"].append("Dalga çıkarılamadı: " + traceback.format_exc()[-300:])
-        try:
-            import pdf_rapor
-            pdf_rapor.yaz(outdir)
-        except Exception:
-            job["log"].append("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
+            job["hata"] = "analiz işlemi başlatılamadı: " + traceback.format_exc()[-1200:]
+            job["bitti"] = time.time()
+            return
+        while True:
+            try:
+                m = q.get(timeout=0.5)
+            except _queue.Empty:
+                if not pr.is_alive():
+                    break
+                continue
+            if m[0] == "log":
+                job["log"].append(m[1])
+            elif m[0] == "bitti":
+                job["ozet"], job["rapor"] = m[1], m[2]
+                job["durum"] = "bitti"  # sonuçlar hazır: ekranda hemen "bitti" (dalga ve PDF çocuk işlemde sürer)
+                job["bitti"] = time.time()
+            elif m[0] == "hata":
+                job["durum"] = "hata"
+                job["hata"] = m[1]
+        pr.join(5)
+        if job["durum"] not in ("bitti", "hata"):
+            job["durum"] = "hata"
+            job["hata"] = f"analiz işlemi beklenmedik şekilde kapandı (çıkış kodu {pr.exitcode})"
+        job.setdefault("bitti", time.time())
 
 
 def new_job(name, data, opts, rp=None):
@@ -615,6 +653,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+
+    def handle_one_request(self):
+        # teşhis: 2 sn'den uzun süren istek konsola yazılır (takılma nerede: setlist, analiz, dosya...)
+        t0 = time.monotonic()
+        try:
+            return super().handle_one_request()
+        finally:
+            dt = time.monotonic() - t0
+            yol = getattr(self, "path", "") or ""
+            if dt > 2.0 and "/dosya/" not in yol and "/medya:" not in yol:
+                try:
+                    print(f"[yavaş istek] {dt:.1f} sn  {getattr(self, 'command', '')} {yol[:120]}", flush=True)
+                except Exception:
+                    pass
 
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(body, str):
@@ -1253,7 +1305,11 @@ def main():
         time.sleep(3)
         return
     url = f"http://localhost:{a.port}"
-    print(f"MuzikAnaliz v5.1 · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
+    try:
+        _sv = open(os.path.join(HERE, "SURUM.txt"), encoding="utf-8").read().strip()
+    except OSError:
+        _sv = ""
+    print(f"MuzikAnaliz {_sv} · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
     if not a.tarayici_yok:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

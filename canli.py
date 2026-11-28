@@ -187,13 +187,53 @@ def _oncelik_ver(surec=False):
     return
 
 
+DOGRUDAN_OKU = (".mp3", ".wav", ".flac", ".ogg", ".aif", ".aiff")
+
+
+def _ses_oku_onbellekli(dosya, sr, iptal=None, onbellek=None):
+    """Setlist şarkısının sesi. mp3 / wav: v3'teki gibi librosa (hızlı). mp4 / mov gibi videolarda ses çıkarmak uzun sürüyor
+    (4-5 dk'lık klip 5-10 sn, büyük videoda daha çok): ilk açılışta çıkarılan ses onbellek klasörüne wav olarak yazılır,
+    sonraki açılışlar oradan (yarım saniyenin altında) okunur. Video çözülürken iptal edilebilir (başka şarkı seçildiyse)."""
+    import ses
+    if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU or not onbellek:
+        return ses.oku(dosya, sr) if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU else ses.oku(dosya, sr, iptal=iptal)
+    import hashlib
+    import soundfile as sf
+    try:
+        st = os.stat(dosya)
+        anahtar = hashlib.sha1(os.path.abspath(dosya).encode("utf-8", "replace")).hexdigest()[:16]
+        yol = os.path.join(onbellek, f"{anahtar}_{st.st_size}_{int(st.st_mtime)}_{sr}.wav")
+    except OSError:
+        return ses.oku(dosya, sr, iptal=iptal)
+    if os.path.isfile(yol):
+        try:
+            y, _ = sf.read(yol, dtype="float32", always_2d=True)
+            return y.T
+        except Exception:
+            pass
+    y = ses.oku(dosya, sr, iptal=iptal)
+    if y.ndim == 1:
+        y = np.stack([y, y])
+
+    def yaz():
+        try:
+            os.makedirs(onbellek, exist_ok=True)
+            gecici = yol + ".yaziliyor.wav"
+            sf.write(gecici, np.ascontiguousarray(y[:2].T), sr, subtype="PCM_16")
+            os.replace(gecici, yol)
+        except Exception as e:
+            print("ses önbelleği yazılamadı:", e)
+    threading.Thread(target=yaz, daemon=True).start()
+    return y
+
+
 class Parca:
     """Setlist şarkısı (2, n) float32. Uzun dosyada ilk birkaç saniye çözülünce hemen kullanılabilir,
     gerisi aynı dosya okunarak arkada tamamlanır (setin ortasında uzak bir şarkıya atlarken beklenmesin).
     Aynı dosya iki kez çözülmez; bellekten çıkarılırsa (birak) arka okuma durur."""
     ILK_SN = 4.0
 
-    def __init__(self, dosya, sr, iptal=None, hizli=False):
+    def __init__(self, dosya, sr, iptal=None, hizli=False, onbellek=None):
         import ses
         self.dosya = dosya
         self.sr = sr
@@ -209,7 +249,7 @@ class Parca:
             # v3'teki gibi: mp3/wav librosa ile (çözme C'de, ses iş parçacığını bekletmez); iptal yalnız başlamadan bakılır
             if iptal is not None and iptal():
                 raise ses.Iptal()
-            self.muzik = np.ascontiguousarray(ses.oku(dosya, sr) if not hizli else ses.oku(dosya, sr, iptal=iptal), dtype=np.float32)
+            self.muzik = np.ascontiguousarray(_ses_oku_onbellekli(dosya, sr, iptal, onbellek), dtype=np.float32)
             self.n = self.hazir = self.muzik.shape[1]
             self.sure = self.n / sr
             return
@@ -604,7 +644,7 @@ class Motor:
                 ev.wait(180)
                 continue
             try:
-                p = Parca(dosya, sr, iptal, hizli=bool(self.ayar.get("hizli_ac")))
+                p = Parca(dosya, sr, iptal, hizli=bool(self.ayar.get("hizli_ac")), onbellek=os.path.join(self.kok, "ses_onbellek"))
                 with self._yuk_kilit:
                     self.onbellek[key] = p
                 return p
@@ -634,9 +674,11 @@ class Motor:
         except Exception:
             pass
 
-    def git(self, i, cal=False, konum=None):
+    def git(self, i, cal=False, konum=None, _g=None):
         with self.kilit:
             if not (0 <= i < len(self.setlist["parcalar"])):
+                return
+            if _g is not None and self._gen != _g:  # arka plandan açılırken Dur ya da başka şarkı geldi
                 return
             onceki = self.durum if self.durum != "yukleniyor" else self._onceki_durum
             self._onceki_durum = onceki
@@ -645,8 +687,12 @@ class Motor:
             self._gen += 1
             g = self._gen
             self._yukte_komut = None
+        t_yuk = time.monotonic()
         try:
             p = self._parca_al(i, iptal=lambda: self._gen != g)
+            dt = time.monotonic() - t_yuk
+            if dt > 1.0:
+                print(f"[şarkı açma] {dt:.1f} sn  {os.path.basename(str((self._oge(i) or {}).get('dosya') or ''))}", flush=True)
         except Exception as e:
             if self._gen != g:  # bu arada başka şarkıya geçildi: o geçiş geçerli
                 return
@@ -689,12 +735,25 @@ class Motor:
             return None
         return k
 
+    def _git_arka(self, i, cal=False):
+        """Şarkı açma arka planda: düğmeye basınca istek hemen döner (ekran 'yükleniyor' gösterir). Eskiden istek şarkı
+        okunana kadar bekliyordu; tarayıcının bağlantıları dolunca Dur, setlist ve ekran tamamen cevapsız kalıyordu."""
+        with self.kilit:
+            if 0 <= i < len(self.setlist["parcalar"]):
+                if self.durum != "yukleniyor":
+                    self._onceki_durum = self.durum
+                self.durum = "yukleniyor"
+                self.indeks = i
+            self._gen += 1  # bu arada Dur / başka şarkı gelirse bu açma yapılmaz
+            g = self._gen
+        threading.Thread(target=self.git, args=(i,), kwargs={"cal": cal, "_g": g}, daemon=True).start()
+
     def komut(self, k, deger=None):
         if self.stream is None and k in ("oynat", "git") and not self.hata:
             self.ses_ac()
         if k == "oynat":
             if self.parca is None or self.durum == "dur" and self.pos >= self.parca.n + int(float((self._oge() or {}).get("ofset") or 0) * self.parca.sr):
-                self.git(self.indeks, cal=True)
+                self._git_arka(self.indeks, cal=True)
             else:
                 if self.durum == "dur" and self.pos == 0 and self._on_sn() > 0:
                     self.pos = int(-self._on_sn() * self.parca.sr)  # baştan çalarken ön LTC payı
@@ -720,13 +779,13 @@ class Motor:
                     if self.parca:
                         self.pos = 0
         elif k == "sonraki":
-            self.git(self.indeks + 1, cal=self.durum == "caliyor")
+            self._git_arka(self.indeks + 1, cal=self.durum == "caliyor")
         elif k == "onceki":
-            self.git(self.indeks - 1, cal=self.durum == "caliyor")
+            self._git_arka(self.indeks - 1, cal=self.durum == "caliyor")
         elif k == "git":
-            self.git(int(deger), cal=True)
+            self._git_arka(int(deger), cal=True)
         elif k == "sec":
-            self.git(int(deger), cal=False)
+            self._git_arka(int(deger), cal=False)
         elif k == "konum" and self.parca is not None:
             self.pos = int(float(deger) * self.parca.sr)
             self.pos_t = time.monotonic()

@@ -119,12 +119,21 @@ function yukseklik(el,anahtar,def,ust){let h0=def;try{h0=+localStorage.getItem('
   if(ust)el.parentNode.insertBefore(t,el);else el.after(t);
   // sürüklerken: kutu sütuna sığmayacak kadar büyümez (fareyle tutamaç ayrışmaz), iframe'ler fareyi yutmasın diye kapatılır
   const sigdir=v=>{ayar(v);const p=el.parentNode,f=p.scrollHeight-p.clientHeight;if(f>0){v=Math.max(0,v-f);ayar(v)}return v};
-  t.addEventListener('pointerdown',e=>{e.preventDefault();t.classList.add('on');try{t.setPointerCapture(e.pointerId)}catch(x){}
-    el.style.maxHeight='';el.classList.remove('sigdi');const y0=e.clientY,b0=el.getBoundingClientRect().height;
+  const basla=(e,y0)=>{t.classList.add('on');el.style.maxHeight='';el.classList.remove('sigdi');const b0=el.getBoundingClientRect().height;
     const ifr=[...document.querySelectorAll('iframe')];ifr.forEach(f=>f.style.pointerEvents='none');
     const mv=ev=>{let v=Math.max(0,Math.round(b0+(ust?y0-ev.clientY:ev.clientY-y0)));v=sigdir(v);try{localStorage.setItem('yuk_'+anahtar,v)}catch(e){}};
     const up=()=>{t.classList.remove('on');ifr.forEach(f=>f.style.pointerEvents='');removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
-    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);if(e)mv(e)};
+  t.addEventListener('pointerdown',e=>{e.preventDefault();try{t.setPointerCapture(e.pointerId)}catch(x){}basla(null,e.clientY)});
+  // pencere başlığından da tutulur: 4 px'ten fazla sürüklenince boy değişir, sürüklemeden bırakınca tık (kıs / aç) olur
+  const mt=ust&&el.querySelector(':scope>.mt');
+  if(mt){mt.title='Tıkla: kıs / aç · yukarı-aşağı sürükle: büyüt / küçült'}
+  if(mt)mt.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button,select,input,label,a')||el.classList.contains('katli'))return;
+    const y0=e.clientY;let oldu=false;
+    const bak=ev=>{if(!oldu&&Math.abs(ev.clientY-y0)>4){oldu=true;mt.style.cursor='row-resize';basla(ev,y0)}};
+    const bit=()=>{removeEventListener('pointermove',bak);removeEventListener('pointerup',bit);mt.style.cursor='pointer';
+      if(oldu){const yut=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener('click',yut,{capture:true,once:true});setTimeout(()=>removeEventListener('click',yut,{capture:true}),60)}};
+    addEventListener('pointermove',bak);addEventListener('pointerup',bit)});
   t.addEventListener('dblclick',()=>{try{localStorage.removeItem('yuk_'+anahtar)}catch(e){}el.style.flex='';el.style.height='';if(def)ayar(def)})}
 // ---- Pencere başlığına tıkla: kıs / aç (kalıcı). Başlıktaki düğmeler ve seçimler etkilenmez.
 function katla(win,anahtar){const mt=win.querySelector(':scope>.mt');if(!mt)return;
