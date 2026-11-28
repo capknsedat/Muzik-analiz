@@ -248,15 +248,18 @@ function bolumRenkPanel(){let p=$('#brp');if(p){p.remove();return}p=document.cre
   let rq=0;p.querySelectorAll('input[data-k]').forEach(i=>{i.oninput=()=>{SEC_COL[i.dataset.k]=i.value;if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})};i.onchange=()=>yolla({[i.dataset.k]:i.value})});
   p.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>yolla({[b.dataset.v]:null}));
   $('#brp_x').onclick=()=>p.remove();panelYap(p,p)}
-const H={zc:24,ruler:22,sec:26,wave:56,en:26,lane:30,ch:24,blk:28,hdr:22};
+const H={zc:24,ruler:22,sec:26,wave:56,en:26,lane:30,bul:30,ch:24,blk:28,hdr:22};
 // Bölümler katlanır: muz (bölümler+dalga+enerji), ses (kanallar), bul (exe'nin buldukları), ma3 (MA3'e giden). Kalıcı.
 let KAT={muz:false,ses:false,bul:false,ma3:false};try{Object.assign(KAT,JSON.parse(localStorage.getItem('ed_kat')||'{}'))}catch(e){}
-function katUygula(){H.sec=KAT.muz?0:26;H.wave=KAT.muz?0:56;H.en=KAT.muz?0:26;H.ch=KAT.ses?0:24;H.blk=KAT.bul?0:28}katUygula();
+// Satır boyları: her bölümün satırı soldaki adının alt kenarından sürüklenip büyütülür (çift tık: eski boy); boylar hatırlanır
+const BOY0={wave:56,ch:24,blk:28,bul:30,lane:30},BOYS={wave:[24,260],ch:[16,90],blk:[16,90],bul:[18,100],lane:[18,100]};
+let BOY={...BOY0};try{const b=JSON.parse(localStorage.getItem('ed_boy')||'{}');for(const k in BOY0)if(+b[k]>0)BOY[k]=Math.max(BOYS[k][0],Math.min(BOYS[k][1],+b[k]))}catch(e){}
+function katUygula(){H.sec=KAT.muz?0:26;H.wave=KAT.muz?0:BOY.wave;H.en=KAT.muz?0:26;H.ch=KAT.ses?0:BOY.ch;H.blk=KAT.bul?0:BOY.blk;H.bul=BOY.bul;H.lane=BOY.lane}katUygula();
 function katDegis(k){KAT[k]=!KAT[k];try{localStorage.setItem('ed_kat',JSON.stringify(KAT))}catch(e){}katUygula();if(D){labels();resize()}}
 const bandH=()=>H.zc+H.ruler+H.sec+H.wave+H.en;
 const yeniSatirY=()=>KAT.ma3?null:rowY(D.seritler.length);  // MA3'E GİDEN'in en altındaki "+ Sequence" satırı
 const yeniSatirda=y=>{const a=yeniSatirY();return a!=null&&y>=a&&y<a+H.lane};
-const laneH=li=>(D.seritler[li]&&D.seritler[li].bulgu?KAT.bul:KAT.ma3)?0:H.lane;
+const laneH=li=>(D.seritler[li]&&D.seritler[li].bulgu?KAT.bul:KAT.ma3)?0:(D.seritler[li].bulgu?H.bul:H.lane);
 // Kanallar: 0 = orijinal mp3, sonra ayrılmış kanallar (kick, snare, bas, vokal...). M = sustur, S = yalnız bunu dinle
 let K=[],KA=[],HL=null;
 let LSEC=new Set(),LSON=null;  // MA3'e gidende Ctrl/Shift ile seçilen şeritler
@@ -270,8 +273,8 @@ const chTop=()=>bandH()+H.hdr;  // Müzik bandı + KANALLAR başlığı
 const lanesTop=()=>chTop()+K.length*H.ch+H.hdr+BR.length*H.blk;
 // Katlar: SES (mp3 + ayrışmış kanallar) · EXE'NİN BULDUKLARI (desenler + bulgu şeritleri, MA3'e gitmez) · MA3'E GİDEN
 const nB=()=>{let n=0;while(D&&n<D.seritler.length&&D.seritler[n].bulgu)n++;return n};
-const rowY=li=>{const nb=nB(),hb=KAT.bul?0:H.lane,hm=KAT.ma3?0:H.lane;return lanesTop()+(li<nb?li*hb:nb*hb+H.hdr+(li-nb)*hm)};
-const rowAt=y=>{const d=y-lanesTop();if(d<0)return -1;const nb=nB(),hb=KAT.bul?0:H.lane,hm=KAT.ma3?0:H.lane,b=nb*hb;if(d<b)return Math.floor(d/hb);if(d<b+H.hdr||!hm)return -1;const i=nb+Math.floor((d-b-H.hdr)/hm);return i<D.seritler.length?i:-1};
+const rowY=li=>{const nb=nB(),hb=KAT.bul?0:H.bul,hm=KAT.ma3?0:H.lane;return lanesTop()+(li<nb?li*hb:nb*hb+H.hdr+(li-nb)*hm)};
+const rowAt=y=>{const d=y-lanesTop();if(d<0)return -1;const nb=nB(),hb=KAT.bul?0:H.bul,hm=KAT.ma3?0:H.lane,b=nb*hb;if(d<b)return Math.floor(d/hb);if(d<b+H.hdr||!hm)return -1;const i=nb+Math.floor((d-b-H.hdr)/hm);return i<D.seritler.length?i:-1};
 function katmanSirala(){if(!D)return;const B=D.seritler.filter(s=>s.bulgu&&s.olaylar.length);D.seritler=B.concat(D.seritler.filter(s=>!s.bulgu))}  // bulunmayan (boş) bulgu satırı gösterilmez
 // Şarkı kilidi (ana ekranda soldaki 🔒): kilitliyken hiçbir karar değişmez, kaydedilmez
 let KILIT=new URLSearchParams(location.search).has('kilit');
@@ -318,6 +321,19 @@ function kanalSirada(){if(KQB)return;const i=KQ.shift();if(i==null)return;const 
   setTimeout(()=>{if(!bitti)son(a.readyState>=2?'ok':'hata')},60000);
   // kanal dosyası bütünüyle indirilip bellekten çalınır: bağlantı hemen boşalır (6 kanal 6 bağlantıyı kilitlemesin)
   fetch(a.dataset.src).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{a.preload='auto';a.src=URL.createObjectURL(b);a.load()}).catch(()=>son('hata'))}
+// Satır boyu sürükleme: soldaki satır adının alt kenarı (±5 px) tutulur, o bölümün bütün satırları birlikte değişir
+{const L0=document.getElementById('labels');const KEN=5;let bd=null,rq=0;
+  const kenar=e=>{for(const d of L0.querySelectorAll('[data-boy]')){const r=d.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&Math.abs(e.clientY-r.bottom)<=KEN)return d.dataset.boy}return null};
+  const uygula=()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;katUygula();labels();resize();draw()})};
+  const kaydet=()=>{try{localStorage.setItem('ed_boy',JSON.stringify(BOY))}catch(e){}};
+  L0.addEventListener('pointermove',e=>{if(bd){const k=bd.k;BOY[k]=Math.max(BOYS[k][0],Math.min(BOYS[k][1],Math.round(bd.h0+e.clientY-bd.y0)));uygula();return}
+    L0.style.cursor=kenar(e)?'ns-resize':''});
+  L0.addEventListener('pointerdown',e=>{if(e.button!==0)return;const k=kenar(e);if(!k)return;e.preventDefault();e.stopPropagation();
+    bd={k,y0:e.clientY,h0:BOY[k]};try{L0.setPointerCapture(e.pointerId)}catch(x){}},true);
+  const bit=e=>{if(!bd)return;bd=null;L0.style.cursor='';kaydet()};
+  L0.addEventListener('pointerup',bit);L0.addEventListener('pointercancel',bit);
+  L0.addEventListener('dblclick',e=>{const k=kenar(e);if(!k)return;e.preventDefault();e.stopPropagation();BOY[k]=BOY0[k];kaydet();uygula()},true);
+  L0.addEventListener('click',e=>{if(kenar(e)){e.stopPropagation();e.preventDefault()}},true);}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
   const j=await r.json();D=j.data;zamanVars();katmanSirala();peaks=j.peaks;au.src=medyaUrl(j.ses);videoKur(medyaUrl(j.video));kilitAyarla(KILIT||!!D.kilit);
@@ -461,7 +477,7 @@ function labels(){
   const fixed=[['Zaman',H.zc],['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){if(!h)continue;const d=document.createElement('div');d.className='l';d.style.height=h+'px';
     d.innerHTML=t==='Zaman'?'<span class="mut" title="Gösteri saati (sn). Yeşil tutamaç: müzik, turuncu: olaylar, kilit: ikisi birlikte">zaman cetveli</span>':t==='Ölçü'?`<b class="katb" title="Müzik bandını katla / aç (bölümler, dalga, enerji)">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">ölçü</span>`:t==='Bölümler'?'<span class="mut">Bölümler</span><b class="brb" title="Bölüm renklerini değiştir">🎨</b>':'<span class="mut">'+t+'</span>';
-    if(t==='Bölümler')d.querySelector('.brb').onclick=bolumRenkPanel;LB.appendChild(d)}
+    if(t==='Bölümler')d.querySelector('.brb').onclick=bolumRenkPanel;if(t==='Dalga')d.dataset.boy='wave';LB.appendChild(d)}
   LB.querySelector('.katb').onclick=()=>katDegis('muz');
   const bas=(t,alt,k)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b class="katb" title="Tıkla: katla / aç">${k&&KAT[k]?'▸':'▾'} ${t}</b><span class="ty">${alt}</span>`;
     if(k)d.querySelector('.katb').onclick=()=>katDegis(k);L.appendChild(d)};
@@ -469,13 +485,13 @@ function labels(){
   {const hd=L.lastChild,gz=(D.kanallar||[]).filter(k=>k.gizli);hd.addEventListener('contextmenu',e=>sagMenu(e,[['Kanallar',null,'b'],gz.length?['Gizli kanalları geri getir ('+gz.length+')',()=>{gz.forEach(k=>delete k.gizli);dirty=true;kanallariKur();labels();resize();draw()}]:['Gizli kanal yok',null,'b']]));if(gz.length)hd.querySelector('.ty').textContent+=(KAT.ses?' · ':'')+gz.length+' gizli'}
   if(!KAT.ses)chLabels(L,null);
   bas('EXE\'NİN BULDUKLARI',KAT.bul?nB()+' satır':'','bul');
-  if(!KAT.bul)BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
+  if(!KAT.bul)BR.forEach(r=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.blk+'px';d.dataset.boy='blk';const n=(D.bloklar||[]).filter(b=>(b.kaynak||'')===r.kaynak).length;
     d.title='Bu kanalın blokları. Kareye tıkla: seç · Shift + sürükle: yeni blok';
     d.innerHTML=`<span class="sw" style="background:${r.renk};border-radius:2px;outline:1px solid #fff4"></span><span>▢ ${r.ad}</span><span class="ty">${n}</span>`;
     L.appendChild(d)});  // adına tıklayınca solo olmaz (kullanıcı isteği): solo için kanaldaki S, dinlemek için karenin "dinle"si
   const TY={go:'GO',gop:'GO+',flash:'FLASH',temp:'TEMP',swap:'SWAP',cuecue:'CUE·CUE',toggle:'TOGGLE',top:'TOP'};
   const nb=nB();
-  const nm=D.seritler.length-nb;D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN',KAT.ma3?nm+' şerit':'','ma3');if(s.bulgu?KAT.bul:KAT.ma3)return;const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.dataset.i=i;d.style.height=H.lane+'px';d.title=s.aciklama||'';
+  const nm=D.seritler.length-nb;D.seritler.forEach((s,i)=>{if(i===nb)bas('MA3\'E GİDEN',KAT.ma3?nm+' şerit':'','ma3');if(s.bulgu?KAT.bul:KAT.ma3)return;const d=document.createElement('div');d.className='l'+(s.bulgu?' bulgu':'');d.dataset.i=i;d.style.height=(s.bulgu?H.bul:H.lane)+'px';d.dataset.boy=s.bulgu?'bul':'lane';d.title=s.aciklama||'';
     if(s.bulgu){d.innerHTML=`<span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${s.olaylar.length}</span><button class="mal" title="Bu satırın hepsini MA3'e giden şerit yap (içinden seçmek için fareyle sürükle)">MA3'e al</button>`;
       d.querySelector('.mal').onclick=()=>maAl(s);
       d.addEventListener('contextmenu',e=>sagMenu(e,[[s.ad,null,'b'],['MA3\'e al',()=>maAl(s)],['Sil…',()=>seritSil(s),'t']]));
@@ -540,7 +556,7 @@ function satirSurukle(e,s,d,yukari){  // yukari: MA3'E GİDEN şeridi. Kendi kat
       try{snapshot()}catch(er){return}D.seritler.splice(a,1);let j=D.seritler.indexOf(t)+(hedef.alt?1:0);D.seritler.splice(j,0,s);afterLanes()}};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function chLabels(L,before){
-  K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';
+  K.forEach((k,i)=>{const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';d.dataset.boy='ch';
     d.innerHTML=`<span class="sw" style="background:${k.renk}"></span><span>${k.ad}${k.yuk==='hata'?' <b style="color:#e84848" title="Bu kanalın ses dosyası açılamadı">!</b>':k.yuk==='yuk'||(k.yuk===''&&k.id!=='mp3')?' <small style="color:#8a939c" title="ses yükleniyor">…</small>':''}</span><span class="ms"><b class="m${k.m?' on':''}" title="Sustur">M</b><b class="s${k.s?' on':''}" title="Solo: tıkla aç/kapa, birden fazla seçilebilir. Çift tık: bütün soloları kaldır">S</b></span>`;
     d.querySelector('.m').onclick=()=>{k.m=!k.m;if(!k.m)kanalOne(i-1);mixApply();labels()};
     d.querySelector('.s').onclick=()=>{k.s=!k.s;if(k.s)kanalOne(i-1);mixApply();labels()};  // her S tıklaması kendi kanalını açar/kapar, birden çok solo olabilir
@@ -649,45 +665,45 @@ function draw0(){
   y+=BR.length*H.blk;
   baslik(rowY(nB())-H.hdr,w,'MA3\'E GİDEN  ·  her satır bir sequence ve timecode\'da bir track  ·  soldaki tik kapalıysa gönderilmez','#f9c74f');
   // şeritler
-  D.seritler.forEach((s,li)=>{if(!laneH(li))return;const ly=rowY(li);ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,H.lane);ctx.globalAlpha=1;
-    ctx.fillStyle='#1a1a1a';ctx.fillRect(0,ly+H.lane-1,w,1);
+  D.seritler.forEach((s,li)=>{if(!laneH(li))return;const ly=rowY(li),LH=laneH(li);ctx.fillStyle=li%2?'#202328':'#1d2024';ctx.globalAlpha=.6;ctx.fillRect(0,ly,w,LH);ctx.globalAlpha=1;
+    ctx.fillStyle='#1a1a1a';ctx.fillRect(0,ly+LH-1,w,1);
     const off=s.acik===false;
     const EM=!s.bulgu&&ETK[s.id];let ei=-1;
     for(const e of s.olaylar){ei++;if(e.bit<t0-1||e.bas>t1)continue;const a=X(e.bas);const isSel=sel&&sel.e===e;const et=EM&&etkBul(EM,e.bas);const isSel2=MS.has(e);
       ctx.globalAlpha=off?.3:1;
       if(e.ek)ekCiz(s,e,a,ly,off,et,s.olaylar[ei+1]);
       else if(UZ){const ub=X(ubit(e)),uw=Math.max(3,ub-a),g=(off||e.haric?.15:1);
-        ctx.fillStyle=s.renk;ctx.globalAlpha=g*.16;ctx.fillRect(a,ly+4,uw,H.lane-9);ctx.globalAlpha=g*.32;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+H.lane-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,H.lane-9);
-        ctx.globalAlpha=g;ctx.fillRect(a,ly+3,3,H.lane-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,H.lane-7);
-        if(!et&&s.tur==='cuecue'&&uw>12){ctx.fillStyle='#e8eaed';ctx.fillText(String(e.cue),a+5,ly+H.lane/2+2)}}
-      else if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){ctx.fillStyle=s.renk;ctx.fillRect(a-1,ly+3,3,H.lane-7);
+        ctx.fillStyle=s.renk;ctx.globalAlpha=g*.16;ctx.fillRect(a,ly+4,uw,LH-9);ctx.globalAlpha=g*.32;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+LH-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,LH-9);
+        ctx.globalAlpha=g;ctx.fillRect(a,ly+3,3,LH-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,LH-7);
+        if(!et&&s.tur==='cuecue'&&uw>12){ctx.fillStyle='#e8eaed';ctx.fillText(String(e.cue),a+5,ly+LH/2+2)}}
+      else if((s.tur==='go'||s.tur==='gop'||s.tur==='top')){ctx.fillStyle=s.renk;ctx.fillRect(a-1,ly+3,3,LH-7);
         if(s.tur==='go'){ctx.beginPath();ctx.moveTo(a,ly+3);ctx.lineTo(a+9,ly+3);ctx.lineTo(a,ly+12);ctx.fill();
           if(!et&&pps>25){const nx=s.olaylar[s.olaylar.indexOf(e)+1];const lim=nx?X(nx.bas)-a-14:w;
-            if(lim>20){ctx.save();ctx.beginPath();ctx.rect(a,ly,lim+10,H.lane);ctx.clip();ctx.fillStyle='#e8eaed';ctx.fillText((e.cue?e.cue+' ':'')+(e.ad||''),a+11,ly+H.lane/2+2);ctx.restore()}}}}
+            if(lim>20){ctx.save();ctx.beginPath();ctx.rect(a,ly,lim+10,LH);ctx.clip();ctx.fillStyle='#e8eaed';ctx.fillText((e.cue?e.cue+' ':'')+(e.ad||''),a+11,ly+LH/2+2);ctx.restore()}}}}
       else{const b=X(e.bit),ww=Math.max(2,b-a);ctx.fillStyle=s.renk;ctx.globalAlpha=(off||e.haric?.15:1)*(.45+.55*Math.min(1,e.guc??1));
-        ctx.fillRect(a,ly+4,ww,H.lane-9);ctx.globalAlpha=off?.3:1;
-        if(e.oneri){ctx.strokeStyle=e.haric?'#666':'#fff';ctx.setLineDash([2,2]);ctx.lineWidth=1;ctx.strokeRect(a+.5,ly+3.5,ww,H.lane-8);ctx.setLineDash([])}
-        if(!et&&s.tur==='cuecue'&&ww>9){ctx.fillStyle='#111';ctx.fillText(String(e.cue),a+2,ly+H.lane/2-1)}
-        if(!et&&ww>40&&e.ad){ctx.fillStyle='#111';ctx.save();ctx.beginPath();ctx.rect(a,ly,ww,H.lane);ctx.clip();ctx.fillText(e.ad,a+4,ly+H.lane/2-1);ctx.restore()}}
+        ctx.fillRect(a,ly+4,ww,LH-9);ctx.globalAlpha=off?.3:1;
+        if(e.oneri){ctx.strokeStyle=e.haric?'#666':'#fff';ctx.setLineDash([2,2]);ctx.lineWidth=1;ctx.strokeRect(a+.5,ly+3.5,ww,LH-8);ctx.setLineDash([])}
+        if(!et&&s.tur==='cuecue'&&ww>9){ctx.fillStyle='#111';ctx.fillText(String(e.cue),a+2,ly+LH/2-1)}
+        if(!et&&ww>40&&e.ad){ctx.fillStyle='#111';ctx.save();ctx.beginPath();ctx.rect(a,ly,ww,LH);ctx.clip();ctx.fillText(e.ad,a+4,ly+LH/2-1);ctx.restore()}}
       if(et&&!e.ek){const nx=s.olaylar[ei+1],lim=(nx?X(nx.bas):w)-a-6,x0=a+((s.tur==='go'||s.tur==='gop'||s.tur==='top')?6:3);  // MA3'teki gibi "(3) BAS 3": dar yerde yalnız numara
         if(lim>12){const tam=et,kisa=tam.split(' ')[0];ctx.save();ctx.font='600 10px system-ui';const tw=ctx.measureText(tam).width,yaz=tw<=lim?tam:ctx.measureText(kisa).width<=lim?kisa:'';
           if(yaz){ctx.globalAlpha=off?.4:1;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x0-1,ly+1,ctx.measureText(yaz).width+3,11);ctx.fillStyle='#f1f3f5';ctx.textBaseline='middle';ctx.fillText(yaz,x0,ly+7)}ctx.restore()}}
-      if(isSel||isSel2){ctx.strokeStyle=isSel2&&!isSel?'#4cc9f0':'#fff';ctx.lineWidth=2;const b=(s.tur==='go'||s.tur==='gop'||s.tur==='top'||ekNokta(e))?a+4:X(e.bit);ctx.strokeRect(a-2,ly+2,Math.max(6,b-a+4),H.lane-5)}
+      if(isSel||isSel2){ctx.strokeStyle=isSel2&&!isSel?'#4cc9f0':'#fff';ctx.lineWidth=2;const b=(s.tur==='go'||s.tur==='gop'||s.tur==='top'||ekNokta(e))?a+4:X(e.bit);ctx.strokeRect(a-2,ly+2,Math.max(6,b-a+4),LH-5)}
       ctx.globalAlpha=1}});
   {const ny=yeniSatirY();if(ny!=null){ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=drag&&drag.hedef==='yeni'?'#f9c74f':'#f9c74f55';ctx.lineWidth=drag&&drag.hedef==='yeni'?2:1;ctx.strokeRect(1,ny+2,w-2,H.lane-4);ctx.setLineDash([]);
     if(drag&&drag.hedef==='yeni'){ctx.fillStyle='#f9c74f22';ctx.fillRect(1,ny+2,w-2,H.lane-4)}ctx.fillStyle='#f9c74f99';ctx.font='11.5px system-ui';ctx.textBaseline='middle';
     ctx.fillText(drag&&drag.yatay===false?'bırak: yeni sequence ('+(drag.kopya?'kopya':'taşı')+')':'+ Sequence  ·  seçili vuruşları buraya sürükle: yeni sequence (Ctrl: kopya)',10,ny+H.lane/2);ctx.restore()}}
-  if(drag&&typeof drag.hedef==='number'&&laneH(drag.hedef)){const hy=rowY(drag.hedef);ctx.fillStyle='#f9c74f22';ctx.fillRect(0,hy,w,H.lane);ctx.strokeStyle='#f9c74f';ctx.lineWidth=2;ctx.strokeRect(1,hy+1,w-2,H.lane-2)}
-  if(cizim&&laneH(D.seritler.indexOf(cizim.L))){const cy=rowY(D.seritler.indexOf(cizim.L)),a=X(cizim.t0);ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle='#f9c74f';ctx.lineWidth=1.5;
-    if(cizim.t1==null){ctx.beginPath();ctx.moveTo(a+.5,cy+2);ctx.lineTo(a+.5,cy+H.lane-3);ctx.stroke()}else{const b=X(cizim.t1);ctx.strokeRect(Math.min(a,b)+.5,cy+3.5,Math.abs(b-a),H.lane-8)}ctx.restore()}
+  if(drag&&typeof drag.hedef==='number'&&laneH(drag.hedef)){const hy=rowY(drag.hedef);ctx.fillStyle='#f9c74f22';ctx.fillRect(0,hy,w,laneH(drag.hedef));ctx.strokeStyle='#f9c74f';ctx.lineWidth=2;ctx.strokeRect(1,hy+1,w-2,laneH(drag.hedef)-2)}
+  if(cizim&&laneH(D.seritler.indexOf(cizim.L))){const cy=rowY(D.seritler.indexOf(cizim.L)),CLH=laneH(D.seritler.indexOf(cizim.L)),a=X(cizim.t0);ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle='#f9c74f';ctx.lineWidth=1.5;
+    if(cizim.t1==null){ctx.beginPath();ctx.moveTo(a+.5,cy+2);ctx.lineTo(a+.5,cy+CLH-3);ctx.stroke()}else{const b=X(cizim.t1);ctx.strokeRect(Math.min(a,b)+.5,cy+3.5,Math.abs(b-a),CLH-8)}ctx.restore()}
   if(kutu){const a=Math.min(kutu.x0,kutu.x1),b=Math.min(kutu.y0,kutu.y1);ctx.fillStyle='rgba(76,201,240,.12)';ctx.fillRect(a,b,Math.abs(kutu.x1-kutu.x0),Math.abs(kutu.y1-kutu.y0));ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=1.5;ctx.strokeRect(a,b,Math.abs(kutu.x1-kutu.x0),Math.abs(kutu.y1-kutu.y0));ctx.setLineDash([])}
   // Sequence yaz: seçili riffin yerleri
   if(HL&&HL.araliklar){ctx.fillStyle='#e2be3c';for(const [a0,b0] of HL.araliklar){const a=X(a0),b=X(b0);if(b<0||a>w)continue;
     ctx.globalAlpha=.13;ctx.fillRect(a,H.zc+H.ruler,Math.max(2,b-a),h-H.zc-H.ruler);ctx.globalAlpha=.9;ctx.fillRect(a,H.zc+H.ruler,2,h-H.zc-H.ruler)}ctx.globalAlpha=1}
   // vuruş seçimi
   if(vsec&&vsec.t1!=null&&!vsec.blok){const ly=rowY(vsec.li),a=X(Math.min(vsec.t0,vsec.t1)),b=X(Math.max(vsec.t0,vsec.t1));
-    ctx.fillStyle='#4cc9f0';ctx.globalAlpha=.18;ctx.fillRect(a,ly,b-a,H.lane);ctx.globalAlpha=1;ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,ly+1,b-a,H.lane-2);ctx.setLineDash([]);
-    ctx.fillStyle='#fff';for(const e of vsOlaylar())ctx.fillRect(X(e.bas)-1,ly+H.lane-6,3,4)}
+    ctx.fillStyle='#4cc9f0';ctx.globalAlpha=.18;ctx.fillRect(a,ly,b-a,(laneH(vsec.li)||H.lane));ctx.globalAlpha=1;ctx.setLineDash([4,3]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=2;ctx.strokeRect(a,ly+1,b-a,(laneH(vsec.li)||H.lane)-2);ctx.setLineDash([]);
+    ctx.fillStyle='#fff';for(const e of vsOlaylar())ctx.fillRect(X(e.bas)-1,ly+(laneH(vsec.li)||H.lane)-6,3,4)}
   }finally{XOFF=0}t0=T(0);t1=T(w);
   // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
   const off=bandOff();if(off>0){const bh=bandH();ctx.save();ctx.translate(0,off);ctx.fillStyle='#16181c';ctx.fillRect(0,0,w,bh);ctx.beginPath();ctx.rect(0,0,w,bh);ctx.clip();
@@ -703,16 +719,16 @@ const bolumSatiri=y=>{const o=bandOff();return !!H.sec&&y>=o+H.zc+H.ruler&&y<o+H
 const bandde=y=>{const o=bandOff();return o>0&&y>=o&&y<o+bandH()};  // tıklanan yer sabit bandın üstü mü
 {let rq=0;addEventListener('scroll',()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()});const hd=document.querySelector('header');if(hd)document.documentElement.style.setProperty('--hh',hd.offsetHeight+'px')},{passive:true})}
 // elle / seçimle cue almış olay: Go / Go+ / Off çizgi, Temp / Flash kutu (koyu baş + soluk kuyruk); yanında "cue no ad"
-function ekCiz(s,e,a,ly,off,et,nx){const g=off||e.haric?.3:1,tus=e.ek.tus||'Goto',w=cv.width;ctx.fillStyle=s.renk;let lx,lim;
-  if(ekNokta(e)){ctx.globalAlpha=g;ctx.fillRect(a-1,ly+3,3,H.lane-7);
+function ekCiz(s,e,a,ly,off,et,nx){const LH=s.bulgu?H.bul:H.lane,g=off||e.haric?.3:1,tus=e.ek.tus||'Goto',w=cv.width;ctx.fillStyle=s.renk;let lx,lim;
+  if(ekNokta(e)){ctx.globalAlpha=g;ctx.fillRect(a-1,ly+3,3,LH-7);
     if(tus==='Off'){ctx.strokeStyle='#ff6b6b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a+3,ly+4);ctx.lineTo(a+10,ly+11);ctx.moveTo(a+10,ly+4);ctx.lineTo(a+3,ly+11);ctx.stroke()}
     else if(tus==='Go+'){ctx.beginPath();ctx.moveTo(a+2,ly+3);ctx.lineTo(a+10,ly+7.5);ctx.lineTo(a+2,ly+12);ctx.fill()}
     else{ctx.beginPath();ctx.moveTo(a,ly+3);ctx.lineTo(a+9,ly+3);ctx.lineTo(a,ly+12);ctx.fill()}
     lx=a+12;lim=(nx?X(nx.bas):w)-lx-4}
-  else{const b=X(e.bit),uw=Math.max(4,b-a);ctx.globalAlpha=g*.18;ctx.fillRect(a,ly+4,uw,H.lane-9);ctx.globalAlpha=g*.45;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+H.lane-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,H.lane-9);
-    ctx.globalAlpha=g;ctx.fillRect(a,ly+3,4,H.lane-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,H.lane-7);lx=a+7;lim=uw-9}
-  if(lim>14){const yaz=(tus!=='Off'&&et&&!e.ek.no?et:(e.ek.no?'('+e.ek.no+') ':'')+(e.ek.ad||''))+(ekNokta(e)?(tus==='Goto'?'':' · '+tus):' · '+tus);ctx.save();ctx.beginPath();ctx.rect(lx,ly,lim,H.lane);ctx.clip();
-    ctx.globalAlpha=g;ctx.fillStyle='#e8eaed';ctx.textBaseline='middle';ctx.fillText(yaz,lx,ly+H.lane/2);ctx.restore()}
+  else{const b=X(e.bit),uw=Math.max(4,b-a);ctx.globalAlpha=g*.18;ctx.fillRect(a,ly+4,uw,LH-9);ctx.globalAlpha=g*.45;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+LH-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,LH-9);
+    ctx.globalAlpha=g;ctx.fillRect(a,ly+3,4,LH-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,LH-7);lx=a+7;lim=uw-9}
+  if(lim>14){const yaz=(tus!=='Off'&&et&&!e.ek.no?et:(e.ek.no?'('+e.ek.no+') ':'')+(e.ek.ad||''))+(ekNokta(e)?(tus==='Goto'?'':' · '+tus):' · '+tus);ctx.save();ctx.beginPath();ctx.rect(lx,ly,lim,LH);ctx.clip();
+    ctx.globalAlpha=g;ctx.fillStyle='#e8eaed';ctx.textBaseline='middle';ctx.fillText(yaz,lx,ly+LH/2);ctx.restore()}
   ctx.globalAlpha=1}
 function hit(x,y){const o=XOFF;XOFF=DE();try{return hit0(x,y)}finally{XOFF=o}}
 function hit0(x,y){
@@ -858,7 +874,7 @@ window.addEventListener('mouseup',()=>{if(vsec&&vsec.surukle){vsec.surukle=false
     labels();resize();draw()}});
 // Alt + sürükle kutusu: altında kalan şeritlerdeki, zaman aralığındaki vuruşlar seçilir (Ctrl ile öncekilere eklenir)
 function kutuSec(k){k=k||kutu;if(!k)return;const a=Math.min(k.y0,k.y1),b=Math.max(k.y0,k.y1);XOFF=DE();let t0,t1;try{t0=T(Math.min(k.x0,k.x1));t1=T(Math.max(k.x0,k.x1))}finally{XOFF=0}
-  if(!k.ek)MS.clear();D.seritler.forEach((s,li)=>{if(!laneH(li))return;const y=rowY(li);if(y+H.lane<a||y>b)return;s.olaylar.forEach(e=>{const eb=UZ?ubit(e):Math.max(e.bit,e.bas);if(eb>=t0&&e.bas<=t1)MS.set(e,s)})})}
+  if(!k.ek)MS.clear();D.seritler.forEach((s,li)=>{if(!laneH(li))return;const y=rowY(li);if(y+laneH(li)<a||y>b)return;s.olaylar.forEach(e=>{const eb=UZ?ubit(e):Math.max(e.bit,e.bas);if(eb>=t0&&e.bas<=t1)MS.set(e,s)})})}
 // Vuruşları başka şeride taşı / kopyala (hedef null: yeni sequence açılır). Zaman aynı kalır; noktasal şeritte (Go / Go+ / Top) uzunluk sıfırlanır.
 function seriteTasi(ogeler,hedef,kopya){const per=60/D.bpm,kay=ogeler[0].s;
   if(!hedef){hedef={id:Math.random().toString(16).slice(2,12),ad:vsAdBul(kay.bulgu?kay.ad:'YENI SEQ'),tur:kay.tur==='go'?'cuecue':kay.tur,renk:kay.renk||'#c77dff',acik:true,olaylar:[],aciklama:`${kay.ad} şeridinden ${ogeler.length} vuruş`};D.seritler.push(hedef)}
