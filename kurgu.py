@@ -35,7 +35,7 @@ def senaryo(data, spec):
     out, hik = [], []
     if not spec:
         import serit
-        spec = serit.ma3_spec(serit.normalize(data))
+        spec = serit.ma3_spec(serit.normalize(data), ofsetli=False)
     kac = {}
     for b in bs:
         rol = _base(b["etiket"])

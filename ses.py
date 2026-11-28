@@ -17,7 +17,12 @@ def _av_oku(path, sr, iptal=None):
     import av
     parcalar = []
     with av.open(path) as c:
-        st = next(s for s in c.streams if s.type == "audio")
+        st = next((s for s in c.streams if s.type == "audio"), None)
+        if st is None:  # sessiz video (setlistte görüntüsü oynasın): süresi kadar sessizlik
+            sure = float(c.duration or 0) / 1e6
+            if sure <= 0:
+                raise ValueError("dosyada ses yok")
+            return np.zeros((2, int(sure * sr)), dtype=np.float32)
         rs = av.AudioResampler(format="fltp", layout="stereo", rate=sr)
         for i, fr in enumerate(c.decode(st)):
             if iptal is not None and i % 50 == 0 and iptal():
@@ -31,11 +36,64 @@ def _av_oku(path, sr, iptal=None):
     return np.concatenate(parcalar, axis=1).astype(np.float32)
 
 
+def akis(path, sr):
+    """Setlist için parça parça okuma: (tahmini örnek sayısı, üreteç). Üreteç (2, k) float32 parçalar verir.
+    Süre bilinmiyorsa None döner (o zaman oku() kullanılır)."""
+    import av
+    c = av.open(path)
+    try:
+        st = next((s for s in c.streams if s.type == "audio"), None)
+        if st is not None and st.duration and st.time_base:
+            sure = float(st.duration * st.time_base)
+        else:
+            sure = float(c.duration or 0) / 1e6
+        if sure <= 0:
+            c.close()
+            return None
+    except Exception:
+        c.close()
+        raise
+    tahmin = int(sure * sr)
+
+    def uret():
+        try:
+            if st is None:  # sessiz video: süresi kadar sessizlik
+                kalan = tahmin
+                while kalan > 0:
+                    k = min(kalan, sr * 10)
+                    kalan -= k
+                    yield np.zeros((2, k), dtype=np.float32)
+                return
+            rs = av.AudioResampler(format="fltp", layout="stereo", rate=sr)
+            biriken = []
+            for fr in c.decode(st):
+                for f2 in rs.resample(fr):
+                    biriken.append(f2.to_ndarray())
+                if len(biriken) >= 40:
+                    yield np.concatenate(biriken, axis=1).astype(np.float32)
+                    biriken = []
+            for f2 in rs.resample(None):
+                biriken.append(f2.to_ndarray())
+            if biriken:
+                yield np.concatenate(biriken, axis=1).astype(np.float32)
+        finally:
+            c.close()
+
+    return tahmin, uret()
+
+
 def oku(path, sr, mono=False, iptal=None):
     """(kanal, örnek) float32; mono=True ise (örnek,). iptal: arada sorulur, True dönerse Iptal fırlatılır (yalnız PyAV yolu)."""
     ext = os.path.splitext(path)[1].lower()
     y = None
-    if ext in (".mp3", ".wav", ".flac", ".ogg", ".aif", ".aiff"):
+    if iptal is not None:  # setlist: yarıda bırakılabilen PyAV yolu (librosa.load durdurulamıyor)
+        try:
+            y = _av_oku(path, sr, iptal)
+        except Iptal:
+            raise
+        except Exception:
+            y = None
+    if y is None and ext in (".mp3", ".wav", ".flac", ".ogg", ".aif", ".aiff"):
         try:
             import librosa
             y, _ = librosa.load(path, sr=sr, mono=False)

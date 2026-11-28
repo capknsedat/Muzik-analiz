@@ -70,6 +70,7 @@ async function adim(){
     if(EXE&&++adim.hata>80){try{window.close()}catch(_){}}return}
   const rtt=(performance.now()-t0)/1000;
   if(d.durum==='yukleniyor')return;  // şarkı değişirken bir an: ekranı olduğu gibi tut
+  if(d.muzik_ofset)d={...d,konum:d.konum-d.muzik_ofset};  // TIME SHIFT: setlist konumu gösteri saati, video müzikle başlar
   // Setlist çalmıyorsa düzenleyicide çalınan / açık şarkının videosu (varsa) gösterilir
   let src='/api/canli/medya/'+d.indeks+'?s='+d.surum,anah=d.indeks+':'+d.surum;
   if(d.durum!=='caliyor'){let e=null;try{e=await (await fetch('/api/canli/duzenleyici',{cache:'no-store'})).json()}catch(x){}

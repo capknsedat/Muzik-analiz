@@ -242,10 +242,11 @@ def temizle(k):
 # MAtricks sıfırlama: "MAtricksReset" bazı MA3 sürümlerinde komut değil ("Object not found: Fixture MAtricksReset").
 # Onun yerine seçimin MAtricks özellikleri tek tek sıfırlanır (seçim yapıldıktan sonra).
 MX_SIFIR = [f'Set Selection MAtricks "{ax}{oz}" 0' for ax in "XY" for oz in ("Group", "Block", "Wings", "Shuffle", "Shift")]
-MX_OZ = ("Group", "Block", "Wings", "Width", "Shuffle", "Shift", "PhaseFrom", "PhaseTo")
+MX_OZ = ("Group", "Block", "Wings", "Width", "Shuffle", "Shift", "PhaseFrom", "PhaseTo", "SpeedFrom", "SpeedTo")
 PX_OZ = ("Accel", "Decel", "Transition", "Width")
 _ILERI_ARALIK = {"Group": (0, 64), "Block": (0, 64), "Wings": (0, 64), "Width": (0, 64), "Shuffle": (0, 9999),
-                 "Shift": (-64, 64), "PhaseFrom": (-3600, 3600), "PhaseTo": (-3600, 3600)}
+                 "Shift": (-64, 64), "PhaseFrom": (-3600, 3600), "PhaseTo": (-3600, 3600),
+                 "SpeedFrom": (0, 3600), "SpeedTo": (0, 3600)}
 _PX_ARALIK = {"Accel": (-100, 100), "Decel": (-100, 100), "Transition": (0, 100), "Width": (0, 100)}
 
 
@@ -338,6 +339,12 @@ def mx_komutlari(k):
         if a is not None or b is not None:
             out += [f'Set Selection MAtricks "PhaseFrom{ax}" {(a or 0):g}', f'Set Selection MAtricks "PhaseTo{ax}" {(b or 0):g}']
             faz = True
+        # Speed from / to (MAtricks): fikstürler arasında hız farkı; biri boşsa öbürüyle aynı
+        a, b = k.get(f"mx_{ax}_SpeedFrom"), k.get(f"mx_{ax}_SpeedTo")
+        if a is not None or b is not None:
+            a = b if a is None else a
+            b = a if b is None else b
+            out += [f'Set Selection MAtricks "SpeedFrom{ax}" {a:g}', f'Set Selection MAtricks "SpeedTo{ax}" {b:g}']
     return out, faz
 
 

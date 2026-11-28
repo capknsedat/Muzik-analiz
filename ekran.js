@@ -87,6 +87,29 @@ function sutunlar(kap,anahtar,cs){let ls={};try{ls=JSON.parse(localStorage.getIt
       addEventListener('pointermove',mv);addEventListener('pointerup',up)});
     h.addEventListener('click',e=>e.stopPropagation());
     h.addEventListener('dblclick',e=>{e.stopPropagation();delete ls[c.v];kap.style.setProperty(c.v,c.def+'px');kaydet()})})}
+// ---- Oranlı sütunlar (setlist): tablo panelin tamamını kaplar, sütunlar yüzde olarak tutulur.
+// İki sütun arasındaki çizgiyi sürükleyince yalnız o iki komşu sütun değişir (çizgi fareyle birlikte gider).
+// Panel genişleyip daralınca bütün sütunlar aynı oranda genişler / daralır. Çift tık: varsayılan. Kalıcı.
+// cs: her sütun için {def: varsayılan px, min: en az px}
+function oranliSutunlar(tablo,anahtar,cs){
+  if(!document.getElementById('sut_stil'))sutunlar(document.body,'_',[]);
+  const th=[...tablo.querySelectorAll('thead th')],top0=cs.reduce((a,c)=>a+c.def,0);
+  const varsay=()=>cs.map(c=>c.def/top0);
+  let o=null;try{o=JSON.parse(localStorage.getItem('osut_'+anahtar)||'null')}catch(e){}
+  if(!Array.isArray(o)||o.length!==cs.length||o.some(x=>!(x>0)))o=varsay();
+  const kaydet=()=>{try{localStorage.setItem('osut_'+anahtar,JSON.stringify(o))}catch(e){}};
+  tablo.style.tableLayout='fixed';tablo.style.width='100%';tablo.style.minWidth=cs.reduce((a,c)=>a+(c.min||20),0)+'px';
+  const uygula=()=>th.forEach((t,i)=>{t.style.width=(o[i]*100).toFixed(3)+'%'});uygula();
+  th.forEach((t,i)=>{if(i>=th.length-1)return;
+    if(getComputedStyle(t).position==='static')t.style.position='relative';
+    const h=document.createElement('span');h.className='sutayr';h.title='Sürükle: genişlet / daralt (yalnız iki komşu sütun değişir) · çift tık: varsayılan';t.appendChild(h);
+    h.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();h.classList.add('on');
+      const W=tablo.getBoundingClientRect().width,x0=e.clientX,a0=o[i]*W,b0=o[i+1]*W,ma=cs[i].min||20,mb=cs[i+1].min||20;
+      const mv=ev=>{let a=a0+(ev.clientX-x0);a=Math.max(ma,Math.min(a0+b0-mb,a));o[i]=a/W;o[i+1]=(a0+b0-a)/W;uygula()};
+      const up=()=>{h.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up);kaydet()};
+      addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+    h.addEventListener('click',e=>e.stopPropagation());
+    h.addEventListener('dblclick',e=>{e.stopPropagation();o=varsay();uygula();kaydet()})})}
 // ---- Kutu yüksekliği: kutunun üst kenarındaki çizgiden yukarı-aşağı sürükle (çift tık: varsayılan). Kalıcı.
 // el: boyu değişen kutu; ust: true = tutamaç kutunun üstünde (yukarı çekince büyür)
 function yukseklik(el,anahtar,def,ust){let h0=def;try{h0=+localStorage.getItem('yuk_'+anahtar)||def}catch(e){}

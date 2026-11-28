@@ -448,6 +448,24 @@ def normalize(data):
     return data
 
 
+def zaman(data):
+    """TIME SHIFT: (müzik ofseti, olay ofseti, kilit). Müzik / olay zamanları analizdeki gibi müzik zamanında saklanır;
+    gösteride (setlist, MA3 timecode) müzik 'muzik' sn, olaylar 'olay' sn geç başlar."""
+    z = data.get("zaman") if isinstance(data.get("zaman"), dict) else {}
+    def sn(v):
+        try:
+            return min(600.0, max(0.0, round(float(v or 0), 4)))
+        except (TypeError, ValueError):
+            return 0.0
+    return sn(z.get("muzik")), sn(z.get("olay")), z.get("kilit") is not False
+
+
+def zaman_temiz(data):
+    m, o, k = zaman(data)
+    data["zaman"] = {"muzik": m, "olay": o, "kilit": k}
+    return data["zaman"]
+
+
 def kaydet(data, path):
     normalize(data)
     tmp = path + ".tmp"
@@ -648,7 +666,94 @@ def _cue_listesi(L):
     return sorted(out, key=lambda c: c["no"])
 
 
-def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
+def olcu_sira(data, t):
+    """Vuruşun ölçü içindeki yeri: 1..ölçü başına vuruş (4/4'te 1-4)."""
+    import bisect
+    bars = data.get("olcu_baslari") or []
+    bpb = int(data.get("olcu_basina_vurus") or 4)
+    per = 60.0 / float(data.get("bpm") or 120)
+    i = bisect.bisect_right(bars, t + 0.05) - 1
+    if i < 0:
+        return 1
+    return int(round((t - bars[i]) / per)) % bpb + 1
+
+
+def _ek_cueler(data, L, cues, ev, ek_ev):
+    """Seçimle cue verilmiş vuruşlar: her (grup, sıra) şeridin son cue'sundan sonra yeni bir cue. Go+ / Top cue seçmez;
+    Goto cue'ya gider; Temp / Flash / Swap / Toggle o cue'ya Goto, vuruş bitince Off (çok cue'lu şeritlerdeki gibi)."""
+    import ma3
+    sira = sorted(ek_ev, key=lambda x: x["bas"])
+    nokta_tus = ("Go+", "Top", "Off")
+
+    def anahtar(x):
+        """aynı anahtar = aynı cue. "no" verilmişse (elle sequence, bağlı kopya, var olan cue seçimi) o numara."""
+        if x.get("no"):
+            return ("#", int(x["no"]))
+        return (str(x.get("g") or ""), int(x.get("k") or 1))
+
+    # elle verilen numaralar önce ayrılır; şeridin kendi cue'su varsa o kullanılır (yeniden yazılmaz)
+    var = {int(c["no"]) for c in cues}
+    nos = {}
+    for e in sira:
+        x = e["ek"]
+        if str(x.get("tus") or "Goto") in nokta_tus or not x.get("no"):
+            continue
+        k = anahtar(x)
+        if k in nos:
+            continue
+        nos[k] = int(x["no"])
+        if nos[k] not in var:
+            var.add(nos[k])
+            cues.append({"no": nos[k], "ad": ma3.clean(str(x.get("ad") or f"{L['ad']} {nos[k]}"), 48) or f"Cue {nos[k]}", "fade": 0.0,
+                         "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
+    no = max(var or {0})
+    # numara sırası: önce atamanın (g) ilk görüldüğü sıra, sonra k (ölçüye göre: 1. vuruş hep ilk yeni cue)
+    gs = []
+    for e in sira:
+        g = str(e["ek"].get("g") or "")
+        if g not in gs:
+            gs.append(g)
+    for key in sorted({anahtar(e["ek"]) for e in sira if str(e["ek"].get("tus") or "Goto") not in nokta_tus and not e["ek"].get("no")},
+                      key=lambda q: (gs.index(q[0]), q[1])):
+        no += 1
+        nos[key] = no
+        e = next(x for x in sira if anahtar(x["ek"]) == key)
+        cues.append({"no": no, "ad": ma3.clean(str(e["ek"].get("ad") or f"{L['ad']} {no}"), 48) or f"Cue {no}", "fade": 0.0,
+                     "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
+    cues.sort(key=lambda c: int(c["no"]))
+    adi = lambda c: next(q["ad"] for q in cues if int(q["no"]) == c)
+    # kutu bitince: o anki durum (şeridin kendi olayları + çizgi olan Goto'lar) neyse ona dön: son olay Goto ise o cue'ya Goto,
+    # Off ise / hiç yoksa Off. Kutu sürerken başka olay geldiyse o devraldı, bir şey eklenmez. Şerit "kutu_son": "off" ise hep Off.
+    taban = sorted(ev + [("goto", e["bas"], nos[anahtar(e["ek"])], None) for e in sira if str(e["ek"].get("tus") or "Goto") == "Goto"]
+                   + [("off", e["bas"], None, None) for e in sira if str(e["ek"].get("tus")) == "Off"], key=lambda q: q[1])
+    off_mu = str(L.get("kutu_son") or "onceki") == "off"
+    for e in sira:
+        x = e["ek"]
+        tus = str(x.get("tus") or "Goto")
+        if tus == "Off":  # elle Off çizgisi: sequence'ı kapatır
+            if cues:
+                ev.append(("off", e["bas"], int(cues[0]["no"]), cues[0]["ad"]))
+            continue
+        if tus in nokta_tus:
+            ev.append(("go+" if tus == "Go+" else "top", e["bas"], None if tus == "Go+" else 1, None if tus == "Go+" else (cues[0]["ad"] if cues else L["ad"])))
+            if tus == "Top" and not cues:
+                cues.append({"no": 1, "ad": ma3.clean(L["ad"], 30) or "TOP", "fade": 0.0})
+            continue
+        c = nos[anahtar(x)]
+        ev.append(("goto", e["bas"], c, adi(c)))
+        if tus != "Goto" and e.get("bit", e["bas"]) > e["bas"] + 0.02:
+            if any(e["bas"] < q[1] <= e["bit"] for q in taban):
+                continue
+            once = [q for q in taban if q[1] <= e["bas"] and not (q[0] == "goto" and q[1] == e["bas"] and q[2] == c)]
+            if once and once[-1][0] == "goto" and not off_mu:
+                ev.append(("goto", e["bit"], once[-1][2], adi(once[-1][2])))
+            else:
+                ev.append(("off", e["bit"], c, adi(c)))
+    ev.sort(key=lambda q: q[1])
+    return cues, ev
+
+
+def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
     """ma3.py yazıcılarının beklediği tarif. Olay türleri:
     ("goto", t, cue, ad), ("go+", t, None, None), ("flash", t, 1, ad, "On"|"Off"), ("temp", ...)"""
     import ma3
@@ -663,10 +768,16 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
         L = dict(L0, olaylar=[e for e in L0["olaylar"] if not e.get("haric")])
         if L.get("bulgu") or not L.get("acik", True) or not L["olaylar"]:
             continue
+        # Seçimle cue verilmiş vuruşlar (e["ek"] = {g: grup, k: grup içi sıra, ad, tus}): aynı sequence'ta şeridin kendi
+        # cue'larından sonra yeni cue'lar olur (seçim yeni şerit açmaz). Geri kalanlar şeridin yapısıyla gider.
+        ek_ev = [e for e in L["olaylar"] if isinstance(e.get("ek"), dict)]
+        L["olaylar"] = [e for e in L["olaylar"] if not isinstance(e.get("ek"), dict)]
         # şerit adı tam kalsın (CLAP DESEN 3 / CLAP DESEN A kesilip aynı ada düşmesin), şarkı adı kalan yere sığsın
         sad = ma3.clean(L["ad"], 24)
         name = (ma3.clean(song, max(0, 30 - len(sad) - 1)) + " " + sad).strip()
-        if L["tur"] == "go":
+        if not L["olaylar"]:  # şeridin bütün vuruşları seçimle cue almış
+            cues, ev, tur = [], [], L["tur"]
+        elif L["tur"] == "go":
             cues, ev, seen = [], [], set()
             for e in L["olaylar"]:
                 lab = e["ad"]
@@ -790,6 +901,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                 ev.append((L["tur"], e["bas"], cues[0]["no"], cues[0]["ad"], "On"))
                 ev.append((L["tur"], e["bit"], cues[0]["no"], cues[0]["ad"], "Off"))
             tur = L["tur"]
+        if ek_ev:
+            cues, ev = _ek_cueler(data, L, cues, ev, ek_ev)
         ova = L0.get("cue_adlari") or {}  # kullanıcının şerit ayarında verdiği cue adları (cue no -> ad)
         kom = L0.get("cue_komut") or {}  # cue no -> MA komutu (cue'nun Command özelliği)
         for c in cues:
@@ -807,11 +920,17 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None):
                      "cue_sil": [c for c in (L0.get("cue_sil") or []) if isinstance(c, (int, float))],
                      "duzenlenebilir": L["tur"] not in ("go", "cuecue", "top") and not (L["tur"] == "temp" and L["ad"] in COK_CUE)
                      and not (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP)})
+    # TIME SHIFT: timecode'da olaylar olay ofseti, bölüm marker'ları ve müzik müzik ofseti kadar geç
+    # (ofsetli=False: düzenleyicinin etiketleri gibi müzik zamanında isteyenler)
+    mo, oo = zaman(data)[:2] if ofsetli else (0.0, 0.0)
+    if oo:
+        for sq in seqs:
+            sq["olaylar"] = [(ev[0], round(ev[1] + oo, 3)) + tuple(ev[2:]) for ev in sq["olaylar"]]
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
     return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "seq_base": seq_base,
-            "app_base": int(cfg.get("app_base") or 901), "tc_ad": f"{song} TC", "sure": data["sure"],
+            "app_base": int(cfg.get("app_base") or 901), "tc_ad": f"{song} TC", "sure": data["sure"] + max(mo, oo), "muzik_ofset": mo,
             "exec": exec_spec, "sequenceler": seqs, "timecodes": tcs, "bitis": cfg.get("bitis", "off"),
-            "bolumler": [{"ad": b["ad"], "bas": b["bas"], "bit": b["bit"],
+            "bolumler": [{"ad": b["ad"], "bas": round(b["bas"] + mo, 3), "bit": round(b["bit"] + mo, 3),
                           "renk": b.get("renk") or BOLUM_RENK.get((b.get("etiket") or "").split(" ")[0], "")}
                          for b in data.get("bolumler", [])]}

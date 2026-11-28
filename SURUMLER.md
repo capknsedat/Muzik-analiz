@@ -8,6 +8,21 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v4 | `5137645` | [v4-gpu-20261123-2308-5137645](https://github.com/capknsedat/Muzik-analiz/releases/tag/v4-gpu-20261123-2308-5137645) |
 | v5 | `e74ac77` | [v5-gpu-20261124-2150-e74ac77](https://github.com/capknsedat/Muzik-analiz/releases/tag/v5-gpu-20261124-2150-e74ac77) |
 | v5.1 | `3e8fcea` | derlenmedi (GitHub Actions faturalama limiti) |
+| v6 | (bu commit) | GPU derlemesi |
+
+## v6 (28 Kasım)
+**Temel:** v5.1 (v3 kadar stabil setlist) üstüne. Setlist geçişi en çok 0,5 sn (mp3 + mp4 karışık).
+**Eklenenler**
+- **TIME SHIFT:** müzik ve olaylar ayrı ayrı ya da kilitli birlikte kaydırılır (cetvelde yeşil / turuncu tutamaç, kutuya sayı, "45k" = kare). LTC 00:00'dan akar, müzik ofset kadar geriden başlar; setlist, video, MA3 timecode ve canlı Lua buna uyar.
+- **MA3'E GİDEN:**
+  - Çoklu seçim (Ctrl+tık, Alt+kutu), seçilenleri birlikte sürükle, "+ Sequence"e ya da başka şeride bırak (Ctrl: kopya), Ctrl+C / Ctrl+V çalma çizgisine.
+  - MA3 şeridinde seçim aynı sequence'ta kalır; bulgudan seçerken "Var olan şerit" seçilebilir; "Ölçüye göre cue" yapısı.
+  - + Sequence: tık = Go çizgisi, sürükle = Temp kutusu (yeni cue). Olay kutusunda tür (Go / Temp / Flash / Off / Go+), cue (var olan cue seçilebilir), ad. Kutu bitince önceki cue'ya döner (seçenek Off).
+  - Ctrl+sürükle kopya aynı cue'ya bağlı; ad değişince hepsi değişir; "Yeni cue yap". Aynı şeritte ad tekrarı yok.
+- **Efekt ekranı:** bütün ekran; solda gruplar ("MA3'ten al"), sağında seçili grubun canlı grid önizlemesi; altında efekt tipi + katmanlar, sağında ayarlar; en altta galeri.
+- **Galeri:** Dimmer 108, Hareket 56, Renk 60, Beam 35, Mix 95 (efekt_ek.py).
+- **Gelişmiş MAtricks:** Speed from / to (X, Y, Z).
+**Konsolda ilk denemede bakılacak:** müzik ofsetinin masada başlangıcı (TimeRange Start), Speed from / to, yeni efektler.
 
 ## v3 (21 Kasım), stabil kabul edilen sürüm
 - Setlist şarkıyı seçince açar. Yalnız çalan ve sıradaki şarkı hazırlanır, öncelik ayarı yoktur.

@@ -327,9 +327,18 @@ def _bpm_doldur(sl):
         if v:  # eski kayıt: videonun wav'ı eklenmiş, görüntü yoktu
             p["dosya"] = v
             deg = True
+        job = find_job(str(p["analiz"]))
+        fp = os.path.join(job["outdir"], "seritler.json") if job else ""
+        try:  # TIME SHIFT: müzik ofseti setlist çalmasına (müzik geriden başlar, TC aynı)
+            import serit as _sr
+            mo = _sr.zaman(json.load(open(fp, encoding="utf-8")))[0]
+        except Exception:
+            mo = float(p.get("ofset") or 0)
+        if abs(float(p.get("ofset") or 0) - mo) > 1e-4:
+            p["ofset"] = mo
+            deg = True
         if float(p.get("bpm") or 0) > 0:
             continue
-        job = find_job(str(p["analiz"]))
         fp = os.path.join(job["outdir"], "seritler.json") if job else ""
         try:
             b = float(json.load(open(fp, encoding="utf-8")).get("bpm") or 0)
@@ -339,6 +348,21 @@ def _bpm_doldur(sl):
             p["bpm"] = round(b, 2)
             deg = True
     return deg
+
+
+def _setlist_ofset(jid, mo):
+    """Düzenleyicide kaydedilen müzik ofseti, o şarkının setlistteki bütün satırlarına hemen geçer."""
+    m = _MOTOR
+    if m is None:
+        return
+    sl = json.loads(json.dumps(m.setlist))
+    deg = False
+    for p in sl.get("parcalar", []):
+        if p.get("analiz") == jid and abs(float(p.get("ofset") or 0) - mo) > 1e-4:
+            p["ofset"] = mo
+            deg = True
+    if deg:
+        m.setlist_ayarla(sl)
 
 
 # Düzenleyicide çalınan şarkı (setlist değil): video önizlemesi ve sahne ekranı onu da gösterir
@@ -949,7 +973,7 @@ class Handler(BaseHTTPRequestHandler):
                     data["seritler"] = q["seritler"]
                 if isinstance(q.get("bolumler"), list):
                     data["bolumler"] = q["bolumler"]
-                sp = serit.ma3_spec(data)
+                sp = serit.ma3_spec(data, ofsetli=False)
                 out = {}
                 for sq in sp["sequenceler"]:
                     lst = out.setdefault(sq.get("id") or "", [])
@@ -973,7 +997,7 @@ class Handler(BaseHTTPRequestHandler):
                 L = json.loads(body.decode("utf-8") or "{}").get("serit") or {}
                 data = serit.yukle(fp)
                 data["seritler"] = [dict(L, bulgu=False, acik=True)]
-                sp = serit.ma3_spec(data)
+                sp = serit.ma3_spec(data, ofsetli=False)
                 cues = sp["sequenceler"][0]["cues"] if sp["sequenceler"] else []
                 return self.send(200, json.dumps({"cueler": [{"no": c["no"], "ad": c["ad"], "ad0": c.get("ad0", c["ad"]), "komut": c.get("komut") or ""} for c in cues],
                                                   "duzenlenebilir": bool(sp["sequenceler"] and sp["sequenceler"][0].get("duzenlenebilir"))},
@@ -1000,7 +1024,9 @@ class Handler(BaseHTTPRequestHandler):
                         L["ma3_sira"] = eski_sira[L["id"]]
                 if isinstance(data.get("ma3"), dict) and "sira_ad" not in data["ma3"] and (old.get("ma3") or {}).get("sira_ad"):
                     data["ma3"]["sira_ad"] = old["ma3"]["sira_ad"]
+                serit.zaman_temiz(data)
                 serit.kaydet(data, fp)
+                _setlist_ofset(jid, data["zaman"]["muzik"])
                 return self.send(200, json.dumps({"data": serit.yukle(fp)}, ensure_ascii=False))
             if kind == "reaper":
                 import reaper

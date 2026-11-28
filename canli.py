@@ -186,34 +186,93 @@ def _oncelik_ver(surec=False):
     return
 
 
-def _bos_ram_mb():
-    """Boştaki RAM (MB). Bilinemezse çok büyük say."""
-    try:
-        if os.name == "nt":
-            import ctypes
-
-            class MS(ctypes.Structure):
-                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
-                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
-                            ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
-                            ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-            m = MS()
-            m.dwLength = ctypes.sizeof(MS)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-            return m.ullAvailPhys / 1e6
-        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1e6
-    except Exception:
-        return 1e9
-
-
 class Parca:
+    """Setlist şarkısı (2, n) float32. Uzun dosyada ilk birkaç saniye çözülünce hemen kullanılabilir,
+    gerisi aynı dosya okunarak arkada tamamlanır (setin ortasında uzak bir şarkıya atlarken beklenmesin).
+    Aynı dosya iki kez çözülmez; bellekten çıkarılırsa (birak) arka okuma durur."""
+    ILK_SN = 4.0
+
     def __init__(self, dosya, sr, iptal=None):
         import ses
         self.dosya = dosya
         self.sr = sr
-        self.muzik = np.ascontiguousarray(ses.oku(dosya, sr, iptal=iptal), dtype=np.float32)  # (2, n)
-        self.n = self.muzik.shape[1]
-        self.sure = self.n / sr
+        self._birak = False
+        self.tam = True
+        self.hazir = 0
+        akis = None
+        try:
+            akis = ses.akis(dosya, sr)
+        except Exception:
+            akis = None
+        if akis is None:  # akış açılamadı: eskisi gibi hepsini birden çöz
+            self.muzik = np.ascontiguousarray(ses.oku(dosya, sr, iptal=iptal), dtype=np.float32)
+            self.n = self.hazir = self.muzik.shape[1]
+            self.sure = self.n / sr
+            return
+        tahmin, parcalar = akis
+        self.muzik = np.zeros((2, tahmin + sr), dtype=np.float32)
+        self.n = tahmin
+        self.sure = tahmin / sr
+        self.tam = False
+        self._it = parcalar
+        ilk = int(self.ILK_SN * sr)
+        try:
+            while self.hazir < ilk:
+                if iptal is not None and iptal():
+                    raise ses.Iptal()
+                if not self._bir_parca():
+                    break
+        except BaseException:
+            self._kapat()
+            raise
+        if not self.tam:
+            threading.Thread(target=self._devam, daemon=True).start()
+
+    def _bir_parca(self):
+        try:
+            y = next(self._it)
+        except StopIteration:
+            self._bitir()
+            return False
+        k = y.shape[1]
+        if self.hazir + k > self.muzik.shape[1]:  # tahminden uzun çıktı: büyüt
+            yeni = np.zeros((2, max(self.hazir + k, int(self.muzik.shape[1] * 1.2))), dtype=np.float32)
+            yeni[:, :self.hazir] = self.muzik[:, :self.hazir]
+            self.muzik = yeni
+        self.muzik[:, self.hazir:self.hazir + k] = y
+        self.hazir += k
+        if self.hazir > self.n:
+            self.n = self.hazir
+        return True
+
+    def _bitir(self):
+        self.muzik = self.muzik[:, :self.hazir]
+        self.n = self.hazir
+        self.sure = self.n / self.sr
+        self.tam = True
+        self._kapat()
+
+    def _kapat(self):
+        it, self._it = getattr(self, "_it", None), None
+        try:
+            if it is not None:
+                it.close()
+        except Exception:
+            pass
+
+    def _devam(self):
+        try:
+            while not self._birak and not self.tam:
+                self._bir_parca()
+                time.sleep(0)  # ses iş parçacığına sıra ver
+        except Exception as e:
+            print("şarkının devamı okunamadı:", self.dosya, e)
+            self._bitir()
+        if self._birak:
+            self._kapat()
+
+    def birak(self):
+        self._birak = True
 
 
 class Motor:
@@ -238,6 +297,9 @@ class Motor:
         self.onbellek = {}
         self._yuk = {}  # (dosya, sr) -> Event: o dosya şu an çözülüyor (aynı dosya iki iş parçacığında birden çözülmesin)
         self._yuk_kilit = threading.Lock()
+        self._gen = 0  # her şarkı geçişinde artar; eski yüklemeler bunu görüp bırakır
+        self._yukte_komut = None
+        self._onceki_durum = "dur"
         self.ses_bilgi = ""
         self._artnet_sock = None
         self._artnet_dinle = None
@@ -249,7 +311,6 @@ class Motor:
         _oncelik_ver(surec=True)
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
-        threading.Thread(target=self._hepsini_hazirla, daemon=True).start()
 
     # ---- kayıt ----
     def _yol(self, ad):
@@ -308,6 +369,7 @@ class Motor:
             temiz.append({"ad": str(p.get("ad") or os.path.basename(p["dosya"]))[:80], "dosya": str(p["dosya"]),
                           "tc": str(p.get("tc") or "01:00:00:00"), "tc_in": str(p.get("tc_in") or ""), "sure": float(p.get("sure") or 0),
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
+                          "ofset": max(0.0, float(p.get("ofset") or 0)),  # TIME SHIFT: müzik bu kadar sn geç başlar (TC şarkının başından akar)
                           "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit")),
                           "kilit_in": bool(p.get("kilit_in"))})
         with self.kilit:
@@ -466,11 +528,14 @@ class Motor:
         pos = self.pos
         it = self._oge()
         n = p.n
+        hz = p.hazir if not p.tam else n  # arkada okunmaya devam eden şarkıda yalnız hazır kısım
+        mo = int(round(float((it or {}).get("ofset") or 0) * sr))  # TIME SHIFT: müzik mo örnek geç başlar
+        mp = pos - mo
         # müzik
         g = 10 ** ((float(a["muzik_db"]) + float((it or {}).get("db") or 0)) / 20)
-        a0, a1 = max(pos, 0), min(pos + frames, n)
+        a0, a1 = max(mp, 0), min(mp + frames, n, hz)
         if a1 > a0:
-            o0 = a0 - pos
+            o0 = a0 - mp
             for kan, sat in ((int(a["muzik_sol"]), 0), (int(a["muzik_sag"]), 1)):
                 if 0 < kan <= out.shape[1]:
                     out[o0:o0 + a1 - a0, kan - 1] += p.muzik[sat, a0:a1] * g
@@ -479,12 +544,12 @@ class Motor:
         lk = int(a["ltc_kanal"])
         pre = int(float(a["on_ltc"]) * sr)
         post = int(float(a["son_ltc"]) * sr)
-        if 0 < lk <= out.shape[1] and it is not None and pos + frames > -pre and pos < n + post:
+        if 0 < lk <= out.shape[1] and it is not None and pos + frames > -pre and pos < n + mo + post:
             kare0 = int(round(tc_saniye(it["tc"], fps) * fps))
             out[:, lk - 1] = ltc.blok(kare0, pos, frames, sr, fps) * (10 ** (float(a["ltc_db"]) / 20))
         self.pos = pos + frames
         self.pos_t = time.monotonic()
-        if self.pos >= n + post:
+        if self.pos >= n + mo + post:
             self.bitti = True
 
     # ---- durum ----
@@ -493,13 +558,13 @@ class Motor:
         i = self.indeks if i is None else i
         return P[i] if 0 <= i < len(P) else None
 
-    def _parca_al(self, i):
+    def _parca_al(self, i, iptal=None):
         it = self._oge(i)
         if it is None:
             return None
         sr = int(self.ayar["sr"])
-        p = self._parca_yukle(it["dosya"], sr)
-        it["sure"] = round(p.sure, 2)
+        p = self._parca_yukle(it["dosya"], sr, iptal)
+        it["sure"] = round(p.sure + float(it.get("ofset") or 0), 2)  # gösteri süresi: müzik ofseti + müzik
         self._bellek_temizle(i)
         return p
 
@@ -532,67 +597,23 @@ class Motor:
                 ev.set()
 
     def _bellek_temizle(self, i=None):
-        """Setlistteki bütün şarkılar bellekte hazır tutulur (dış sinyal setin ortasındaki bir şarkıya atlarsa
-        dosya açılırken saniye kaybedilmesin). Setlistten çıkan şarkı bellekten de çıkar. RAM azalırsa yalnız
-        çalan, önceki ve sonraki tutulur."""
-        P = self.setlist["parcalar"]
-        if _bos_ram_mb() < 800:
-            keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks - 1, self.indeks, self.indeks + 1, i)}
-        else:
-            keep = {it.get("dosya") for it in P}
+        """v3'teki gibi: bellekte yalnız çalan ve sıradaki şarkı (bir de o an açılmak istenen) tutulur.
+        Arka planda bütün setlisti belleğe alma YOK (v4-v5'te kasmanın sebebiydi)."""
+        keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks, self.indeks + 1, i)}
         sr = int(self.ayar["sr"])
-        for k in [k for k in list(self.onbellek) if k[0] not in keep or k[1] != sr]:
-            self.onbellek.pop(k, None)
-
-    def _hepsini_hazirla(self):
-        """Arka planda, düşük öncelikle, setlistteki şarkıları tek tek belleğe alır. Çalmayı ve veri çıkışını
-        zorlamasın diye: şarkı değişirken beklenir, her şarkıdan sonra ara verilir, boş RAM 1,5 GB'ın altındaysa yüklenmez."""
-        # Not: iş parçacığına düşük öncelik VERİLMEZ. Python'da düşük öncelikli iş parçacığı GIL'i tutarken
-        # yüksek öncelikli ses / sunucu iş parçacıkları onu bekliyor, her şey kilitleniyordu (v4-v5 kasması).
-        time.sleep(5)
-        basarisiz = set()  # açılamayan dosya bir daha denenmez (eskiden 3 sn'de bir aynı dosya baştan çözülüyordu)
-        while self._calis:
-            it = None
-            if not self.ayar.get("hepsini_hazirla", False):  # varsayılan KAPALI (v4-v5'te kasmanın sebebiydi): v3 gibi
-                time.sleep(3)
-                continue
-            try:
-                self._bellek_temizle()
-                sr = int(self.ayar["sr"])
-                pl = list(self.setlist["parcalar"])
-                # sıra: önce çalan şarkıdan sonraki 2 şarkı, sonra (yalnız çalmıyorken) kalanlar
-                n, i0 = len(pl), max(self.indeks, 0)
-                once = [pl[(i0 + k) % n] for k in (1, 2, 0)] if n else []
-                kalan = pl
-                eksik = [x for x in once + kalan
-                         if x.get("dosya") and (x["dosya"], sr) not in self.onbellek and x["dosya"] not in basarisiz
-                         and os.path.isfile(x["dosya"])]
-                # çalarken arka planda dosya çözülmez (ses takılmasın, geçiş kasmasın); durunca / duraklatınca hazırlanır
-                if eksik and self.durum in ("dur", "duraklat") and _bos_ram_mb() > 1500:
-                    it = eksik[0]
-                    # şarkıya geçilir / çalmaya başlanırsa arka plan okuması hemen bırakılır: iki çözme aynı anda
-                    # GIL için yarışınca geçiş dakikalara uzuyordu
-                    p = self._parca_yukle(it["dosya"], sr, iptal=lambda: self.durum not in ("dur", "duraklat"))
-                    if not any(x.get("dosya") == it["dosya"] for x in self.setlist["parcalar"]):
-                        self.onbellek.pop((it["dosya"], sr), None)
-                    else:
-                        it["sure"] = round(p.sure, 2)
-                    time.sleep(2.0)
-                    continue
-            except Exception as ex:
-                if type(ex).__name__ == "Iptal":
-                    time.sleep(1)
-                    continue
-                if it is not None:
-                    basarisiz.add(it.get("dosya"))
-                    print("arka planda açılamadı:", it.get("dosya"), ex)
-            time.sleep(3)
+        with self._yuk_kilit:
+            for k in [k for k in list(self.onbellek) if k[0] not in keep or k[1] != sr]:
+                eski = self.onbellek.pop(k, None)
+                if eski is not None and eski is not self.parca:
+                    eski.birak()
 
     def _on_yukle(self):
-        # v3'teki gibi: çalan ve sonraki şarkı hazır tutulur (aynı dosya iki kez çözülmez: _parca_yukle)
+        # v3'teki gibi: çalan ve sonraki şarkı hazır tutulur (aynı dosya iki kez çözülmez: _parca_yukle).
+        # Bu arada başka şarkıya geçilirse okuma bırakılır (iki çözme aynı anda yarışmasın).
+        g = self._gen
         try:
             for j in (self.indeks, self.indeks + 1):
-                self._parca_al(j)
+                self._parca_al(j, iptal=lambda: self._gen != g)
         except Exception:
             pass
 
@@ -600,16 +621,28 @@ class Motor:
         with self.kilit:
             if not (0 <= i < len(self.setlist["parcalar"])):
                 return
-            onceki = self.durum
+            onceki = self.durum if self.durum != "yukleniyor" else self._onceki_durum
+            self._onceki_durum = onceki
             self.durum = "yukleniyor"
             self.indeks = i
+            self._gen += 1
+            g = self._gen
+            self._yukte_komut = None
         try:
-            p = self._parca_al(i)
+            p = self._parca_al(i, iptal=lambda: self._gen != g)
         except Exception as e:
+            if self._gen != g:  # bu arada başka şarkıya geçildi: o geçiş geçerli
+                return
             self.hata = f"Şarkı açılamadı: {e}"
             self.durum = "dur"
             return
         with self.kilit:
+            if self._gen != g:  # yüklenirken başka şarkı seçildi: sonraki git geçerli
+                return
+            k = self._yukte_komut  # yüklenirken "dur" / "duraklat" basıldıysa o geçerli (eskiden yok sayılıyordu)
+            if k:
+                cal = False
+                onceki = "duraklat" if k == "duraklat" else "dur"
             self.parca = p
             # seçince (dururken) saat tam Out TC (konum 0); ön LTC payı yalnız çalmaya başlarken
             self.pos = int(((-self._on_sn() if cal else 0.0) if konum is None else konum) * p.sr)
@@ -638,19 +671,26 @@ class Motor:
         if self.stream is None and k in ("oynat", "git") and not self.hata:
             self.ses_ac()
         if k == "oynat":
-            if self.parca is None or self.durum == "dur" and self.pos >= self.parca.n:
+            if self.parca is None or self.durum == "dur" and self.pos >= self.parca.n + int(float((self._oge() or {}).get("ofset") or 0) * self.parca.sr):
                 self.git(self.indeks, cal=True)
             else:
                 if self.durum == "dur" and self.pos == 0 and self._on_sn() > 0:
                     self.pos = int(-self._on_sn() * self.parca.sr)  # baştan çalarken ön LTC payı
                 self.durum = "caliyor"
         elif k == "duraklat":
-            if self.durum == "caliyor":
-                self.durum = "duraklat"
+            with self.kilit:
+                if self.durum == "yukleniyor":
+                    self._yukte_komut = "duraklat"
+                elif self.durum == "caliyor":
+                    self.durum = "duraklat"
         elif k == "dur":
-            self.durum = "dur"
-            if self.parca:
-                self.pos = 0
+            with self.kilit:
+                if self.durum == "yukleniyor":
+                    self._yukte_komut = "dur"
+                else:
+                    self.durum = "dur"
+                    if self.parca:
+                        self.pos = 0
         elif k == "sonraki":
             self.git(self.indeks + 1, cal=self.durum == "caliyor")
         elif k == "onceki":
@@ -690,7 +730,8 @@ class Motor:
         fps = int(self.ayar["fps"])
         k = self.duyulan_sn()
         d = {"durum": self.durum, "indeks": self.indeks, "konum": round(k, 3),
-             "sure": round(self.parca.sure, 2) if self.parca else (it or {}).get("sure", 0),
+             "sure": round(self.parca.sure + float((it or {}).get("ofset") or 0), 2) if self.parca else (it or {}).get("sure", 0),
+             "muzik_ofset": float((it or {}).get("ofset") or 0),  # konum gösteri saati; müzik / video konumu = konum - bu
              "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
              # durum etiketleri için güncel ayar (başka sekmede değiştirilince de doğru görünsün)
              "ayar_ozet": {"ltc_kanal": int(self.ayar.get("ltc_kanal") or 0), "muzik": [int(self.ayar.get("muzik_sol") or 0), int(self.ayar.get("muzik_sag") or 0)], "artnet": bool(self.ayar["artnet"].get("gonder")),

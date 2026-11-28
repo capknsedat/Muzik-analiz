@@ -172,14 +172,33 @@ def harita_sequences(rows, song):
     return out
 
 
-def _ses_track(grp, yol, blok=1026):
-    """Konsolun kendi dışa aktarımındaki gibi ses track'i: MP3 Base64 bloklar halinde gömülür, timecode
+def _ses_verisi(yol):
+    """Konsola gidecek ses baytları: orijinal dosya, WAV'a ÇEVRİLMEZ. mp3'te yalnız baştaki ID3v2 etiketi
+    (kapak resmi dahil) ve sondaki ID3v1 etiketi atılır; ses çerçevelerine dokunulmaz. wav / ogg aynen."""
+    veri = open(yol, "rb").read()
+    if os.path.splitext(yol)[1].lower() != ".mp3":
+        return veri
+    while veri[:3] == b"ID3" and len(veri) > 10:
+        b = veri[6:10]
+        boy = (b[0] & 0x7f) << 21 | (b[1] & 0x7f) << 14 | (b[2] & 0x7f) << 7 | (b[3] & 0x7f)
+        boy += 10 + (10 if veri[5] & 0x10 else 0)  # başlık + varsa alt bilgi
+        veri = veri[boy:]
+    if len(veri) > 128 and veri[-128:-125] == b"TAG":
+        veri = veri[:-128]
+    return veri
+
+
+SES_BLOK = 1024  # MA3 her <Block>'tan yalnız 1024 bayt alıyor (1026 yazınca her blokta 2 bayt kayıp: ses bozuluyordu)
+
+
+def _ses_track(grp, yol, blok=SES_BLOK, bas=0.0):
+    """Konsolun kendi dışa aktarımındaki gibi ses track'i: ses Base64 bloklar halinde gömülür, timecode
     içe alınınca Sounds havuzuna kendisi girer (konsolda dışa aktarılmış gerçek örnekten)."""
     import base64
-    ad = "[" + re.sub(r"[^A-Za-z0-9 _\-]", "_", os.path.splitext(os.path.basename(yol))[0])[:60] + "_mp3]"
-    veri = open(yol, "rb").read()
+    ad = ses_ad(yol)
+    veri = _ses_verisi(yol)
     adr = f"ShowData.MediaPools.Sounds.'{ad}'"
-    tr = ET.SubElement(grp, "Track", Name=ad, Guid=guid(), Target=f"ShowData.MediaPools.Sounds.{ad}", Play="", Rec="")
+    tr = ET.SubElement(grp, "Track", Name=muzik_track_ad(yol), Guid=guid(), Target=f"ShowData.MediaPools.Sounds.{ad}", Play="", Rec="")
     dx = ET.SubElement(tr, "DependencyExport", Size="1")
     dep = ET.SubElement(dx, "Dependency", RelAddr=adr, RelAddrNum="14.2.6.1", Address=adr, AddressNum="14.2.6.1")
     snd = ET.SubElement(dep, "Sound", Name=ad, Guid=guid(), FileName=os.path.basename(yol), AutoStart="Yes",
@@ -188,11 +207,18 @@ def _ses_track(grp, yol, blok=1026):
     fc = ET.SubElement(snd, "FileContent", Size=str(len(bloklar)))
     for b in bloklar:
         ET.SubElement(fc, "Block", Base64=base64.b64encode(b).decode())
-    ET.SubElement(tr, "TimeRange", Guid=guid(), Duration="To End", Play="", Rec="")
+    ek = {"Start": f"{bas:.3f}"} if bas and bas > 0 else {}  # TIME SHIFT: müzik timecode'da bu kadar geç başlar (konsolda denenecek)
+    ET.SubElement(tr, "TimeRange", Guid=guid(), Duration="To End", Play="", Rec="", **ek)
 
 
 def ses_ad(yol):
-    return "[" + re.sub(r"[^A-Za-z0-9 _\-]", "_", os.path.splitext(os.path.basename(yol))[0])[:60] + "_mp3]"
+    """Sounds havuzundaki adı (köşeli parantez yok)."""
+    return re.sub(r"[^A-Za-z0-9 _\-]", "_", os.path.splitext(os.path.basename(yol))[0])[:60]
+
+
+def muzik_track_ad(yol):
+    """Timecode içindeki müzik track'inin adı (boş kalırsa MA3 hedefi <...> diye gösteriyor ve kopyalar ayırt edilemiyordu)."""
+    return "MUZIK " + ses_ad(yol)
 
 
 def ses_tc_xml(yol, sure, path):
@@ -223,7 +249,7 @@ def timecode_xml(spec, tcinfo=None):
         if gi == 0:
             ET.SubElement(grp, "MarkerTrack", Name="Marker", Guid=guid())
             if spec.get("mp3_yol"):
-                _ses_track(grp, spec["mp3_yol"])
+                _ses_track(grp, spec["mp3_yol"], bas=float(spec.get("muzik_ofset") or 0))
         for s in (spec["sequenceler"][i] for i in idx):
             target = f"{SEQ_PATH}.{s['no']}"
             obj = f"12.12.0.5.{s['no']}"

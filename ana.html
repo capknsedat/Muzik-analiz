@@ -348,9 +348,9 @@ function akanSaat(){let baz=null,t0=0,son=null,cal=false,fps=30;
     oku(){if(baz==null)return null;let v=baz+(cal?(performance.now()-t0)/1000:0);if(cal&&son!=null&&v<son&&son-v<0.25)v=son;son=v;return tcYaz(v,fps)},
     get cal(){return cal}}}
 const USAAT=akanSaat();let UD=null;
-(function ciz(){let tc,ad,renk='';const ed=$('#ed'),w=ed&&ed.style.display!=='none'&&ed.contentWindow;let au=null,D2=null;try{au=w&&w.au;D2=w&&w.D}catch(e){}
+(function ciz(){let tc,ad,renk='';const ed=$('#ed'),w=ed&&ed.style.display!=='none'&&ed.contentWindow;let au=null,D2=null;try{au=w&&w.au;D2=w&&w.eval('typeof D!=="undefined"?D:null')}catch(e){}
   if(USAAT.cal){tc=USAAT.oku();ad=UD&&UD.ad?(UD.indeks+1)+'. '+UD.ad:'';renk='yesil'}
-  else if(au&&!au.paused){tc=tcYaz(au.currentTime,UD&&UD.fps||30);ad=(D2&&D2.parca)||'';renk='sari'}
+  else if(au&&!au.paused){let zm=0;try{zm=+w.eval("typeof ZM==='function'?ZM():0")||0}catch(e){}tc=tcYaz(au.currentTime+zm,UD&&UD.fps||30);ad=(D2&&D2.parca)||'';renk='sari'}
   else{tc=USAAT.oku()||'--:--:--:--';ad=UD&&UD.ad?(UD.indeks+1)+'. '+UD.ad:''}
   const e=$('#ttc');if(e.textContent!==tc)e.textContent=tc;e.className=renk;if($('#tsarki').textContent!==ad)$('#tsarki').textContent=ad;
   $('#tdurum').className=renk==='yesil'?'on':renk==='sari'?'ed':'';$('#tdurum').title=renk==='yesil'?'Live setlist çalıyor':renk==='sari'?'Düzenleyici çalıyor':'Durdu';

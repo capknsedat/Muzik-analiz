@@ -365,27 +365,51 @@ def ses_komutlari(outdir, tc, data, spec):
         return [], "müzik eklenemedi: bu bilgisayarda grandMA3 onPC kütüphanesi yok (konsol başka cihazdaysa Dosyaları üret ile)"
     d = os.path.join(kut, "datapools", "timecodes")
     os.makedirs(d, exist_ok=True)
-    dosya = "muzikanaliz_ses_" + "".join(c if c.isalnum() else "_" for c in os.path.basename(outdir))[:50]
+    dosya = "muzikanaliz_ses2_" + "".join(c if c.isalnum() else "_" for c in os.path.basename(outdir))[:50]  # ses2: v5'in bozuk XML'i kullanılmasın
     fp = os.path.join(d, dosya + ".xml")
     if not os.path.isfile(fp) or os.path.getmtime(fp) < os.path.getmtime(yol):
         ma3.ses_tc_xml(yol, float(data.get("sure") or 0), fp)
     ad = ma3.ses_ad(yol)
+    tad = ma3.muzik_track_ad(yol)
     g = SES_GECICI_TC
-    kod = ("local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
-           f"local ad='{ad}' local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end "
-           "for _,gr in ipairs(K(tc)) do for _,t in ipairs(K(gr)) do if (t.name or '')==ad then P('muzik zaten timecode icinde') return end end end "
-           "local function BUL() local ok2,sp=pcall(function() return ShowData().MediaPools.Sounds end) if not ok2 or not sp then return nil end "
-           "for _,x in ipairs(K(sp)) do if (x.name or '')==ad then return x end end return nil end "
-           "local snd=BUL() "
-           f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') "
-           f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor: '..tostring(r)) snd=BUL() end "
-           f"Cmd('Delete Timecode {g} /nc') "
-           "if not snd then P('muzik Sounds havuzuna girmedi (Third Party Software EULA onayli mi?)') return end "
+    # Bir timecode'da TEK müzik track'i: bizim sese bakan ilk track kalır (adı yazılır), kopyalar ve başka
+    # şarkıların müzik track'leri silinir (v5'te her gönderimde yeni track ekleniyor, sesler üst üste çalıyordu).
+    # İki komut (MA3 ~1830 karakterden uzun Lua satırını kesiyor): 1) ses Sounds havuzunda yoksa içe al  2) timecode'da tek müzik track'i
+    bas_ = "local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " + f"local ad='{ad}' " + \
+           ("local function BUL() local ok2,sp=pcall(function() return ShowData().MediaPools.Sounds end) if not ok2 or not sp then return nil end "
+            "for _,x in ipairs(K(sp)) do if (x.name or '')==ad then return x end end return nil end ")
+    kod1 = (bas_ + "local snd=BUL() "
+            f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') "
+            f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor: '..tostring(r)) snd=BUL() end "
+            f"Cmd('Delete Timecode {g} /nc') "
+            "if not snd then P('muzik Sounds havuzuna girmedi (Third Party Software EULA onayli mi?)') end "
+            "end) if not ok then Printf('MuzikAnaliz canli hata (muzik ice alma): '..tostring(e)) end")
+    # Bir timecode'da TEK müzik track'i: bizim sese bakan ilk track kalır (adı yazılır), kopyalar ve başka
+    # şarkıların müzik track'leri silinir (v5'te her gönderimde yeni track ekleniyor, sesler üst üste çalıyordu).
+    kod = (bas_ + f"local tad='{tad}' local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end local snd=BUL() if not snd then return end "
+           "local function SES(x) local ok3,c=pcall(function() return x.target:GetClass() end) local n=tostring(x.name or '') "
+           "return (ok3 and c=='Sound') or n:find('^MUZIK ')~=nil or n:find('^%[')~=nil end "
+           "local kalan=nil local sil={} "
+           "for _,gr in ipairs(K(tc)) do for _,t in ipairs(K(gr)) do if SES(t) then "
+           "local ok4,ayni=pcall(function() return t.target==snd end) "
+           "if kalan==nil and ok4 and ayni then kalan=t else sil[#sil+1]=t end end end end "
+           "for i=#sil,1,-1 do Cmd('Delete '..sil[i]:ToAddr()..' /nc') end "
+           "if #sil>0 then P(#sil..' fazla / eski muzik track\\'i silindi') end "
+           "if kalan then kalan:Set('Name',tad) P('muzik zaten timecode icinde (tek track)') return end "
            "local gr=K(tc)[1] or tc:Append('TrackGroup') gr=K(tc)[1] or gr "
-           "local t=gr:Append('Track') t:Set('Name',ad) t:Set('Target',snd) if #K(t)==0 then pcall(function() t:Append('TimeRange') end) end "
+           "local t=gr:Append('Track') t:Set('Name',tad) t:Set('Target',snd) if #K(t)==0 then pcall(function() t:Append('TimeRange') end) end "
            "P('muzik timecode {tc} icine eklendi') "
            "end) if not ok then Printf('MuzikAnaliz canli hata (muzik): '..tostring(e)) end").replace("{tc}", str(int(tc)))
-    return [_lua(kod)], "müzik"
+    # TIME SHIFT: müziğin timecode'daki başlangıcı = müzik ofseti (ayrı komut: MA3 ~2000 karakterden uzun Lua satırını keser).
+    # Önce iç birim RawStart (saniye * 2^24, marker'larda tutuyor), olmazsa Start. Konsolda denenecek.
+    ofs = float(spec.get("muzik_ofset") or 0)
+    bas = ("local ok,e=pcall(function() " + _K_TANIM + f"local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end local O={ofs:.3f} "
+           "for _,g in ipairs(K(tc)) do for _,t in ipairs(K(g)) do local ok2,c=pcall(function() return t.target:GetClass() end) "
+           "if (ok2 and c=='Sound') or tostring(t.name or ''):find('^MUZIK ') then local r=K(t)[1] if r then "
+           "if not pcall(function() r:Set('RawStart',math.floor(O*16777216+0.5)) end) then pcall(function() r:Set('Start',string.format('%.3f',O)) end) end "
+           "Printf('MuzikAnaliz canli: muzik baslangici '..O..' sn') end end end end "
+           "end) if not ok then Printf('MuzikAnaliz canli hata (muzik baslangici): '..tostring(e)) end")
+    return [_lua(kod1), _lua(kod), _lua(bas)], "müzik" + (f" ({ofs:+.2f} sn)" if ofs else "")
 
 
 def _eski_track_sil(tc, adlar):
@@ -522,7 +546,7 @@ def _sira_kur(tc, adlar):
     return _lua("local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " +
                 f"local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end local g=K(tc)[1] if not g then return end "
                 "local function MT(x) local ok,c=pcall(function() return x:GetClass() end) return (x.name or '')=='Bolumler' or (ok and c=='MarkerTrack') end "
-                "local function SES(x) local ok,c=pcall(function() return x.target:GetClass() end) return (ok and c=='Sound') or tostring(x.name or ''):find('^%[')~=nil end "
+                "local function SES(x) local ok,c=pcall(function() return x.target:GetClass() end) return (ok and c=='Sound') or tostring(x.name or ''):find('^%[')~=nil or tostring(x.name or ''):find('^MUZIK ')~=nil end "
                 "local function TR() local r={} for _,x in ipairs(K(g)) do if not MT(x) then r[#r+1]=x end end return r end "
                 f"local ist={{{liste}}} local pos,n=1,0 "
                 "local function YER(f) local t=TR() for i=pos,#t do if f(t[i]) then if i~=pos then Cmd('Move '..t[i]:ToAddr()..' At '..t[pos]:ToAddr()) n=n+1 end pos=pos+1 return end end end "
