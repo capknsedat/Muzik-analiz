@@ -689,7 +689,7 @@ function draw0(){
     bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
   zamanCiz(w,h,off);
   // oynatma çizgisi
-  const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h);
+  if(!TAKIP){const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h)}  // setlist takipte çizgi ayrı katmanda (#tkc)
 }
 // bant ne kadar aşağıda çizilmeli (canvas koordinatı): yapışkan başlığın altı - düzenleyici alanının üstü
 function bandOff(){const hd=document.querySelector('header'),r=cv.getBoundingClientRect();const hb=hd?hd.getBoundingClientRect().bottom:0;
@@ -1154,7 +1154,16 @@ let SETCAL=false;
 function canliUyar(){const b=$('#play');b.textContent='Setlist çalıyor';b.title='Live setlist çalarken burada çalınamaz. Setlisti durdur.'}
 // Setlist bu şarkıyı çalarken çalma çizgisi setlistin saniyesiyle yürür (ses setlistten; burada olaylar görülür, Q ile eklenir)
 let TAKIP=null;const oynT=()=>TAKIP?TAKIP.k+(TAKIP.cal?(performance.now()-TAKIP.p)/1000:0):au.currentTime;
-function takipCiz(){if(!TAKIP)return;const t=oynT();$('#tm').textContent=fmt(t);const x=X(t);if(OTO&&TAKIP.cal&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=SX(t)-sc.clientWidth*.15;draw();requestAnimationFrame(takipCiz)}
+// Setlist çalarken öncelik setlistte: düzenleyici baştan ÇİZİLMEZ, yalnız yeşil çizgi (ayrı ince katman) kayar.
+// Tam çizim yalnız sayfa kaydırılınca (çizgi ekranın sağına gelince) bir kez olur.
+let TK_id=0;const TKC=(()=>{const d=document.createElement('div');d.id='tkc';d.style.cssText='position:absolute;top:0;left:0;width:2px;background:#28ff28;pointer-events:none;z-index:3;display:none;will-change:transform';sp.appendChild(d);return d})();
+function takipCiz(){if(!TAKIP)return;const id=++TK_id;let sonYazi=0;TKC.style.display='block';draw();
+  const dongu=()=>{if(!TAKIP||id!==TK_id){if(!TAKIP){TKC.style.display='none';draw()}return}
+    if(!document.hidden){const t=oynT(),x=X(t),n=performance.now();
+      if(OTO&&TAKIP.cal&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=SX(t)-sc.clientWidth*.15;  // kaydırma olayı bir kez tam çizer
+      TKC.style.height=cv.style.height;TKC.style.transform='translateX('+Math.round(SX(t))+'px)';
+      if(n-sonYazi>100){sonYazi=n;$('#tm').textContent=fmt(t)}}
+    requestAnimationFrame(dongu)};requestAnimationFrame(dongu)}
 async function canliBak(){try{const t0=performance.now();const d=await (await fetch('/api/canli/durum',{cache:'no-store'})).json();const c=d.durum==='caliyor';
   const bu=d.analiz===JID&&(c||(d.durum==='duraklat'&&TAKIP));
   if(bu){const k=Math.max(0,d.konum-(+d.muzik_ofset||0)+(c?(performance.now()-t0)/2000:0)),bas=!TAKIP;TAKIP={k,p:performance.now(),cal:c};if(bas)takipCiz()}

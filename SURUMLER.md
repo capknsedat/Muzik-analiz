@@ -8,7 +8,23 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v4 | `5137645` | [v4-gpu-20261123-2308-5137645](https://github.com/capknsedat/Muzik-analiz/releases/tag/v4-gpu-20261123-2308-5137645) |
 | v5 | `e74ac77` | [v5-gpu-20261124-2150-e74ac77](https://github.com/capknsedat/Muzik-analiz/releases/tag/v5-gpu-20261124-2150-e74ac77) |
 | v5.1 | `3e8fcea` | derlenmedi (GitHub Actions faturalama limiti) |
-| v6 | (bu commit) | GPU derlemesi |
+| v6 | `b7b17f5` | v6-gpu-20261128-1730-b7b17f5 (stabil değil) |
+| v6.1 | (bu commit) | GPU derlemesi |
+
+## v6.1 (28 Kasım)
+**Amaç:** v3 stabilliği. v6'nın bütün özellikleri yerinde.
+**Düzeltilenler**
+- Şarkı çalma v3'teki gibi: çalmadan önce dosyanın tamamı belleğe alınır (v6.0'daki "çalarken arkada okuma" kapalı; Ayarlar'da "Hızlı şarkı açma" ile isteğe bağlı). mp3'ler v3'teki gibi librosa ile çözülür.
+  v6'da bu yüzden: analiz sürerken ya da makine meşgulken müzik 5-10 sn susuyordu, müzik bitince LTC akmaya devam ediyordu, setlist geçişi kasıyordu.
+- Windows konsolunda fareyle seçim (QuickEdit) kapalı: siyah pencereye tıklanınca program tamamen donuyordu.
+- Setlist çalarken düzenleyici her karede baştan çiziliyordu (bütün pencereyi kilitliyordu); artık baştan çizilmez, yalnız yeşil çizgi ayrı katmanda kayar (saniyede 20 çizimden 0'a).
+- mp4'ten analiz edilen şarkının sesi MA3'e mp3 (320 kbps) olarak gider; 40-60 MB wav konsola girmiyordu.
+- Şarkı setlistteyse "MA3'e gönder" timecode'a TC Slot (Ayarlar > grandMA3 > LTC TC Slot), offset (setlistteki Out TC, "1h" biçimi), Auto Start / Stop ve SwitchOff "Playbacks Off" yazar (komutlar konsolda denendi).
+- Şarkı yüklenirken Dur hemen durur.
+- Analiz sonuçları hazır olunca hemen "bitti"; dalga ve PDF arkada yazılır.
+- Setlistten silinen şarkının "Şarkı açılamadı" hatası ekranda takılı kalmıyor.
+- Video penceresi sütuna sığar; başlığından sürükleyip büyütürken tutamaç fareden kaçmıyor.
+- Tarayıcı isteği yarıda kesince konsola hata yazılmıyor. Müzik kutusunda takılma sayacı (ses kartı boş kaldıysa).
 
 ## v6 (28 Kasım)
 **Temel:** v5.1 (v3 kadar stabil setlist) üstüne. Setlist geçişi en çok 0,5 sn (mp3 + mp4 karışık).

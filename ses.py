@@ -117,6 +117,38 @@ def konsol_icin(path, outdir, sr=44100):
     return hedef
 
 
+def konsol_mp3(yol):
+    """MA3 Sounds havuzuna gidecek dosya: mp3 aynen; wav / mp4 vb. yanındaki 'ma3_ses' klasörüne 320 kbps mp3 yapılır
+    (aynı ad, bir kez). mp4'ten çıkan 40-60 MB wav, timecode XML'ine gömülünce konsol içe almıyordu."""
+    if os.path.splitext(yol)[1].lower() == ".mp3" or not os.path.isfile(yol):
+        return yol
+    hedef = os.path.join(os.path.dirname(yol), "ma3_ses", os.path.splitext(os.path.basename(yol))[0] + ".mp3")
+    if os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(yol):
+        return hedef
+    import av
+    sr = 44100
+    y = oku(yol, sr)
+    if y.ndim == 1:
+        y = np.stack([y, y])
+    y = np.clip(y[:2], -1, 1).astype(np.float32)
+    os.makedirs(os.path.dirname(hedef), exist_ok=True)
+    gecici = hedef + ".yaziliyor"
+    with av.open(gecici, "w", format="mp3") as c:
+        st = c.add_stream("libmp3lame", rate=sr)
+        st.layout = "stereo"
+        st.bit_rate = 320000
+        n = 1152 * 64
+        for i in range(0, y.shape[1], n):
+            fr = av.AudioFrame.from_ndarray(np.ascontiguousarray(y[:, i:i + n]), format="fltp", layout="stereo")
+            fr.sample_rate = sr
+            for p in st.encode(fr):
+                c.mux(p)
+        for p in st.encode(None):
+            c.mux(p)
+    os.replace(gecici, hedef)
+    return hedef
+
+
 def tepeler(outdir, yol):
     """Dalga için saniyede 100 tepe değeri; outdir/.onbellek/tepeler.json'a yazılır (düzenleyici ve PDF aynı veriyi kullanır).
     mp4 / mov gibi dosyalarda ses PyAV ile çıkarılır (oku)."""

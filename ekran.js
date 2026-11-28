@@ -117,10 +117,14 @@ function yukseklik(el,anahtar,def,ust){let h0=def;try{h0=+localStorage.getItem('
   const ayar=v=>{el.style.flex='0 0 '+v+'px';el.style.height=v+'px'};if(h0)ayar(h0);
   const t=document.createElement('div');t.className='kisayr';t.title='Sürükle: büyüt / küçült · çift tık: varsayılan';
   if(ust)el.parentNode.insertBefore(t,el);else el.after(t);
-  t.addEventListener('pointerdown',e=>{e.preventDefault();t.classList.add('on');const y0=e.clientY,b0=el.getBoundingClientRect().height;
-    const mv=ev=>{const v=Math.max(0,Math.round(b0+(ust?y0-ev.clientY:ev.clientY-y0)));ayar(v);try{localStorage.setItem('yuk_'+anahtar,v)}catch(e){}};
-    const up=()=>{t.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
-    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+  // sürüklerken: kutu sütuna sığmayacak kadar büyümez (fareyle tutamaç ayrışmaz), iframe'ler fareyi yutmasın diye kapatılır
+  const sigdir=v=>{ayar(v);const p=el.parentNode,f=p.scrollHeight-p.clientHeight;if(f>0){v=Math.max(0,v-f);ayar(v)}return v};
+  t.addEventListener('pointerdown',e=>{e.preventDefault();t.classList.add('on');try{t.setPointerCapture(e.pointerId)}catch(x){}
+    el.style.maxHeight='';el.classList.remove('sigdi');const y0=e.clientY,b0=el.getBoundingClientRect().height;
+    const ifr=[...document.querySelectorAll('iframe')];ifr.forEach(f=>f.style.pointerEvents='none');
+    const mv=ev=>{let v=Math.max(0,Math.round(b0+(ust?y0-ev.clientY:ev.clientY-y0)));v=sigdir(v);try{localStorage.setItem('yuk_'+anahtar,v)}catch(e){}};
+    const up=()=>{t.classList.remove('on');ifr.forEach(f=>f.style.pointerEvents='');removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
   t.addEventListener('dblclick',()=>{try{localStorage.removeItem('yuk_'+anahtar)}catch(e){}el.style.flex='';el.style.height='';if(def)ayar(def)})}
 // ---- Pencere başlığına tıkla: kıs / aç (kalıcı). Başlıktaki düğmeler ve seçimler etkilenmez.
 function katla(win,anahtar){const mt=win.querySelector(':scope>.mt');if(!mt)return;

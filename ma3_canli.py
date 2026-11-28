@@ -5,6 +5,7 @@ MA3'te: Menü > In & Out > OSC: bir satır ekle, bu bilgisayarın ağındaki ara
 MA3 bunu komut satırına yazılmış gibi çalıştırır. Bu kısım henüz gerçek konsolda denenmedi: test düğmesi
 her adımın sonucunu MA3'ün komut satırı geri bildirimine (System Monitor) yazar.
 """
+import re
 import socket
 import struct
 import time
@@ -356,6 +357,11 @@ def ses_komutlari(outdir, tc, data, spec):
     yol = data.get("mp3") or ""
     if not os.path.isfile(yol):
         return [], "müzik dosyası yok"
+    try:  # mp4'ten analiz edilenlerde müzik wav: konsola mp3 olarak gider (büyük wav Sounds havuzuna girmiyordu)
+        import ses
+        yol = ses.konsol_mp3(yol)
+    except Exception as e:
+        return [], f"müzik mp3'e çevrilemedi: {e}"
     if os.path.splitext(yol)[1].lower() not in (".mp3", ".wav", ".ogg"):
         return [], "müzik mp3 / wav değil"
     if os.path.getsize(yol) > 95 * 2**20:
@@ -425,7 +431,32 @@ SON_SIRA = {}  # son gönderimde şeritlere verilen kalıcı sıralar (editör k
 _APP = {"bolum": 950}  # bölüm renklerinin Appearance başlangıcı (gönderirken app_base + 49)
 
 
-def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None):
+def setlist_tc_komutu(tc, out_tc, slot=1):
+    """Şarkı setlistte ise: timecode o TC Slot'u (LTC girişi) izler, Offset = setlistteki Out TC, Auto Start / Stop açık,
+    aralık bitince açtığı playback'ler kapanır. Özellik önce nesneye yazılır, olmazsa komut satırından."""
+    hms = str(out_tc or "").strip()
+    if not re.fullmatch(r"\d{1,2}:\d{2}:\d{2}:\d{2}", hms):
+        return None
+    sa, dk, sn = (int(x) for x in hms.split(":")[:3])
+    # konsolda denendi: "1h" tutuyor, "01:00:00:00" illegal value
+    ofs = (f"{sa}h" if sa else "") + (f"{dk}m" if dk else "") + (f"{sn}s" if sn else "") or "0s"
+    ozl = [("TCSlot", [str(int(slot))]), ("AutoStart", ["Yes"]), ("AutoStop", ["Yes"]),
+           ("SwitchOff", ["Playbacks Off"]), ("OffsetTCSlot", [ofs, str(sa * 3600 + dk * 60 + sn)])]
+    # önce komut satırı (konsolda denenmiş yol), olmazsa nesneye yazma
+    k = [f"local t=DataPool().Timecodes[{int(tc)}] if not t then return end local bad={{}} "
+         "local function OK(r) r=string.lower(tostring(r or 'ok')) return r=='ok' or r=='' end "
+         "local function Y(ad,vs) for _,v in ipairs(vs) do "
+         f"if OK(Cmd('Set Timecode {int(tc)} Property \\034'..ad..'\\034 \\034'..v..'\\034')) then return end "
+         "if pcall(function() t[ad]=v end) then return end end bad[#bad+1]=ad end "]
+    for ad, vs in ozl:
+        k.append("Y('%s',{%s}) " % (ad, ",".join("'%s'" % v for v in vs)))
+    k.append(f"if #bad>0 then ErrPrintf('MuzikAnaliz: timecode {int(tc)} ayari yazilamadi: '..table.concat(bad,', ')) "
+             f"else Printf('MuzikAnaliz: timecode {int(tc)} TC Slot {int(slot)}, offset {hms}, Auto Start/Stop acik') end")
+    return _lua("".join(k))
+
+
+def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None,
+                       setlist_tc=None, tc_slot=1):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
@@ -535,6 +566,11 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         ozet.append(f"{len(spec['bolumler'])} bölüm marker")
     # satır sırası her gönderimde: en üstte bölümler (marker), hemen altında müzik, sonra şeritler exe'deki sırayla
     out.append(_sira_kur(tc, [_ad_temiz(x.get("satir") or x["ad"]) for x in spec["sequenceler"]]))
+    if setlist_tc:  # şarkı setlistte: timecode setlistteki saatten LTC ile kendiliğinden başlar / durur
+        k = setlist_tc_komutu(tc, setlist_tc, tc_slot)
+        if k:
+            out.append(k)
+            ozet.append(f"TC Slot {int(tc_slot)}, offset {setlist_tc} (setlistteki gibi)")
     return out, ozet, tc
 
 

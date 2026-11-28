@@ -43,6 +43,9 @@ td.no{width:1%;text-align:center;color:#aaa;cursor:grab;user-select:none}td.no:h
 .pl{font-size:11px;color:var(--mut);width:3.4em;align-self:center}
 #vidw .mb{padding:0}#vidw[style*="height"] #vid{max-height:none;height:100%;aspect-ratio:auto}
 #vid{width:100%;aspect-ratio:16/9;max-height:34vh;border:0;display:block;background:#000}
+/* sütun taşarsa (Çalan büyüdü, hata satırı çıktı, yükseklik elle büyütüldü) video penceresi kalan yere sığar; görüntü aşağı kayıp kesilmez */
+#vidw.sigdi{display:flex;flex-direction:column;overflow:hidden}#vidw.sigdi .mb{flex:1;min-height:0}#vidw.sigdi #vid{height:100%;max-height:none;aspect-ratio:auto}
+#hata{max-height:90px;overflow:auto}
 #hata{display:none;color:#ff8a8a;font-size:12px;white-space:pre-wrap;padding:6px 10px;border-top:1px solid #000;background:#1a0c0c}
 .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 10px}
 label{display:block;font-size:12px;color:#aaa}
@@ -89,6 +92,7 @@ body.ayar #ayarlar{height:100vh}
     <label>Müzik sağ → kanal<select id="a_muzik_sag" class="kan"></select></label>
     <label>Müzik seviyesi (dB)<input id="a_muzik_db" type="number" step="0.5"></label>
     <label class="cb" style="grid-column:1/-1"><input type="checkbox" id="a_otomatik_devam"> Şarkı bitince sonrakine geç, arada <input id="a_bosluk" type="number" step="0.5" min="0" style="width:64px;display:inline-block;margin:0 4px"> sn</label>
+    <label class="cb" style="grid-column:1/-1" title="Kapalı (önerilen, v3 gibi): şarkı önce tamamen belleğe alınır, sonra çalar; en stabili. Açık: ilk 4 sn hazır olunca çalar, kalanı çalarken arkada okunur (geçiş daha hızlı ama zayıf bilgisayarda ses / video takılabilir)."><input type="checkbox" id="a_hizli_ac"> Hızlı şarkı açma (çalarken arkada oku)</label>
   </div><div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="main" id="b_ses">Sesi aç / yeniden başlat</button><span id="ses_bilgi" class="note" style="margin:0"></span></div></div></div>
   <div class="mawin"><div class="mt">LTC çıkışı</div><div class="mb"><div class="f">
     <label>LTC → kanal<select id="a_ltc_kanal" class="kan"></select></label>
@@ -117,6 +121,7 @@ body.ayar #ayarlar{height:100vh}
     <label>BPM speed master (ör. 3.1; boş = kapalı)<input id="a_ma3_bpm_master" placeholder="3.1"></label>
     <label>Canlı timecode no (boş = analizdeki)<input id="a_ma3_tc_no" type="number" min="1" step="1"></label>
     <label>Timecode ofset (kare, 30 fps)<input id="a_ma3_ofset_kare" type="number" step="1"></label>
+    <label title="Setlistteki şarkı MA3'e gönderilince timecode bu TC Slot'u (LTC girişi) izler, offset setlistteki Out TC olur, Auto Start / Stop açılır">LTC TC Slot (MA3)<input id="a_ma3_tc_slot" type="number" min="1" max="8" step="1" placeholder="1"></label>
     <label>Geri bilgi OSC satırı (SendOSC no)<input id="a_ma3_osc_satir" type="number" min="1" step="1"></label>
     <label>Geri bilgi dinleme portu<input id="a_ma3_dinle_port" type="number" min="1" step="1"></label>
   </div>
@@ -140,7 +145,11 @@ body.ayar #ayarlar{height:100vh}
 </div>
 <script src="/ekran.js"></script>
 <script>{const t=document.getElementById('slt'),th=t.querySelectorAll('th');oranliSutunlar(t,'setlist',[{def:28,min:22},{def:170,min:60},{def:112,min:70},{def:132,min:80},{def:44,min:34},{def:44,min:34},{def:52,min:40}]);
- {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true);yukseklik(v,'video',0,true);c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0'}}</script>
+ {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true);yukseklik(v,'video',0,true);c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0';
+  const col=document.getElementById('panelk'),sig=()=>{v.style.maxHeight='';v.classList.remove('sigdi');const fazla=col.scrollHeight-col.clientHeight;
+    if(fazla>1&&v.style.display!=='none'){const h=v.getBoundingClientRect().height;v.style.maxHeight=Math.max(70,Math.floor(h-fazla))+'px';v.classList.add('sigdi')}};
+  window.videoSigdir=sig;const ro=new ResizeObserver(()=>requestAnimationFrame(sig));ro.observe(col);[...col.children].forEach(x=>ro.observe(x));
+  const h=document.getElementById('hata');if(h)new MutationObserver(()=>requestAnimationFrame(sig)).observe(h,{childList:true,characterData:true,subtree:true,attributes:true})}}</script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -153,8 +162,8 @@ async function api(yol,veri,ham){
   const r=await fetch('/api/canli/'+yol,o);const j=await r.json();
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
-const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk'];
-const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','osc_satir','dinle_port']};
+const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk','hizli_ac'];
+const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','osc_satir','dinle_port']};
 let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}
@@ -293,7 +302,7 @@ function goster(d){
   $('#ad').textContent=d.ad?`${d.indeks+1}. ${d.ad}${d.video?'  🎬':''}`:'Setlist boş';
   $('#durumt').textContent=DURUM[d.durum]||d.durum;
   $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';
-  const s=$('#p_ses'),mz=(d.ayar_ozet||{}).muzik||[];s.textContent=d.ses==='kapalı'?'Müzik: ses kapalı':'Müzik: ses kartı çıkış '+mz.filter(x=>x>0).join('-');s.title=d.ses;s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
+  const s=$('#p_ses'),mz=(d.ayar_ozet||{}).muzik||[];s.textContent=(d.ses==='kapalı'?'Müzik: ses kapalı':'Müzik: ses kartı çıkış '+mz.filter(x=>x>0).join('-'))+(d.takilma?' · takılma '+d.takilma:'');s.title=d.ses+(d.takilma?' · ses kartı '+d.takilma+' kez boş kaldı (cızırtı / kesilme)':'');s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
   if(A&&d.ayar_ozet){A.ltc_kanal=d.ayar_ozet.ltc_kanal;A.artnet.gonder=d.ayar_ozet.artnet;A.chase.acik=d.ayar_ozet.chase;A.mtc.gonder=d.ayar_ozet.mtc}
   if(A){const o=d.ayar_ozet||{},P=(id,on,t,ti,c)=>{const e=$('#'+id);e.className='pill'+(c||(on?' on':''));e.textContent=t;e.title=ti||''};
     P('p_ltc',A.ltc_kanal>0,A.ltc_kanal>0?'LTC: ses kartı çıkış '+A.ltc_kanal:'LTC: kapalı','LTC ses çıkışı (Ayarlar › LTC çıkışı)');

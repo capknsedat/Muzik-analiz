@@ -195,6 +195,8 @@ def _ses_track(grp, yol, blok=SES_BLOK, bas=0.0):
     """Konsolun kendi dışa aktarımındaki gibi ses track'i: ses Base64 bloklar halinde gömülür, timecode
     içe alınınca Sounds havuzuna kendisi girer (konsolda dışa aktarılmış gerçek örnekten)."""
     import base64
+    import ses
+    yol = ses.konsol_mp3(yol)  # wav / mp4 sesi mp3 olarak gider (büyük wav konsola girmiyordu)
     ad = ses_ad(yol)
     veri = _ses_verisi(yol)
     adr = f"ShowData.MediaPools.Sounds.'{ad}'"
@@ -894,6 +896,11 @@ def write_spec(spec, outdir):
     macro_name = f"{slug}_kurulum"
     if spec.get("mp3_yol") and os.path.exists(spec["mp3_yol"]):
         import shutil
+        try:  # mp4 / wav kaynaklı şarkı: konsola mp3 gider
+            import ses
+            spec = dict(spec, mp3_yol=ses.konsol_mp3(spec["mp3_yol"]))
+        except Exception as e:
+            print("müzik mp3'e çevrilemedi:", e)
         sdir = os.path.join(base, "gma3_library", "media", "sounds")
         os.makedirs(sdir, exist_ok=True)
         shutil.copy(spec["mp3_yol"], os.path.join(sdir, os.path.basename(spec["mp3_yol"])))

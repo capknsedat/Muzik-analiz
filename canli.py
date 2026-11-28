@@ -38,13 +38,14 @@ VARSAYILAN = {
     "on_ltc": 0.0,  # şarkıdan önce LTC kaç saniye önce başlasın (konsol kilitlensin)
     "son_ltc": 0.0,
     "otomatik_devam": False,
+    "hizli_ac": False,  # True: şarkı ilk 4 sn çözülünce çalar, kalanı çalarken arkada çözülür (geçiş hızlı). False (v3 gibi, varsayılan): önce tamamen çözülür
     "bosluk": 2.0,  # otomatik devamda şarkılar arası sessizlik (saniye, ön LTC dahil değil)
     "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False, "kart": ""},  # kart: gönderilecek ağ kartının IP'si (boş = Windows seçer)
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
     "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": "",
-            "tc_no": "", "ofset_kare": 0, "osc_satir": 2, "dinle_port": 8001},
+            "tc_no": "", "ofset_kare": 0, "tc_slot": 1, "osc_satir": 2, "dinle_port": 8001},
 }
 
 
@@ -192,7 +193,7 @@ class Parca:
     Aynı dosya iki kez çözülmez; bellekten çıkarılırsa (birak) arka okuma durur."""
     ILK_SN = 4.0
 
-    def __init__(self, dosya, sr, iptal=None):
+    def __init__(self, dosya, sr, iptal=None, hizli=False):
         import ses
         self.dosya = dosya
         self.sr = sr
@@ -201,11 +202,14 @@ class Parca:
         self.hazir = 0
         akis = None
         try:
-            akis = ses.akis(dosya, sr)
+            akis = ses.akis(dosya, sr) if hizli else None  # v3 gibi (varsayılan): akış yok, dosya baştan sona çözülür
         except Exception:
             akis = None
         if akis is None:  # akış açılamadı: eskisi gibi hepsini birden çöz
-            self.muzik = np.ascontiguousarray(ses.oku(dosya, sr, iptal=iptal), dtype=np.float32)
+            # v3'teki gibi: mp3/wav librosa ile (çözme C'de, ses iş parçacığını bekletmez); iptal yalnız başlamadan bakılır
+            if iptal is not None and iptal():
+                raise ses.Iptal()
+            self.muzik = np.ascontiguousarray(ses.oku(dosya, sr) if not hizli else ses.oku(dosya, sr, iptal=iptal), dtype=np.float32)
             self.n = self.hazir = self.muzik.shape[1]
             self.sure = self.n / sr
             return
@@ -309,6 +313,7 @@ class Motor:
         self._midi_cikis_ad = ""
         self._mtc_son = None
         _oncelik_ver(surec=True)
+        threading.Thread(target=self._isit, daemon=True).start()
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
 
@@ -390,6 +395,7 @@ class Motor:
                 self.parca = None
                 self.pos = 0
                 self.bitti = False
+            self._hata_sil("Şarkı açılamadı")  # setlist değişti (ör. açılamayan şarkı silindi): eski hata ekranda kalmasın
         self.kaydet()
         threading.Thread(target=self._on_yukle, daemon=True).start()
 
@@ -511,8 +517,19 @@ class Motor:
                 pass
             self._artnet_dinle = None
 
+    def _isit(self):
+        """librosa'nın ilk kullanımı (içe aktarma + derleme) 1-2 sn sürüp ses iş parçacığını bekletiyor;
+        açılışta, müzik çalmadan önce bir kez yapılır."""
+        try:
+            import librosa
+            librosa.resample(np.zeros(4410, dtype=np.float32), orig_sr=44100, target_sr=48000)
+        except Exception:
+            pass
+
     def _cb(self, out, frames, tinfo, status):
         out.fill(0)
+        if status and getattr(status, "output_underflow", False) and self.durum == "caliyor":
+            self.takilma = getattr(self, "takilma", 0) + 1  # ses kartı boş kaldı (cızırtı / kesilme): ekranda sayılır
         try:
             self.isle(out, frames)
         except Exception:
@@ -587,7 +604,7 @@ class Motor:
                 ev.wait(180)
                 continue
             try:
-                p = Parca(dosya, sr, iptal)
+                p = Parca(dosya, sr, iptal, hizli=bool(self.ayar.get("hizli_ac")))
                 with self._yuk_kilit:
                     self.onbellek[key] = p
                 return p
@@ -644,6 +661,7 @@ class Motor:
                 cal = False
                 onceki = "duraklat" if k == "duraklat" else "dur"
             self.parca = p
+            self._hata_sil("Şarkı açılamadı")  # eski şarkının hatası ekranda kalmasın
             # seçince (dururken) saat tam Out TC (konum 0); ön LTC payı yalnız çalmaya başlarken
             self.pos = int(((-self._on_sn() if cal else 0.0) if konum is None else konum) * p.sr)
             self.pos_t = time.monotonic()
@@ -651,6 +669,10 @@ class Motor:
             self.durum = "caliyor" if cal else ("duraklat" if onceki in ("caliyor", "duraklat") and konum else "dur")
         threading.Thread(target=self._on_yukle, daemon=True).start()
         self.bpm_yolla()
+
+    def _hata_sil(self, onek):
+        """hata satırından yalnız o türden olanı kaldırır (diğer hatalar, ör. ses çıkışı, kalır)."""
+        self.hata = " · ".join(x for x in (self.hata or "").split(" · ") if x and not x.startswith(onek))
 
     def bpm_yolla(self):
         """Şarkının BPM'ini MA3 speed master'a yollar (ayar: ma3.bpm_master, ör. 3.1; boş = kapalı)."""
@@ -686,7 +708,13 @@ class Motor:
         elif k == "dur":
             with self.kilit:
                 if self.durum == "yukleniyor":
-                    self._yukte_komut = "dur"
+                    # şarkı açılırken Dur: beklemeden durur; açılan şarkı yarıda bırakılır (dur her zaman çalışsın)
+                    self._gen += 1
+                    self._yukte_komut = None
+                    self.parca = None
+                    self.pos = 0
+                    self.bitti = False
+                    self.durum = "dur"
                 else:
                     self.durum = "dur"
                     if self.parca:
@@ -732,7 +760,7 @@ class Motor:
         d = {"durum": self.durum, "indeks": self.indeks, "konum": round(k, 3),
              "sure": round(self.parca.sure + float((it or {}).get("ofset") or 0), 2) if self.parca else (it or {}).get("sure", 0),
              "muzik_ofset": float((it or {}).get("ofset") or 0),  # konum gösteri saati; müzik / video konumu = konum - bu
-             "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı",
+             "ad": (it or {}).get("ad", ""), "hata": self.hata, "ses": self.ses_bilgi if self.stream else "kapalı", "takilma": getattr(self, "takilma", 0),
              # durum etiketleri için güncel ayar (başka sekmede değiştirilince de doğru görünsün)
              "ayar_ozet": {"ltc_kanal": int(self.ayar.get("ltc_kanal") or 0), "muzik": [int(self.ayar.get("muzik_sol") or 0), int(self.ayar.get("muzik_sag") or 0)], "artnet": bool(self.ayar["artnet"].get("gonder")),
                            "chase": bool(self.ayar["chase"].get("acik")),

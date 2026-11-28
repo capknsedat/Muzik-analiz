@@ -96,25 +96,28 @@ def run_job(job, path, outdir, opts, rp=None):
                 _reaper_uygula(outdir, rp, job["log"].append)
             g = os.path.join(outdir, "grandma3")
             shutil.make_archive(os.path.join(outdir, job["slug"] + "_grandma3"), "zip", g)
-            try:  # dalga (düzenleyici ve PDF raporu aynı önbelleği kullanır): rapor yazılmadan önce hazır olsun
-                import ses
-                import serit as _s
-                ses.tepeler(outdir, _s.yukle(os.path.join(outdir, "seritler.json"))["mp3"])
-            except Exception:
-                job["log"].append("Dalga çıkarılamadı: " + traceback.format_exc()[-300:])
-            try:
-                import pdf_rapor
-                job["log"].append("PDF rapor")
-                pdf_rapor.yaz(outdir)
-            except Exception:
-                job["log"].append("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
             job["ozet"] = ozet(an)
             job["rapor"] = report
-            job["durum"] = "bitti"
+            job["durum"] = "bitti"  # sonuçlar hazır: ekranda hemen "bitti" (dalga ve PDF aşağıda, arkada yazılır)
         except Exception:
             job["durum"] = "hata"
             job["hata"] = traceback.format_exc()[-1500:]
         job["bitti"] = time.time()
+    if job["durum"] != "bitti":
+        return
+    # dalga ve PDF rapor: analiz bitmiş sayılır, setlist / düzenleyici beklemez (eskiden bunlar bitene kadar "analiz ediliyor" görünüyordu)
+    with RUN_LOCK:
+        try:  # dalga (düzenleyici ve PDF raporu aynı önbelleği kullanır): rapor yazılmadan önce hazır olsun
+            import ses
+            import serit as _s
+            ses.tepeler(outdir, _s.yukle(os.path.join(outdir, "seritler.json"))["mp3"])
+        except Exception:
+            job["log"].append("Dalga çıkarılamadı: " + traceback.format_exc()[-300:])
+        try:
+            import pdf_rapor
+            pdf_rapor.yaz(outdir)
+        except Exception:
+            job["log"].append("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
 
 
 def new_job(name, data, opts, rp=None):
@@ -369,6 +372,17 @@ def _setlist_ofset(jid, mo):
 _DUZ = {"jid": "", "konum": 0.0, "cal": False, "video": "", "t": 0.0}
 
 
+def _setlist_tc(jid):
+    """Şarkı setlistte ise Out TC'si (MA3 timecode'u bu saatten LTC ile başlasın); değilse None."""
+    try:
+        for p in motor().setlist.get("parcalar") or []:
+            if p.get("analiz") == jid and p.get("tc"):
+                return p["tc"]
+    except Exception:
+        pass
+    return None
+
+
 def canli_get(h, ad):
     import canli
     if ad == "bolum_renk":  # bölüm renkleri (bütün şarkılarda ortak)
@@ -531,7 +545,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
         ad = j.get("seritler")
         kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
                                                      c.get("tc_no") or None, int(c.get("ofset_kare") or 0),
-                                                     numara=j.get("numara") if isinstance(j.get("numara"), dict) else None)
+                                                     numara=j.get("numara") if isinstance(j.get("numara"), dict) else None,
+                                                     setlist_tc=_setlist_tc(job["id"]), tc_slot=int(c.get("tc_slot") or 1))
         bg.komutlar(kl, ara=0.03)
         return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef,
                                        "sira": ma3_canli.SON_SIRA.get("seritler", {}), "ma3": ma3_canli.SON_SIRA.get("ma3", {})},
@@ -604,13 +619,18 @@ class Handler(BaseHTTPRequestHandler):
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        for k, v in (extra or {}).items():
-            self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # tarayıcı isteği beklemeden bıraktı (sayfa yenilendi, şarkı değişti, ikinci istek geldi): cevap gidecek yer yok,
+            # pencereye hata yığını basılmaz
+            self.close_connection = True
 
     def do_GET(self):
         u = urlparse(self.path)
@@ -1181,7 +1201,25 @@ function show(d){
 """
 
 
+def _konsol_secimi_kapat():
+    """Windows konsolunda QuickEdit (fareyle seçim) kapatılır. Açıkken siyah pencereye tıklanınca seçim başlar ve
+    program konsola bir satır yazmak istediği anda Esc'ye basılana kadar TAMAMEN durur (setlist, analiz, arayüz donar)."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.GetStdHandle(-10)  # STD_INPUT_HANDLE
+        mod = ctypes.c_uint32()
+        if h and k.GetConsoleMode(h, ctypes.byref(mod)):
+            # 0x40 ENABLE_QUICK_EDIT_MODE kapat, 0x20 ENABLE_INSERT_MODE kapat, 0x80 ENABLE_EXTENDED_FLAGS aç (yoksa değişiklik tutmaz)
+            k.SetConsoleMode(h, (mod.value & ~0x40 & ~0x20) | 0x80)
+    except Exception:
+        pass
+
+
 def main():
+    _konsol_secimi_kapat()
     ap = argparse.ArgumentParser(description="MP3 bırak, analiz + grandMA3 dosyaları")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--tarayici-yok", action="store_true", help="tarayıcıyı kendiliğinden açma")
