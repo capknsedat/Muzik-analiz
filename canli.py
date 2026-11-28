@@ -195,6 +195,16 @@ def _ses_oku_onbellekli(dosya, sr, iptal=None, onbellek=None):
     (4-5 dk'lık klip 5-10 sn, büyük videoda daha çok): ilk açılışta çıkarılan ses onbellek klasörüne wav olarak yazılır,
     sonraki açılışlar oradan (yarım saniyenin altında) okunur. Video çözülürken iptal edilebilir (başka şarkı seçildiyse)."""
     import ses
+    if os.path.splitext(dosya)[1].lower() not in DOGRUDAN_OKU:
+        # Analizde videonun sesi zaten yanına wav olarak çıkarılıyor: varsa onu oku (saniyenin altında; video çözmek
+        # büyük klipte 10+ sn sürüyor ve o sırada bütün program donuyordu)
+        for uz in (".wav", ".mp3"):
+            yan = os.path.splitext(dosya)[0] + uz
+            if os.path.isfile(yan):
+                try:
+                    return ses.oku(yan, sr)
+                except Exception:
+                    pass
     if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU or not onbellek:
         return ses.oku(dosya, sr) if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU else ses.oku(dosya, sr, iptal=iptal)
     import hashlib
@@ -228,95 +238,23 @@ def _ses_oku_onbellekli(dosya, sr, iptal=None, onbellek=None):
 
 
 class Parca:
-    """Setlist şarkısı (2, n) float32. Uzun dosyada ilk birkaç saniye çözülünce hemen kullanılabilir,
-    gerisi aynı dosya okunarak arkada tamamlanır (setin ortasında uzak bir şarkıya atlarken beklenmesin).
-    Aynı dosya iki kez çözülmez; bellekten çıkarılırsa (birak) arka okuma durur."""
-    ILK_SN = 4.0
+    """v3'teki gibi: setlist şarkısı (2, n) float32, açılırken bir kez tamamen çözülür. Akışlı / yarım açma yok."""
 
     def __init__(self, dosya, sr, iptal=None, hizli=False, onbellek=None):
         import ses
         self.dosya = dosya
         self.sr = sr
-        self._birak = False
+        if iptal is not None and iptal():
+            raise ses.Iptal()
+        self.muzik = np.ascontiguousarray(_ses_oku_onbellekli(dosya, sr, iptal, onbellek), dtype=np.float32)  # (2, n)
+        if self.muzik.ndim == 1:
+            self.muzik = np.ascontiguousarray(np.stack([self.muzik, self.muzik]))
+        self.n = self.hazir = self.muzik.shape[1]
+        self.sure = self.n / sr
         self.tam = True
-        self.hazir = 0
-        akis = None
-        try:
-            akis = ses.akis(dosya, sr) if hizli else None  # v3 gibi (varsayılan): akış yok, dosya baştan sona çözülür
-        except Exception:
-            akis = None
-        if akis is None:  # akış açılamadı: eskisi gibi hepsini birden çöz
-            # v3'teki gibi: mp3/wav librosa ile (çözme C'de, ses iş parçacığını bekletmez); iptal yalnız başlamadan bakılır
-            if iptal is not None and iptal():
-                raise ses.Iptal()
-            self.muzik = np.ascontiguousarray(_ses_oku_onbellekli(dosya, sr, iptal, onbellek), dtype=np.float32)
-            self.n = self.hazir = self.muzik.shape[1]
-            self.sure = self.n / sr
-            return
-        tahmin, parcalar = akis
-        self.muzik = np.zeros((2, tahmin + sr), dtype=np.float32)
-        self.n = tahmin
-        self.sure = tahmin / sr
-        self.tam = False
-        self._it = parcalar
-        ilk = int(self.ILK_SN * sr)
-        try:
-            while self.hazir < ilk:
-                if iptal is not None and iptal():
-                    raise ses.Iptal()
-                if not self._bir_parca():
-                    break
-        except BaseException:
-            self._kapat()
-            raise
-        if not self.tam:
-            threading.Thread(target=self._devam, daemon=True).start()
-
-    def _bir_parca(self):
-        try:
-            y = next(self._it)
-        except StopIteration:
-            self._bitir()
-            return False
-        k = y.shape[1]
-        if self.hazir + k > self.muzik.shape[1]:  # tahminden uzun çıktı: büyüt
-            yeni = np.zeros((2, max(self.hazir + k, int(self.muzik.shape[1] * 1.2))), dtype=np.float32)
-            yeni[:, :self.hazir] = self.muzik[:, :self.hazir]
-            self.muzik = yeni
-        self.muzik[:, self.hazir:self.hazir + k] = y
-        self.hazir += k
-        if self.hazir > self.n:
-            self.n = self.hazir
-        return True
-
-    def _bitir(self):
-        self.muzik = self.muzik[:, :self.hazir]
-        self.n = self.hazir
-        self.sure = self.n / self.sr
-        self.tam = True
-        self._kapat()
-
-    def _kapat(self):
-        it, self._it = getattr(self, "_it", None), None
-        try:
-            if it is not None:
-                it.close()
-        except Exception:
-            pass
-
-    def _devam(self):
-        try:
-            while not self._birak and not self.tam:
-                self._bir_parca()
-                time.sleep(0)  # ses iş parçacığına sıra ver
-        except Exception as e:
-            print("şarkının devamı okunamadı:", self.dosya, e)
-            self._bitir()
-        if self._birak:
-            self._kapat()
 
     def birak(self):
-        self._birak = True
+        pass
 
 
 class Motor:
@@ -656,7 +594,8 @@ class Motor:
     def _bellek_temizle(self, i=None):
         """v3'teki gibi: bellekte yalnız çalan ve sıradaki şarkı (bir de o an açılmak istenen) tutulur.
         Arka planda bütün setlisti belleğe alma YOK (v4-v5'te kasmanın sebebiydi)."""
-        keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks, self.indeks + 1, i)}
+        # v3'teki gibi: önceki, çalan, sonraki (bir de açılmak istenen). Öncekini atınca geri dönüşte şarkı yeniden çözülüyordu.
+        keep = {(self._oge(j) or {}).get("dosya") for j in (self.indeks - 1, self.indeks, self.indeks + 1, i)}
         sr = int(self.ayar["sr"])
         with self._yuk_kilit:
             for k in [k for k in list(self.onbellek) if k[0] not in keep or k[1] != sr]:

@@ -226,7 +226,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label style="display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--fg)"><input id="gd_hep" type="checkbox" style="width:auto;margin:0">Bütün şeritleri gönder (konsolda eksik olan varsa)</label>
   <div style="margin-top:10px;display:flex;gap:8px"><button id="gd_ok" class="main">Gönder</button><button id="gd_x">Vazgeç</button></div></div>
 <div id="kilitbant" title="Değiştirmek için ana ekranda soldaki listeden kilidi aç">🔒 Kilitli</div>
-<div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><span><button id="vayir" title="Ayrı pencereye al: her şeyin üstünde durur, istediğin yere ve başka monitöre taşınır, köşesinden büyür">⧉</button><button id="vkapat" title="Gizle">✕</button></span></div><video id="vv" muted playsinline preload="auto"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
+<div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><span><button id="vayir" title="Ayrı pencereye al: her şeyin üstünde durur, istediğin yere ve başka monitöre taşınır, köşesinden büyür">⧉</button><button id="vkapat" title="Gizle">✕</button></span></div><video id="vv" muted playsinline preload="metadata"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
 <script>
 if(new URLSearchParams(location.search).has("gomulu"))document.body.classList.add("gomulu");
 const JID=location.pathname.split('/').filter(Boolean).pop();
@@ -1193,10 +1193,11 @@ au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdu
 au.onseeked=()=>syncCh(true);
 // ---- Video: düzenleyicide çalarken görüntü müziğe kilitli (sessiz) ----
 const vv=$('#vv'),vkut=$('#vkut');let VID=false;
-function videoGoster(a){VID=a;if(!a&&document.pictureInPictureElement===vv)document.exitPictureInPicture().catch(()=>{});vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
+function videoGoster(a){VID=a;if(a&&VIDEO_URL&&!vv.getAttribute('src'))vv.src=VIDEO_URL;if(!a&&vv.getAttribute('src')){vv.pause();vv.removeAttribute('src');vv.load()}if(!a&&document.pictureInPictureElement===vv)document.exitPictureInPicture().catch(()=>{});vkut.style.display=a?'block':'none';try{localStorage.setItem('ed_vid',a?'1':'0')}catch(e){}if(a)videoSenk(true)}
 // Küçük pencere sürüklenir / boyutlanır; aynı anda sağ alttaki Video paneli ve sahne ekranı da düzenleyiciyi izler
 let VIDEO_URL='';
-function videoKur(u){VIDEO_URL=u||'';if(!u)return;vv.src=u;$('#b_vid').style.display='';let a=true;try{a=localStorage.getItem('ed_vid')!=='0'}catch(e){}videoGoster(a)}
+// v3'teki gibi: video yalnız 🎬 düğmesiyle açılır (her analiz açılışında koca mp4 yüklenmesin)
+function videoKur(u){VIDEO_URL=u||'';if(vv.getAttribute('src')){vv.pause();vv.removeAttribute('src');vv.load()}if(!u){$('#b_vid').style.display='none';videoGoster(false);return}$('#b_vid').style.display='';videoGoster(false)}
 // Düzenleyicinin çalma durumu sunucuya: video paneli / sahne ekranı setlist çalmıyorken bunu izler
 function duzBildir(){const b=JSON.stringify({jid:JID,konum:au.currentTime||0,cal:!au.paused&&!SETCAL,video:VIDEO_URL});
   fetch('/api/canli/duzenleyici',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}
