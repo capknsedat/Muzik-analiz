@@ -190,6 +190,44 @@ def _oncelik_ver(surec=False):
 DOGRUDAN_OKU = (".mp3", ".wav", ".flac", ".ogg", ".aif", ".aiff")
 
 
+def _yan_ses(dosya):
+    """Videonun yanında analizden kalan wav / mp3 (varsa)."""
+    for uz in (".wav", ".mp3"):
+        yan = os.path.splitext(dosya)[0] + uz
+        if os.path.isfile(yan):
+            return yan
+    return None
+
+
+def _onbellek_yolu(dosya, sr, onbellek):
+    import hashlib
+    try:
+        st = os.stat(dosya)
+    except OSError:
+        return None
+    anahtar = hashlib.sha1(os.path.abspath(dosya).encode("utf-8", "replace")).hexdigest()[:16]
+    return os.path.join(onbellek, f"{anahtar}_{st.st_size}_{int(st.st_mtime)}_{sr}.wav")
+
+
+def _ses_cikar_cocuk(dosya, sr, yol):
+    """Ayrı süreçte: videonun sesini çıkarıp önbelleğe wav yazar (ana programın GIL'ini hiç meşgul etmez)."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+    except Exception:
+        pass
+    import ses
+    import soundfile as sf
+    y = ses.oku(dosya, sr)
+    if y.ndim == 1:
+        y = np.stack([y, y])
+    os.makedirs(os.path.dirname(yol), exist_ok=True)
+    gecici = yol + ".yaziliyor.wav"
+    sf.write(gecici, np.ascontiguousarray(y[:2].T), sr, subtype="PCM_16")
+    os.replace(gecici, yol)
+
+
 def _ses_oku_onbellekli(dosya, sr, iptal=None, onbellek=None):
     """Setlist şarkısının sesi. mp3 / wav: v3'teki gibi librosa (hızlı). mp4 / mov gibi videolarda ses çıkarmak uzun sürüyor
     (4-5 dk'lık klip 5-10 sn, büyük videoda daha çok): ilk açılışta çıkarılan ses onbellek klasörüne wav olarak yazılır,
@@ -198,22 +236,17 @@ def _ses_oku_onbellekli(dosya, sr, iptal=None, onbellek=None):
     if os.path.splitext(dosya)[1].lower() not in DOGRUDAN_OKU:
         # Analizde videonun sesi zaten yanına wav olarak çıkarılıyor: varsa onu oku (saniyenin altında; video çözmek
         # büyük klipte 10+ sn sürüyor ve o sırada bütün program donuyordu)
-        for uz in (".wav", ".mp3"):
-            yan = os.path.splitext(dosya)[0] + uz
-            if os.path.isfile(yan):
-                try:
-                    return ses.oku(yan, sr)
-                except Exception:
-                    pass
+        yan = _yan_ses(dosya)
+        if yan:
+            try:
+                return ses.oku(yan, sr)
+            except Exception:
+                pass
     if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU or not onbellek:
         return ses.oku(dosya, sr) if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU else ses.oku(dosya, sr, iptal=iptal)
-    import hashlib
     import soundfile as sf
-    try:
-        st = os.stat(dosya)
-        anahtar = hashlib.sha1(os.path.abspath(dosya).encode("utf-8", "replace")).hexdigest()[:16]
-        yol = os.path.join(onbellek, f"{anahtar}_{st.st_size}_{int(st.st_mtime)}_{sr}.wav")
-    except OSError:
+    yol = _onbellek_yolu(dosya, sr, onbellek)
+    if not yol:
         return ses.oku(dosya, sr, iptal=iptal)
     if os.path.isfile(yol):
         try:
@@ -292,6 +325,7 @@ class Motor:
         self._mtc_son = None
         _oncelik_ver(surec=True)
         threading.Thread(target=self._isit, daemon=True).start()
+        threading.Thread(target=self._video_sesleri_hazirla, daemon=True).start()
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
 
@@ -376,6 +410,7 @@ class Motor:
             self._hata_sil("Şarkı açılamadı")  # setlist değişti (ör. açılamayan şarkı silindi): eski hata ekranda kalmasın
         self.kaydet()
         threading.Thread(target=self._on_yukle, daemon=True).start()
+        threading.Thread(target=self._video_sesleri_hazirla, daemon=True).start()
 
     def ayarla(self, a):
         sesli = ("cihaz", "sr", "blok", "muzik_sol", "muzik_sag", "ltc_kanal", "chase")
@@ -602,6 +637,37 @@ class Motor:
                 eski = self.onbellek.pop(k, None)
                 if eski is not None and eski is not self.parca:
                     eski.birak()
+
+    def _video_sesleri_hazirla(self):
+        """Setlistteki videoların (yanında analiz wav'ı olmayanların) sesi ayrı süreçte önbelleğe çıkarılır;
+        o şarkıya geçildiğinde wav'dan saniyenin altında açılır. Ayrı süreç: çalan müzik ve arayüz hiç etkilenmez."""
+        if getattr(self, "_vs_calisiyor", False):
+            self._vs_tekrar = True
+            return
+        self._vs_calisiyor = True
+        try:
+            while True:
+                self._vs_tekrar = False
+                sr = int(self.ayar["sr"])
+                onb = os.path.join(self.kok, "ses_onbellek")
+                for it in list(self.setlist["parcalar"]):
+                    d = it.get("dosya") or ""
+                    if os.path.splitext(d)[1].lower() in DOGRUDAN_OKU or not os.path.isfile(d) or _yan_ses(d):
+                        continue
+                    yol = _onbellek_yolu(d, sr, onb)
+                    if not yol or os.path.isfile(yol):
+                        continue
+                    try:
+                        import multiprocessing as mp
+                        pr = mp.get_context("spawn").Process(target=_ses_cikar_cocuk, args=(d, sr, yol), daemon=True)
+                        pr.start()
+                        pr.join(600)
+                    except Exception as e:
+                        print("video sesi hazırlanamadı:", os.path.basename(d), e)
+                if not self._vs_tekrar:
+                    break
+        finally:
+            self._vs_calisiyor = False
 
     def _on_yukle(self):
         # v3'teki gibi: çalan ve sonraki şarkı hazır tutulur (aynı dosya iki kez çözülmez: _parca_yukle).

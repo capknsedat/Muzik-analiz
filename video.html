@@ -78,7 +78,7 @@ async function adim(){
   // Setlist çalmıyorsa düzenleyicide çalınan / açık şarkının videosu (varsa) gösterilir
   let src=medyaUrl('/api/canli/medya/'+d.indeks+'?s='+d.surum),anah=d.indeks+':'+d.surum;
   if(d.durum!=='caliyor'){let e=null;try{e=await (await fetch('/api/canli/duzenleyici',{cache:'no-store'})).json()}catch(x){}
-    if(e&&e.video&&e.yas<1800){const cal=e.cal&&e.yas<2;d={...d,video:true,durum:cal?'caliyor':'duraklat',konum:e.konum+(cal?e.yas+rtt/2:0),tc:'düzenleyici'};src=e.video;anah='d:'+e.video}}
+    if(e&&e.video&&e.yas<1800){const cal=e.cal&&e.yas<2;d={...d,video:true,durum:cal?'caliyor':'duraklat',konum:e.konum+(cal?e.yas+rtt/2:0),tc:'düzenleyici'};src=medyaUrl(e.video);anah='d:'+e.video}}
   if(!d.video){
     cozul();if(medya!==null){v.removeAttribute('src');v.load();medya=null}
     v.style.display='none';sahne(false);

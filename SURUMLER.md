@@ -9,7 +9,29 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v5 | `e74ac77` | [v5-gpu-20261124-2150-e74ac77](https://github.com/capknsedat/Muzik-analiz/releases/tag/v5-gpu-20261124-2150-e74ac77) |
 | v5.1 | `3e8fcea` | derlenmedi (GitHub Actions faturalama limiti) |
 | v6 | `b7b17f5` | v6-gpu-20261128-1730-b7b17f5 (stabil değil) |
-| v6.1 | (bu commit) | GPU derlemesi |
+| v6.1 | `f1c0af3` | v6.1-gpu-20261128-2022-f1c0af3 (takılıyor) |
+| v6.2 | (bu commit) | GPU derlemesi: v3 çalma motoru |
+
+## v6.2 (29 Kasım): v3 çalma motoru
+
+Senin projenle (Dracula mp4 + Hadise mp3) ölçüldü. v6.1'deki takılmanın asıl sebepleri:
+- Tarayıcı bir adrese en çok 6 bağlantı açıyor. Düzenleyicideki ana ses + 6 kanal (kick, snare...) + video bağlantıları açık tutunca setlist, Dur, analiz değiştirme istekleri 10-15 sn sırada bekliyordu (sunucu 1 ms'de cevaplıyordu). "Failed to fetch", Dur'un durmaması, ilerleme çubuğunun dolmaması buydu.
+- Setlistte önceki şarkı bellekten atılıyordu: mp4'e geri dönünce ses her seferinde yeniden çözülüyor, bu sırada bütün program 13 sn donuyordu.
+
+Düzeltmeler:
+- Ses / video dosyaları ayrı adresten (localhost / 127.0.0.1) gelir; kanallar bir kerede indirilip bellekten çalınır. Bağlantılar hiç dolmaz.
+- Çalma motoru v3'teki gibi: şarkı bir kez tamamen çözülür; bellekte önceki, çalan, sonraki şarkı durur. Akışlı / yarım açma kaldırıldı.
+- mp4 şarkının sesi analizde yanına çıkarılan wav'dan okunur (saniyenin altında). Yanında wav olmayan videoların sesi setliste eklenince ayrı süreçte önbelleğe çıkarılır (program etkilenmez).
+- Şarkı açma arka planda: düğme hemen döner, Dur her zaman çalışır.
+- Analiz ayrı süreçte, düşük öncelikte çalışır (setlist çalarken kasmaz).
+- Düzenleyicide video v3'teki gibi yalnız 🎬 düğmesiyle açılır.
+- Video penceresi kendi başlığından tutulup büyütülür / küçültülür.
+- MA3'e gönderde müzik her seferinde gider.
+- 2 sn'den uzun istek ve 1 sn'den uzun şarkı açma konsola yazılır (teşhis için).
+
+Ölçüm (senin projen, sandbox): setlist geçişi 4-22 ms (v6.1: 13-14 sn), analiz açma 0,25-0,45 sn (v6.1: 13,8 sn), Dur 0,1 sn. 8 şarkılık mp3 + mp4 karışık setlistte geçişler 1-280 ms.
+
+v4-v6.1 özellikleri (TIME SHIFT, video boyutu, sütun genişlikleri, akıcı saat, MA3'E GİDEN düzenleme, satır boyutları, sürükleyerek sıralama, efekt ekranı, mp4 sesi MA3'e mp3, TC slot / offset) aynen duruyor.
 
 ## v6.1 (28 Kasım)
 **Amaç:** v3 stabilliği. v6'nın bütün özellikleri yerinde.
