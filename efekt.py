@@ -199,7 +199,9 @@ def temizle(k):
         "renk3": k.get("renk3") if _renk_gecerli(k.get("renk3")) else ("turuncu" if tur == "piksel" else "mavi"),
         "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
         "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
-        "faz0": int(_sayi(k.get("faz0"), 0, -720, 720)),
+        "faz0": int(_sayi(k.get("faz0"), 0, -1440 if k.get("tur") == "piksel" else -720, 1440 if k.get("tur") == "piksel" else 720)),
+        # comet: faz sonu (Phase faz0 Thru faz1, ör. 0 thru 360); boşsa 360 x tekrar
+        "faz1": None if k.get("faz1") in (None, "") else int(_sayi(k.get("faz1"), 360, -1440, 1440)),
         "yon": k.get("yon") if k.get("yon") in ("ileri", "geri", "ayna") else "ileri",
         "yayilim": k.get("yayilim") if k.get("yayilim") in YAYILIM else
                    {"geri": "sol", "ayna": "dis"}.get(k.get("yon"), "sag"),
@@ -869,7 +871,7 @@ def piksel_komutlari(k, bpm):
                     out += [_adim(s_ + 1)] + _parlak_rgb(ozel[(p, s_)], temel[s_][1], dimsiz)
             out += ["ClearSelection", gk] + MX_SIFIR
         e = k["eksen"]
-        faz = 360 * k["tekrar"]
+        faz = (k["faz1"] - k["faz0"]) if k.get("faz1") is not None else 360 * k["tekrar"]
         if k["sekil"] == "cift_kuyruklu":
             k = dict(k, yayilim="dis" if k["yayilim"] != "merkez" else "merkez")
         elif k["sekil"] == "havai_fisek":

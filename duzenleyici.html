@@ -1561,7 +1561,7 @@ function grupListe(k){return String(k.grup||'').split(',').map(x=>x.trim()).filt
 function grupCipleri(k){if(!EF.rig.length)return '';const sec=grupListe(k);
   return `<span class="gcip">${EF.rig.map(g=>`<button class="gc${sec.includes(g.ad)||sec.includes(String(g.no))?' on':''}" data-g="${g.ad}" title="Bu gruba da uygula (birden fazla seçilebilir)">${g.ad}</button>`).join('')}</span>`}
 // Comet kutularının ne işe yaradığı (fareyle üstüne gelince görünür)
-const NUM_IPUCU={titreme:'Kuyruk ne kadar kıvılcım gibi titresin (0 = düz söner, 100 = çok titrer)',tekrar:'Döngüde aynı anda kaç comet aksın',
+const NUM_IPUCU={faz1:'Comet: faz başından sonuna (ör. 0 thru 360). 720 = iki tur, ters yön için 360 thru 0',titreme:'Kuyruk ne kadar kıvılcım gibi titresin (0 = düz söner, 100 = çok titrer)',tekrar:'Döngüde aynı anda kaç comet aksın',
   kayma:'Comet\'in başlangıç yerini kaç piksel kaydırır (- sola, + sağa)',adim:'MA3\'e giden adım sayısı (6-48): çok = daha yumuşak akar ama konsolu yorar',
   tohum:'Titreme deseninin numarası: değiştir = başka desen, aynı sayı = hep aynı desen',vurus:'Bir tur kaç vuruşta biter (büyük = yavaş)'};
 function segBar(k){const [a,b,c]=segOf(k),d=Math.max(0,100-a-b-c),col=v=>rgbHex(v);
@@ -1600,7 +1600,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
       <select class="f_tur">${['dimmer','renk','pozisyon','piksel','kombo','hazir','adim'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x==='adim'?'adım adım':x==='piksel'?'comet (piksel)':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
-      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?'':num('faz0','Faz başı°',0,-720,720,15)+num('faz','Faz°',360,0,1440,15)}
+      <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?num('faz0','Faz başı°',0,-1440,1440,15)+num('faz1','Faz sonu°',360*(+k.tekrar||1),-1440,1440,15):num('faz0','Faz başı°',0,-720,720,15)+num('faz','Faz°',360,0,1440,15)}
       ${t==='piksel'?'':`<label title="Adımlar arası geçiş. Snap ve Fade halini aşağıdan iki preset'e kaydedip masada makroyla değiştirebilirsin.">Dalga<select class="f_form">${Object.entries(FORM).map(([a,b])=>`<option value="${a}"${a===(k.form||'')?' selected':''}>${b}</option>`).join('')}</select></label>`}
       ${(()=>{const hk=t==='hazir'?(HAZIR[k.sekil]||{}).kat:'';const relV=t==='adim'||t==='pozisyon'||(t==='kombo'&&k.poz_sekil)||['mov','beam','mix'].includes(hk),dimV=t==='adim'||t==='dimmer'||(t==='kombo'&&k.dim_sekil)||['dim','mix'].includes(hk);
         return (relV?`<label title="Açık (varsayılan): At Relative. Pozisyon preset'inin / cue'daki zoom-iris'in etrafında döner. Kapalı: mutlak değerler."><input type="checkbox" class="f_rel"${k.rel===false?'':' checked'}> Relative</label>`:'')
@@ -1619,8 +1619,8 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       const n=inp.className.replace('f_','');let v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
       // sayı kutusu sınırları: yazılan değer sessizce başka bir şeye dönmesin (ör. Adım 100 -> en çok 48), kutuda da görünsün
       if(inp.type==='number'&&inp.value!==''&&inp.max!==''&&inp.min!==''){const c=Math.max(+inp.min,Math.min(+inp.max,v));if(c!==v){v=c;inp.value=c;msg(`${n}: ${inp.min} ile ${inp.max} arası olabilir, ${c} yapıldı`,2500)}}
-      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti()}));
-    b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti()};
+      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
+    b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti(true)};
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
       dt.querySelector('.f_ileri_sil').onclick=()=>{for(const a of Object.keys(k))if(/^(mx|px)_/.test(a))delete k[a];dirty=true;efCiz();efDegisti()}}
     b.querySelectorAll('.gc').forEach(c=>c.onclick=()=>{const l=grupListe(k),g=c.dataset.g,i2=l.indexOf(g);if(i2>=0)l.splice(i2,1);else l.push(g);k.grup=l.join(',');dirty=true;efCiz();efDegisti()});
@@ -1636,12 +1636,12 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     b.querySelector('.f_yavas').onclick=()=>{k.vurus=Math.min(32,(+k.vurus||1)*2);dirty=true;efCiz();efDegisti()};
     b.querySelector('.f_hizli').onclick=()=>{k.vurus=Math.max(0.125,(+k.vurus||1)/2);dirty=true;efCiz();efDegisti()};
     b.addEventListener('pointerdown',()=>{if(EF.aktif!==+b.dataset.i){EF.aktif=+b.dataset.i;EF.galKat=null;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',x===b));efListe();galeriCiz()}})});
-  if(EF.aktif==null||EF.aktif>=L.length)EF.aktif=L.length-1;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===EF.aktif));efListe();galeriCiz()}
+  if(EF.aktif==null||EF.aktif<0||EF.aktif>=L.length)EF.aktif=L.length-1;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===EF.aktif));efListe();galeriCiz()}
 // sol: bu bölümün katmanları (tıkla: sağda o katmanın ayarları açılır)
 function efListe(){const el=$('#ef_liste');if(!el)return;const L=efKatmanlar(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const ad=k=>{const t=k.tur||'dimmer';return t==='hazir'?((HAZIR[k.sekil]||{}).ad||k.sekil):t==='piksel'?'comet':t==='adim'?'adım adım':t==='kombo'?'kombo':(SEK[t]&&SEK[t][k.sekil]||t).split(' (')[0]};
   el.innerHTML=L.map((k,i)=>`<div class="kl${i===EF.aktif?' akt':''}${k.acik===false?' off':''}" data-i="${i}"><input type="checkbox"${k.acik===false?'':' checked'}><b>${q(k.grup||'grup yok')} · ${q(ad(k))}</b><span>${+k.vurus||1} vuruş</span></div>`).join('')||'<div class="note">Henüz katman yok: yukarıdan bir efekt tipi ekle ya da "Öner".</div>';
-  el.querySelectorAll('.kl').forEach(d=>{const i=+d.dataset.i;d.querySelector('input').onchange=e=>{L[i].acik=e.target.checked;dirty=true;efCiz();efDegisti()};
+  el.querySelectorAll('.kl').forEach(d=>{const i=+d.dataset.i;d.querySelector('input').onchange=e=>{L[i].acik=e.target.checked;dirty=true;efCiz();efDegisti(true)};
     d.onclick=e=>{if(e.target.tagName==='INPUT')return;EF.aktif=i;EF.galKat=null;$('#ef_katmanlar').querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===i));el.querySelectorAll('.kl').forEach(x=>x.classList.toggle('akt',x===d));galeriCiz()}})}
 // Adımlar arasından yumuşak eğri (Hermite). m: teğet çarpanı; n adımlı düzgün şekilde daireye yakın sonuç verir
 function egriM(n){return n>=3?(2*Math.PI/n)/Math.sin(2*Math.PI/n):1}
@@ -1653,7 +1653,7 @@ const YAYILIM={sag:'Soldan sağa',sol:'Sağdan sola',merkez:'Merkezden dışa',d
 const YON2D={'':'—',sag:'→ sağ',sol:'← sol',asagi:'↓ aşağı',yukari:'↑ yukarı',sag_asagi:'↘',sol_asagi:'↙',sag_yukari:'↗',sol_yukari:'↖'};
 const Y2V={sag:[1,0],sol:[-1,0],asagi:[0,1],yukari:[0,-1],sag_asagi:[1,1],sol_asagi:[-1,1],sag_yukari:[1,-1],sol_yukari:[-1,-1]};
 function yayOf(k){return k.yayilim||({geri:'sol',ayna:'dis'}[k.yon]||'sag')}
-$('#ef_bolum').onchange=()=>{efCiz();efDegisti()};
+$('#ef_bolum').onchange=()=>{efCiz();efDegisti(true)};
 function efYeni(tur){const pg=EF.rig.find(g=>g.rol==='pixel'),g0=(tur==='piksel'&&pg?pg:EF.rig[0])?.ad||'';
   const k={grup:g0,tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360};k.tur=tur;k.sekil=Object.keys(SEK[tur])[0];
   if(tur==='piksel')Object.assign(k,PIKSEL_VARS,{sekil:'kuyruklu'});if(tur==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}
@@ -1662,11 +1662,14 @@ function efYeni(tur){const pg=EF.rig.find(g=>g.rol==='pixel'),g0=(tur==='piksel'
 // yeni katman görünsün: pencerede oraya kaydır ve kısa süre parlat (eklendiği anlaşılmıyordu)
 function efVurgula(i){const el=$('#ef_katmanlar'),k=el&&el.children[i];if(!k)return;k.classList.add('efyenik');try{k.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){k.scrollIntoView()}setTimeout(()=>k.classList.remove('efyenik'),1600)}
 $('#ef_ekle_h').onclick=()=>efYeni('hazir');$('#ef_ekle_c').onclick=()=>efYeni('piksel');$('#ef_ekle_a').onclick=()=>efYeni('adim');
-$('#ef_ekle').onclick=()=>{efKatmanlar().push({grup:EF.rig[0]?.ad||'',tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360});dirty=true;efCiz();efDegisti();efVurgula(efKatmanlar().length-1)};
+$('#ef_ekle').onclick=()=>{efKatmanlar().push({grup:EF.rig[0]?.ad||'',tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360});EF.aktif=efKatmanlar().length-1;EF.galKat=null;dirty=true;efCiz();efDegisti();efVurgula(efKatmanlar().length-1)};
 $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Konsoldan oku" ile grupları al (ya da elle katman ekle).',4000);return}
   const {ok,j}=await efPost('efekt',{islem:'oner',bolum:$('#ef_bolum').value,gruplar:EF.rig});if(!ok)return;
-  D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti();msg(j.katmanlar.length+' katman önerildi')};
-function efDegisti(){if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
+  D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti(true);msg(j.katmanlar.length+' katman önerildi')};
+// Tiki kapalı katmanda bir şey değiştirince katman kendiliğinden açılır (değişiklik konsola gitsin; tik yalnız elle kapatmak için)
+function efDegisti(tik){if(!tik){const k=efKatmanlar()[EF.aktif];if(k&&k.acik===false){k.acik=true;const b=document.querySelector(`#ef_katmanlar .box.k[data-i="${EF.aktif}"]`);
+    if(b){b.classList.remove('off');const c=b.querySelector('.f_acik');if(c)c.checked=true}efListe();msg("Katman açıldı: değişiklik konsola gidiyor",2500)}}
+  if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
 function efAdet(k){const g=EF.rig.find(g=>String(k.grup).split(',')[0].trim()===g.ad||String(k.grup).split(',')[0].trim()===String(g.no));return g?(g.fikstur||[]).length:0}
 // Gönderimler sıraya girer: biri giderken yeni değişiklik olursa (ör. renk) o bitince EN SON hâl bir kez daha gider.
 // (İki gönderim üst üste binince konsolda eski / yeni komutlar karışıp renkler yarım güncelleniyordu.)
@@ -1744,7 +1747,7 @@ function adimDeger(k,faz,out,fi){const L=(k.adimlar||[]).filter(st=>['dim','pan'
   const z=mix('zoom');if(z!=null)out.beam=Math.max(0,Math.min(1,k.rel===false?z/100:.5+z/100));
   const ra=val('renk',i),rb=val('renk',i+1);if(ra){const A=rgbOf(ra),B=rgbOf(rb||ra);out.col=A.map((v,j)=>(v+(B[j]-v)*e)/100)}}
 function hizParam(){const v=$('#ef_hiz').value;return v==='sm'?+$('#ef_smno').value:v==='yok'?'yok':null}
-$('#ef_hiz').onchange=$('#ef_smno').onchange=()=>efDegisti();
+$('#ef_hiz').onchange=$('#ef_smno').onchange=()=>efDegisti(true);
 $('#ef_onz').onchange=()=>efOnzSec(+$('#ef_onz').value);
 // Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
 function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
@@ -1786,7 +1789,7 @@ function pikselDeger(k,tab,p,faz){const N=tab.T.length,s=Math.floor((((faz%1)+1)
   return [v/100,rgbOf(st[1]).map(c=>c/100)]}
 // Her fikstürün döngüdeki gecikmesi (0..faz/360). efekt.py yayilim_komutlari ile aynı mantık.
 function fazlar(k,fx){let F=+k.faz||0,y=yayOf(k);
-  if(k.tur==='piksel'){F=360*(k.tekrar||1);if(k.sekil==='cift_kuyruklu')y=y==='merkez'?'merkez':'dis';if(k.sekil==='havai_fisek')y='rastgele'}
+  if(k.tur==='piksel'){F=(k.faz1!=null&&String(k.faz1).trim()!=='')?(+k.faz1)-(+k.faz0||0):360*(k.tekrar||1);if(k.sekil==='cift_kuyruklu')y=y==='merkez'?'merkez':'dis';if(k.sekil==='havai_fisek')y='rastgele'}
   const n=fx.length;if(!n)return [];
   const mv=n2=>{const v=k[n2];return v==null||String(v).trim()===''?null:+v};
   if(['X','Y'].some(a=>mv('mx_'+a+'_PhaseFrom')!=null||mv('mx_'+a+'_PhaseTo')!=null)){// Gelişmiş: faz MAtricks PhaseFrom/To X/Y
