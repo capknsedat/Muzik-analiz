@@ -454,7 +454,7 @@ function blkRow(b){const f=blkForm(b),done=!!b.karar,n=(b.vuruslar||[]).length;
   <label class="mut" style="font-size:12px">Cue <input class="f_cue" type="number" min="1" max="32" value="${f.cue}"></label>
   <select class="f_tus">${['Temp','Flash','Swap','Goto','Go'].map(t=>`<option${t===f.tus?' selected':''}>${t}</option>`).join('')}</select>
   <select class="f_basis"><option value="kare"${f.basis==='kare'?' selected':''}>kare boyunca</option><option value="vurus"${f.basis==='vurus'?' selected':''}>her vuruşta</option></select></div>
-  <div class="ctl" style="margin-top:6px"><button data-k="dinle">▶ Dinle</button><button data-k="uygula" class="main">${done?'Güncelle':'Uygula'}</button>${done?'<button data-k="kaldir">Kaldır</button>':''}${b.elle?'<button data-k="sil">Bloğu sil</button>':''}</div></div>`}
+  <div class="ctl" style="margin-top:6px">${(()=>{const on=DONGU&&DONGU.blok===b,ki=kanalOf(b);return `<button data-k="solo"${on&&DONGU.tip==='solo'?' class="main"':''}${ki>0?'':' disabled title="Bu bloğun ayrı kanalı yok"'}>${on&&DONGU.tip==='solo'?'■ Durdur':'🎧 Solo dinle'}</button><button data-k="dinle"${on&&DONGU.tip==='tam'?' class="main"':''}>${on&&DONGU.tip==='tam'?'■ Durdur':'🔁 Dinle'}</button>`})()}<button data-k="uygula" class="main">${done?'Güncelle':'Uygula'}</button>${done?'<button data-k="kaldir">Kaldır</button>':''}${b.elle?'<button data-k="sil">Bloğu sil</button>':''}</div></div>`}
 function sqDraw(){
   const B=$('#sqbody');if(!D)return;brBuild();const BL=D.bloklar||[];
   const img=`<a href="/dosya/${JID}/bloklar.png" target="_blank"><img src="/dosya/${JID}/bloklar.png?${BL.filter(b=>b.karar).length}" alt="bloklar haritası" onerror="this.parentNode.remove()"></a>`;
@@ -476,7 +476,7 @@ function sqDraw(){
   $('#bfilt').onchange=e=>{BFILT=e.target.value;sqDraw()};
   B.querySelectorAll('.it[data-b]').forEach(el=>{const b=BL.find(x=>x.id===el.dataset.b);if(!b)return;
     el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.k;
-      if(k==='dinle')blkDinle(b);else if(k==='uygula')blkUygula(b,formOf(el));else if(k==='kaldir')blkKaldir(b);
+      if(k==='solo'||k==='dinle'){BSEL=b;sc.scrollLeft=Math.max(0,SX(b.aralik[0]+DE())-sc.clientWidth*.15);donguBasla(k==='solo'?'solo':'tam',{aralik:[...b.aralik],ki:kanalOf(b),blok:b,bagli:'#sq'})}else if(k==='uygula')blkUygula(b,formOf(el));else if(k==='kaldir')blkKaldir(b);
       else if(k==='sil'){blkKaldir(b,true)}})});
   B.querySelectorAll('button[data-k=hepsi]').forEach(bt=>bt.onclick=()=>{const arr=groups[bt.dataset.g];const el=B.querySelector(`details[data-g="${CSS.escape(bt.dataset.g)}"] .it[data-b]`);
     const f=formOf(el);let n=0;snapshot();for(const b of arr){if(blkUygula(b,f,true))n++}afterLanes();msg(n+' bloğa uygulandı')});
@@ -1244,11 +1244,11 @@ const SERIT_KANAL={KICK:['kick'],SNARE:['snare'],CLAP:['snare'],HAT:['cymbals'],
 function donguKanal(){if(!vsec)return -1;if(vsec.blok)return kanalOf(vsec.blok);const s=vsKaynak();if(!s)return -1;if(s.kaynak){const k=kanalOf(s);if(k>0)return k}
   const ad=String(s.ad||'').toUpperCase().replace(/ \d+$/,'');for(const id of SERIT_KANAL[ad]||[]){const i=K.findIndex(k=>k.id===id);if(i>0)return i}return -1}
 function donguDur(devam){if(!DONGU)return;const d=DONGU;DONGU=null;if(d.solo)K.forEach((k,i)=>{k.s=d.solo[i]});mixApply();labels();if(!devam&&!au.paused)au.pause();donguDugme()}
-function donguDugme(){const s=$('#vs_solo'),d=$('#vs_dinle');if(!s)return;s.textContent=DONGU&&DONGU.tip==='solo'?'■ Durdur':'🎧 Solo dinle';d.textContent=DONGU&&DONGU.tip==='tam'?'■ Durdur':'🔁 Dinle';
-  s.classList.toggle('main',!!(DONGU&&DONGU.tip==='solo'));d.classList.toggle('main',!!(DONGU&&DONGU.tip==='tam'));const ki=donguKanal();s.disabled=ki<=0;s.title=ki>0?'Döngüde dinle: yalnız '+K[ki].ad+' çalar. Bitince başa döner, tekrar bas: dur':'Bunun ayrı bir kanalı yok: Dinle ile bütün parçayı dinle'}
-function donguBasla(tip){if(DONGU&&DONGU.tip===tip){donguDur();return}const eski=DONGU;if(eski)donguDur(true);  /* Solo <-> Dinle geçişinde müzik durmaz */const A=donguAralik();if(!A||!(A[1]>A[0]+0.05)){msg('Dinlenecek aralık yok',2000);return}
-  const ki=donguKanal();let solo=null;if(tip==='solo'){if(ki<=0)return;solo=K.map(k=>k.s);K.forEach(o=>o.s=false);K[ki].s=true;kanalOne(ki-1)}else{solo=K.map(k=>k.s);K.forEach(o=>o.s=false)}
-  mixApply();labels();DINLE_SON=null;DONGU={tip,bas:A[0],son:A[1],solo};au.currentTime=A[0];syncCh(true);if(au.paused)au.play();donguDugme();msg((tip==='solo'?'Solo':'Dinle')+' döngü: '+fmt(A[0])+' – '+fmt(A[1]),2000)}
+function donguDugme(){try{if($('#sq').style.display==='flex')sqDraw()}catch(e){}const s=$('#vs_solo'),d=$('#vs_dinle');if(!s)return;const DONGU_=DONGU;{const DONGU=DONGU_&&DONGU_.bagli==='#vs'?DONGU_:null;s.textContent=DONGU&&DONGU.tip==='solo'?'■ Durdur':'🎧 Solo dinle';d.textContent=DONGU&&DONGU.tip==='tam'?'■ Durdur':'🔁 Dinle';
+  s.classList.toggle('main',!!(DONGU&&DONGU.tip==='solo'));d.classList.toggle('main',!!(DONGU&&DONGU.tip==='tam'));const ki=donguKanal();s.disabled=ki<=0;s.title=ki>0?'Döngüde dinle: yalnız '+K[ki].ad+' çalar. Bitince başa döner, tekrar bas: dur':'Bunun ayrı bir kanalı yok: Dinle ile bütün parçayı dinle'}}
+function donguBasla(tip,kay){kay=kay||{};if(DONGU&&DONGU.tip===tip&&DONGU.blok===(kay.blok||null)){donguDur();return}const eski=DONGU;if(eski)donguDur(true);  /* Solo <-> Dinle geçişinde müzik durmaz */const A=kay.aralik||donguAralik();if(!A||!(A[1]>A[0]+0.05)){msg('Dinlenecek aralık yok',2000);return}
+  const ki=kay.ki!=null?kay.ki:donguKanal();let solo=null;if(tip==='solo'){if(ki<=0)return;solo=K.map(k=>k.s);K.forEach(o=>o.s=false);K[ki].s=true;kanalOne(ki-1)}else{solo=K.map(k=>k.s);K.forEach(o=>o.s=false)}
+  mixApply();labels();DINLE_SON=null;DONGU={tip,bas:A[0],son:A[1],solo,blok:kay.blok||null,bagli:kay.bagli||'#vs'};au.currentTime=A[0];syncCh(true);if(au.paused)au.play();donguDugme();msg((tip==='solo'?'Solo':'Dinle')+' döngü: '+fmt(A[0])+' – '+fmt(A[1]),2000)}
 {const f=vsAc;vsAc=function(){if(DONGU)donguDur();const r=f.apply(this,arguments);try{donguDugme()}catch(e){}return r}}  // pencere açılınca düğmeler doğru (kanalı yoksa Solo kapalı)
 $('#vs_solo').onclick=()=>donguBasla('solo');$('#vs_dinle').onclick=()=>donguBasla('tam');
 au.addEventListener('seeking',()=>{if(DONGU&&(au.currentTime<DONGU.bas-0.15||au.currentTime>DONGU.son+0.15))donguDur()});
@@ -1401,7 +1401,7 @@ setInterval(()=>videoSenk(false),120);
   // pencere (ana sayfa) sınırları içinde tut; başka monitöre ⧉ ile ayrı pencere
   const mv=ev=>{const w=vkut.offsetWidth,h=vkut.offsetHeight;vkut.style.left=Math.max(0,Math.min(W.innerWidth-Math.min(w,W.innerWidth),ev.clientX-d.x))+'px';vkut.style.top=Math.max(0,Math.min(W.innerHeight-Math.min(h,W.innerHeight),ev.clientY-d.y))+'px';vkut.style.right='auto';vkut.style.bottom='auto'};
   const up=()=>{kalkan(vkut,0);W.removeEventListener('mousemove',mv);W.removeEventListener('mouseup',up)};W.addEventListener('mousemove',mv);W.addEventListener('mouseup',up)})})();
-function tick(){if(DONGU){if($('#vs').style.display==='none')donguDur();else if(!au.paused&&au.currentTime>=DONGU.son){au.currentTime=DONGU.bas;syncCh(true)}}
+function tick(){if(DONGU){const bg=$(DONGU.bagli);if(!bg||bg.style.display==='none')donguDur();else if(!au.paused&&au.currentTime>=DONGU.son){au.currentTime=DONGU.bas;syncCh(true)}}
   if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
   if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(OTO&&!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=SX(au.currentTime)-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
