@@ -828,7 +828,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
-        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit", "cueler", "kanal_sil", "etiketler"):
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit", "cueler", "kanal_sil", "etiketler", "yeniden_analiz"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -1137,6 +1137,14 @@ class Handler(BaseHTTPRequestHandler):
                 if parca:
                     oz += (" · " if oz else "") + f"{len(parca['bolgeler'])} region, {len(parca['markerlar'])} marker, başlangıç {_tc_yazi(parca['tc_bas'])}"
                 return self.send(200, json.dumps({"data": serit.yukle(fp), "ozet": oz}, ensure_ascii=False))
+            if kind == "yeniden_analiz":  # seçili aralıkta exe'nin bulduklarını yeniden tara (kanal ayırma yok)
+                import tara
+                j = json.loads(body.decode("utf-8") or "{}")
+                try:
+                    ekle, yeni_satir, oz = tara.tara(job["outdir"], j.get("data") or serit.yukle(fp), j.get("t0", 0), j.get("t1", 0), j.get("hassasiyet") or "hassas")
+                except Exception as e:
+                    return self.send(500, json.dumps({"hata": f"yeniden analiz olmadı: {e}"}, ensure_ascii=False))
+                return self.send(200, json.dumps({"ekle": ekle, "yeni_satir": yeni_satir, "ozet": oz}, ensure_ascii=False))
             if kind in ("efekt", "canli_tc"):
                 return ma3_efekt_post(self, kind, job, fp, json.loads(body.decode("utf-8") or "{}"))
             if kind == "yaz":

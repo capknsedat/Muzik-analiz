@@ -29,6 +29,8 @@ button:hover,.btn:hover{border-color:var(--acc)}button.main2{border-color:var(--
 button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-weight:600}
 .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
 #tm{font:600 15px ui-monospace,monospace;min-width:150px}
+#ra_b{margin-left:6px;border-color:#f4a261;color:#f4a261;background:rgba(244,162,97,.12)}#ra_b.on{background:#f4a261;color:#16130a}
+#ra{display:none;position:fixed;z-index:60;background:#1c1f24;border:1px solid #f4a261;border-radius:8px;padding:10px 12px;color:var(--tx);font-size:13px;width:290px;box-shadow:0 6px 20px rgba(0,0,0,.5)}#ra .rab{color:#f4a261}#ra .ran{margin:6px 0;color:#aab;font-size:12.5px}#ra .ral{display:flex;gap:6px;align-items:center}#ra .rad{display:flex;gap:8px;margin-top:8px}#ra .rai{margin-top:6px;font-size:11.5px;color:#889}
 .zsh{display:inline-flex;gap:6px;align-items:center}.zp{display:inline-flex;align-items:center;gap:2px;background:#1b1d22;border:1px solid var(--line);border-radius:7px;padding:3px 8px;font-size:12.5px;color:var(--tx)}.zp input{width:66px;background:none;border:0;color:var(--tx);font:600 12.5px ui-monospace,monospace;padding:0;outline:none}.zpm{border-color:#19c98a88}.zpo{border-color:#f8961e88}#z_k{padding:4px 10px;font-size:12.5px}#z_k.on{background:#f2c94c;color:#16130a;border-color:#f2c94c;font-weight:600}
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
@@ -181,7 +183,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <button id="b_uz" title="Vuruşları uzunluklu göster: başı koyu çizgi, devamı sesin süresi kadar soluk kutu (MA3'te o kadar basılı kalır)">▮▭ Uzunluk</button>
   <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option></select></label>
   <span class="gb">Time shift</span>
-  <span class="zsh" title="TIME SHIFT: müziği ve olayları kaydır. Sayı sn ya da kare yazılır (2 · 1.5 · 15k = 15 kare, 30 fps). Çizelgenin üstündeki yeşil (müzik) / turuncu (olaylar) tutamaçlardan da çekilir. Ctrl+Z geri alır."><label class="zp zpm">Müzik: <input id="z_m" spellcheck="false"></label><label class="zp zpo">Olaylar: <input id="z_o" spellcheck="false"></label><button id="z_k" title="Kilitli: müzik kayınca olaylar da aynı kadar kayar. Açık: yalnız tuttuğun kayar; tekrar kilitleyince aradaki fark sabitlenir."></button></span>
+  <span class="zsh" title="TIME SHIFT: müziği ve olayları kaydır. Sayı sn ya da kare yazılır (2 · 1.5 · 15k = 15 kare, 30 fps). Çizelgenin üstündeki yeşil (müzik) / turuncu (olaylar) tutamaçlardan da çekilir. Ctrl+Z geri alır."><label class="zp zpm">Müzik: <input id="z_m" spellcheck="false"></label><label class="zp zpo">Olaylar: <input id="z_o" spellcheck="false"></label><button id="z_k" style="display:none"></button><button id="ra_b" title="Exe bir yerde vuruş bulamadıysa: cetvelde iki çizgi çek, o aralıkta exe'nin bulduklarını yeniden tarar (kanal ayırma tekrar yapılmaz)">🔍 Yeniden analiz</button></span>
   <span class="bosluk"></span>
   <span class="gb">Dosya</span>
   <button id="gen" title="grandMA3 + Reaper dosyalarını üret">Dosyaları üret</button>
@@ -257,6 +259,11 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label style="display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--fg)"><input id="gd_hep" type="checkbox" style="width:auto;margin:0">Bütün şeritleri gönder (konsolda eksik olan varsa)</label>
   <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--fg)" title="Parça setlistteyse timecode'u setlistteki gibi ayarlar: TC slot, offset (saat), Auto Start / Auto Stop, Playbacks Off"><input id="gd_oto" type="checkbox" style="width:auto;margin:0">Auto play (timecode setlistteki gibi: slot, offset, auto start / stop)</label>
   <div style="margin-top:10px;display:flex;gap:8px"><button id="gd_ok" class="main">Gönder</button><button id="gd_x">Vazgeç</button></div></div>
+<div id="ra"><b class="rab">🔍 Yeniden analiz <span id="ra_ar"></span></b>
+  <div class="ran">Bu aralıkta exe'nin bulduklarını yeniden tarar: kick, snare, hat, bas, vokal. Kanal ayırma tekrar yapılmaz (birkaç saniye). Yeni bulunanlar eklenir, var olanlar kalır; Geri al ile geri alınır.</div>
+  <label class="ral">Hassasiyet <select id="ra_h"><option value="normal">Normal</option><option value="hassas" selected>Hassas</option><option value="cok">Çok hassas</option></select></label>
+  <div class="rad"><button id="ra_ok" class="main">Analiz et</button><button id="ra_x">Vazgeç</button></div>
+  <div class="rai" id="ra_i">Cetvelde ya da şeritlerin üstünde sürükleyerek aralığı çiz; çizgiler tutup kaydırılır.</div></div>
 <div id="kilitbant" title="Değiştirmek için ana ekranda soldaki listeden kilidi aç">🔒 Kilitli</div>
 <div id="vkut"><div class="bas"><span>Video (sesi müzikten gelir)</span><span><button id="vayir" title="Ayrı pencereye al: her şeyin üstünde durur, istediğin yere ve başka monitöre taşınır, köşesinden büyür">⧉</button><button id="vkapat" title="Gizle">✕</button></span></div><video id="vv" muted playsinline preload="metadata"></video><div id="vhata" style="display:none;position:absolute;left:0;right:0;top:20px;bottom:0;padding:10px;font-size:12px;color:#e66;text-align:center;align-content:center"></div></div>
 <script>
@@ -830,7 +837,7 @@ function draw0(){
   // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
   const off=bandOff();if(off>0){const bh=bandH();ctx.save();ctx.translate(0,off);ctx.fillStyle='#16181c';ctx.fillRect(0,0,w,bh);ctx.beginPath();ctx.rect(0,0,w,bh);ctx.clip();
     bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
-  zamanCiz(w,h,off);
+  zamanCiz(w,h,off);raCiz(w,h,off);
   // oynatma çizgisi
   if(!TAKIP){const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h)}  // setlist takipte çizgi ayrı katmanda (#tkc)
 }
@@ -870,7 +877,7 @@ function zamanVars(){if(!D)return;const z=D.zaman&&typeof D.zaman==='object'?D.z
 const zYaz=v=>(v<0?'−':'+')+Math.abs(v).toFixed(2)+' sn';
 function zGuncelle(){const m=ZM(),o=ZO(),k=ZK(),a=document.activeElement;
   if($('#z_m')!==a)$('#z_m').value=zYaz(m);if($('#z_o')!==a)$('#z_o').value=zYaz(o);
-  const b=$('#z_k');b.textContent=k?'🔒 Kilitli':'🔓 Kilit açık';b.classList.toggle('on',k)}
+  const b=$('#z_k');if(b){b.textContent=k?'🔒 Kilitli':'🔓 Kilit açık';b.classList.toggle('on',k)}}
 function zOku(s){s=String(s||'').trim().toLowerCase().replace(',','.').replace('−','-').replace(/\s*sn$/,'');const m=/^([+-]?\d*\.?\d+)\s*(k|f|kare|fr|frame)?$/.exec(s);if(!m)return null;const v=+m[1];return m[2]?v/30:v}
 function zAyarla(m,o){m=Math.min(600,Math.max(0,m));o=Math.min(600,Math.max(0,o));D.zaman.muzik=+m.toFixed(4);D.zaman.olay=+o.toFixed(4);dirty=true;zGuncelle();resize()}
 // kilitliyken hangisi değişirse değişsin ikisi aynı miktar kayar (aradaki fark korunur)
@@ -886,6 +893,34 @@ function cetvelCiz(w){ctx.fillStyle='#101216';ctx.fillRect(0,0,w,H.zc);
     ctx.fillStyle=v<0?'#5c636c':'#9aa0a8';const a=Math.abs(v),et=a>=60?(v<0?'-':'')+Math.floor(a/60)+':'+String(Math.round(a%60)).padStart(2,'0'):(adim<1?String(+v.toFixed(2)):String(Math.round(v)));ctx.fillText(et,x+3,H.zc/2+1)}
   ctx.fillStyle='#000';ctx.fillRect(0,H.zc-1,w,1);ctx.restore()}
 function zUcgen(x,y,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-6,y-7);ctx.lineTo(x+6,y-7);ctx.lineTo(x,y);ctx.closePath();ctx.fill()}
+// ---- Yeniden analiz: iki çizgi arası (müzik zamanı), exe'nin bulduklarını o aralıkta yeniden tarar ----
+const RA={aktif:false,a:null,b:null,tut:null,mesgul:false};
+const raX=t=>XS(t+ZM()),raT=x=>(x+sc.scrollLeft)/pps-PAD-ZM();
+function raCiz(w,h,off){if(!RA.aktif||RA.a==null)return;const a=raX(Math.min(RA.a,RA.b??RA.a)),b=raX(Math.max(RA.a,RA.b??RA.a));ctx.save();
+  ctx.fillStyle='rgba(244,162,97,.10)';ctx.fillRect(a,off,b-a,h-off);ctx.fillStyle='#f4a261';ctx.fillRect(a-1,off,2,h-off);ctx.fillRect(b-1,off,2,h-off);ctx.restore()}
+function raPanel(){const p=$('#ra');if(!RA.aktif){p.style.display='none';return}p.style.display='block';
+  const ok=RA.a!=null&&RA.b!=null&&Math.abs(RA.b-RA.a)>=0.2;$('#ra_ok').disabled=!ok||RA.mesgul;$('#ra_ok').textContent=RA.mesgul?'Taranıyor…':'Analiz et';
+  $('#ra_ar').textContent=ok?'· '+fmt(Math.min(RA.a,RA.b))+' – '+fmt(Math.max(RA.a,RA.b)):'';
+  const r=cv.getBoundingClientRect(),pw=300;let x=ok?r.left+raX(Math.max(RA.a,RA.b))+10:r.left+r.width-pw-20;if(x+pw>innerWidth-8)x=ok?Math.max(8,r.left+raX(Math.min(RA.a,RA.b))-pw-10):innerWidth-pw-8;
+  p.style.left=Math.max(8,x)+'px';p.style.top=(r.top+40)+'px'}
+function raAc(v){RA.aktif=v;RA.a=RA.b=null;RA.tut=null;$('#ra_b').classList.toggle('on',v);raPanel();draw()}
+$('#ra_b').onclick=()=>raAc(!RA.aktif);$('#ra_x').onclick=()=>raAc(false);
+cv.addEventListener('mousedown',ev=>{if(!RA.aktif||ev.button!==0||!D)return;ev.stopImmediatePropagation();ev.preventDefault();
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left;
+  if(RA.a!=null&&RA.b!=null&&Math.abs(x-raX(RA.a))<=7)RA.tut='a';else if(RA.a!=null&&RA.b!=null&&Math.abs(x-raX(RA.b))<=7)RA.tut='b';
+  else{RA.a=RA.b=Math.max(0,+raT(x).toFixed(3));RA.tut='b'}draw();raPanel()},{capture:true});
+addEventListener('mousemove',ev=>{if(!RA.aktif||!RA.tut)return;const r=cv.getBoundingClientRect();RA[RA.tut]=Math.max(0,Math.min(D.sure||1e9,+raT(ev.clientX-r.left).toFixed(3)));draw();raPanel()});
+addEventListener('mouseup',()=>{if(RA.tut){RA.tut=null;raPanel()}});
+$('#ra_ok').onclick=async()=>{if(RA.mesgul||RA.a==null||RA.b==null)return;if(KILIT){kilitUyar();return}RA.mesgul=true;raPanel();
+  try{const r=await fetch('/api/yeniden_analiz/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:D,t0:Math.min(RA.a,RA.b),t1:Math.max(RA.a,RA.b),hassasiyet:$('#ra_h').value})});
+    const j=await r.json();if(!r.ok){msg(j.hata||'yeniden analiz olmadı',6000);return}
+    const n=Object.values(j.ekle||{}).reduce((a,l)=>a+l.length,0);if(!n){msg('Bu aralıkta yeni bir şey bulunmadı',3000);return}
+    try{snapshot()}catch(e){return}const rid=()=>Math.random().toString(16).slice(2,12);
+    for(const [ad,l] of Object.entries(j.ekle)){let s=D.seritler.find(x=>x.bulgu&&x.ad===ad);
+      if(!s){const t=(j.yeni_satir||{})[ad]||{ad,tur:'flash',renk:'#adb5bd'};s={id:rid(),ad,tur:t.tur,renk:t.renk,aciklama:t.aciklama||'',acik:true,olaylar:[],bulgu:true};D.seritler.push(s)}
+      l.forEach(e=>{delete e.yeni_tarama;s.olaylar.push({id:rid(),...e})});s.olaylar.sort((a,b)=>a.bas-b.bas);s.acik=true}
+    dirty=true;afterLanes();msg('Yeniden analiz: '+j.ozet+' (Geri al ile geri alınır)',5000);raAc(false)}
+  catch(e){msg('Yeniden analiz olmadı: '+e.message,6000)}finally{RA.mesgul=false;raPanel()}};
 function zKilitYer(){const xm=XS(ZM()),xo=XS(ZO());return ZK()?xm:(xm+xo)/2}
 function zamanCiz(w,h,off){const m=ZM(),o=ZO(),k=ZK(),xm=XS(m),xo=XS(o),x0=XS(0);
   if(x0>0){ctx.fillStyle='rgba(0,0,0,.42)';ctx.fillRect(0,off+H.zc,Math.min(w,x0),h-off-H.zc)}  // 0'ın solu: koyu alan
