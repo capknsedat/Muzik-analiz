@@ -48,6 +48,8 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Setlist çalarken başka şarkıyı MA3'e gönderince ses takılmasın | v6.5 | ✓ sedat denedi, takılmadı |
 | Exe bazı yerlerde vuruş bulamamış (bomboş): seçili aralığı yeniden analiz | v6.5 | ✓ sonraki sürüm (Kilitli düğmesi yerine 🔍 Yeniden analiz: iki çizgi çekilir, o aralıkta kick / snare / hat / bas / vokal kanalları hassasiyetle yeniden taranır, kanal ayırma yok (~4 sn); yeniler eklenir, Geri al çalışır. Kilit cetveldeki kilitten açılır / kapanır. Taslak onaylı; test edildi; derlenmedi) |
 | Kick'ler ölçüye göre çok cue: Temp gibi mi gidiyor? | v6.5 | açıklandı: her vuruş Goto cue N + vuruş bitince Off (Temp ile aynı); Next Cue + Temp sırayı kaydırabildiği için kullanılmıyor |
+| Kat sırası sağ tık menüsü Müzik başlığında açılmıyor (Kanallar / Buldukları / MA3'e giden'de açılıyor) | v6.5 | ✓ sonraki sürüm (Müzik başlığına da Yukarı / Aşağı / varsayılan sıra; test edildi; derlenmedi) |
+| Setlist geçişi (mp3 + mp4, hızlı hızlı) | v6.5 | ✓ sedat denedi: çalışıyor, ~0.5 sn (hedef < 1 sn) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası

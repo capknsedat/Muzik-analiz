@@ -569,6 +569,7 @@ function labels(){
     d.innerHTML=t==='Zaman'?'<span class="mut" title="Gösteri saati (sn). Yeşil tutamaç: müzik, turuncu: olaylar, kilit: ikisi birlikte">zaman cetveli</span>':t==='Ölçü'?'<span class="mut">ölçü</span>':t==='Bölümler'?`<b class="katb" title="Tıkla: Müzik bandını katla / aç (dalga, enerji) · başlıktan tutup yukarı / aşağı sürükle: Müzik katının sırası">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">bölümler</span><b class="brb" title="Bölüm renklerini değiştir">🎨</b>`:'<span class="mut">'+t+'</span>';
     if(t==='Bölümler')d.querySelector('.brb').onclick=bolumRenkPanel;if(t==='Dalga')d.dataset.boy='wave';d.dataset.g=(t==='Zaman'||t==='Ölçü')?'ust':'muz';LB.appendChild(d)}
   LB.querySelector('.katb').onclick=()=>katDegis('muz');
+  LB.querySelector('.katb').addEventListener('contextmenu',e=>sagMenu(e,[['Müzik',null,'b'],['Yukarı taşı',()=>katTasi('muz',-1)],['Aşağı taşı',()=>katTasi('muz',1)],siraDegisik()&&['Katları varsayılan sıraya al',()=>siraKoy([...SIRA0])]]));
   const bas=(t,alt,k)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b class="katb" title="Tıkla: katla / aç">${k&&KAT[k]?'▸':'▾'} ${t}</b><span class="ty">${alt}</span>`;
     if(k)d.querySelector('.katb').onclick=()=>katDegis(k);L.appendChild(d)};
   bas('KANALLAR',KAT.ses?K.length+' kanal':'','ses');
