@@ -45,7 +45,8 @@ VARSAYILAN = {
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
     "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": "",
-            "tc_no": "", "ofset_kare": 0, "tc_slot": 1, "osc_satir": 2, "dinle_port": 8001},
+            "tc_no": "", "ofset_kare": 0, "tc_slot": 1, "osc_satir": 2, "dinle_port": 8001,
+            "oto_play": False},  # oto_play: setlistte parça değişince MA3'te o parçanın timecode'u seçilir, önceki parçanın sequence'ları Off
 }
 
 
@@ -711,6 +712,8 @@ class Motor:
             if k:
                 cal = False
                 onceki = "duraklat" if k == "duraklat" else "dur"
+            onceki_oge, yeni_oge = getattr(self, '_son_oge', None), self._oge(i)
+            self._son_oge = yeni_oge
             self.parca = p
             self._hata_sil("Şarkı açılamadı")  # eski şarkının hatası ekranda kalmasın
             # seçince (dururken) saat tam Out TC (konum 0); ön LTC payı yalnız çalmaya başlarken
@@ -720,10 +723,64 @@ class Motor:
             self.durum = "caliyor" if cal else ("duraklat" if onceki in ("caliyor", "duraklat") and konum else "dur")
         threading.Thread(target=self._on_yukle, daemon=True).start()
         self.bpm_yolla()
+        if onceki_oge is not yeni_oge:
+            self.oto_play(onceki_oge, yeni_oge)
 
     def _hata_sil(self, onek):
         """hata satırından yalnız o türden olanı kaldırır (diğer hatalar, ör. ses çıkışı, kalır)."""
         self.hata = " · ".join(x for x in (self.hata or "").split(" · ") if x and not x.startswith(onek))
+
+    def _ma3_parca(self, it):
+        """Setlist öğesinin MA3'teki timecode ve sequence numaraları (şarkının analizinden, MA3'e gönderildiği haliyle)."""
+        try:
+            jid = (it or {}).get("analiz") or ""
+            fp = os.path.join(os.path.dirname(self.kok), jid, "seritler.json")
+            if not jid or not os.path.isfile(fp):
+                return None
+            import serit
+            sp = serit.ma3_spec(serit.yukle(fp))
+            return int(sp["tc_no"]), sorted({int(q["no"]) for q in sp.get("sequenceler") or []})
+        except Exception:
+            return None
+
+    @staticmethod
+    def _aralik(nolar):
+        """[101,102,103,108] -> '101 Thru 103 + 108'"""
+        p, i = [], 0
+        while i < len(nolar):
+            j = i
+            while j + 1 < len(nolar) and nolar[j + 1] == nolar[j] + 1:
+                j += 1
+            p.append(str(nolar[i]) if i == j else f"{nolar[i]} Thru {nolar[j]}")
+            i = j + 1
+        return " + ".join(p)
+
+    def oto_play(self, onceki, yeni):
+        """Auto play: parça değişince önceki parçanın sequence'larını Off yapar, yeni parçanın timecode'unu seçer.
+        Arka planda çalışır; MA3'e ulaşılamazsa müzik / setlist hiç etkilenmez."""
+        c = self.ayar["ma3"]
+        if not c.get("oto_play") or not c.get("ip") or yeni is None or onceki is yeni:
+            return
+
+        def is_():
+            try:
+                kl = []
+                o = self._ma3_parca(onceki) if onceki else None
+                y = self._ma3_parca(yeni)
+                if o and o[1]:
+                    ys = set(y[1]) if y else set()
+                    kapat = [n for n in o[1] if n not in ys]
+                    if kapat:
+                        kl.append(f"Off Sequence {self._aralik(kapat)}")
+                if y:
+                    kl.append(f"Select Timecode {y[0]}")
+                if kl:
+                    import ma3_canli
+                    ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3")).komutlar(kl, ara=0.03)
+                    self.son_oto = kl
+            except Exception as e:
+                self.hata = f"Auto play: {e}"
+        threading.Thread(target=is_, daemon=True).start()
 
     def bpm_yolla(self):
         """Şarkının BPM'ini MA3 speed master'a yollar (ayar: ma3.bpm_master, ör. 3.1; boş = kapalı)."""

@@ -11,7 +11,12 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v6 | `b7b17f5` | v6-gpu-20261128-1730-b7b17f5 (stabil değil) |
 | v6.1 | `f1c0af3` | v6.1-gpu-20261128-2022-f1c0af3 (takılıyor) |
 | v6.2 | `c383975` | v6.2-gpu-20261128-2318-c383975 (v3 çalma motoru) |
-| v6.3 | (bu commit) | GPU derlemesi: yeni menü, aileler, Update |
+| v6.3 | `6ca6dae` | GPU derlemesi: yeni menü, aileler, Update |
+| v6.4 | (bu commit) | GPU derlemesi: Auto play parça değişiminde |
+
+## v6.4 (29 Kasım): Auto play parça değişince
+
+- Canlı > Ayarlar > grandMA3: "Auto play" kutusu. Açıksa setlistte parça değişince exe MA3'e OSC ile şunları gönderir: önceki parçanın sequence'larını kapatır (`Off Sequence 101 Thru 107`; yeni parçada da olan sequence'lar kapanmaz) ve yeni parçanın timecode'unu seçer (`Select Timecode 102`). Numaralar şarkının MA3'e gönderildiği halinden okunur. Arka planda gider, MA3'e ulaşılamazsa müzik ve setlist etkilenmez.
 
 ## v6.3 (29 Kasım): yeni menü
 

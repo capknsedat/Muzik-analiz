@@ -122,6 +122,7 @@ body.ayar #ayarlar{height:100vh}
     <label>Canlı timecode no (boş = analizdeki)<input id="a_ma3_tc_no" type="number" min="1" step="1"></label>
     <label>Timecode ofset (kare, 30 fps)<input id="a_ma3_ofset_kare" type="number" step="1"></label>
     <label title="Setlistteki şarkı MA3'e gönderilince timecode bu TC Slot'u (LTC girişi) izler, offset setlistteki Out TC olur, Auto Start / Stop açılır">LTC TC Slot (MA3)<input id="a_ma3_tc_slot" type="number" min="1" max="8" step="1" placeholder="1"></label>
+    <label title="Setlistte parça değişince MA3'te o parçanın timecode'u seçilir (Select Timecode), önceki parçanın sequence'ları kapatılır (Off Sequence). Parçalar MA3'e gönderilmiş olmalı." style="display:flex;gap:6px;align-items:center"><input id="a_ma3_oto_play" type="checkbox" style="width:auto;margin:0">Auto play: parça değişince timecode'u seç, önceki sequence'ları kapat</label>
     <label>Geri bilgi OSC satırı (SendOSC no)<input id="a_ma3_osc_satir" type="number" min="1" step="1"></label>
     <label>Geri bilgi dinleme portu<input id="a_ma3_dinle_port" type="number" min="1" step="1"></label>
   </div>
@@ -163,7 +164,7 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk','hizli_ac'];
-const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','osc_satir','dinle_port']};
+const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','osc_satir','dinle_port']};
 let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}
