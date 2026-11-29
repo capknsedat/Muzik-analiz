@@ -334,6 +334,31 @@ function kanalSirada(){if(KQB)return;const i=KQ.shift();if(i==null)return;const 
   L0.addEventListener('pointerup',bit);L0.addEventListener('pointercancel',bit);
   L0.addEventListener('dblclick',e=>{const k=kenar(e);if(!k)return;e.preventDefault();e.stopPropagation();BOY[k]=BOY0[k];kaydet();uygula()},true);
   L0.addEventListener('click',e=>{if(kenar(e)){e.stopPropagation();e.preventDefault()}},true);}
+// Renk seçici: tarayıcının kendi renk penceresinde Tamam / Kapat yok, seçince ekranda asılı kalıyordu. Bütün renk kutuları bunu açar:
+// hazır renkler + özel renk, Tamam (uygula) / Kapat (geri al). Esc: Kapat, Enter / dışarı tık: Tamam.
+{const PAL=['#ffffff','#ff0000','#ff7f00','#ffbf00','#ffff00','#bfff00','#00ff00','#00ff7f','#00ffff','#007fff','#0000ff','#7f00ff','#bf00ff','#ff00ff','#ff007f','#808080',
+   '#e84848','#f08c3c','#e2be3c','#7bd34a','#3cb878','#3cc0d0','#4c8cf0','#8c6cf0','#c77dff','#f06cb0','#a0522d','#5c6b7a'];
+  let ac=null;
+  const kapat=onay=>{if(!ac)return;const a=ac;ac=null;a.p.remove();document.removeEventListener('pointerdown',a.dis,true);
+    if(onay){a.i.dispatchEvent(new Event('change',{bubbles:true}))}else{a.i.value=a.ilk;a.i.dispatchEvent(new Event('input',{bubbles:true}))}
+    if(a.i.style.opacity==='0')setTimeout(()=>a.i.remove(),50)};
+  const ac_=i=>{if(ac)kapat(true);const ilk=i.value||'#888888';const p=document.createElement('div');p.id='rsec';
+    p.style.cssText='position:fixed;z-index:200;background:var(--panel,#1b1e22);border:1px solid var(--acc,#e2be3c);border-radius:8px;padding:10px;width:232px;box-shadow:0 8px 24px #000a;font:12px system-ui;color:#ddd';
+    p.innerHTML='<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px">'+PAL.map(c=>`<span data-c="${c}" title="${c}" style="height:22px;border-radius:3px;cursor:pointer;background:${c};outline:1px solid #0006"></span>`).join('')+'</div>'+
+      '<div style="display:flex;align-items:center;gap:6px;margin-top:8px"><span id="rs_on" style="width:28px;height:22px;border-radius:3px;outline:1px solid #fff4"></span><input id="rs_hex" maxlength="7" spellcheck="false" style="width:70px;font:12px monospace"><label style="cursor:pointer;color:#9aa3ad;margin-left:auto">özel… <input id="rs_oz" type="color" style="width:22px;height:18px;padding:0;border:0;vertical-align:middle"></label></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="rs_ok" class="main">Tamam</button><button id="rs_x">Kapat</button></div>';
+    document.body.appendChild(p);const r=i.getBoundingClientRect();
+    p.style.left=Math.max(4,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';p.style.top=(r.bottom+6+p.offsetHeight>innerHeight?Math.max(4,r.top-p.offsetHeight-6):r.bottom+6)+'px';
+    const on=p.querySelector('#rs_on'),hx=p.querySelector('#rs_hex'),oz=p.querySelector('#rs_oz');
+    const sec=(c,yaz=true)=>{if(!/^#[0-9a-f]{6}$/i.test(c))return;c=c.toLowerCase();on.style.background=c;if(yaz)hx.value=c;oz.value=c;i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));
+      p.querySelectorAll('[data-c]').forEach(x=>x.style.outline=x.dataset.c===c?'2px solid #fff':'1px solid #0006')};
+    on.style.background=ilk;hx.value=ilk;oz.value=/^#[0-9a-f]{6}$/i.test(ilk)?ilk:'#888888';p.querySelectorAll('[data-c]').forEach(x=>{if(x.dataset.c===ilk.toLowerCase())x.style.outline='2px solid #fff';x.onclick=()=>sec(x.dataset.c)});
+    hx.oninput=()=>sec(hx.value.trim(),false);oz.dataset.rsIc='1';oz.oninput=()=>sec(oz.value);
+    p.querySelector('#rs_ok').onclick=()=>kapat(true);p.querySelector('#rs_x').onclick=()=>kapat(false);
+    p.addEventListener('keydown',e=>{if(e.key==='Enter')kapat(true);else if(e.key==='Escape')kapat(false);e.stopPropagation()});
+    const dis=e=>{if(!p.contains(e.target)&&e.target!==i)kapat(true)};setTimeout(()=>document.addEventListener('pointerdown',dis,true),0);
+    ac={p,i,ilk,dis}};
+  document.addEventListener('click',e=>{const i=e.target;if(!(i instanceof HTMLInputElement)||i.type!=='color'||i.dataset.rsIc)return;e.preventDefault();e.stopPropagation();ac_(i)},true);}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
   const j=await r.json();D=j.data;zamanVars();katmanSirala();peaks=j.peaks;au.src=medyaUrl(j.ses);videoKur(medyaUrl(j.video));kilitAyarla(KILIT||!!D.kilit);
