@@ -431,8 +431,9 @@ def normalize(data):
             e.setdefault("cue", 1)
             e.setdefault("fade", 0.0)
             e.setdefault("guc", 1.0)
-            if L["tur"] in ("go", "gop", "top"):
-                e["bit"] = e["bas"]
+            tus = (e.get("ek") or {}).get("tus") if isinstance(e.get("ek"), dict) else None
+            if tus in ("Goto", "Go+", "Top", "Off") or (tus is None and L["tur"] in ("go", "gop", "top")):
+                e["bit"] = e["bas"]  # cue başına mod: Temp / Flash'a çevrilen olay go şeridinde de kuyruğunu korur
             elif e["bit"] - e["bas"] < 0.02:
                 e["bit"] = round(e["bas"] + 0.05, 3)
             ev.append(e)
