@@ -15,6 +15,25 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v6.4 | `2c4deaa` | v6.4-gpu-20261129-0050-2c4deaa |
 | v6.5 | (bu commit) | GPU derlemesi: setlist Auto play, cue başına mod, kat sırası, analiz çökmesi düzeltmesi |
 
+## İstek ve hata takibi (sedat'ın bildirdikleri, sürüm sürüm)
+
+Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde çözüldü. Yeni sürüm derlenmeden önce bu liste gözden geçirilir.
+
+| Bildirilen | Görüldüğü sürüm | Durum |
+|---|---|---|
+| Setlist geçişi 4-5 sn, takılma | v6.1 | ✓ v6.2 (v3 motoru, 1 ms – 0.3 sn) |
+| Analiz listesinde sürükle bırak sıralama çalışmıyor | v6.4 | ✓ v6.5 |
+| Bazı parçaların mp3'ü MA3'e gitmiyor | v6.4 | ✓ v6.5 (her ses temiz 44.1 kHz mp3; kesin sebep doğrulanacak: hangi şarkılar?) |
+| Video penceresi kendisinden büyüyüp küçülmüyor | v6.4 | ✓ v6.5 |
+| Yalnız bölüm rengi / adı değişince Update "değişiklik yok" diyor | v6.4 | ✓ v6.5 |
+| Kanal ailesi (Davullar…) başlığa tıklayınca açılıp kapanmıyor | v6.4 | ✓ v6.5 |
+| Setlistte Auto play yok; Select Timecode gitmiyor | v6.4 | ✓ v6.5 (setlist başlığında yeşil Auto play; Off Timecode + Select Timecode, Off Sequence yok) |
+| MA3'e gönder'de Auto play varsayılan açık gelmesin | v6.4 | ✓ v6.5 |
+| Bir sequence'ta cue başına farklı mod (Go+ / Temp / Flash) | v6.4 | ✓ v6.5 |
+| Katları (Müzik, Kanallar, Exe, MA3'e giden) istediği sıraya dizmek | v6.4 | ✓ v6.5 |
+| Analiz çöküyor (çıkış kodu 3221225477, Basic Pitch) + bölümler "'NoneType' object has no attribute 'write'" | v6.4 (Chemical Brothers, Tarkan) | ✓ v6.5 (Basic Pitch ayrı işlemde, stdout/stderr düzeltildi; exe'de doğrulanacak) |
+| Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
+
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
 - Setlist başlığında Auto play düğmesi (açıkken yeşil): açınca diğer timecode'lar Off, çalan parçanın timecode'u Select. Parça değişince önceki Off Timecode, yenisi Select Timecode. Off Sequence yok (Playbacks Off ayarı kapatıyor).
 - MA3'e gönder penceresinde Auto play hep kapalı açılır, "bütün şeritler" hep seçili.
@@ -25,6 +44,7 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 - MA3'e müzik: her ses temiz 44.1 kHz stereo 320 kbps mp3'e çevrilip gider (bazı mp3'ler Sounds havuzuna girmiyordu).
 - Video penceresi videonun üstünden tutulup büyütülür / küçültülür.
 - Update yalnız bölüm adı / rengi değişince de çalışır (bölüm marker'larını yollar).
+- Blok penceresi ve Bloklar paneli: 🎧 Solo dinle (yalnız bulan kanal) ve 🔁 Dinle (bütün parça), ikisi de döngüde; riff bitince başa döner. Blok penceresinde Kapat en sağda.
 - Analiz: Basic Pitch ayrı işlemde (çökerse analiz notasız biter); çocuk işlemde stdout / stderr boş gelince All-In-One "write" hatası veriyordu; çökme yeri %TEMP%\muzikanaliz_analiz.log'a yazılır.
 
 ## v6.4 (29 Kasım): Auto play parça değişince
