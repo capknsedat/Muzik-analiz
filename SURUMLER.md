@@ -23,7 +23,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 |---|---|---|
 | Setlist geçişi 4-5 sn, takılma | v6.1 | ✓ v6.2 (v3 motoru, 1 ms – 0.3 sn) |
 | Analiz listesinde sürükle bırak sıralama çalışmıyor | v6.4 | ✓ v6.5 |
-| Bazı parçaların mp3'ü MA3'e gitmiyor | v6.4 | ✗ v6.5'te de Tarkan'da gitmedi (Import Library: Object not found) → sonraki sürüm: mp3 en çok ~9 MB (uzun şarkıda bit hızı düşer, XML ~12 MB), dosya ve XML adları kısa ve ASCII (Türkçe harf yok); konsolda doğrulanacak |
+| Bazı parçaların mp3'ü MA3'e gitmiyor | v6.4 | ✗ v6.5'te de gitmedi (Import Library: Object not found). Sebep bulundu: onPC kütüphane listesini yalnız açılışta okuyor, sonradan yazılan XML'i görmüyor (onPC kapatıp açınca Chemical girdi; dosyalar sağlam). → v6.6: XML dosya yoluyla doğrudan geçici timecode'a alınır (`Timecodes[n]:Import(klasör, dosya)`, konsolda denendi: Gala Sounds'a girdi); olmazsa eski Import Library. Ek: mp3 ≤9 MB, ASCII kısa ad |
 | Video penceresi kendisinden büyüyüp küçülmüyor | v6.4 | ✓ v6.5 |
 | Yalnız bölüm rengi / adı değişince Update "değişiklik yok" diyor | v6.4 | ✓ v6.5 |
 | Kanal ailesi (Davullar…) başlığa tıklayınca açılıp kapanmıyor | v6.4 | ✓ v6.5 |

@@ -377,6 +377,9 @@ def ses_komutlari(outdir, tc, data, spec):
     if not os.path.isfile(fp) or os.path.getmtime(fp) < os.path.getmtime(yol):
         ma3.ses_tc_xml(yol, float(data.get("sure") or 0), fp)
     mb = os.path.getsize(fp) / 2**20
+    # onPC kütüphane listesini yalnız açılışta okuyor: sonradan yazılan XML 'Import Library'de bulunamıyordu (Object not found).
+    # Dosya yoluyla doğrudan geçici timecode'a alınır (konsolda denendi: Timecodes[n]:Import(klasör, dosya) -> true, ses Sounds'a girdi)
+    kdir = d.replace("\\", "/").replace("'", "").rstrip("/") + "/"
     ad = ma3.ses_ad(yol)
     tad = ma3.muzik_track_ad(yol)
     g = SES_GECICI_TC
@@ -387,10 +390,12 @@ def ses_komutlari(outdir, tc, data, spec):
            ("local function BUL() local ok2,sp=pcall(function() return ShowData().MediaPools.Sounds end) if not ok2 or not sp then return nil end "
             "for _,x in ipairs(K(sp)) do if string.lower(x.name or '')==string.lower(ad) then return x end end return nil end ")
     kod1 = (bas_ + "local snd=BUL() "
-            f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') "
-            f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor ({dosya}, {mb:.1f} MB): '..tostring(r)) snd=BUL() end "
+            f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') Cmd('Store Timecode {g} /nc') "
+            f"local o=DataPool().Timecodes[{g}] local i1,r=false,nil if o then i1,r=pcall(function() return o:Import('{kdir}','{dosya}.xml') end) end "
+            f"P('muzik ice aliniyor ({dosya}, {mb:.1f} MB): '..tostring(i1 and r)) snd=BUL() "
+            f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') snd=BUL() end end "
             f"Cmd('Delete Timecode {g} /nc') "
-            "if not snd then P('muzik Sounds havuzuna girmedi: Object not found ise XML kutuphanede gorunmuyor; yoksa Third Party Software EULA onayli mi?') end "
+            "if not snd then P('muzik Sounds havuzuna girmedi: onPC yi kapatip acip tekrar deneyin; olmazsa Third Party Software EULA onayli mi?') end "
             "end) if not ok then Printf('MuzikAnaliz canli hata (muzik ice alma): '..tostring(e)) end")
     # Bir timecode'da TEK müzik track'i: bizim sese bakan ilk track kalır (adı yazılır), kopyalar ve başka
     # şarkıların müzik track'leri silinir (v5'te her gönderimde yeni track ekleniyor, sesler üst üste çalıyordu).
