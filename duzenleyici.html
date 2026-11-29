@@ -72,6 +72,7 @@ body.suruk #insp,body.suruk #vs,body.suruk #msg{pointer-events:none}
 #insp label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
 #insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
 #insp .row{display:flex;gap:8px}#insp .row>label{flex:1}
+#ud{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:520px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#ud h3{margin:0 0 8px;font-size:14px}#ud .ud_l{max-height:50vh;overflow:auto;border:1px solid #2a2d33;border-radius:6px}#ud .ud_s{display:grid;grid-template-columns:150px 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid #2a2d33;font-size:12.5px}#ud .ud_s:last-child{border-bottom:0}#ud .ud_s b{color:#eee;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ud .ud_s span{color:#bbb}#ud .ud_ilk{display:block;margin-top:10px;font-size:12.5px;color:#f3d27a;line-height:1.45}#ud .ud_ilk input{margin-right:6px;vertical-align:-2px}#ud .ud_ilk small{display:block;color:#999;margin:2px 0 0 22px}#ud .ud_b{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 #gd{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:440px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#gd h3{margin:0 0 6px;font-size:14px}#gd .gdf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}#gd label{font-size:12px;color:var(--mut)}#gd input{width:100%;margin-top:3px}
 #kilitbant{display:none;position:fixed;top:6px;right:10px;z-index:8;background:#3a2e08;border:1px solid #8a7420;color:#e2be3c;font-size:12px;padding:3px 12px;border-radius:4px;pointer-events:auto}
 #vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:6;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
@@ -1832,13 +1833,32 @@ $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.to
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a])}
 const ZKEY='⏱ müzik / olay kaydırma';
 const BKEY='▭ bölümler (marker)';  // bölüm adı / rengi / sınırı değişince yalnız marker'lar gider (şerit gitmez)  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
-async function ma3Gonder(liste,numara){if(liste&&liste.includes(ZKEY))liste=null;if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
-  try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto});
+async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
+  try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false});
     if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>CANLI.son[a]=im[a]);CANLI.son[BKEY]=im[BKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
 function bekleyenCiz(){const n=bekleyen().length;$('#upd').textContent=n?`⟳ Update (${n})`:'⟳ Update';$('#upd').classList.toggle('var',n>0)}
-$('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.length){msg('Değişiklik yok: MA3 güncel',3000);return}await ma3Gonder(b)};
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* Update: önce bulunan değişiklikleri gösterir, onaylanınca gönderir (hiçbir şey kendiliğinden gitmez) */
+function degisimAcikla(a){const es=CANLI.son&&CANLI.son[a],ys=seritImza()[a];if(es===undefined)return 'yeni şerit';let E,Y;try{E=JSON.parse(es);Y=JSON.parse(ys)}catch(e){return 'değişti'}
+  if(a===ZKEY)return 'Time shift değişti: bütün timecode yeniden gider';
+  if(a===BKEY){const eb=E[0]||[],yb=Y[0]||[],L=[];if(eb.length!==yb.length)L.push(`bölüm sayısı ${eb.length} → ${yb.length}`);
+    for(let i=0;i<Math.min(eb.length,yb.length);i++){const x=eb[i],y=yb[i],ne=[];if(x[0]!==y[0]||x[1]!==y[1])ne.push('sınır');if(x[2]!==y[2]||x[3]!==y[3])ne.push('ad');if(x[4]!==y[4])ne.push('renk');if(ne.length)L.push(`${y[3]||y[2]||('bölüm '+(i+1))}: ${ne.join(', ')}`)}
+    if(JSON.stringify(E[1])!==JSON.stringify(Y[1]))L.push('Reaper bölgeleri');return L.length?L.slice(0,6).join(' · ')+(L.length>6?` · +${L.length-6}`:''):'bölüm marker\'ları'}
+  const L=[];if(E[0]!==Y[0])L.push('renk');if(E[1]!==Y[1])L.push('tür');if(JSON.stringify(E.slice(2,5))!==JSON.stringify(Y.slice(2,5)))L.push('cue adı / komutu');
+  const eo=E[5]||[],yo=Y[5]||[],ek=new Set(eo.map(x=>JSON.stringify(x))),yk=new Set(yo.map(x=>JSON.stringify(x)));const eklenen=yo.filter(x=>!ek.has(JSON.stringify(x))).length,silinen=eo.filter(x=>!yk.has(JSON.stringify(x))).length;
+  if(eklenen||silinen){const t=Math.min(eklenen,silinen);L.push([t?`${t} olay değişti / taşındı`:'',eklenen-t?`${eklenen-t} olay eklendi`:'',silinen-t?`${silinen-t} olay silindi`:''].filter(Boolean).join(', '))}
+  if(JSON.stringify(E[6])!==JSON.stringify(Y[6]))L.push('bölüm renkleri (cue renkleri)');return L.join(' · ')||'değişti'}
+$('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.length){msg('Değişiklik yok: MA3 güncel',3000);return}
+  let P={kayit_var:true,ilk_kez:[]};try{const {ok,j}=await efPost('canli_tc',{plan:true});if(ok)P=j}catch(e){}
+  const ilk=(P.ilk_kez||[]).filter(a=>!b.includes(a));let w=$('#ud');if(!w){w=document.createElement('div');w.id='ud';document.body.appendChild(w)}
+  const sat=b.map(a=>`<div class="ud_s"><b>${esc(a===BKEY?'Bölümler (marker)':a===ZKEY?'Time shift':a)}</b><span>${esc(degisimAcikla(a))}</span></div>`).join('');
+  w.innerHTML=`<h3>⟳ Update: bulunan değişiklikler</h3><div class="ud_l">${sat}</div>`
+    +(ilk.length?`<label class="ud_ilk"><input type="checkbox" id="ud_ilk"${P.kayit_var?' checked':''}> Bunları da gönder: <b>${ilk.length} şerit</b> bu bilgisayardan hiç gönderilmemiş görünüyor (${esc(ilk.slice(0,6).join(', '))}${ilk.length>6?'…':''})<small>${P.kayit_var?'Yeni eklenmiş şeritler.':'Bu şarkının gönderim kaydı bu bilgisayarda yok (yeni klasör / açılan proje). Konsolda zaten varsa işaretleme: yalnız değişenler gider.'}</small></label>`:'')
+    +`<div class="ud_b"><button id="ud_x">Vazgeç</button><button id="ud_ok" class="main">Gönder</button></div>`;
+  w.style.display='block';$('#ud_x').onclick=()=>{w.style.display='none'};
+  $('#ud_ok').onclick=async()=>{const ek=!!($('#ud_ilk')&&$('#ud_ilk').checked);w.style.display='none';await ma3Gonder(b,null,ek)}};
 // Şeritler | Efekt sekmesi: Efekt efekt ekranını açar, Şeritler kapatır; sekme ekranın açık olup olmadığını izler
 {const S=$('#sekme');const acik=()=>{const e=$('#ef');return !!e&&e.style.display==='flex'};const yak=()=>{const a=acik();S.querySelectorAll('span').forEach(x=>x.classList.toggle('on',(x.dataset.s==='efekt')===a))};
   S.querySelectorAll('span').forEach(x=>x.onclick=()=>{const a=acik();if(x.dataset.s==='efekt'&&!a)$('#efb').click();else if(x.dataset.s==='serit'&&a)$('#efx').click();setTimeout(yak,50)});

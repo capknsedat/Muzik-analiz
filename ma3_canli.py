@@ -455,8 +455,27 @@ def setlist_tc_komutu(tc, out_tc, slot=1):
     return _lua("".join(k))
 
 
+def gonderim_plani(outdir, tc_no=None):
+    """Update onay penceresi için (hiçbir şey göndermez): bu timecode'a daha önce gönderilmiş şerit kaydı var mı,
+    hangi şeritler bu bilgisayardan hiç gönderilmemiş görünüyor (Update bunları da gönderirdi)."""
+    import os
+    import json as _js
+    import serit
+    data = serit.yukle(os.path.join(outdir, "seritler.json"))
+    spec = serit.ma3_spec(data)
+    tc = int(tc_no or (data.get("ma3") or {}).get("tc_no") or spec["tc_no"])
+    kayit = os.path.join(outdir, ".onbellek", f"ma3_gonderilen_{tc}.json")
+    try:
+        onceki = _js.load(open(kayit, encoding="utf-8"))
+        var = True
+    except Exception:
+        onceki, var = [], False
+    adlar = [(x.get("satir") or x["ad"]) for x in spec["sequenceler"]]
+    return {"tc": tc, "kayit_var": var, "ilk_kez": [a for a in adlar if _ad_temiz(a) not in onceki]}
+
+
 def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None,
-                       setlist_tc=None, tc_slot=1):
+                       setlist_tc=None, tc_slot=1, ilk_kez=True):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
@@ -503,9 +522,10 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         os.makedirs(os.path.dirname(kayit), exist_ok=True)
         # kayıt: bu timecode'a gerçekten gönderilmiş adlar. Daha önce hiç gitmemiş şerit (ör. hiç değişmediği için
         # yalnız değişenler gönderilirken atlanan ANA) bu gönderime kendiliğinden eklenir.
-        if istek is not None:
+        # ilk_kez=False: kullanıcı Update penceresinde "konsolda zaten var" dedi: yalnız değişenler gider, hepsi gönderilmiş sayılır
+        if istek is not None and ilk_kez:
             istek |= {a for a in simdiki if a not in onceki}
-        _js.dump([a for a in simdiki if istek is None or a in onceki or a in istek], open(kayit, "w", encoding="utf-8"), ensure_ascii=False)
+        _js.dump([a for a in simdiki if istek is None or not ilk_kez or a in onceki or a in istek], open(kayit, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError:
         pass
     bolum_app = _bolum_app_kur(spec, out)  # bölüm renkleri her gönderimde (hangi şerit giderse gitsin) önce kurulur

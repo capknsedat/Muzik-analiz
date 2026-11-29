@@ -585,6 +585,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
+    if kind == "canli_tc" and j.get("plan"):  # Update onay penceresi: hiçbir şey göndermeden ne gideceğini söyler
+        return h.send(200, json.dumps(ma3_canli.gonderim_plani(job["outdir"], c.get("tc_no") or None), ensure_ascii=False))
     if not c.get("ip"):
         return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
     bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
@@ -594,7 +596,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
                                                      c.get("tc_no") or None, int(c.get("ofset_kare") or 0),
                                                      numara=j.get("numara") if isinstance(j.get("numara"), dict) else None,
-                                                     setlist_tc=_setlist_tc(job["id"]) if j.get("oto", True) else None, tc_slot=int(c.get("tc_slot") or 1))
+                                                     setlist_tc=_setlist_tc(job["id"]) if j.get("oto", True) else None, tc_slot=int(c.get("tc_slot") or 1), ilk_kez=j.get("ilk_kez", True) is not False)
         bg.komutlar(kl, ara=0.03)
         return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef,
                                        "sira": ma3_canli.SON_SIRA.get("seritler", {}), "ma3": ma3_canli.SON_SIRA.get("ma3", {})},

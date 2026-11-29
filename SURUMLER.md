@@ -41,8 +41,9 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Setlist'teki Auto play yeşil yanmıyor, "konsol IP'sini gir" diyor (IP Ayarlar'da girili) | v6.5 | ✓ sonraki sürüm (panel ayarları açılışta bir kez okuyordu; artık IP / Auto play değişince hemen görür; v6.5'te sayfa yenileyince çalışıyor, sedat doğruladı) |
 | Katların hepsi her yere taşınabilmeli (kapalı / açık) | v6.5 | ✓ sonraki sürüm (varsayılan sırada Müzik bulunamıyordu; katlı Müzik'te bölüm şeridi başlık olarak kalır; sürüklerken sayfa kendiliğinden kayar; 24 durum test edildi) |
 | Riff penceresinde Dinle / Solo dinle | v6.5 | ✓ sedat onayladı |
-| Analiz listesinde sütun çizgileri yok (BPM / Süre ayrımı); setlist gibi çizgili olsun | v6.5 | ✓ sonraki sürüm (taslak gösterildi, onay bekliyor; derlenmedi) |
+| Analiz listesinde sütun çizgileri yok (BPM / Süre ayrımı); setlist gibi çizgili olsun | v6.5 | ✓ sonraki sürüm (sedat taslağı onayladı; derlenmedi) |
 | Auto play'de Off Sequence olmasın (elle basılan sequence'lar) | v6.5 | ✓ zaten yok: yalnız Off Timecode + Select Timecode |
+| Yalnız bölüm rengi değişti, Update her şeyi yeniden gönderdi; önce değişenleri gösterip onaylatsın (MarkerPro gibi) | v6.5 | ✓ sonraki sürüm (sebep: yeni klasör / açılan projede "gönderildi" kaydı yok, hepsi ilk kez sayıldı. Update artık önce değişiklik listesini gösterir, kayıt yoksa ayrıca sorar, Gönder / Vazgeç; taslak onay bekliyor; derlenmedi) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
