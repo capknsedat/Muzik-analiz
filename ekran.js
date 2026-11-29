@@ -21,13 +21,15 @@ function _gorselKaydet(dosya,bitti){const im=new Image();im.onload=()=>{const k=
 // exe'nin kendi sahne penceresi (Edge/Chrome uygulama penceresi, kiosk, hep üstte). Yoksa eski usul tarayıcı açılır penceresi.
 async function _sahneDurum(){try{return await (await fetch('/api/sahne/durum',{cache:'no-store'})).json()}catch(e){return {destek:false,acik:false}}}
 async function _sahnePost(yol,v){try{const r=await fetch('/api/sahne/'+yol,{method:'POST',body:JSON.stringify(v||{})});return await r.json()}catch(e){return {ok:false,hata:String(e)}}}
+/* engellemeyen uyarı (alert sayfayı durduruyordu): sağ altta 15 sn durur, tıklayınca kapanır */
+function _sahneUyari(m){const d=document.createElement('div');d.textContent=m;d.title='Tıkla: kapat';d.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;max-width:420px;background:#2a1a00;border:1px solid #e8c547;color:#f3e2a0;padding:10px 12px;border-radius:5px;font:13px "Segoe UI",Arial,sans-serif;cursor:pointer;user-select:text';d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),15000)}
 async function _sahneAc(ek){
   if(ek&&screen&&Math.abs((ek.left||0)-(screen.availLeft??screen.left??0))<4&&Math.abs((ek.top||0)-(screen.availTop??screen.top??0))<40&&
      !confirm('Bu ekran şu an kullandığın ekran: sahne her şeyin üstünde tam ekran açılır.\nKapatmak için sahnedeyken Esc\'ye İKİ kez bas.\nDevam edilsin mi?'))return;
   if(ek){const d=await _sahneDurum();if(d.destek){
     const j=await _sahnePost('ac',{x:ek.left,y:ek.top,w:ek.width,h:ek.height,gorsel:_gorsel()});
     if(j.ok){try{if(SAHNE_W&&!SAHNE_W.closed)SAHNE_W.close()}catch(e){}SAHNE_W=null;
-      setTimeout(async()=>{const s2=await _sahneDurum();const t=s2.teshis||{};if(!(t.pencere>0&&t.ustte))alert('Sahne penceresi açıldı ama '+(t.pencere>0?'hep üstte yapılamadı':'bulunamadı')+'. ('+(t.aciklama||'')+') Bu mesajı Claude\'a yaz.')},6000);return}
+      setTimeout(async()=>{const s2=await _sahneDurum();const t=s2.teshis||{};if(!(t.pencere>0&&t.ustte))_sahneUyari('Sahne penceresi açıldı ama '+(t.pencere>0?'hep üstte yapılamadı':'bulunamadı')+'. ('+(t.aciklama||'')+') Bu mesajı Claude\'a yaz.')},6000);return}
     alert('Sahne penceresi açılamadı ('+(j.hata||'?')+'). Tarayıcı penceresiyle açılıyor.')}}
   _sahneAcTarayici(ek)}
 // teşhis: exe'nin sahne penceresi bulundu mu, hep üstte mi (sorun olursa kullanıcı tek bakışta söyleyebilsin)

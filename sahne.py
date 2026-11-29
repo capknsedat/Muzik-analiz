@@ -93,8 +93,20 @@ def kapat():
 def _win():
     import ctypes
     from ctypes import wintypes
-    u = ctypes.windll.user32
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    # 64 bit Windows'ta tutamaçlar işaretçi boyunda: tipler açıkça verilmezse HWND_TOPMOST (-1) ve büyük HWND'ler
+    # yanlış geçebiliyor, SetWindowPos sessizce başarısız oluyordu
+    u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    u.SetWindowPos.restype = wintypes.BOOL
+    u.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    u.GetWindowLongW.restype = ctypes.c_long
+    u.IsWindowVisible.argtypes = [wintypes.HWND]
+    u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    u.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    u.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    u.EnumWindows.argtypes = [ENUM, wintypes.LPARAM]
 
     def bul():
         out = []
@@ -127,27 +139,42 @@ def _pencereleri_kapat():
 def _ustte_tut(p):
     """Sahne açık olmalı oldukça (tarayıcının ilk süreci kapansa da: Edge kendini devredebiliyor) pencere başlığıyla
     bulunur; "hep üstte" değilse yeniden verilir. Konum / boyuta, odağa dokunulmaz (NOMOVE|NOSIZE|NOACTIVATE),
-    pencere yeniden çizdirilmez: video kasmasın. Durum _teshis'e yazılır (arayüzde görünür)."""
+    pencere yeniden çizdirilmez: video kasmasın. Olmazsa odak vererek bir kez daha denenir. Durum ve Windows'un
+    hata kodu _teshis'e yazılır (arayüzde görünür)."""
     if os.name != "nt":
         return
+    import ctypes
+    from ctypes import wintypes
     u, bul = _win()
-    HWND_TOPMOST, SWP = -1, 0x0001 | 0x0002 | 0x0010  # NOSIZE | NOMOVE | NOACTIVATE
+    HWND_TOPMOST = wintypes.HWND(-1)
+    SWP = 0x0001 | 0x0002 | 0x0010  # NOSIZE | NOMOVE | NOACTIVATE
     GWL_EXSTYLE, WS_EX_TOPMOST = -20, 0x0008
     t0 = time.time()
+    son_hata = ""
     while _istek and _proc is p:
         try:
             hs = bul()
             ust = True
             for h in hs:
-                if not (u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST):
-                    u.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP)
-                    ust = bool(u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST) and ust
+                if u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST:
+                    continue
+                ok = u.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP)
+                if not ok or not (u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST):
+                    e1 = ctypes.get_last_error()
+                    ok = u.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040)  # odak vererek (SHOWWINDOW)
+                    if not ok or not (u.GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST):
+                        e2 = ctypes.get_last_error()
+                        b = ctypes.create_unicode_buffer(64)
+                        u.GetClassNameW(h, b, 64)
+                        son_hata = f"SetWindowPos {'başarılı ama bayrak yok' if ok else 'başarısız'}, Windows hata {e1}/{e2}, sınıf {b.value}"
+                        ust = False
             _teshis.update(pencere=len(hs), ustte=bool(hs) and ust, surec=p.poll() is None,
-                           aciklama="" if hs else ("pencere bekleniyor" if time.time() - t0 < 20 else "pencere bulunamadı"))
+                           aciklama=(son_hata if hs and not ust else "") if hs else
+                           ("pencere bekleniyor" if time.time() - t0 < 20 else "pencere bulunamadı"))
             if not hs and p.poll() is not None and time.time() - t0 > 20:
                 break  # tarayıcı kapandı / hiç açılmadı
         except Exception as ex:
-            _teshis["aciklama"] = str(ex)[:120]
+            _teshis["aciklama"] = (type(ex).__name__ + ": " + str(ex))[:160]
         time.sleep(0.5)
 
 
