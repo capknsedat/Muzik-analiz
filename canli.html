@@ -56,11 +56,12 @@ label.cb{display:flex;align-items:center;gap:7px;color:#ddd}label.cb input{width
 body.ayar #ayarlar{height:100vh}
 #sl .al{padding:0 5px;margin-left:3px;font-size:10.5px;color:#ff5a5a!important;background:none!important;border:1px solid #6a2a2a!important;border-radius:3px;cursor:pointer}#sl .al:hover{background:#3a1515!important}#sl .al:disabled{opacity:.35;cursor:default}
 #sl .kilit{padding:0 4px;margin-left:3px;font-size:11px;background:none;border:0;cursor:pointer;opacity:.5}#sl .kilit.on{opacity:1}#sl input:disabled{opacity:.7}
+#b_oto{white-space:nowrap}#b_oto.on,#b_oto.on:hover{background:#1f7a3a!important;border-color:#35b45e!important;color:#fff!important;font-weight:600}
 </style></head><body>
 <div id="kok">
  <div class="col" id="panelk">
   <div class="mawin" id="slw"><div class="mt">Live setlist <small id="sl_ad"></small><span class="sp"></span>
-    <select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button><button id="b_sldisa" style="white-space:nowrap" title="Setlisti dışa aktar: sıra, Out / In TC ve müzik / video dosyaları tek dosyada (.setlist). Analiz ve cue'lar girmez. Başkasına verirsin, o da kendi exe'sinde açıp devam eder.">Dışa aktar</button><button id="b_slice" style="white-space:nowrap" title="Dışa aktarılmış setlisti (.setlist) aç">İçe al</button><input type="file" id="sl_dosya" accept=".setlist" hidden></div>
+    <button id="b_oto" class="oto" title="Auto play: açınca MA3'te o anki şarkının timecode'u seçilir, setlistteki diğer timecode'lar Off olur. Açıkken şarkı değişince önceki timecode Off, yenisi seçilir (sequence'ları timecode'un Playbacks Off ayarı kapatır).">Auto play</button><select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button><button id="b_sldisa" style="white-space:nowrap" title="Setlisti dışa aktar: sıra, Out / In TC ve müzik / video dosyaları tek dosyada (.setlist). Analiz ve cue'lar girmez. Başkasına verirsin, o da kendi exe'sinde açıp devam eder.">Dışa aktar</button><button id="b_slice" style="white-space:nowrap" title="Dışa aktarılmış setlisti (.setlist) aç">İçe al</button><input type="file" id="sl_dosya" accept=".setlist" hidden></div>
    <div class="mb">
     <table class="sheet" id="slt"><thead><tr><th>#</th><th>Şarkı</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th class="inb" title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
     <div class="ekle">
@@ -122,7 +123,7 @@ body.ayar #ayarlar{height:100vh}
     <label>Canlı timecode no (boş = analizdeki)<input id="a_ma3_tc_no" type="number" min="1" step="1"></label>
     <label>Timecode ofset (kare, 30 fps)<input id="a_ma3_ofset_kare" type="number" step="1"></label>
     <label title="Setlistteki şarkı MA3'e gönderilince timecode bu TC Slot'u (LTC girişi) izler, offset setlistteki Out TC olur, Auto Start / Stop açılır">LTC TC Slot (MA3)<input id="a_ma3_tc_slot" type="number" min="1" max="8" step="1" placeholder="1"></label>
-    <label title="Setlistte parça değişince MA3'te o parçanın timecode'u seçilir (Select Timecode), önceki parçanın sequence'ları kapatılır (Off Sequence). Parçalar MA3'e gönderilmiş olmalı." style="display:flex;gap:6px;align-items:center"><input id="a_ma3_oto_play" type="checkbox" style="width:auto;margin:0">Auto play: parça değişince timecode'u seç, önceki sequence'ları kapat</label>
+    <label title="Setlistte parça değişince MA3'te o parçanın timecode'u seçilir (Select Timecode), önceki parçanın timecode'u Off olur (sequence'ları Playbacks Off ayarı kapatır). Parçalar MA3'e gönderilmiş olmalı." style="display:flex;gap:6px;align-items:center"><input id="a_ma3_oto_play" type="checkbox" style="width:auto;margin:0">Auto play: parça değişince timecode'u seç, önceki timecode'u Off yap</label>
     <label>Geri bilgi OSC satırı (SendOSC no)<input id="a_ma3_osc_satir" type="number" min="1" step="1"></label>
     <label>Geri bilgi dinleme portu<input id="a_ma3_dinle_port" type="number" min="1" step="1"></label>
   </div>
@@ -146,7 +147,7 @@ body.ayar #ayarlar{height:100vh}
 </div>
 <script src="/ekran.js"></script>
 <script>{const t=document.getElementById('slt'),th=t.querySelectorAll('th');oranliSutunlar(t,'setlist',[{def:28,min:22},{def:170,min:60},{def:112,min:70},{def:132,min:80},{def:44,min:34},{def:44,min:34},{def:52,min:40}]);
- {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true);yukseklik(v,'video',0,true);c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0';
+ {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true);yukseklik(v,'video',0,true,true);c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0';
   const col=document.getElementById('panelk'),sig=()=>{v.style.maxHeight='';v.classList.remove('sigdi');const fazla=col.scrollHeight-col.clientHeight;
     if(fazla>1&&v.style.display!=='none'){const h=v.getBoundingClientRect().height;v.style.maxHeight=Math.max(70,Math.floor(h-fazla))+'px';v.classList.add('sigdi')}};
   window.videoSigdir=sig;const ro=new ResizeObserver(()=>requestAnimationFrame(sig));ro.observe(col);[...col.children].forEach(x=>ro.observe(x));
@@ -297,7 +298,12 @@ function akanSaat(){let baz=null,t0=0,son=null,cal=false,fps=30;
     get cal(){return cal}}}
 const CSAAT=akanSaat();
 (function ciz(){const v=CSAAT.oku();const e=document.getElementById('tc');if(v&&e&&e.textContent!==v)e.textContent=v;requestAnimationFrame(ciz)})();
-function goster(d){
+function otoCiz(){const b=$('#b_oto');if(!b||!A||!A.ma3)return;const on=!!A.ma3.oto_play;b.classList.toggle('on',on);b.textContent=on?'● Auto play':'Auto play'}
+$('#b_oto').onclick=async()=>{if(!A||!A.ma3)return;const v=!A.ma3.oto_play;
+  if(v&&!A.ma3.ip){hata('Auto play için Ayarlar › grandMA3\'te konsolun IP adresini gir');return}
+  A.ma3.oto_play=v;const c=el('ma3_oto_play');if(c)c.checked=v;otoCiz();
+  try{goster(await api('ayar',{ma3:{oto_play:v}}))}catch(e){hata(e.message)}};
+function goster(d){otoCiz();
   const eskiI=D.indeks,eskiS=D.surum;D=d;
   CSAAT.ver(d);$('#tc').classList.toggle('cal',d.durum==='caliyor');if(d.tc_sn==null)$('#tc').textContent=d.tc;
   $('#ad').textContent=d.ad?`${d.indeks+1}. ${d.ad}${d.video?'  🎬':''}`:'Setlist boş';

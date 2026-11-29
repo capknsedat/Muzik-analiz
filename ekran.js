@@ -112,7 +112,7 @@ function oranliSutunlar(tablo,anahtar,cs){
     h.addEventListener('dblclick',e=>{e.stopPropagation();o=varsay();uygula();kaydet()})})}
 // ---- Kutu yüksekliği: kutunun üst kenarındaki çizgiden yukarı-aşağı sürükle (çift tık: varsayılan). Kalıcı.
 // el: boyu değişen kutu; ust: true = tutamaç kutunun üstünde (yukarı çekince büyür)
-function yukseklik(el,anahtar,def,ust){let h0=def;try{h0=+localStorage.getItem('yuk_'+anahtar)||def}catch(e){}
+function yukseklik(el,anahtar,def,ust,govde){let h0=def;try{h0=+localStorage.getItem('yuk_'+anahtar)||def}catch(e){}
   if(!document.getElementById('sut_stil'))sutunlar(document.body,'_',[]);
   const ayar=v=>{el.style.flex='0 0 '+v+'px';el.style.height=v+'px'};if(h0)ayar(h0);
   const t=document.createElement('div');t.className='kisayr';t.title='Sürükle: büyüt / küçült · çift tık: varsayılan';
@@ -134,6 +134,12 @@ function yukseklik(el,anahtar,def,ust){let h0=def;try{h0=+localStorage.getItem('
     const bit=()=>{removeEventListener('pointermove',bak);removeEventListener('pointerup',bit);mt.style.cursor='pointer';
       if(oldu){const yut=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener('click',yut,{capture:true,once:true});setTimeout(()=>removeEventListener('click',yut,{capture:true}),60)}};
     addEventListener('pointermove',bak);addEventListener('pointerup',bit)});
+  // govde: pencerenin içinden (ör. video önizlemesinin üstünden) de tutulur. iframe fareyi yuttuğu için üstüne şeffaf bir katman konur
+  if(govde){const mb=el.querySelector(':scope>.mb');if(mb){if(getComputedStyle(mb).position==='static')mb.style.position='relative';
+    const k=document.createElement('div');k.className='govdeayr';k.title='Yukarı-aşağı sürükle: büyüt / küçült · çift tık: varsayılan';
+    k.style.cssText='position:absolute;inset:0;z-index:2;cursor:ns-resize;touch-action:none';mb.appendChild(k);
+    k.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();try{k.setPointerCapture(e.pointerId)}catch(x){}basla(null,e.clientY)});
+    k.addEventListener('dblclick',()=>t.dispatchEvent(new MouseEvent('dblclick')))}}
   t.addEventListener('dblclick',()=>{try{localStorage.removeItem('yuk_'+anahtar)}catch(e){}el.style.flex='';el.style.height='';if(def)ayar(def)})}
 // ---- Pencere başlığına tıkla: kıs / aç (kalıcı). Başlıktaki düğmeler ve seçimler etkilenmez.
 function katla(win,anahtar){const mt=win.querySelector(':scope>.mt');if(!mt)return;

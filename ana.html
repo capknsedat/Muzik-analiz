@@ -30,7 +30,7 @@ body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-
 #drop.over,#drop:hover{border-color:var(--ma-gold);color:#fff;background:#1a1806}
 #drop b{color:#eee}
 #liste{overflow-y:auto;flex:1;min-height:0}
-.s{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--ma-cell);border-bottom:1px solid #000;cursor:pointer}
+.s{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--ma-cell);border-bottom:1px solid #000;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
 .s:hover{background:#262626}
 .s.sel{background:#2e2a12}.s.sel .n{color:var(--ma-gold)}
 .s .n{flex:1;min-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -135,8 +135,8 @@ function ayiracKur(id,degisken,vars,min,maxf,yon){
   const kayit=ls.get(degisken,null);if(kayit)uygula(kayit);
   el.addEventListener('pointerdown',e=>{e.preventDefault();const x0=e.clientX,w0=el.parentElement.getBoundingClientRect().width;el.classList.add('on');document.body.classList.add('ayriliyor');
     const mv=ev=>{const w=Math.round(Math.max(min,Math.min(innerWidth*maxf,w0+(ev.clientX-x0)*yon)));uygula(w);ls.set(degisken,w)};
-    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);el.classList.remove('on');document.body.classList.remove('ayriliyor')};
-    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);el.classList.remove('on');document.body.classList.remove('ayriliyor')};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up,{once:true})});
   el.addEventListener('dblclick',()=>{m.style.removeProperty(degisken);ls.set(degisken,null)});
 }
 ayiracKur('ayr_sol','--sol',310,200,0.4,1);ayiracKur('ayr_sag','--sag',440,300,0.7,-1);
@@ -223,20 +223,24 @@ function surukle(kap,satirSec,tutSec,bitti){
     if(e.button!==0||e.target.closest('button,input,select,a'))return;
     const tut=e.target.closest(tutSec||satirSec);if(!tut||!kap.contains(tut))return;
     const row=tut.closest(satirSec);if(!row)return;
+    // yazı seçimi / tarayıcının kendi sürüklemesi başlamasın: seçili yazıyı tutunca tarayıcı sürüklemeyi kendisi alıyor (pointercancel), sıralama hiç olmuyordu
+    e.preventDefault();try{getSelection().removeAllRanges()}catch(_){}
     const S=[...kap.querySelectorAll(satirSec)],from=S.indexOf(row),y0=e.clientY;let aktif=false,ins=from;
     window.SURUK=true;  // basılı tutarken liste yenilenmesin (3 sn'lik yenileme satırları değiştirip sürüklemeyi bozuyordu)
     const temiz=()=>S.forEach(s=>s.classList.remove('sk_ust','sk_alt'));
     const mv=ev=>{
-      if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;window.SURUK=true;row.classList.add('sk_tut');document.body.style.cursor='grabbing'}
+      if(!aktif){if(Math.abs(ev.clientY-y0)<5)return;aktif=true;window.SURUK=true;row.classList.add('sk_tut');document.body.style.cursor='grabbing';
+        try{kap.setPointerCapture(ev.pointerId)}catch(_){}}  // fare editör / video çerçevesinin üstüne kaysa da olaylar listede kalsın
       ins=S.length;for(let i=0;i<S.length;i++){const r=S[i].getBoundingClientRect();if(ev.clientY<r.top+r.height/2){ins=i;break}}
       temiz();if(ins<S.length)S[ins].classList.add('sk_ust');else S[S.length-1].classList.add('sk_alt');
       const kr=kap.getBoundingClientRect();if(ev.clientY<kr.top+20)kap.scrollTop-=8;else if(ev.clientY>kr.bottom-20)kap.scrollTop+=8;
       ev.preventDefault()};
-    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);temiz();row.classList.remove('sk_tut');document.body.style.cursor='';
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);temiz();row.classList.remove('sk_tut');document.body.style.cursor='';
       window.SURUK=false;if(!aktif)return;
-      kap.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
+      const yut=ev=>{ev.stopPropagation();ev.preventDefault()};kap.addEventListener('click',yut,{capture:true,once:true});
+      setTimeout(()=>kap.removeEventListener('click',yut,{capture:true}),0);  // bırakınca tık gelmezse sonraki gerçek tık yutulmasın
       const to=ins>from?ins-1:ins;if(to!==from)bitti(from,to)};
-    addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
 }
 surukle($('#liste'),'.s.sk',null,async(a,b)=>{const L=LISTE.sarkilar;L.splice(b,0,L.splice(a,1)[0]);
   // yeni sıra HEMEN ekranda (sunucu meşgulse bile geri zıplamasın); kayıt bitene kadar 3 sn'lik yenileme bekler

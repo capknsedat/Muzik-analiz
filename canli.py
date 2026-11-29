@@ -416,6 +416,7 @@ class Motor:
     def ayarla(self, a):
         sesli = ("cihaz", "sr", "blok", "muzik_sol", "muzik_sag", "ltc_kanal", "chase")
         eski = json.dumps({k: self.ayar[k] for k in sesli}, sort_keys=True)
+        oto0 = bool(self.ayar["ma3"].get("oto_play"))
         for k, v in a.items():
             if isinstance(v, dict) and isinstance(self.ayar.get(k), dict):
                 self.ayar[k].update(v)
@@ -431,6 +432,8 @@ class Motor:
         except (TypeError, ValueError):
             c["birak_ms"] = 600
         self.kaydet()
+        if not oto0 and self.ayar["ma3"].get("oto_play"):  # Auto play açıldı: o anki şarkının timecode'u seçilir, diğerleri Off
+            self.oto_play(None, self._oge(), hepsi=True)
         if json.dumps({k: self.ayar[k] for k in sesli}, sort_keys=True) != eski and (self.stream or self.ayar["chase"]["acik"]):
             self.ses_ac()
         else:
@@ -755,25 +758,35 @@ class Motor:
             i = j + 1
         return " + ".join(p)
 
-    def oto_play(self, onceki, yeni):
-        """Auto play: parça değişince önceki parçanın sequence'larını Off yapar, yeni parçanın timecode'unu seçer.
+    def oto_play(self, onceki, yeni, hepsi=False):
+        """Auto play: parça değişince önceki parçanın timecode'unu Off yapar, yeni parçanın timecode'unu seçer.
+        Sequence'lar timecode'un SwitchOff "Playbacks Off" ayarıyla kendiliğinden kapanır (ayrı Off Sequence yok).
+        hepsi=True: setlistteki diğer bütün timecode'ları Off yapar (Auto play açılınca).
         Arka planda çalışır; MA3'e ulaşılamazsa müzik / setlist hiç etkilenmez."""
         c = self.ayar["ma3"]
-        if not c.get("oto_play") or not c.get("ip") or yeni is None or onceki is yeni:
+        if not c.get("oto_play") or not c.get("ip") or yeni is None or (onceki is yeni and not hepsi):
             return
 
         def is_():
             try:
                 kl = []
-                o = self._ma3_parca(onceki) if onceki else None
                 y = self._ma3_parca(yeni)
-                if o and o[1]:
-                    ys = set(y[1]) if y else set()
-                    kapat = [n for n in o[1] if n not in ys]
-                    if kapat:
-                        kl.append(f"Off Sequence {self._aralik(kapat)}")
-                if y:
-                    kl.append(f"Select Timecode {y[0]}")
+                yt = y[0] if y else None
+                if hepsi:
+                    kap = []
+                    for it in self.setlist["parcalar"]:
+                        if it is yeni:
+                            continue
+                        m = self._ma3_parca(it)
+                        if m and m[0] != yt and m[0] not in kap:
+                            kap.append(m[0])
+                else:
+                    o = self._ma3_parca(onceki) if onceki else None
+                    kap = [o[0]] if o and o[0] != yt else []
+                if kap:
+                    kl.append(f"Off Timecode {self._aralik(sorted(kap))}")
+                if yt is not None:
+                    kl.append(f"Select Timecode {yt}")
                 if kl:
                     import ma3_canli
                     ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3")).komutlar(kl, ara=0.03)

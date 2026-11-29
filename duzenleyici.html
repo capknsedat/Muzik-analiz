@@ -267,7 +267,8 @@ const $=s=>document.querySelector(s)||(UKAT&&UKAT.querySelector(s));
 const SEC_COL={intro:'#9db4c0',groove:'#90be6d',verse:'#52b788',nakarat:'#e5383b',breakdown:'#f9c74f','build-up':'#f8961e',drop:'#f94144',outro:'#9db4c0'};
 // bölüm renkleri kullanıcıya ait (bütün şarkılarda ortak; MA3'te bölüm marker'ı ve ANA cue renkleri de bunlar)
 let SEC_VARS={...SEC_COL};
-fetch('/api/canli/bolum_renk').then(r=>r.json()).then(j=>{Object.assign(SEC_COL,j.renk||{});if(j.varsayilan)SEC_VARS=j.varsayilan;if(D)draw()}).catch(()=>{});
+fetch('/api/canli/bolum_renk').then(r=>r.json()).then(j=>{Object.assign(SEC_COL,j.renk||{});if(j.varsayilan)SEC_VARS=j.varsayilan;if(D&&CANLI.son){const im=seritImza();CANLI.son[BKEY]=im[BKEY];if(im.ANA)CANLI.son.ANA=im.ANA}  // açılışta renkler geç gelince 'değişti' sayılmasın
+  if(D)draw()}).catch(()=>{});
 function bolumRenkPanel(){let p=$('#brp');if(p){p.remove();return}p=document.createElement('div');p.id='brp';
   const ad={intro:'Intro',groove:'Groove',verse:'Verse (kıta)',nakarat:'Nakarat',breakdown:'Breakdown','build-up':'Build-up',drop:'Drop',outro:'Outro'};
   p.innerHTML='<h3>Bölüm renkleri</h3><div class="note" style="margin:0 0 8px">Bütün şarkılarda ortak. MA3\'e gönderince bölüm marker\'ları ve ANA cue renkleri bunlar olur.</div>'+
@@ -333,7 +334,11 @@ const AILE=[['Davullar',/kick|snare|clap|hat|zil|tom|perc|cymbal|davul|drum|ride
   ['Üflemeliler',/brass|trompet|trumpet|sax|fl[uü]t|flute|nefesli|wind|horn|trombon|klarnet|clarinet|ney|zurna|obua|oboe/]];
 const aileNo=k=>{const t=((k.ad||'')+' '+(k.dosya||'')).toLowerCase();const i=AILE.findIndex(a=>a[1].test(t));return i<0?AILE.length:i};
 let CHR=[];const AH=16;
-function chSatirlar(){CHR=[{k:0}];let son=-1;K.forEach((k,i)=>{if(!i)return;const a=aileNo(k);if(a!==son){CHR.push({aile:a<AILE.length?AILE[a][0]:'Diğer'});son=a}CHR.push({k:i})})}
+// aile başlığına tıkla: altındaki kanallar kapanır / açılır (kalıcı; kapalı ailenin sesi çalmaya devam eder)
+let AKAT={};try{AKAT=JSON.parse(localStorage.getItem('ed_aile')||'{}')||{}}catch(e){}
+function chSatirlar(){CHR=[{k:0}];let son=-1,ad='';K.forEach((k,i)=>{if(!i)return;const a=aileNo(k);if(a!==son){ad=a<AILE.length?AILE[a][0]:'Diğer';CHR.push({aile:ad,n:0});son=a}
+  const h=CHR.findLast(r=>r.aile);h.n++;if(!AKAT[ad])CHR.push({k:i})})}
+function aileDegis(ad){AKAT[ad]=!AKAT[ad];if(!AKAT[ad])delete AKAT[ad];try{localStorage.setItem('ed_aile',JSON.stringify(AKAT))}catch(e){}chSatirlar();if(D){labels();resize()}}
 const chYuk=()=>H.ch?CHR.reduce((t,r)=>t+(r.aile?AH:H.ch),0):0;
 function kanallariKur(){const eski={};K.forEach(k=>eski[k.dosya||k.id]=k);KA.forEach(a=>{try{const u=a.src;a.pause();a.removeAttribute('src');a.load();if(u&&u.startsWith('blob:'))URL.revokeObjectURL(u)}catch(e){}});
   K=[eski.mp3||{id:'mp3',ad:'Orijinal (mp3)',renk:'#5c6b7a',m:false,s:false}].concat((D.kanallar||[]).filter(k=>!k.gizli).map(k=>({...k,m:eski[k.dosya]?eski[k.dosya].m:true,s:eski[k.dosya]?eski[k.dosya].s:false}))
@@ -621,7 +626,8 @@ function satirSurukle(e,s,d,yukari){  // yukari: MA3'E GİDEN şeridi. Kendi kat
       try{snapshot()}catch(er){return}D.seritler.splice(a,1);let j=D.seritler.indexOf(t)+(hedef.alt?1:0);D.seritler.splice(j,0,s);afterLanes()}};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function chLabels(L,before){
-  CHR.forEach(r=>{if(r.aile){const a=document.createElement('div');a.className='l aile';a.style.height=AH+'px';a.textContent=r.aile;L.insertBefore(a,before);return}
+  CHR.forEach(r=>{if(r.aile){const a=document.createElement('div');a.className='l aile';a.style.height=AH+'px';a.style.cursor='pointer';a.title='Tıkla: kanalları aç / kapa';
+    a.textContent=(AKAT[r.aile]?'▸ ':'▾ ')+r.aile+(AKAT[r.aile]?'  ('+r.n+')':'');a.onclick=()=>aileDegis(r.aile);L.insertBefore(a,before);return}
     const i=r.k,k=K[i];const d=document.createElement('div');d.className='l ch';d.style.height=H.ch+'px';d.dataset.boy='ch';
     d.innerHTML=`<span class="sw" style="background:${k.renk}"></span><span>${k.ad}${k.yuk==='hata'?' <b style="color:#e84848" title="Bu kanalın ses dosyası açılamadı">!</b>':k.yuk==='yuk'||(k.yuk===''&&k.id!=='mp3')?' <small style="color:#8a939c" title="ses yükleniyor">…</small>':''}</span><span class="ms"><b class="m${k.m?' on':''}" title="Sustur">M</b><b class="s${k.s?' on':''}" title="Solo: tıkla aç/kapa, birden fazla seçilebilir. Çift tık: bütün soloları kaldır">S</b></span>`;
     d.querySelector('.m').onclick=()=>{k.m=!k.m;if(!k.m)kanalOne(i-1);mixApply();labels()};
@@ -1734,13 +1740,15 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
-function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade])]);o[ZKEY]=JSON.stringify([ZM(),ZO()]);return o}  // renk / tip değişince de gönderilecek sayılır
+function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);
+  o[BKEY]=JSON.stringify([(D.bolumler||[]).map(b=>[b.bas,b.bit,b.ad,b.etiket,b.renk||SEC_COL[b.etiket]||SEC_COL[(b.etiket||'').split(' ')[0]]||'']),((D.reaper&&D.reaper.bolgeler)||[]).map(b=>[b.bas,b.bit,b.ad,b.renk])]);return o}  // renk / tip değişince de gönderilecek sayılır
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a])}
-const ZKEY='⏱ müzik / olay kaydırma';  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
-async function ma3Gonder(liste,numara){if(liste&&liste.includes(ZKEY))liste=null;CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?' ('+liste.length+' şerit)':' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
+const ZKEY='⏱ müzik / olay kaydırma';
+const BKEY='▭ bölümler (marker)';  // bölüm adı / rengi / sınırı değişince yalnız marker'lar gider (şerit gitmez)  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
+async function ma3Gonder(liste,numara){if(liste&&liste.includes(ZKEY))liste=null;if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
   try{if(!await save())return false;let oto=true;try{oto=localStorage.getItem('ed_oto')!=='0'}catch(e){}const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto});
-    if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste)liste.forEach(a=>CANLI.son[a]=im[a]);else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
+    if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>CANLI.son[a]=im[a]);CANLI.son[BKEY]=im[BKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
 function bekleyenCiz(){const n=bekleyen().length;$('#upd').textContent=n?`⟳ Update (${n})`:'⟳ Update';$('#upd').classList.toggle('var',n>0)}

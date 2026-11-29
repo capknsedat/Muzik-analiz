@@ -371,7 +371,7 @@ def ses_komutlari(outdir, tc, data, spec):
         return [], "müzik eklenemedi: bu bilgisayarda grandMA3 onPC kütüphanesi yok (konsol başka cihazdaysa Dosyaları üret ile)"
     d = os.path.join(kut, "datapools", "timecodes")
     os.makedirs(d, exist_ok=True)
-    dosya = "muzikanaliz_ses2_" + "".join(c if c.isalnum() else "_" for c in os.path.basename(outdir))[:50]  # ses2: v5'in bozuk XML'i kullanılmasın
+    dosya = "muzikanaliz_ses3_" + "".join(c if c.isalnum() else "_" for c in os.path.basename(outdir))[:50]  # ses3: v6.5 öncesinin temizlenmemiş mp3'lü XML'i kullanılmasın
     fp = os.path.join(d, dosya + ".xml")
     if not os.path.isfile(fp) or os.path.getmtime(fp) < os.path.getmtime(yol):
         ma3.ses_tc_xml(yol, float(data.get("sure") or 0), fp)
@@ -383,7 +383,7 @@ def ses_komutlari(outdir, tc, data, spec):
     # İki komut (MA3 ~1830 karakterden uzun Lua satırını kesiyor): 1) ses Sounds havuzunda yoksa içe al  2) timecode'da tek müzik track'i
     bas_ = "local ok,e=pcall(function() " + _TC_YARDIM.split(" local function TB")[0] + " " + f"local ad='{ad}' " + \
            ("local function BUL() local ok2,sp=pcall(function() return ShowData().MediaPools.Sounds end) if not ok2 or not sp then return nil end "
-            "for _,x in ipairs(K(sp)) do if (x.name or '')==ad then return x end end return nil end ")
+            "for _,x in ipairs(K(sp)) do if string.lower(x.name or '')==string.lower(ad) then return x end end return nil end ")
     kod1 = (bas_ + "local snd=BUL() "
             f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') "
             f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor: '..tostring(r)) snd=BUL() end "

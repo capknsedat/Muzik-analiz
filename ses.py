@@ -3,6 +3,7 @@
 grandMA3 ve Reaper için mp3 / wav dışındaki girişler aynı klasöre wav olarak çıkarılır.
 """
 import os
+import sys
 
 import numpy as np
 
@@ -118,13 +119,34 @@ def konsol_icin(path, outdir, sr=44100):
 
 
 def konsol_mp3(yol):
-    """MA3 Sounds havuzuna gidecek dosya: mp3 aynen; wav / mp4 vb. yanındaki 'ma3_ses' klasörüne 320 kbps mp3 yapılır
-    (aynı ad, bir kez). mp4'ten çıkan 40-60 MB wav, timecode XML'ine gömülünce konsol içe almıyordu."""
-    if os.path.splitext(yol)[1].lower() == ".mp3" or not os.path.isfile(yol):
+    """MA3 Sounds havuzuna gidecek dosya: HER ses (mp3 dahil) yanındaki 'ma3_ses' klasörüne temiz 44.1 kHz stereo
+    320 kbps CBR mp3 yapılır (aynı ad, bir kez). mp4'ten çıkan 40-60 MB wav konsola girmiyordu; bazı mp3'ler de
+    (kapak resmi / ID3 etiketi, 22 / 48 kHz, VBR) Sounds havuzuna girmiyordu: konsola hep aynı biçim gitsin."""
+    if not os.path.isfile(yol) or os.path.basename(os.path.dirname(yol)) == "ma3_ses":
         return yol
     hedef = os.path.join(os.path.dirname(yol), "ma3_ses", os.path.splitext(os.path.basename(yol))[0] + ".mp3")
     if os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(yol):
         return hedef
+    # ayrı süreçte (çözme / kodlama GIL'i tutuyor: setlist çalarken ses takılmasın); olmazsa burada
+    try:
+        import multiprocessing as mp
+        pr = mp.get_context("spawn").Process(target=_konsol_mp3_yaz, args=(yol, hedef), daemon=True)
+        pr.start()
+        pr.join(900)
+    except Exception:
+        pass
+    if not (os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(yol)):
+        _konsol_mp3_yaz(yol, hedef)
+    return hedef
+
+
+def _konsol_mp3_yaz(yol, hedef):
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+    except Exception:
+        pass
     import av
     sr = 44100
     y = oku(yol, sr)
@@ -146,7 +168,6 @@ def konsol_mp3(yol):
         for p in st.encode(None):
             c.mux(p)
     os.replace(gecici, hedef)
-    return hedef
 
 
 def tepeler(outdir, yol):
