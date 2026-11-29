@@ -32,6 +32,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Bir sequence'ta cue başına farklı mod (Go+ / Temp / Flash) | v6.4 | ✓ v6.5 |
 | Katları (Müzik, Kanallar, Exe, MA3'e giden) istediği sıraya dizmek | v6.4 | ✓ v6.5 |
 | Analiz çöküyor (çıkış kodu 3221225477, Basic Pitch) + bölümler "'NoneType' object has no attribute 'write'" | v6.4 (Chemical Brothers, Tarkan) | ✓ v6.5 (Basic Pitch ayrı işlemde, stdout/stderr düzeltildi; v6.5 exe'de Tarkan analiz edildi) |
+| Video penceresi kendisinden hâlâ büyümüyor; Çalan'ın üst çizgisini tutunca çizgi gitmiyor, video değişiyor (küçük ekranda sütun dolu) | v6.5 | ✓ sonraki sürüm (tutulan çizgi fareyle gider, yalnız iki yanındaki pencere değişir; derlenmedi) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası

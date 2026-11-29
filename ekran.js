@@ -112,16 +112,25 @@ function oranliSutunlar(tablo,anahtar,cs){
     h.addEventListener('dblclick',e=>{e.stopPropagation();o=varsay();uygula();kaydet()})})}
 // ---- Kutu yüksekliği: kutunun üst kenarındaki çizgiden yukarı-aşağı sürükle (çift tık: varsayılan). Kalıcı.
 // el: boyu değişen kutu; ust: true = tutamaç kutunun üstünde (yukarı çekince büyür)
-function yukseklik(el,anahtar,def,ust,govde){let h0=def;try{h0=+localStorage.getItem('yuk_'+anahtar)||def}catch(e){}
+function yukseklik(el,anahtar,def,ust,govde,komsu){let h0=def;try{h0=+localStorage.getItem('yuk_'+anahtar)||def}catch(e){}
   if(!document.getElementById('sut_stil'))sutunlar(document.body,'_',[]);
   const ayar=v=>{el.style.flex='0 0 '+v+'px';el.style.height=v+'px'};if(h0)ayar(h0);
   const t=document.createElement('div');t.className='kisayr';t.title='Sürükle: büyüt / küçült · çift tık: varsayılan';
   if(ust)el.parentNode.insertBefore(t,el);else el.after(t);
   // sürüklerken: kutu sütuna sığmayacak kadar büyümez (fareyle tutamaç ayrışmaz), iframe'ler fareyi yutmasın diye kapatılır
   const sigdir=v=>{ayar(v);const p=el.parentNode,f=p.scrollHeight-p.clientHeight;if(f>0){v=Math.max(0,v-f);ayar(v)}return v};
-  const basla=(e,y0)=>{t.classList.add('on');el.style.maxHeight='';el.classList.remove('sigdi');const b0=el.getBoundingClientRect().height;
+  const boyKoy=(x,anh,v)=>{x.style.maxHeight='';x.classList.remove('sigdi');x.style.flex='0 0 '+v+'px';x.style.height=v+'px';if(anh)try{localStorage.setItem('yuk_'+anh,v)}catch(e){}};
+  // komsu: tutamacın öbür yanındaki kutu. Tutulan çizgi fareyle gider: yalnız bu kutu ile komşusu değişir, diğer kutular yerinde kalır.
+  //   komsu.esnek: komşu kalan yeri dolduran kutu (setlist); komsu.sabit: sürüklerken boyu hiç değişmeyecek kutular [{el,anahtar}]
+  const basla=(e,y0)=>{t.classList.add('on');const b0=Math.round(el.getBoundingClientRect().height);
+    const K=komsu&&komsu.el&&!komsu.el.classList.contains('katli')&&komsu.el.style.display!=='none'?komsu:null;
+    const a0=K?Math.round(K.el.getBoundingClientRect().height):0,minB=komsu&&komsu.minB||40;
+    if(K)(K.sabit||[]).forEach(s=>{if(s.el.style.display!=='none'&&!s.el.classList.contains('katli'))boyKoy(s.el,s.anahtar,Math.round(s.el.getBoundingClientRect().height))});
+    boyKoy(el,null,b0);
     const ifr=[...document.querySelectorAll('iframe')];ifr.forEach(f=>f.style.pointerEvents='none');
-    const mv=ev=>{let v=Math.max(0,Math.round(b0+(ust?y0-ev.clientY:ev.clientY-y0)));v=sigdir(v);try{localStorage.setItem('yuk_'+anahtar,v)}catch(e){}};
+    const mv=ev=>{let d=Math.round(ust?y0-ev.clientY:ev.clientY-y0),v;
+      if(K){d=Math.max(-(b0-minB),Math.min(d,a0-(K.min||80)));v=b0+d;boyKoy(el,anahtar,v);if(!K.esnek)boyKoy(K.el,K.anahtar,a0-d)}
+      else{v=sigdir(Math.max(0,b0+d));try{localStorage.setItem('yuk_'+anahtar,v)}catch(e){}}};
     const up=()=>{t.classList.remove('on');ifr.forEach(f=>f.style.pointerEvents='');removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);if(e)mv(e)};
   t.addEventListener('pointerdown',e=>{e.preventDefault();try{t.setPointerCapture(e.pointerId)}catch(x){}basla(null,e.clientY)});

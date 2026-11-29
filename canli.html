@@ -147,7 +147,7 @@ body.ayar #ayarlar{height:100vh}
 </div>
 <script src="/ekran.js"></script>
 <script>{const t=document.getElementById('slt'),th=t.querySelectorAll('th');oranliSutunlar(t,'setlist',[{def:28,min:22},{def:170,min:60},{def:112,min:70},{def:132,min:80},{def:44,min:34},{def:44,min:34},{def:52,min:40}]);
- {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true);yukseklik(v,'video',0,true,true);c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0';
+ {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true,false,{el:document.getElementById('slw'),esnek:true,min:170,minB:60,sabit:[{el:v,anahtar:'video'}]});yukseklik(v,'video',0,true,true,{el:c,anahtar:'calan',min:60,minB:60});c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0';
   const col=document.getElementById('panelk'),sig=()=>{v.style.maxHeight='';v.classList.remove('sigdi');const fazla=col.scrollHeight-col.clientHeight;
     if(fazla>1&&v.style.display!=='none'){const h=v.getBoundingClientRect().height;v.style.maxHeight=Math.max(70,Math.floor(h-fazla))+'px';v.classList.add('sigdi')}};
   window.videoSigdir=sig;const ro=new ResizeObserver(()=>requestAnimationFrame(sig));ro.observe(col);[...col.children].forEach(x=>ro.observe(x));
