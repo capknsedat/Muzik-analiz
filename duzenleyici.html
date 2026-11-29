@@ -1004,7 +1004,7 @@ window.addEventListener('mousemove',ev=>{
   if(vsec&&vsec.surukle){vsec.t1=snapT(T(x),ev);draw();return}
   if(kutu){kutu.x1=x;kutu.y1=y;kutuSec();draw();return}
   if(cizim){if(Math.abs(x-cizim.x0)>4)cizim.t1=snapT(T(x),ev);else cizim.t1=null;draw();return}
-  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=bandde(y)?null:hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(bandde(y)||y<chTop()||(y>=chTop()&&y<lanesTop())?'pointer':(y>=lanesTop()?'crosshair':'default'))}return}
+  if(!drag){if(x>=0&&y>=0&&x<=r.width&&y<=r.height){const h=bandde(y)?null:hit(x,y);cv.style.cursor=h&&h.e?(h.part==='move'?'grab':'ew-resize'):(bandde(y)||y<chTop()||(y>=chTop()&&y<lanesTop())?'pointer':'default')}return}
   const e=sel.e,dt=(x-drag.x0)/pps;if(Math.abs(x-drag.x0)>2||Math.abs(y-drag.y0)>4)drag.moved=true;if(!drag.moved)return;
   // başka şeride / "+ Sequence" satırına dikey taşıma: zaman yerinde kalır (Shift: zaman da kayar)
   if(drag.part==='move'){const li=rowAt(y),ys=yeniSatirda(y);drag.hedef=ys?'yeni':(li>=0&&li!==drag.li0&&!D.seritler[li].bulgu?li:null);drag.yatay=drag.hedef==null}
