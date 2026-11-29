@@ -38,6 +38,9 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Sahne diğer ekranda exe penceresi gibi değil Chrome parçası gibi açılıyor (hep üstte tutmamasının sebebi olabilir); fare sahnede görünmüyor (iyi) | v6.5 | ○ not alındı (sahne şu an Edge/Chrome kiosk penceresi; kendi penceremize geçmek düşünülecek) |
 | Katlar kapalıyken Müzik'i en alta sürükleyemiyorum (tutacak yer yok) | v6.5 | ✓ sonraki sürüm ("▸ Müzik" yazısından ve kat başlıklarının yazısından da tutulur; katlı Müzik taşınınca açılır; derlenmedi) |
 | Kanal aileleri (Davullar: kick, snare…) aç / kapa | v6.5 | ✓ sedat onayladı |
+| Setlist'teki Auto play yeşil yanmıyor, "konsol IP'sini gir" diyor (IP Ayarlar'da girili) | v6.5 | ✓ sonraki sürüm (panel ayarları açılışta bir kez okuyordu; artık IP / Auto play değişince hemen görür; v6.5'te sayfa yenileyince çalışıyor, sedat doğruladı) |
+| Katların hepsi her yere taşınabilmeli (kapalı / açık) | v6.5 | ✓ sonraki sürüm (varsayılan sırada Müzik bulunamıyordu; katlı Müzik'te bölüm şeridi başlık olarak kalır; sürüklerken sayfa kendiliğinden kayar; 24 durum test edildi) |
+| Riff penceresinde Dinle / Solo dinle | v6.5 | ✓ sedat onayladı |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası

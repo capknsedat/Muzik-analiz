@@ -514,7 +514,7 @@ def canli_post(h, ad, q, body):
         import ma3_canli
         c = m.ayar["ma3"]
         if not c.get("ip"):
-            return h.send(400, json.dumps({"hata": "Ayarlar > grandMA3 canlı bağlantı: konsolun IP adresini gir"}, ensure_ascii=False))
+            return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
         bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
         if ad == "ma3_test":
             kl = ma3_canli.test_komutlari(int(c.get("test_seq") or 999), int(c.get("test_tc") or 999))
@@ -586,7 +586,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
     if not c.get("ip"):
-        return h.send(400, json.dumps({"hata": "Canlı sayfası > Ayarlar > grandMA3: konsolun IP adresini gir"}, ensure_ascii=False))
+        return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
     bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
     hedef = f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"
     if kind == "canli_tc":

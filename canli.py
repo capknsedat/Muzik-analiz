@@ -911,6 +911,7 @@ class Motor:
              "tc_sn": round(tc_saniye(it["tc"], fps) + k, 4) if it else None, "fps": fps,
              "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
              "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"]),
+             "ma3_ip": self.ayar["ma3"].get("ip") or "", "oto_play": bool(self.ayar["ma3"].get("oto_play")),  # panel Ayarlar'da değişeni hemen görsün
              "analiz": (it or {}).get("analiz") or ""}  # düzenleyici çalan şarkıyı açıp çizgiyi setlistle yürütür
         dis = self._dis()
         if dis:

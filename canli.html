@@ -299,11 +299,11 @@ function akanSaat(){let baz=null,t0=0,son=null,cal=false,fps=30;
 const CSAAT=akanSaat();
 (function ciz(){const v=CSAAT.oku();const e=document.getElementById('tc');if(v&&e&&e.textContent!==v)e.textContent=v;requestAnimationFrame(ciz)})();
 function otoCiz(){const b=$('#b_oto');if(!b||!A||!A.ma3)return;const on=!!A.ma3.oto_play;b.classList.toggle('on',on);b.textContent=on?'● Auto play':'Auto play'}
-$('#b_oto').onclick=async()=>{if(!A||!A.ma3)return;const v=!A.ma3.oto_play;
-  if(v&&!A.ma3.ip){hata('Auto play için Ayarlar › grandMA3\'te konsolun IP adresini gir');return}
+$('#b_oto').onclick=async()=>{if(!A||!A.ma3)return;try{const j=await api('ayar');A.ma3.ip=j.ayar.ma3.ip;A.ma3.oto_play=j.ayar.ma3.oto_play}catch(e){}/* en güncel ayar */const v=!A.ma3.oto_play;
+  if(v&&!A.ma3.ip){hata('Auto play için konsol IP\'si boş: üstteki Ayarlar › "grandMA3 canlı bağlantı (OSC)" › "Konsol / onPC IP" kutusuna yaz (onPC bu bilgisayardaysa 127.0.0.1). Art-Net IP\'si ayrı bir ayar.');return}
   A.ma3.oto_play=v;const c=el('ma3_oto_play');if(c)c.checked=v;otoCiz();
   try{goster(await api('ayar',{ma3:{oto_play:v}}))}catch(e){hata(e.message)}};
-function goster(d){otoCiz();
+function goster(d){if(A&&A.ma3&&d&&'ma3_ip' in d){A.ma3.ip=d.ma3_ip;A.ma3.oto_play=d.oto_play;const cb=el('ma3_oto_play');if(cb&&document.activeElement!==cb)cb.checked=d.oto_play}/* Ayarlar başka pencerede değişse de (IP, Auto play) panel hemen görür */otoCiz();
   const eskiI=D.indeks,eskiS=D.surum;D=d;
   CSAAT.ver(d);$('#tc').classList.toggle('cal',d.durum==='caliyor');if(d.tc_sn==null)$('#tc').textContent=d.tc;
   $('#ad').textContent=d.ad?`${d.indeks+1}. ${d.ad}${d.video?'  🎬':''}`:'Setlist boş';

@@ -286,7 +286,7 @@ let KAT={muz:false,ses:false,bul:false,ma3:false};try{Object.assign(KAT,JSON.par
 // Satır boyları: her bölümün satırı soldaki adının alt kenarından sürüklenip büyütülür (çift tık: eski boy); boylar hatırlanır
 const BOY0={wave:56,ch:24,blk:28,bul:30,lane:30},BOYS={wave:[24,260],ch:[16,90],blk:[16,90],bul:[18,100],lane:[18,100]};
 let BOY={...BOY0};try{const b=JSON.parse(localStorage.getItem('ed_boy')||'{}');for(const k in BOY0)if(+b[k]>0)BOY[k]=Math.max(BOYS[k][0],Math.min(BOYS[k][1],+b[k]))}catch(e){}
-function katUygula(){H.sec=KAT.muz?0:26;H.wave=KAT.muz?0:BOY.wave;H.en=KAT.muz?0:26;H.ch=KAT.ses?0:BOY.ch;H.blk=KAT.bul?0:BOY.blk;H.bul=BOY.bul;H.lane=BOY.lane}katUygula();
+function katUygula(){H.sec=26;/* katlı Müzik'te de bölüm şeridi kalır: katın başlığı o, tutup taşınır */H.wave=KAT.muz?0:BOY.wave;H.en=KAT.muz?0:26;H.ch=KAT.ses?0:BOY.ch;H.blk=KAT.bul?0:BOY.blk;H.bul=BOY.bul;H.lane=BOY.lane}katUygula();
 function katDegis(k){KAT[k]=!KAT[k];try{localStorage.setItem('ed_kat',JSON.stringify(KAT))}catch(e){}katUygula();if(D){labels();resize()}}
 const bandH=()=>H.zc+H.ruler+H.sec+H.wave+H.en;
 const yeniSatirY=()=>KAT.ma3?null:rowY(D.seritler.length);  // MA3'E GİDEN'in en altındaki "+ Sequence" satırı
@@ -558,10 +558,9 @@ function labels(){
   const LB=document.createElement('div');LB.id='lband';L.appendChild(LB);
   const fixed=[['Zaman',H.zc],['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){if(!h)continue;const d=document.createElement('div');d.className='l';d.style.height=h+'px';
-    d.innerHTML=t==='Zaman'?'<span class="mut" title="Gösteri saati (sn). Yeşil tutamaç: müzik, turuncu: olaylar, kilit: ikisi birlikte">zaman cetveli</span>':t==='Ölçü'?`<b class="katb" title="Müzik bandını katla / aç (bölümler, dalga, enerji)">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">ölçü</span>`:t==='Bölümler'?'<span class="mut">Bölümler</span><b class="brb" title="Bölüm renklerini değiştir">🎨</b>':'<span class="mut">'+t+'</span>';
+    d.innerHTML=t==='Zaman'?'<span class="mut" title="Gösteri saati (sn). Yeşil tutamaç: müzik, turuncu: olaylar, kilit: ikisi birlikte">zaman cetveli</span>':t==='Ölçü'?'<span class="mut">ölçü</span>':t==='Bölümler'?`<b class="katb" title="Tıkla: Müzik bandını katla / aç (dalga, enerji) · başlıktan tutup yukarı / aşağı sürükle: Müzik katının sırası">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">bölümler</span><b class="brb" title="Bölüm renklerini değiştir">🎨</b>`:'<span class="mut">'+t+'</span>';
     if(t==='Bölümler')d.querySelector('.brb').onclick=bolumRenkPanel;if(t==='Dalga')d.dataset.boy='wave';d.dataset.g=(t==='Zaman'||t==='Ölçü')?'ust':'muz';LB.appendChild(d)}
   LB.querySelector('.katb').onclick=()=>katDegis('muz');
-  {const mk=LB.querySelector('.katb');mk.title='Tıkla: Müzik bandını katla / aç · tutup aşağı / yukarı sürükle: Müzik katının sırası';mk.style.cursor='grab';mk.addEventListener('pointerdown',e=>katSurukle(e,'muz',L))}
   const bas=(t,alt,k)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b class="katb" title="Tıkla: katla / aç">${k&&KAT[k]?'▸':'▾'} ${t}</b><span class="ty">${alt}</span>`;
     if(k)d.querySelector('.katb').onclick=()=>katDegis(k);L.appendChild(d)};
   bas('KANALLAR',KAT.ses?K.length+' kanal':'','ses');
@@ -616,13 +615,15 @@ function katEtiketSira(L,LB){let g='ses';
     if(!/KANALLAR/.test(h.textContent))h.addEventListener('contextmenu',e=>sagMenu(e,[[KAT_AD[h.dataset.g],null,'b'],['Yukarı taşı',()=>katTasi(h.dataset.g,-1)],['Aşağı taşı',()=>katTasi(h.dataset.g,1)],siraDegisik()&&['Katları varsayılan sıraya al',()=>siraKoy([...SIRA0])]]))})}
 function katTasi(g,y){const v=[...SIRA],i=v.indexOf(g),j=i+y;if(j<0||j>=v.length)return;[v[i],v[j]]=[v[j],v[i]];siraKoy(v);msg('Sıra: '+v.map(k=>KAT_AD[k]).join(' › '),2500)}
 function katSurukle(e,g,L){if(e.button!==0||e.target.closest('button,input,select,.brb'))return;const y0=e.clientY;let aktif=false,hedef=null,cizgi=null;
-  const gruplar=()=>SIRA.map(k=>{const R=[...L.children].filter(c=>c.dataset.g===k&&c.offsetHeight);if(!R.length)return null;
+  const gruplar=()=>SIRA.map(k=>{const R=[...L.querySelectorAll('[data-g]')].filter(c=>c.dataset.g===k&&c.offsetHeight);/* varsayılan sırada Müzik satırları #lband'in içinde */if(!R.length)return null;
     return {k,top:Math.min(...R.map(c=>c.getBoundingClientRect().top)),bot:Math.max(...R.map(c=>c.getBoundingClientRect().bottom))}}).filter(Boolean);
-  const mv=ev=>{if(!aktif){if(Math.abs(ev.clientY-y0)<6)return;aktif=true;document.body.style.cursor='grabbing';cizgi=document.createElement('div');
+  let sonY=y0,kay=0;const kaydir=()=>{if(!aktif)return;const d=sonY<50?-14:sonY>innerHeight-50?14:0;if(d){scrollBy(0,d);if(cizgi)ciz(sonY)}kay=requestAnimationFrame(kaydir)};
+  const ciz=cy=>{const G=gruplar();hedef=G.length;for(let i=0;i<G.length;i++)if(cy<(G[i].top+G[i].bot)/2){hedef=i;break}
+    const yy=hedef<G.length?G[hedef].top:G[G.length-1].bot;cizgi.style.top=(yy-1)+'px'};
+  const mv=ev=>{sonY=ev.clientY;if(!aktif){if(Math.abs(ev.clientY-y0)<6)return;aktif=true;kay=requestAnimationFrame(kaydir);document.body.style.cursor='grabbing';cizgi=document.createElement('div');
       cizgi.style.cssText='position:fixed;left:0;right:0;height:3px;background:#f9c74f;z-index:9999;pointer-events:none;box-shadow:0 0 6px #f9c74f';document.body.appendChild(cizgi)}
-    const G=gruplar();hedef=G.length;for(let i=0;i<G.length;i++)if(ev.clientY<(G[i].top+G[i].bot)/2){hedef=i;break}
-    const yy=hedef<G.length?G[hedef].top:G[G.length-1].bot;cizgi.style.top=(yy-1)+'px';ev.preventDefault()};
-  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.cursor='';if(cizgi)cizgi.remove();if(!aktif)return;
+    ciz(ev.clientY);ev.preventDefault()};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.cursor='';if(cizgi)cizgi.remove();cancelAnimationFrame(kay);if(!aktif)return;aktif=false;
     const yut=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',yut,true);setTimeout(()=>removeEventListener('click',yut,true),0);
     const G0=gruplar().map(x=>x.k),gi=G0.indexOf(g);let to=gi<0?hedef:(hedef>gi?hedef-1:hedef);const yeni=G0.filter(k=>k!==g);yeni.splice(to,0,g);const G=SIRA.filter(k=>G0.includes(k)||k===g);/* taşınan kat katlı olsa da yer değiştirir */if(gi<0&&KAT[g]){KAT[g]=false;try{localStorage.setItem('ed_kat',JSON.stringify(KAT))}catch(e){}katUygula()}/* katlıyken taşındıysa açılır: sonuç görünsün */
     let n=0;const son=SIRA.map(k=>G.includes(k)?yeni[n++]:k);/* diğer katlı (görünmeyen) katlar yerinde kalır */if(son.join()!==SIRA.join()||gi<0){siraKoy(son);msg('Sıra: '+son.map(k=>KAT_AD[k]).join(' › ')+' · sağ tık: varsayılan sıra',3000)}};
