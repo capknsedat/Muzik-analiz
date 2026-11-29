@@ -46,6 +46,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 - Update yalnız bölüm adı / rengi değişince de çalışır (bölüm marker'larını yollar).
 - Blok penceresi ve Bloklar paneli: 🎧 Solo dinle (yalnız bulan kanal) ve 🔁 Dinle (bütün parça), ikisi de döngüde; riff bitince başa döner. Blok penceresinde Kapat en sağda.
 - Analiz: Basic Pitch ayrı işlemde (çökerse analiz notasız biter); çocuk işlemde stdout / stderr boş gelince All-In-One "write" hatası veriyordu; çökme yeri %TEMP%\muzikanaliz_analiz.log'a yazılır.
+- Kararlılık: mp3 dönüştürme ayrı işlemde (setlist çalarken ses takılmasın); ayrı işlem açılamazsa ana programda yapılır ama ana programın önceliği düşürülmez; dönüştürülemezse mp3 eskisi gibi aynen gider.
 
 ## v6.4 (29 Kasım): Auto play parça değişince
 

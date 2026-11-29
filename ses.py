@@ -151,17 +151,23 @@ def konsol_mp3(yol):
     # ayrı süreçte (çözme / kodlama GIL'i tutuyor: setlist çalarken ses takılmasın); olmazsa burada
     try:
         import multiprocessing as mp
-        pr = mp.get_context("spawn").Process(target=_konsol_mp3_yaz, args=(yol, hedef), daemon=True)
+        pr = mp.get_context("spawn").Process(target=_konsol_mp3_cocuk, args=(yol, hedef), daemon=True)
         pr.start()
         pr.join(900)
     except Exception:
         pass
     if not (os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(yol)):
-        _konsol_mp3_yaz(yol, hedef)
+        try:
+            _konsol_mp3_yaz(yol, hedef)
+        except Exception:
+            if os.path.splitext(yol)[1].lower() == ".mp3":  # dönüştürülemezse mp3 eskisi gibi aynen gider
+                return yol
+            raise
     return hedef
 
 
-def _konsol_mp3_yaz(yol, hedef):
+def _konsol_mp3_cocuk(yol, hedef):
+    """Yalnız ayrı süreçte: düşük öncelik + çökme kaydı (ana programda çağrılmaz, onun önceliği düşmesin)."""
     cocuk_hazirla("mp3")
     try:
         if sys.platform == "win32":
@@ -169,6 +175,10 @@ def _konsol_mp3_yaz(yol, hedef):
             ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
     except Exception:
         pass
+    _konsol_mp3_yaz(yol, hedef)
+
+
+def _konsol_mp3_yaz(yol, hedef):
     import av
     sr = 44100
     y = oku(yol, sr)
