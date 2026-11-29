@@ -40,6 +40,11 @@ body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-
 .mtb{margin-left:6px;padding:1px 7px!important;font-size:11.5px!important}
 .sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
 
+/* analiz listesi setlist tablosu gibi: her sütun arasında yukarıdan aşağı çizgi, satır aralarında çizgi */
+#liste_bas,.s.sk{gap:0;padding:0;border-bottom:1px solid var(--ma-sep)}
+#liste_bas>*,.s.sk>*{box-sizing:content-box;padding:6px 5px;border-right:1px solid var(--ma-sep);align-self:stretch;display:flex;align-items:center}
+#liste_bas>*{padding-top:3px;padding-bottom:3px}#liste_bas>.cb,#liste_bas>.cs,.s.sk>.cb,.s.sk>.cs{justify-content:flex-end}
+.s.sk>.n{display:block;line-height:20px;min-width:0}.s.sk>.bt{gap:4px;border-right:0;padding-left:4px;padding-right:4px}#liste_bas>.bt{padding:0}#liste_bas>.bt{border-right:0}
 .s button{padding:1px 7px;font-size:11.5px}
 .s button.kl{background:none!important;border:0!important;opacity:.45;padding:1px 3px}.s button.kl.on{opacity:1}
 .s .bar{height:3px;background:#333;margin-top:4px;border-radius:2px;overflow:hidden}
@@ -249,7 +254,7 @@ surukle($('#liste'),'.s.sk',null,async(a,b)=>{const L=LISTE.sarkilar;L.splice(b,
   window.SIRA_BEKLE=true;
   for(let k=0;k<3;k++){try{const r=await fetch('/api/sira',{method:'POST',body:JSON.stringify({ids:L.map(x=>x.id)})});if(r.ok)break}catch(e){}await new Promise(r=>setTimeout(r,800))}
   window.SIRA_BEKLE=false;listeYenile.son='';listeYenile()});
-function listeBasHizala(){const l=$('#liste'),bt=l.querySelector('.s.sk .bt'),h=$('#liste_bas');h.style.display=bt?'flex':'none';if(!bt)return;$('#liste_bt').style.width=bt.offsetWidth+'px';h.style.paddingRight=(8+l.offsetWidth-l.clientWidth)+'px'}
+function listeBasHizala(){const l=$('#liste'),bt=l.querySelector('.s.sk .bt'),h=$('#liste_bas');h.style.display=bt?'flex':'none';if(!bt)return;const lb=$('#liste_bt');lb.style.boxSizing='border-box';lb.style.width=bt.offsetWidth+'px';h.style.paddingRight=(l.offsetWidth-l.clientWidth)+'px'/* satırlarda artık yan boşluk yok: yalnız kaydırma çubuğu kadar */}
 addEventListener('resize',()=>listeBasHizala());
 async function listeYenile(){
   if(window.SURUK||window.SIRA_BEKLE)return;
