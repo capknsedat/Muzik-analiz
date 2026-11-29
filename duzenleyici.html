@@ -217,7 +217,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <label class="ck" id="vs_tasil"><input type="checkbox" id="vs_tasi"> Seçtiğim vuruşları eski şeritten sil (aynı vuruş iki şeritte birden tetiklenmesin)</label>
   <div id="vs_cuel" style="display:none;margin-top:8px"><div class="vsh">Cue'lar <span class="mut" style="font-size:11px;font-weight:normal">(ad boşsa exe'nin verdiği ad; süre boşsa vuruşun kutusu kadar basılı kalır)</span></div><div id="vs_cueler" style="max-height:180px;overflow:auto"></div></div>
   <div class="note" id="vs_not"></div>
-  <div style="margin-top:8px;display:flex;gap:8px"><button id="vs_ok" class="main">Ata</button><button id="vs_x">Kapat</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button></div>
+  <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button id="vs_ok" class="main">Ata</button><button id="vs_solo" title="Döngüde dinle: yalnız bunu bulan kanal (ör. kick) çalar. Bitince başa döner, tekrar bas: dur">🎧 Solo dinle</button><button id="vs_dinle" title="Döngüde dinle: parçanın bu kısmı bütün kanallarla çalar. Bitince başa döner (sonrası çalmaz), tekrar bas: dur">🔁 Dinle</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button><button id="vs_x">Kapat</button></div>
 </div>
 <div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
@@ -1234,6 +1234,24 @@ $('#vs_sil').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];if(!s||!co
 function bulguyaGeri(s){snapshot();s.bulgu=true;katmanSirala();dirty=true;labels();resize();draw();msg(s.ad+' exe\'nin bulduklarına geri gitti (MA3\'e gitmez)',2500)}
 $('#vs_geri').onclick=()=>{if(!vsec)return;const s=D.seritler[vsec.li];vsec=null;$('#vs').style.display='none';if(s)bulguyaGeri(s)};
 $('#vs_x').onclick=()=>{vsec=null;$('#vs').style.display='none';draw()};
+// Seçimi / bloğu döngüde dinle: Solo = yalnız bulan kanal, Dinle = bütün parça o aralıkta. Sonu gelince başa döner (devamı çalmaz).
+// Pencere kapanınca, durdurunca ya da başka yere gidince döngü biter, solo eski haline döner.
+let DONGU=null;
+function donguAralik(){if(!vsec)return null;if(vsec.blok)return [...vsec.blok.aralik];const E=vsOlaylar();
+  if(vsec.tumu&&E.length)return [Math.min(...E.map(e=>e.bas)),Math.max(...E.map(e=>Math.max(e.bit,e.bas+60/D.bpm/4)))];
+  return vsec.t1!=null?[Math.min(vsec.t0,vsec.t1),Math.max(vsec.t0,vsec.t1)]:null}
+const SERIT_KANAL={KICK:['kick'],SNARE:['snare'],CLAP:['snare'],HAT:['cymbals'],'HAT LOOP':['cymbals'],VOKAL:['lead','vocals'],BAS:['bass'],TOM:['toms']};
+function donguKanal(){if(!vsec)return -1;if(vsec.blok)return kanalOf(vsec.blok);const s=vsKaynak();if(!s)return -1;if(s.kaynak){const k=kanalOf(s);if(k>0)return k}
+  const ad=String(s.ad||'').toUpperCase().replace(/ \d+$/,'');for(const id of SERIT_KANAL[ad]||[]){const i=K.findIndex(k=>k.id===id);if(i>0)return i}return -1}
+function donguDur(devam){if(!DONGU)return;const d=DONGU;DONGU=null;if(d.solo)K.forEach((k,i)=>{k.s=d.solo[i]});mixApply();labels();if(!devam&&!au.paused)au.pause();donguDugme()}
+function donguDugme(){const s=$('#vs_solo'),d=$('#vs_dinle');if(!s)return;s.textContent=DONGU&&DONGU.tip==='solo'?'■ Durdur':'🎧 Solo dinle';d.textContent=DONGU&&DONGU.tip==='tam'?'■ Durdur':'🔁 Dinle';
+  s.classList.toggle('main',!!(DONGU&&DONGU.tip==='solo'));d.classList.toggle('main',!!(DONGU&&DONGU.tip==='tam'));const ki=donguKanal();s.disabled=ki<=0;s.title=ki>0?'Döngüde dinle: yalnız '+K[ki].ad+' çalar. Bitince başa döner, tekrar bas: dur':'Bunun ayrı bir kanalı yok: Dinle ile bütün parçayı dinle'}
+function donguBasla(tip){if(DONGU&&DONGU.tip===tip){donguDur();return}const eski=DONGU;if(eski)donguDur(true);  /* Solo <-> Dinle geçişinde müzik durmaz */const A=donguAralik();if(!A||!(A[1]>A[0]+0.05)){msg('Dinlenecek aralık yok',2000);return}
+  const ki=donguKanal();let solo=null;if(tip==='solo'){if(ki<=0)return;solo=K.map(k=>k.s);K.forEach(o=>o.s=false);K[ki].s=true;kanalOne(ki-1)}else{solo=K.map(k=>k.s);K.forEach(o=>o.s=false)}
+  mixApply();labels();DINLE_SON=null;DONGU={tip,bas:A[0],son:A[1],solo};au.currentTime=A[0];syncCh(true);if(au.paused)au.play();donguDugme();msg((tip==='solo'?'Solo':'Dinle')+' döngü: '+fmt(A[0])+' – '+fmt(A[1]),2000)}
+{const f=vsAc;vsAc=function(){if(DONGU)donguDur();const r=f.apply(this,arguments);try{donguDugme()}catch(e){}return r}}  // pencere açılınca düğmeler doğru (kanalı yoksa Solo kapalı)
+$('#vs_solo').onclick=()=>donguBasla('solo');$('#vs_dinle').onclick=()=>donguBasla('tam');
+au.addEventListener('seeking',()=>{if(DONGU&&(au.currentTime<DONGU.bas-0.15||au.currentTime>DONGU.son+0.15))donguDur()});
 // Ctrl+V: kopyalananlar çalma çizgisinin yerine; tek şeritten kopyalandıysa son tıklanan şeride, birden çok şeritten ise her biri kendi şeridine
 function yapistir(){try{snapshot()}catch(e){return}const rid=()=>Math.random().toString(16).slice(2,12),t=Math.max(0,(oynT()||0)-DE()),tek=new Set(PANO.ogeler.map(o=>o.sid)).size===1;
   MS.clear();let n=0;const per=60/D.bpm;
@@ -1348,7 +1366,7 @@ $('#b_oto').classList.add('on');$('#b_oto').onclick=()=>otoKoy(!OTO);
 cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey&&caliyorMu())otoKoy(false,'elle kaydırdın')},{passive:true});
 sc.addEventListener('pointerdown',ev=>{if(ev.target===sc&&caliyorMu())otoKoy(false,'elle kaydırdın')});
 au.addEventListener('play',()=>{if(!OTO)otoKoy(true)});
-au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{DINLE_SON=null;if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
+au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{DINLE_SON=null;if(DONGU)donguDur();if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
 au.onseeked=()=>syncCh(true);
 // ---- Video: düzenleyicide çalarken görüntü müziğe kilitli (sessiz) ----
 const vv=$('#vv'),vkut=$('#vkut');let VID=false;
@@ -1383,7 +1401,8 @@ setInterval(()=>videoSenk(false),120);
   // pencere (ana sayfa) sınırları içinde tut; başka monitöre ⧉ ile ayrı pencere
   const mv=ev=>{const w=vkut.offsetWidth,h=vkut.offsetHeight;vkut.style.left=Math.max(0,Math.min(W.innerWidth-Math.min(w,W.innerWidth),ev.clientX-d.x))+'px';vkut.style.top=Math.max(0,Math.min(W.innerHeight-Math.min(h,W.innerHeight),ev.clientY-d.y))+'px';vkut.style.right='auto';vkut.style.bottom='auto'};
   const up=()=>{kalkan(vkut,0);W.removeEventListener('mousemove',mv);W.removeEventListener('mouseup',up)};W.addEventListener('mousemove',mv);W.addEventListener('mouseup',up)})})();
-function tick(){if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
+function tick(){if(DONGU){if($('#vs').style.display==='none')donguDur();else if(!au.paused&&au.currentTime>=DONGU.son){au.currentTime=DONGU.bas;syncCh(true)}}
+  if(DINLE_SON!=null&&!au.paused&&au.currentTime>=DINLE_SON){const t=DINLE_SON;DINLE_SON=null;au.pause();au.currentTime=t}
   if(!au.paused&&(tick.n=(tick.n||0)+1)%15===0)syncCh(false);$('#tm').textContent=fmt(au.currentTime);const x=X(au.currentTime);if(OTO&&!au.paused&&(x>sc.clientWidth*.85||x<0))sc.scrollLeft=SX(au.currentTime)-sc.clientWidth*.15;draw();if(!au.paused)requestAnimationFrame(tick)}
 au.ontimeupdate=()=>{if(au.paused){$('#tm').textContent=fmt(au.currentTime);draw()}};
 async function save(){if(KILIT){dirty=false;return true}const r=await fetch('/api/serit/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
