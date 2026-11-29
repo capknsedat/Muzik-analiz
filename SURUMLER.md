@@ -50,6 +50,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Kick'ler ölçüye göre çok cue: Temp gibi mi gidiyor? | v6.5 | açıklandı: her vuruş Goto cue N + vuruş bitince Off (Temp ile aynı); Next Cue + Temp sırayı kaydırabildiği için kullanılmıyor |
 | Kat sırası sağ tık menüsü Müzik başlığında açılmıyor (Kanallar / Buldukları / MA3'e giden'de açılıyor) | v6.5 | ✓ sonraki sürüm (Müzik başlığına da Yukarı / Aşağı / varsayılan sıra; test edildi; derlenmedi) |
 | Setlist geçişi (mp3 + mp4, hızlı hızlı) | v6.5 | ✓ sedat denedi: çalışıyor, ~0.5 sn (hedef < 1 sn) |
+| Kat sırası (sağ tık / sürükle), dalga ve MA3'e giden satırlarının boyu | v6.5 | ✓ sedat onayladı |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
