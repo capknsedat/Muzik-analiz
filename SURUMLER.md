@@ -12,7 +12,20 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v6.1 | `f1c0af3` | v6.1-gpu-20261128-2022-f1c0af3 (takılıyor) |
 | v6.2 | `c383975` | v6.2-gpu-20261128-2318-c383975 (v3 çalma motoru) |
 | v6.3 | `6ca6dae` | GPU derlemesi: yeni menü, aileler, Update |
-| v6.4 | (bu commit) | GPU derlemesi: Auto play parça değişiminde |
+| v6.4 | `2c4deaa` | v6.4-gpu-20261129-0050-2c4deaa |
+| v6.5 | (bu commit) | GPU derlemesi: setlist Auto play, cue başına mod, kat sırası, analiz çökmesi düzeltmesi |
+
+## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
+- Setlist başlığında Auto play düğmesi (açıkken yeşil): açınca diğer timecode'lar Off, çalan parçanın timecode'u Select. Parça değişince önceki Off Timecode, yenisi Select Timecode. Off Sequence yok (Playbacks Off ayarı kapatıyor).
+- MA3'e gönder penceresinde Auto play hep kapalı açılır, "bütün şeritler" hep seçili.
+- Cue başına mod: olaylara sağ tık (çoklu seçimde hepsine) ya da olay kutusundaki Tür: Go+ / Goto / Temp / Flash / Off. Sequence tek kalır.
+- Katları sıralama: Müzik, Kanallar, Exe'nin buldukları, MA3'e giden başlıktan sürüklenir; sağ tıkta yukarı / aşağı / varsayılan sıra. Kalıcı.
+- Kanal aileleri başlığa tıklayınca açılır / kapanır (kalıcı).
+- Analiz listesinde sürükle bırak sıralama düzeldi (seçili yazı tarayıcı sürüklemesini başlatıyordu; sürüklemeden sonraki ilk tık yutuluyordu).
+- MA3'e müzik: her ses temiz 44.1 kHz stereo 320 kbps mp3'e çevrilip gider (bazı mp3'ler Sounds havuzuna girmiyordu).
+- Video penceresi videonun üstünden tutulup büyütülür / küçültülür.
+- Update yalnız bölüm adı / rengi değişince de çalışır (bölüm marker'larını yollar).
+- Analiz: Basic Pitch ayrı işlemde (çökerse analiz notasız biter); çocuk işlemde stdout / stderr boş gelince All-In-One "write" hatası veriyordu; çökme yeri %TEMP%\muzikanaliz_analiz.log'a yazılır.
 
 ## v6.4 (29 Kasım): Auto play parça değişince
 
