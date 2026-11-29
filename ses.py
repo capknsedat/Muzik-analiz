@@ -141,11 +141,14 @@ def cocuk_hazirla(ad="cocuk"):
 
 def konsol_mp3(yol):
     """MA3 Sounds havuzuna gidecek dosya: HER ses (mp3 dahil) yanındaki 'ma3_ses' klasörüne temiz 44.1 kHz stereo
-    320 kbps CBR mp3 yapılır (aynı ad, bir kez). mp4'ten çıkan 40-60 MB wav konsola girmiyordu; bazı mp3'ler de
+    CBR mp3 yapılır (en çok ~9 MB: 256-96 kbps; ASCII ad, bir kez). mp4'ten çıkan 40-60 MB wav konsola girmiyordu; bazı mp3'ler de
     (kapak resmi / ID3 etiketi, 22 / 48 kHz, VBR) Sounds havuzuna girmiyordu: konsola hep aynı biçim gitsin."""
     if not os.path.isfile(yol) or os.path.basename(os.path.dirname(yol)) == "ma3_ses":
         return yol
-    hedef = os.path.join(os.path.dirname(yol), "ma3_ses", os.path.splitext(os.path.basename(yol))[0] + ".mp3")
+    import re
+    # ad yalnız ASCII (MA3 Sounds havuzu Türkçe harfli / uzun dosya adında sorun çıkarabiliyor); "_k2": boyut sınırlı yeni biçim
+    temiz = re.sub(r"[^A-Za-z0-9 _\-]", "_", os.path.splitext(os.path.basename(yol))[0].translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")))[:48]
+    hedef = os.path.join(os.path.dirname(yol), "ma3_ses", temiz + "_k2.mp3")
     if os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(yol):
         return hedef
     # ayrı süreçte (çözme / kodlama GIL'i tutuyor: setlist çalarken ses takılmasın); olmazsa burada
@@ -187,10 +190,14 @@ def _konsol_mp3_yaz(yol, hedef):
     y = np.clip(y[:2], -1, 1).astype(np.float32)
     os.makedirs(os.path.dirname(hedef), exist_ok=True)
     gecici = hedef + ".yaziliyor"
+    # mp3 timecode XML'ine Base64 gömülüyor: uzun şarkıda (ör. 5:23) 320 kbps ile XML ~17 MB oluyor, konsol kütüphanede
+    # bulamıyordu (Import Library: Object not found). mp3 en çok ~9 MB (XML ~12 MB) kalacak şekilde bit hızı seçilir.
+    sure = y.shape[1] / sr
+    kbps = next((k for k in (256, 224, 192, 160, 128, 112, 96) if k * 1000 / 8 * sure <= 9 * 2**20), 96)
     with av.open(gecici, "w", format="mp3") as c:
         st = c.add_stream("libmp3lame", rate=sr)
         st.layout = "stereo"
-        st.bit_rate = 320000
+        st.bit_rate = kbps * 1000
         n = 1152 * 64
         for i in range(0, y.shape[1], n):
             fr = av.AudioFrame.from_ndarray(np.ascontiguousarray(y[:, i:i + n]), format="fltp", layout="stereo")

@@ -23,7 +23,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 |---|---|---|
 | Setlist geçişi 4-5 sn, takılma | v6.1 | ✓ v6.2 (v3 motoru, 1 ms – 0.3 sn) |
 | Analiz listesinde sürükle bırak sıralama çalışmıyor | v6.4 | ✓ v6.5 |
-| Bazı parçaların mp3'ü MA3'e gitmiyor | v6.4 | ✓ v6.5 (her ses temiz 44.1 kHz mp3; kesin sebep doğrulanacak: hangi şarkılar?) |
+| Bazı parçaların mp3'ü MA3'e gitmiyor | v6.4 | ✗ v6.5'te de Tarkan'da gitmedi (Import Library: Object not found) → sonraki sürüm: mp3 en çok ~9 MB (uzun şarkıda bit hızı düşer, XML ~12 MB), dosya ve XML adları kısa ve ASCII (Türkçe harf yok); konsolda doğrulanacak |
 | Video penceresi kendisinden büyüyüp küçülmüyor | v6.4 | ✓ v6.5 |
 | Yalnız bölüm rengi / adı değişince Update "değişiklik yok" diyor | v6.4 | ✓ v6.5 |
 | Kanal ailesi (Davullar…) başlığa tıklayınca açılıp kapanmıyor | v6.4 | ✓ v6.5 |
@@ -43,7 +43,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Riff penceresinde Dinle / Solo dinle | v6.5 | ✓ sedat onayladı |
 | Analiz listesinde sütun çizgileri yok (BPM / Süre ayrımı); setlist gibi çizgili olsun | v6.5 | ✓ sonraki sürüm (sedat taslağı onayladı; derlenmedi) |
 | Auto play'de Off Sequence olmasın (elle basılan sequence'lar) | v6.5 | ✓ zaten yok: yalnız Off Timecode + Select Timecode |
-| Yalnız bölüm rengi değişti, Update her şeyi yeniden gönderdi; önce değişenleri gösterip onaylatsın (MarkerPro gibi) | v6.5 | ✓ sonraki sürüm (sebep: yeni klasör / açılan projede "gönderildi" kaydı yok, hepsi ilk kez sayıldı. Update artık önce değişiklik listesini gösterir, kayıt yoksa ayrıca sorar, Gönder / Vazgeç; taslak onay bekliyor; derlenmedi) |
+| Yalnız bölüm rengi değişti, Update her şeyi yeniden gönderdi; önce değişenleri gösterip onaylatsın (MarkerPro gibi) | v6.5 | ✓ sonraki sürüm (sebep: yeni klasör / açılan projede "gönderildi" kaydı yok, hepsi ilk kez sayıldı. Update artık önce değişiklik listesini gösterir, kayıt yoksa ayrıca sorar, Gönder / Vazgeç; sedat onayladı; derlenmedi) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası

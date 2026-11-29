@@ -371,10 +371,12 @@ def ses_komutlari(outdir, tc, data, spec):
         return [], "müzik eklenemedi: bu bilgisayarda grandMA3 onPC kütüphanesi yok (konsol başka cihazdaysa Dosyaları üret ile)"
     d = os.path.join(kut, "datapools", "timecodes")
     os.makedirs(d, exist_ok=True)
-    dosya = "muzikanaliz_ses3_" + "".join(c if c.isalnum() else "_" for c in os.path.basename(outdir))[:50]  # ses3: v6.5 öncesinin temizlenmemiş mp3'lü XML'i kullanılmasın
+    # ses4: kısa ASCII ad (uzun / Türkçe harfli adda konsol kütüphanede bulamıyordu), boyutu sınırlı mp3
+    dosya = "ma_ses4_" + "".join(c if (c.isascii() and c.isalnum()) else "_" for c in os.path.basename(outdir).translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")))[:40]
     fp = os.path.join(d, dosya + ".xml")
     if not os.path.isfile(fp) or os.path.getmtime(fp) < os.path.getmtime(yol):
         ma3.ses_tc_xml(yol, float(data.get("sure") or 0), fp)
+    mb = os.path.getsize(fp) / 2**20
     ad = ma3.ses_ad(yol)
     tad = ma3.muzik_track_ad(yol)
     g = SES_GECICI_TC
@@ -386,9 +388,9 @@ def ses_komutlari(outdir, tc, data, spec):
             "for _,x in ipairs(K(sp)) do if string.lower(x.name or '')==string.lower(ad) then return x end end return nil end ")
     kod1 = (bas_ + "local snd=BUL() "
             f"if not snd then Cmd('Delete Timecode {g} /nc') Cmd('ChangeDestination Root') "
-            f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor: '..tostring(r)) snd=BUL() end "
+            f"local r=Cmd('Import Library \\034{dosya}\\034 At Timecode {g} /nc') P('muzik ice aliniyor ({dosya}, {mb:.1f} MB): '..tostring(r)) snd=BUL() end "
             f"Cmd('Delete Timecode {g} /nc') "
-            "if not snd then P('muzik Sounds havuzuna girmedi (Third Party Software EULA onayli mi?)') end "
+            "if not snd then P('muzik Sounds havuzuna girmedi: Object not found ise XML kutuphanede gorunmuyor; yoksa Third Party Software EULA onayli mi?') end "
             "end) if not ok then Printf('MuzikAnaliz canli hata (muzik ice alma): '..tostring(e)) end")
     # Bir timecode'da TEK müzik track'i: bizim sese bakan ilk track kalır (adı yazılır), kopyalar ve başka
     # şarkıların müzik track'leri silinir (v5'te her gönderimde yeni track ekleniyor, sesler üst üste çalıyordu).
