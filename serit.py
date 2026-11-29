@@ -679,6 +679,26 @@ def olcu_sira(data, t):
     return int(round((t - bars[i]) / per)) % bpb + 1
 
 
+def _zincir_cue(once, cues):
+    """Kutu bitince dönülecek cue: önceki olaylar sırayla oynatılınca sequence hangi cue'da kalır (Goto o cue; Go+ bir sonraki
+    cue, sondan sonra başa döner). Son olay Off ise / hiç olay yoksa None (Off gider)."""
+    nos = [int(c["no"]) for c in cues]
+    cur = None
+    for q in once:
+        if q[0] == "goto" and q[2] is not None:
+            cur = int(q[2])
+        elif q[0] == "go+" and nos:
+            sonra = [n for n in nos if cur is None or n > cur]
+            cur = sonra[0] if sonra else nos[0]
+        elif q[0] == "off":
+            cur = None
+        elif q[0] in ("flash", "temp", "swap", "toggle"):  # şeridin kendi basışları: basılıyken o cue, bırakınca kapalı
+            cur = (int(q[2]) if q[2] is not None else None) if (len(q) < 5 or q[4] != "Off") else None
+        elif q[0] == "top" and nos:
+            cur = nos[0]
+    return cur
+
+
 def _ek_cueler(data, L, cues, ev, ek_ev):
     """Seçimle cue verilmiş vuruşlar: her (grup, sıra) şeridin son cue'sundan sonra yeni bir cue. Go+ / Top cue seçmez;
     Goto cue'ya gider; Temp / Flash / Swap / Toggle o cue'ya Goto, vuruş bitince Off (çok cue'lu şeritlerdeki gibi)."""
@@ -746,8 +766,9 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
             if any(e["bas"] < q[1] <= e["bit"] for q in taban):
                 continue
             once = [q for q in taban if q[1] <= e["bas"] and not (q[0] == "goto" and q[1] == e["bas"] and q[2] == c)]
-            if once and once[-1][0] == "goto" and not off_mu:
-                ev.append(("goto", e["bit"], once[-1][2], adi(once[-1][2])))
+            don = _zincir_cue(once, cues) if not off_mu else None  # Go+ şeridinde (ANA Go+): o ana kadar Go+'ların vardığı cue
+            if don is not None:
+                ev.append(("goto", e["bit"], don, adi(don)))
             else:
                 ev.append(("off", e["bit"], c, adi(c)))
     ev.sort(key=lambda q: q[1])
