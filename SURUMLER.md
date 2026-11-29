@@ -35,6 +35,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Video penceresi kendisinden hâlâ büyümüyor; Çalan'ın üst çizgisini tutunca çizgi gitmiyor, video değişiyor (küçük ekranda sütun dolu) | v6.5 | ✓ sonraki sürüm (tutulan çizgi fareyle gider, yalnız iki yanındaki pencere değişir; derlenmedi) |
 | Video oynarken başka proje açınca, şu anki analiz listesinin üstüne açılıyor (karışıyor) | v6.5 | ○ bakılacak (düzeltilmeli mi sonra karar) |
 | Ekrana bas: "Sahne penceresi açıldı ama hep üstte yapılamadı ()" uyarısı (v6.4'te de vardı; sahne yine tam ekran) | v6.5 | ✓ sonraki sürüm (Windows çağrısı 64 bit tipleriyle, olmazsa odak vererek tekrar; hata kodu yazılır; uyarı artık sayfayı durdurmuyor; derlenmedi) |
+| Sahne diğer ekranda exe penceresi gibi değil Chrome parçası gibi açılıyor (hep üstte tutmamasının sebebi olabilir); fare sahnede görünmüyor (iyi) | v6.5 | ○ not alındı (sahne şu an Edge/Chrome kiosk penceresi; kendi penceremize geçmek düşünülecek) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
