@@ -898,7 +898,8 @@ function zUcgen(x,y,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-6,y-7);ctx.l
 const RA={aktif:false,a:null,b:null,tut:null,mesgul:false};
 const raX=t=>XS(t+ZM()),raT=x=>(x+sc.scrollLeft)/pps-PAD-ZM();
 // Cue / vuruş sürüklenirken dalgaya kadar uzanan kılavuz çizgisi (Reaper'daki gibi: müziğin tam yerine koymak için)
-function kilavuzCiz(w,h,off){if(!drag||!drag.asil||drag.yatay===false)return;const e=drag.asil,t=drag.part==='r'?e.bit:e.bas;
+let KLV=false;try{KLV=localStorage.getItem('ed_klv')==='1'}catch(_){}  // G: seçili cue'nun kılavuz çizgisi hep açık
+function kilavuzCiz(w,h,off){const sur=drag&&drag.asil&&drag.yatay!==false;if(!sur&&!(KLV&&sel&&sel.e&&D.seritler.includes(sel.s)))return;const e=sur?drag.asil:sel.e,t=sur&&drag.part==='r'?e.bit:e.bas;
   const x=((t+ZM()+PAD+DE())*pps)-sc.scrollLeft;if(x<-2||x>w+2)return;ctx.save();ctx.fillStyle='rgba(255,255,255,.9)';ctx.fillRect(Math.round(x),off,1,h-off);
   ctx.font='600 11px system-ui';ctx.textBaseline='middle';const et=fmt(t),tw=ctx.measureText(et).width,ty=off+H.zc+10;ctx.fillStyle='rgba(16,18,22,.92)';ctx.beginPath();ctx.roundRect(x+4,ty-8,tw+8,16,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(et,x+8,ty);ctx.restore()}
 function raCiz(w,h,off){if(!RA.aktif||RA.a==null)return;const a=raX(Math.min(RA.a,RA.b??RA.a)),b=raX(Math.max(RA.a,RA.b??RA.a));ctx.save();
@@ -1353,6 +1354,7 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
   if(ev.code==='KeyC'&&!ev.ctrlKey&&!ev.metaKey){KOPYA=true;return}
   if(ev.code==='Space'){ev.preventDefault();toggle()}
   else if(ev.code==='KeyF'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();otoKoy(!OTO)}
+  else if(ev.code==='KeyG'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();KLV=!KLV;try{localStorage.setItem('ed_klv',KLV?'1':'0')}catch(_){}draw();msg(KLV?'Kılavuz çizgisi açık (G): seçili cue\'nun çizgisi dalgaya kadar iner':'Kılavuz çizgisi kapalı (G) · sürüklerken yine çıkar',2500)}
   else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
   else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
   else if((ev.key==='Delete'||ev.key==='Backspace')&&LSEC.size){ev.preventDefault();seritleriSil()}

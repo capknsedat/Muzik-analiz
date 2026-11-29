@@ -51,7 +51,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Kat sırası sağ tık menüsü Müzik başlığında açılmıyor (Kanallar / Buldukları / MA3'e giden'de açılıyor) | v6.5 | ✓ sonraki sürüm (Müzik başlığına da Yukarı / Aşağı / varsayılan sıra; test edildi; derlenmedi) |
 | Setlist geçişi (mp3 + mp4, hızlı hızlı) | v6.5 | ✓ sedat denedi: çalışıyor, ~0.5 sn (hedef < 1 sn) |
 | Kat sırası (sağ tık / sürükle), dalga ve MA3'e giden satırlarının boyu | v6.5 | ✓ sedat onayladı |
-| Cue'yu sürüklerken müziğe kadar inen çizgi (Reaper marker'ı gibi, tam yerine koymak için) | v6.5 | ✓ sonraki sürüm (sürüklerken beyaz çizgi dalgadan geçer, üstünde saniye yazar; kutunun sonunu çekerken sonun çizgisi; test edildi; derlenmedi) |
+| Cue'yu sürüklerken müziğe kadar inen çizgi (Reaper marker'ı gibi, tam yerine koymak için) | v6.5 | ✓ sonraki sürüm (sürüklerken beyaz çizgi dalgadan geçer, üstünde saniye yazar; kutunun sonunu çekerken sonun çizgisi; G tuşu: seçili cue'nun çizgisi hep açık / kapalı, hatırlanır; test edildi; derlenmedi) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
