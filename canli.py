@@ -213,6 +213,11 @@ def _onbellek_yolu(dosya, sr, onbellek):
 def _ses_cikar_cocuk(dosya, sr, yol):
     """Ayrı süreçte: videonun sesini çıkarıp önbelleğe wav yazar (ana programın GIL'ini hiç meşgul etmez)."""
     try:
+        import ses as _s
+        _s.cocuk_hazirla("video_ses")
+    except Exception:
+        pass
+    try:
         if sys.platform == "win32":
             import ctypes
             ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL

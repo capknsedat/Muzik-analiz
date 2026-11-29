@@ -154,6 +154,53 @@ def notalar(mono, log=print):
     return [(float(a), float(b), int(n), float(v)) for a, b, n, v, *_ in notes]
 
 
+def notalar_ayri(stemler, log=print):
+    """Basic Pitch AYRI bir işlemde (exe --nota): onnxruntime Windows'ta bazen C tarafında çöküyordu (0xC0000005) ve bütün
+    analizi götürüyordu. Burada çökerse yalnız notalar atlanır, analiz devam eder. stemler: {ad: mono} -> {ad: notalar}"""
+    import subprocess
+    td = tempfile.mkdtemp(prefix="ma_nota_")
+    inp, out = os.path.join(td, "stem.npz"), os.path.join(td, "nota.json")
+    try:
+        np.savez(inp, **{k: np.asarray(v, dtype=np.float32) for k, v in stemler.items()})
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--nota", inp, out]
+        else:
+            cmd = [sys.executable, os.path.join(HERE, "MuzikAnaliz.py"), "--nota", inp, out]
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600,
+                           creationflags=0x08000000 if os.name == "nt" else 0)  # CREATE_NO_WINDOW
+        d = {}
+        if os.path.isfile(out):  # her stem bitince yazılır: yarıda çökse de bitenler kalır
+            try:
+                d = json.load(open(out, encoding="utf-8"))
+            except ValueError:
+                d = {}
+        if r.returncode != 0:
+            son = (r.stdout or b"").decode("utf-8", "replace").strip().splitlines()[-3:]
+            msj = f"Basic Pitch ayrı işlemde durdu (kod {r.returncode}) " + " | ".join(son)[-300:]
+            if not d:
+                raise RuntimeError(msj)
+            log(msj + f" · biten {len(d)} / {len(stemler)} stem'in notaları kullanıldı")
+        return {k: [tuple(x) for x in v] for k, v in d.items()}
+    finally:
+        import shutil
+        shutil.rmtree(td, ignore_errors=True)
+
+
+def nota_cli(inp, out):
+    """exe --nota stem.npz nota.json: Basic Pitch'i bu işlemde çalıştırır (notalar_ayri çağırır)."""
+    try:
+        import onnxruntime  # noqa: F401  (torch'tan önce)
+    except Exception:
+        pass
+    z = np.load(inp)
+    res = {}
+    for k in z.files:
+        res[k] = notalar(z[k])
+        gecici = out + ".yaziliyor"
+        json.dump(res, open(gecici, "w", encoding="utf-8"))
+        os.replace(gecici, out)
+
+
 def nota_midi(notalar_d, bpm, path):
     """Stem başına bir kanal / iz: DAW'a veya MA3'e referans için."""
     import mido
@@ -228,6 +275,7 @@ def calistir(path, stems2, cache_dir, log=print):
 
     def _nota():
         log("notalar (Basic Pitch)")
+        ist = {}
         for ad in ("lead", "bass", "guitar", "piano", "other6", "m53_synth", "m53_strings", "m53_brass",
                    "m53_keys", "m53_electric-guitar"):
             x = full.get(ad, stems2.get(ad))
@@ -236,7 +284,9 @@ def calistir(path, stems2, cache_dir, log=print):
             x = x.mean(0) if x.ndim == 2 else x
             if np.sqrt(np.mean(x ** 2)) < 1e-3:  # neredeyse sessiz stem
                 continue
-            res["notalar"][ad] = notalar(x, log)
+            ist[ad] = x
+        if ist:
+            res["notalar"].update(notalar_ayri(ist, log))
 
     adim("6 stem", _6s)
     import coklu

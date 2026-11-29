@@ -15,6 +15,11 @@ def main():
             st.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+    if "--nota" in sys.argv:  # analizin Basic Pitch adımı ayrı işlemde (çökerse analiz devam etsin)
+        i = sys.argv.index("--nota")
+        import ekstra
+        ekstra.nota_cli(sys.argv[i + 1], sys.argv[i + 2])
+        return
     if "--analiz" in sys.argv:
         i = sys.argv.index("--analiz")
         path = sys.argv[i + 1]

@@ -118,6 +118,27 @@ def konsol_icin(path, outdir, sr=44100):
     return hedef
 
 
+def cocuk_hazirla(ad="cocuk"):
+    """Ayrı (spawn) işlemin başında: exe'de çocuk işlemin stdout / stderr'i None geliyor; tqdm / print 'NoneType has no
+    attribute write' verip All-In-One gibi adımları düşürüyordu. Boşsa %TEMP%\\muzikanaliz_<ad>.log'a yönlenir;
+    çocuk işlem C tarafında çökerse (çıkış kodu 3221225477) yeri de bu dosyaya yazılır (faulthandler)."""
+    import tempfile
+    try:
+        f = open(os.path.join(tempfile.gettempdir(), f"muzikanaliz_{ad}.log"), "a", encoding="utf-8", errors="replace", buffering=1)
+    except Exception:
+        f = open(os.devnull, "w")
+    if sys.stdout is None:
+        sys.stdout = f
+    if sys.stderr is None:
+        sys.stderr = f
+    try:
+        import faulthandler
+        faulthandler.enable(file=f, all_threads=True)
+    except Exception:
+        pass
+    return f
+
+
 def konsol_mp3(yol):
     """MA3 Sounds havuzuna gidecek dosya: HER ses (mp3 dahil) yanındaki 'ma3_ses' klasörüne temiz 44.1 kHz stereo
     320 kbps CBR mp3 yapılır (aynı ad, bir kez). mp4'ten çıkan 40-60 MB wav konsola girmiyordu; bazı mp3'ler de
@@ -141,6 +162,7 @@ def konsol_mp3(yol):
 
 
 def _konsol_mp3_yaz(yol, hedef):
+    cocuk_hazirla("mp3")
     try:
         if sys.platform == "win32":
             import ctypes

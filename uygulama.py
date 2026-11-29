@@ -93,6 +93,16 @@ def _analiz_cocuk(path, outdir, opts, rp, slug_, q):
             ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
         except Exception:
             pass
+    try:
+        import ses as _ses
+        _cl = _ses.cocuk_hazirla("analiz")
+        _cl.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {os.path.basename(path)}\n")
+    except Exception:
+        pass
+    try:  # onnxruntime torch'tan ÖNCE yüklensin (ters sırada Windows'ta DLL çakışması: Basic Pitch'te 0xC0000005 çökme)
+        import onnxruntime  # noqa: F401
+    except Exception:
+        pass
     log = lambda s: q.put(("log", str(s)))
     try:
         import analiz
