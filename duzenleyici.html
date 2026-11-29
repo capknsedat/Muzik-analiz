@@ -838,7 +838,7 @@ function draw0(){
   // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
   const off=bandOff();if(off>0){const bh=bandH();ctx.save();ctx.translate(0,off);ctx.fillStyle='#16181c';ctx.fillRect(0,0,w,bh);ctx.beginPath();ctx.rect(0,0,w,bh);ctx.clip();
     bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
-  zamanCiz(w,h,off);raCiz(w,h,off);
+  zamanCiz(w,h,off);raCiz(w,h,off);kilavuzCiz(w,h,off);
   // oynatma çizgisi
   if(!TAKIP){const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h)}  // setlist takipte çizgi ayrı katmanda (#tkc)
 }
@@ -897,6 +897,10 @@ function zUcgen(x,y,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-6,y-7);ctx.l
 // ---- Yeniden analiz: iki çizgi arası (müzik zamanı), exe'nin bulduklarını o aralıkta yeniden tarar ----
 const RA={aktif:false,a:null,b:null,tut:null,mesgul:false};
 const raX=t=>XS(t+ZM()),raT=x=>(x+sc.scrollLeft)/pps-PAD-ZM();
+// Cue / vuruş sürüklenirken dalgaya kadar uzanan kılavuz çizgisi (Reaper'daki gibi: müziğin tam yerine koymak için)
+function kilavuzCiz(w,h,off){if(!drag||!drag.asil||drag.yatay===false)return;const e=drag.asil,t=drag.part==='r'?e.bit:e.bas;
+  const x=((t+ZM()+PAD+DE())*pps)-sc.scrollLeft;if(x<-2||x>w+2)return;ctx.save();ctx.fillStyle='rgba(255,255,255,.9)';ctx.fillRect(Math.round(x),off,1,h-off);
+  ctx.font='600 11px system-ui';ctx.textBaseline='middle';const et=fmt(t),tw=ctx.measureText(et).width,ty=off+H.zc+10;ctx.fillStyle='rgba(16,18,22,.92)';ctx.beginPath();ctx.roundRect(x+4,ty-8,tw+8,16,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(et,x+8,ty);ctx.restore()}
 function raCiz(w,h,off){if(!RA.aktif||RA.a==null)return;const a=raX(Math.min(RA.a,RA.b??RA.a)),b=raX(Math.max(RA.a,RA.b??RA.a));ctx.save();
   ctx.fillStyle='rgba(244,162,97,.10)';ctx.fillRect(a,off,b-a,h-off);ctx.fillStyle='#f4a261';ctx.fillRect(a-1,off,2,h-off);ctx.fillRect(b-1,off,2,h-off);ctx.restore()}
 function raPanel(){const p=$('#ra');if(!RA.aktif){p.style.display='none';return}p.style.display='block';
