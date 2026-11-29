@@ -28,7 +28,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Yalnız bölüm rengi / adı değişince Update "değişiklik yok" diyor | v6.4 | ✓ v6.5 |
 | Kanal ailesi (Davullar…) başlığa tıklayınca açılıp kapanmıyor | v6.4 | ✓ v6.5 |
 | Setlistte Auto play yok; Select Timecode gitmiyor | v6.4 | ✓ v6.5 (setlist başlığında yeşil Auto play; Off Timecode + Select Timecode, Off Sequence yok) |
-| MA3'e gönder'de Auto play varsayılan açık gelmesin | v6.4 | ✓ v6.5 |
+| MA3'e gönder'de Auto play varsayılan açık gelmesin | v6.4 | ✓ v6.5 (sedat onayladı: bütün şeritler seçili, Auto play kapalı) |
 | Bir sequence'ta cue başına farklı mod (Go+ / Temp / Flash) | v6.4 | ✓ v6.5 |
 | Katları (Müzik, Kanallar, Exe, MA3'e giden) istediği sıraya dizmek | v6.4 | ✓ v6.5 |
 | Analiz çöküyor (çıkış kodu 3221225477, Basic Pitch) + bölümler "'NoneType' object has no attribute 'write'" | v6.4 (Chemical Brothers, Tarkan) | ✓ v6.5 (Basic Pitch ayrı işlemde, stdout/stderr düzeltildi; v6.5 exe'de Tarkan ve Chemical Brothers analiz edildi) |
