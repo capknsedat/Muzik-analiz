@@ -10,7 +10,18 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v5.1 | `3e8fcea` | derlenmedi (GitHub Actions faturalama limiti) |
 | v6 | `b7b17f5` | v6-gpu-20261128-1730-b7b17f5 (stabil değil) |
 | v6.1 | `f1c0af3` | v6.1-gpu-20261128-2022-f1c0af3 (takılıyor) |
-| v6.2 | (bu commit) | GPU derlemesi: v3 çalma motoru |
+| v6.2 | `c383975` | v6.2-gpu-20261128-2318-c383975 (v3 çalma motoru) |
+| v6.3 | (bu commit) | GPU derlemesi: yeni menü, aileler, Update |
+
+## v6.3 (29 Kasım): yeni menü
+
+- Üst menü yeniden düzenlendi. Üst satırda en çok kullanılanlar var: Şeritler / ✦ Efekt sekmesi, Çal, saat, Takip, 🎬, Geri al, Kaydet, yakınlık. Sağda Live, ⟳ Update ve MA3'e gönder duruyor. Alt satırda az kullanılanlar küçük düğme olarak duruyor: Bloklar, Uzunluk, Izgara, Time shift, Dosyaları üret, Reaper'dan al, ?. Menüdeki "+ Şerit" kalktı, MA3'e gidenlerin altındaki "+ Sequence" aynı işi yapıyor.
+- ⟳ Update yalnız değişen şeritleri gönderir; yanında kaç şeridin değiştiği yazar. MA3'e gönder hep bütün şeritleri gönderir.
+- MA3'e gönder penceresinde Auto play seçeneği var. İşaretliyse parça setlistteyse timecode setlistteki gibi ayarlanır: TC slot, offset, Auto Start / Stop, Playbacks Off. Seçim hatırlanır, Update de onu kullanır.
+- Kanallar aile aile gösterilir: Davullar, Bas, Vokaller, Klavyeler, Telliler, Üflemeliler, Diğer.
+- Bölüm satırları (dalga, kanallar, exe'nin buldukları, bloklar, MA3'e giden) satır adının alt kenarından sürüklenip boyutlanır. Çift tık eski boyuna döndürür, boy hatırlanır.
+- Renk seçici yenilendi: hazır renkler, kod, özel renk, Tamam / Kapat. Tarayıcının kendi renk penceresi ekranda asılı kalıyordu.
+- Setlistteki "TC'leri sırala" kaldırıldı; sıra sürükleyerek değişiyor.
 
 ## v6.2 (29 Kasım): v3 çalma motoru
 
