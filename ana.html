@@ -37,6 +37,14 @@ body.ayriliyor iframe{pointer-events:none}body.ayriliyor{cursor:col-resize;user-
 .s small{color:#8f8f8f;white-space:nowrap}
 .s .cb,.s .cs{flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;text-align:right}.s .cb{width:var(--lb,34px)}.s .cs{width:var(--ls,40px)}.s .bt{flex:0 0 auto;display:flex;gap:6px;align-items:center}
 #liste_bas{cursor:default;background:var(--ma-head);font-size:11.5px;color:#aaa;padding-top:3px;padding-bottom:3px;position:sticky;top:0;z-index:2}#liste_bas:hover{background:var(--ma-head)}#liste_bas>span{position:relative;flex:0 0 auto;text-align:right}#liste_bas .n{position:relative}#liste_bas>span.n{flex:1;min-width:0}
+#ustdug{display:flex;gap:6px;margin-bottom:6px}#ustdug button{flex:1;white-space:nowrap;padding:3px 6px;font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#ma3al_p{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center}
+#ma3al_p.on{display:flex}
+#ma3al_p .k{background:#1c1f24;border:1px solid #e2be3c;border-radius:8px;padding:16px 18px;color:#e8eaed;font-size:13px;width:min(460px,calc(100vw - 32px));box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#ma3al_p h3{margin:0 0 8px;font-size:15px;color:#e2be3c}#ma3al_p .ac{color:#aab;margin-bottom:10px}
+#ma3al_p input[type=number]{width:70px}#ma3al_p .kucuk{color:#889;font-size:12px}
+#ma3al_p .dg{display:flex;gap:8px;margin-top:14px}#ma3al_p .al{background:#e2be3c;color:#16130a;border:0;font-weight:700}
+#ma3al_p .dur{margin-top:8px;font-size:12px;min-height:16px}#ma3al_p .dur.e{color:#ff6b6b}
 .mtb{margin-left:6px;padding:1px 7px!important;font-size:11.5px!important}
 .sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
 
@@ -88,8 +96,9 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 
 <div id="muzik" class="sayfa on">
   <div class="col" id="sol"><div class="ayr" id="ayr_sol" style="right:-6px" title="Sürükleyerek genişlet / daralt · çift tık: varsayılan"></div>
-    <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small><button id="b_projekaydet" class="mtb" title="Bütün şarkıları (analiz, stem, kararlar) ve setlistleri tek dosyaya kaydet (.maproje)">Projeyi kaydet</button><button id="b_ac" class="mtb" title="Şarkı (.muzik) ya da proje (.maproje) dosyası aç">Aç…</button><input id="paket" type="file" accept=".muzik,.maproje,.setlist" hidden></div>
+    <div class="mawin" style="flex:1;min-height:0"><div class="mt">Müzikler<span class="sp"></span><small id="adet"></small><input id="paket" type="file" accept=".muzik,.maproje,.setlist" hidden></div>
       <div class="mb" style="padding:6px;display:flex;flex-direction:column;min-height:0">
+        <div id="ustdug"><button id="b_ac" title="Şarkı (.muzik) ya da proje (.maproje) dosyası aç">Aç…</button><button id="b_ma3al" title="grandMA3'teki bir timecode'u al: bölümler, sequence'ler, cue'lar, Goto / Go+ / Temp / Flash basışları. Yeni şarkı olarak açılır.">MA3'ten TC al</button><button id="b_projekaydet" title="Bütün şarkıları (analiz, stem, kararlar) ve setlistleri tek dosyaya kaydet (.maproje)">Projeyi kaydet</button></div>
         <div id="drop"><b>Dosyayı buraya bırak</b><br><small>mp3, wav, flac, m4a, ogg, mp4, mov · Reaper projesi (.rpp, müziğiyle birlikte) · .muzik / .maproje · tıklayıp seç</small>
           <input id="file" type="file" multiple hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv,.rpp,.muzik,.maproje"></div>
         <div id="liste_bas" class="s"><span class="n" style="text-align:left">Şarkı</span><span class="cb">BPM</span><span class="cs">Süre</span><span class="bt" id="liste_bt"></span></div><div id="liste"></div>
@@ -377,4 +386,36 @@ setInterval(async()=>{try{const d=await (await fetch('/api/canli/durum',{cache:'
 listeYenile();setInterval(listeYenile,3000);
 document.addEventListener('keydown',e=>{const hd=(e.composedPath&&e.composedPath()[0])||e.target;if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||/INPUT|SELECT|TEXTAREA/.test(hd.tagName||''))return;
   if(e.key==='F9'){e.preventDefault();$('#b_setlist').click()}});
-</script></body></html>
+</script><div id="ma3al_p"><div class="k">
+  <h3>MA3'ten TC al</h3>
+  <div class="ac">Konsoldaki timecode'u okur: bölümler (marker), sequence'lar, cue'lar, Goto / Go+ / Temp / Flash basışları ve süreleri. Yeni şarkı olarak açılır.</div>
+  <label style="display:flex;gap:8px;align-items:center;margin:6px 0">Timecode no <input id="ma3al_tc" type="number" min="1" value="1"></label>
+  <div style="margin:10px 0 4px">Müzik dosyası <span class="kucuk">(kaliteli mp3 / mp4; seçmezsen timecode'un içindeki müzik kullanılır)</span></div>
+  <div style="display:flex;gap:8px;align-items:center"><button id="ma3al_sec">Dosya seç…</button><span id="ma3al_ad" style="color:#cfd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+    <input id="ma3al_f" type="file" hidden accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.aif,.aiff,.mp4,.mov,.mkv"></div>
+  <label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input id="ma3al_an" type="checkbox" checked> Açınca analiz et (exe'nin bulduklarını da ekler; MA3'ten gelenlere dokunmaz)</label>
+  <div class="dg"><button id="ma3al_ok" class="al">Al</button><button id="ma3al_vz">Vazgeç</button></div>
+  <div id="ma3al_dur" class="dur"></div>
+  <div class="kucuk" style="margin-top:6px;font-size:11.5px">Exe konsola timecode'u dışa aktarmasını söyler; onPC bu bilgisayarda olmalı (Ayarlar'daki IP). Düzenleyicide de "Reaper'dan al"ın yanında aynı düğme: açık şarkının MA3'E GİDEN'ini konsoldakiyle değiştirir.</div>
+</div></div>
+<script>
+(()=>{const P=$('#ma3al_p');let F=null;
+  const dur=(t,e)=>{const d=$('#ma3al_dur');d.textContent=t||'';d.classList.toggle('e',!!e)};
+  $('#b_ma3al').onclick=()=>{F=null;$('#ma3al_ad').textContent='';dur('');try{const v=localStorage.getItem('ma3al_tc');if(v)$('#ma3al_tc').value=v}catch(e){}P.classList.add('on')};
+  $('#ma3al_vz').onclick=()=>P.classList.remove('on');
+  P.addEventListener('mousedown',e=>{if(e.target===P)P.classList.remove('on')});
+  $('#ma3al_sec').onclick=()=>$('#ma3al_f').click();
+  $('#ma3al_f').onchange=()=>{F=$('#ma3al_f').files[0]||null;$('#ma3al_ad').textContent=F?F.name:'';$('#ma3al_f').value=''};
+  $('#ma3al_ok').onclick=async()=>{const tc=parseInt($('#ma3al_tc').value)||1;try{localStorage.setItem('ma3al_tc',tc)}catch(e){}
+    const b=$('#ma3al_ok');b.disabled=true;dur('Timecode '+tc+' konsoldan alınıyor…');
+    try{let r=await fetch(window.MA3AL_TEST?'/api/ma3al/dosya':'/api/ma3al/cek',{method:'POST',body:JSON.stringify({tc,yol:window.MA3AL_TEST})});let j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+      if(!F&&!j.muzik)throw new Error('timecode\'da müzik yok: müzik dosyası seç');
+      dur(j.ad+': '+j.ozet.serit+' sequence, '+j.ozet.olay+' olay, '+j.ozet.bolum+' bölüm. Açılıyor…');
+      const q=new URLSearchParams({ma3al:j.anahtar,analiz:$('#ma3al_an').checked?'1':'0',derin:$('#o_derin').checked?'1':'0'});
+      if(F)q.set('ad',F.name);
+      r=await fetch('/yukle?'+q,{method:'POST',body:F||''});const jj=await r.json();if(!r.ok)throw new Error(jj.hata||r.status);
+      P.classList.remove('on');durum('MA3\'ten alındı: '+j.ad+' (timecode '+tc+')');sec(jj.id);await listeYenile()}
+    catch(e){dur(e.message,true)}finally{b.disabled=false}};
+})();
+</script>
+</body></html>

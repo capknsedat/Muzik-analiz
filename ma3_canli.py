@@ -560,7 +560,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         a = _ad_temiz(ad)
         sil = [k for k in s.get("cue_sil") or [] if k not in {c["no"] for c in s["cues"]}]
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
-        out.append(_seq_yedek(s["ad"], s["cues"]))
+        if not s.get("koru"):  # MA3'ten alınan sequence'in konsoldaki cue'ları (TC'de geçmeyenler de) silinmez
+            out.append(_seq_yedek(s["ad"], s["cues"]))
         out.extend(renk_k)
         if renk_k and not any("renk kontrol" in x for x in out):
             ano = app0 + 1 + s.get("sira", i - 1)
@@ -577,7 +578,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                 n -= max(1, n // 5)
             out.append(_tc_ekle(tc, a, olaylar[i:i + n]))
             i += n
-        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"]]
+        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"] if not s.get("koru")]
                         + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"]]
                            if s.get("komut_var") else []))  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")

@@ -188,6 +188,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <span class="gb">Dosya</span>
   <button id="gen" title="grandMA3 + Reaper dosyalarını üret">Dosyaları üret</button>
   <label class="btn" title="Reaper'da düzenleyip kaydettiğin .rpp dosyasını seç">Reaper'dan al<input id="rpp" type="file" accept=".rpp,.RPP" hidden></label>
+  <button id="ma3al" title="grandMA3'teki timecode'u al: MA3'E GİDEN şeritleri konsoldakiyle (sequence, cue, Goto / Go+ / Temp / Flash) değişir, bölümler marker'lardan gelir. Exe'nin buldukları kalır. Ctrl+Z geri alır.">MA3'ten al</button>
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
   </div>
 </header>
@@ -333,7 +334,7 @@ let KILIT=new URLSearchParams(location.search).has('kilit');
 function kilitAyarla(k){KILIT=!!k;document.body.classList.toggle('kilitli',KILIT);const b=$('#kilitbant');if(b)b.style.display=KILIT?'block':'none';$('#save').disabled=KILIT;if(KILIT){dirty=false;sel=null;try{insp()}catch(e){}}}
 function kilitUyar(){msg('🔒 Şarkı kilitli: değiştirmek için soldaki listeden kilidi aç',2500);setTimeout(()=>{try{labels();draw()}catch(e){}},0)}
 addEventListener('error',e=>{if(e.message&&e.message.includes('KILITLI'))e.preventDefault()});addEventListener('unhandledrejection',e=>{if(String(e.reason&&e.reason.message).includes('KILITLI'))e.preventDefault()});
-function snapshot(){if(KILIT){kilitUyar();throw new Error('KILITLI')}undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[],z:D.zaman||null}));if(undo.length>80)undo.shift();dirty=true}
+function snapshot(){if(KILIT){kilitUyar();throw new Error('KILITLI')}undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[],z:D.zaman||null,bo:D.bolumler,m:D.ma3}));if(undo.length>80)undo.shift();dirty=true}
 function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
   if(n===16){return D.olcu_baslari}
   for(let i=0;i<b.length;i++){const p=(b[i+1]??b[i]+(b[i]-b[i-1]))-b[i];for(let k=0;k<n;k++)out.push(b[i]+p*k/n)}return out}
@@ -1366,7 +1367,7 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
   else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});
-function doUndo(){const u=undo.pop();if(!u)return;MS.clear();const o=JSON.parse(u);if(Array.isArray(o))D.seritler=o;else{D.seritler=o.s;D.bloklar=o.b;if('z' in o){D.zaman=o.z||{muzik:0,olay:0,kilit:true};zGuncelle();resize()}}BSEL=null;HL=null;sqDraw();sel=null;insp();labels();draw()}
+function doUndo(){const u=undo.pop();if(!u)return;MS.clear();const o=JSON.parse(u);if(Array.isArray(o))D.seritler=o;else{D.seritler=o.s;D.bloklar=o.b;if(o.bo)D.bolumler=o.bo;if(o.m)D.ma3=o.m;if('z' in o){D.zaman=o.z||{muzik:0,olay:0,kilit:true};zGuncelle();resize()}}BSEL=null;HL=null;sqDraw();sel=null;insp();labels();draw()}
 $('#undo').onclick=doUndo;
 $('#b_uz').onclick=()=>{UZ=!UZ;try{localStorage.setItem('uz',UZ?'1':'0')}catch(_){}$('#b_uz').classList.toggle('on',UZ);draw()};$('#b_uz').classList.toggle('on',UZ);
 function toggle(){au.paused?au.play():au.pause()}
@@ -1459,7 +1460,21 @@ function files(list){$('#files').innerHTML=list.map(f=>`<a href="/dosya/${JID}/$
 $('#rpp').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(dirty&&!confirm('Kaydedilmemiş değişiklikler Reaper dosyasıyla değişecek. Devam?'))return;
   const r=await fetch('/api/reaper/'+JID,{method:'POST',body:f});const j=await r.json();e.target.value='';
   if(!r.ok){msg('Okunamadı: '+(j.hata||r.status),6000);return}snapshot();D=j.data;katmanSirala();sel=null;insp();labels();resize();msg('Reaper projesinden alındı: '+j.ozet,5000)};
+// MA3'ten al: konsoldaki timecode -> MA3'E GİDEN (exe'nin buldukları kalır), bölümler marker'lardan
+$('#ma3al').onclick=async()=>{if(KILIT)return kilitUyar();
+  let v='1';try{v=localStorage.getItem('ma3al_tc')||String((D.ma3||{}).tc_no||1)}catch(e){}
+  const g=prompt('MA3\'ten al: timecode numarası\n(MA3\'E GİDEN şeritler konsoldakiyle değişir; exe\'nin buldukları kalır. Ctrl+Z geri alır.)',v);if(g===null)return;
+  const tc=parseInt(g);if(!(tc>0))return msg('Timecode numarası sayı olmalı',4000);try{localStorage.setItem('ma3al_tc',tc)}catch(e){}
+  msg('Timecode '+tc+' konsoldan alınıyor…',20000);
+  try{let r=await fetch(window.MA3AL_TEST?'/api/ma3al/dosya':'/api/ma3al/cek',{method:'POST',body:JSON.stringify({tc,yol:window.MA3AL_TEST})});let j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+    r=await fetch('/api/ma3al/sarki',{method:'POST',body:JSON.stringify({anahtar:j.anahtar,id:JID})});const k=await r.json();if(!r.ok)throw new Error(k.hata||r.status);
+    snapshot();D.seritler=D.seritler.filter(s=>s.bulgu).concat(k.seritler);if(k.bolumler)D.bolumler=k.bolumler;D.ma3=k.ma3;
+    katmanSirala();sel=null;MS.clear();insp();labels();resize();draw();
+    msg('MA3\'ten alındı (timecode '+tc+'): '+k.ozet.serit+' şerit, '+k.ozet.olay+' olay'+(k.bolumler?', '+k.ozet.bolum+' bölüm':'')+' · kaydetmeyi unutma · Ctrl+Z geri alır',7000)}
+  catch(e){msg('MA3\'ten alınamadı: '+e.message,8000)}};
 // ---- Efekt paneli: grup + phaser katmanları -> MA3 programmer (OSC). Cue'lara yazmaz; Store masadan. ----
+// dimmer / piksel efektleri MA3'e sabit 60 BPM gider (efekt.DIMMER_BPM); önizleme de öyle
+function fxBpm(k){const h=k.tur==='hazir'&&typeof HAZIR!=='undefined'&&HAZIR[k.sekil];return (k.tur==='dimmer'||k.tur==='piksel'||(h&&h.kat==='dim'))?60:(D.bpm||120)}
 const EF={rig:[],presetler:[],seqler:{},tc:null,live:false,t:null,onz:0};
 const SEK={dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit'},
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
@@ -1841,7 +1856,7 @@ function galeriAnim(t){const el=$('#ef_galeri');if(!el)return;const k0=efKatmanl
     if(d._poz===undefined){d._poz=pozVar(k);if(d._poz){c.height=70;c.classList.add('poz')}}
     if(d._poz){const ak=JSON.stringify(k);if(d._izA!==ak){d._izA=ak;d._iz=pozIz(k)}}
     if(d._poz){const ph=fazlar(k,GAL_FX),cyc=t*(D.bpm||120)/60/(+k.vurus||1);x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);pozKutu(x,c,k,ph,cyc,d._iz);return}
-    const ph=fazlar(k,GAL_FX),tab=k.tur==='piksel'?pikselTablo(k):null,cyc=t*(D.bpm||120)/60/(+k.vurus||1),w=c.width/12;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+    const ph=fazlar(k,GAL_FX),tab=k.tur==='piksel'?pikselTablo(k):null,cyc=t*fxBpm(k)/60/(+k.vurus||1),w=c.width/12;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
     GAL_FX.forEach((f,i)=>{const o={dim:1,col:null,pz:null,beam:null};katmanCikti(k,tab,i,cyc,ph[i],o);if(!o.col)o.col=o.pz&&o.dim===1?[.22,.22,.22]:[1,1,1];
       x.fillStyle=`rgb(${o.col.map(v=>Math.round(v*o.dim*255)).join(',')})`;if(o.beam!=null){const hh=4+18*o.beam;x.fillRect(i*w+1,13-hh/2,w-2,hh)}else x.fillRect(i*w+1,2,w-2,22);
       if(o.pz){x.fillStyle='#000';x.fillRect(i*w+w/2-3+o.pz[0]*w*.4,10-o.pz[1]*8,6,6);x.fillStyle='#ffd166';x.fillRect(i*w+w/2-2+o.pz[0]*w*.4,11-o.pz[1]*8,4,4)}})})}
@@ -1857,7 +1872,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     EF._iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
       for(let s=0;s<=N;s++){const o={};for(const [k,ph] of pk)katmanCikti(k,null,i,s/N*T/(+k.vurus||1),ph[i],o);if(o.pz)out.push(o.pz)}return out}):null;EF._izAll=(EF._iz||[]).flat()}
   fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};
-    for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*(D.bpm||120)/60/(+k.vurus||1),ph[i],o);const {dim,col,pz}=o;
+    for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);const {dim,col,pz}=o;
     const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
     if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu

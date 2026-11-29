@@ -388,6 +388,14 @@ def yayilim_komutlari(k, faz, e):
     return m, _fa(0, faz)
 
 
+DIMMER_BPM = 60  # MA3'e giden dimmer (ve piksel) efektlerinin hızı: şarkıdan bağımsız sabit, isteyen masada değiştirir
+
+
+def _dimmer_mi(k):
+    """Dimmer efekti mi: elle dimmer katmanı ya da hazır paketlerdeki dimmer efektleri (Dim kategorisi, mix'in dimmer parçaları)."""
+    return k.get("tur") == "dimmer" or (k.get("tur") == "hazir" and HAZIR.get(k.get("sekil"), {}).get("kat") == "dim")
+
+
 def hz(bpm, vurus):
     """Bir tam döngü `vurus` vuruş sürsün: Hz = BPM / 60 / vurus."""
     return max(0.01, (bpm or 120) / 60.0 / vurus)
@@ -544,8 +552,8 @@ def katman_komutlari(k, bpm, tek_attr=False):
                 katman = ["Measure %g" % k["vurus"]]
             elif sm:
                 katman = [f"SpeedMaster {sm}", "Measure %g" % k["vurus"]]
-            else:
-                katman = ["Speed Hz %.3f" % hz(bpm, k["vurus"])]
+            else:  # dimmer efektleri sabit 60 BPM (kullanıcı masada değiştirir); diğerleri şarkının BPM'i
+                katman = ["Speed Hz %.3f" % hz(DIMMER_BPM if _dimmer_mi(k) else bpm, k["vurus"])]
             tek_attr = tek_attr or bool(sm)
             if gecis is not None:
                 katman.append(f"Transition {gecis}")
@@ -885,6 +893,6 @@ def piksel_komutlari(k, bpm):
                 out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}', f'Attribute "{a}" At Measure %g' % k["vurus"]]
             out.append("At Transition 0")
         else:
-            out += ["At Speed Hz %.3f" % hz(bpm, k["vurus"]), "At Transition 0"]
+            out += ["At Speed Hz %.3f" % hz(DIMMER_BPM, k["vurus"]), "At Transition 0"]  # piksel = dimmer: sabit 60 BPM
         out += ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
     return out

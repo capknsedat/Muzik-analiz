@@ -23,6 +23,8 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 |---|---|---|
 | Setlist geçişi 4-5 sn, takılma | v6.1 | ✓ v6.2 (v3 motoru, 1 ms – 0.3 sn) |
 | Analiz listesinde sürükle bırak sıralama çalışmıyor | v6.4 | ✓ v6.5 (sedat onayladı: dokunma) |
+| Efektlerde dimmerlar MA3'e sabit 60 BPM gitsin (isteyen masada değiştirir) | v6.5 | v6.6: elle dimmer, piksel ve hazır paketlerin Dim efektleri (mix'lerin dimmer parçası dahil) 60 BPM'den hız alır (paketteki ölçü oranı korunur: m=1 → 1 Hz). Renk / pozisyon / beam şarkının BPM'iyle. Speed master seçiliyse masterdan. Önizleme de 60 BPM |
+| MA3'ten TC al: konsoldaki timecode'u exe'ye çek | v6.5 | v6.6 yapılıyor: XML okuyucu (bölümler, sequence, cue, Goto / Go+ / Temp / Flash süreleri, içindeki mp3) ✓, yeni şarkı (analizli / analizsiz) ✓, düzenleyicide "MA3'ten al" ✓; konsoldan alınan sequence'ler adıyla bulunur, Update'te cue'ları silinmez / adları ezilmez |
 | Bazı parçaların mp3'ü MA3'e gitmiyor | v6.4 | ✗ v6.5'te de gitmedi (Import Library: Object not found). Sebep bulundu: onPC kütüphane listesini yalnız açılışta okuyor, sonradan yazılan XML'i görmüyor (onPC kapatıp açınca Chemical girdi; dosyalar sağlam). → v6.6: XML dosya yoluyla doğrudan geçici timecode'a alınır (`Timecodes[n]:Import(klasör, dosya)`, konsolda denendi: Gala Sounds'a girdi); olmazsa eski Import Library. Ek: mp3 ≤9 MB, ASCII kısa ad |
 | Video penceresi kendisinden büyüyüp küçülmüyor | v6.4 | ✓ v6.5 |
 | Yalnız bölüm rengi / adı değişince Update "değişiklik yok" diyor | v6.4 | ✓ v6.5 |

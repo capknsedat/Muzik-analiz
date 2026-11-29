@@ -84,7 +84,7 @@ def _tc_yazi(sn, fps=30):
     return f"{k // 3600 % 24:02d}:{k // 60 % 60:02d}:{k % 60:02d}:{f:02d}"
 
 
-def _analiz_cocuk(path, outdir, opts, rp, slug_, q):
+def _analiz_cocuk(path, outdir, opts, rp, slug_, q, ma3al=None):
     """AYRI İŞLEMDE çalışır: analiz, Reaper, zip, dalga ve PDF. Setlist / ses / arayüz ana işlemde kalır;
     analiz işlemciyi (Python GIL'i) ne kadar meşgul ederse etsin müzik, Dur ve setlist düğmeleri beklemez."""
     if os.name == "nt":
@@ -105,13 +105,23 @@ def _analiz_cocuk(path, outdir, opts, rp, slug_, q):
         pass
     log = lambda s: q.put(("log", str(s)))
     try:
-        import analiz
-        an, report = analiz.analyze(path, outdir, log=log, ma3_opts=opts)
-        if rp:
-            _reaper_uygula(outdir, rp, log)
-        g = os.path.join(outdir, "grandma3")
-        shutil.make_archive(os.path.join(outdir, slug_ + "_grandma3"), "zip", g)
-        q.put(("bitti", ozet(an), report))
+        if ma3al and not ma3al.get("analiz", True):  # MA3'ten al, analizsiz: yalnız tempo + MA3'ten gelenler
+            import serit
+            log("MA3'ten al: tempo ve vuruşlar (analizsiz)")
+            data = ma3al_hizli(path, outdir, ma3al)
+            serit.kaydet(data, os.path.join(outdir, "seritler.json"))
+            oz = _ma3al_uygula(outdir, ma3al, log)
+            q.put(("bitti", {"dosya": os.path.basename(path), "sure": data["sure"], "bpm": data["bpm"], "ma3": oz}, ""))
+        else:
+            import analiz
+            an, report = analiz.analyze(path, outdir, log=log, ma3_opts=opts)
+            if rp:
+                _reaper_uygula(outdir, rp, log)
+            if ma3al:
+                _ma3al_uygula(outdir, ma3al, log)
+            g = os.path.join(outdir, "grandma3")
+            shutil.make_archive(os.path.join(outdir, slug_ + "_grandma3"), "zip", g)
+            q.put(("bitti", ozet(an), report))
     except Exception:
         q.put(("hata", traceback.format_exc()[-1500:]))
         return
@@ -128,7 +138,7 @@ def _analiz_cocuk(path, outdir, opts, rp, slug_, q):
         log("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
 
 
-def run_job(job, path, outdir, opts, rp=None):
+def run_job(job, path, outdir, opts, rp=None, ma3al=None):
     job["durum"] = "sirada"
     with RUN_LOCK:
         job["durum"] = "calisiyor"
@@ -137,7 +147,7 @@ def run_job(job, path, outdir, opts, rp=None):
         import queue as _queue
         ctx = mp.get_context("spawn")
         q = ctx.Queue()
-        pr = ctx.Process(target=_analiz_cocuk, args=(path, outdir, opts, rp, job["slug"], q), daemon=True)
+        pr = ctx.Process(target=_analiz_cocuk, args=(path, outdir, opts, rp, job["slug"], q, ma3al), daemon=True)
         try:
             pr.start()
         except Exception:
@@ -168,23 +178,150 @@ def run_job(job, path, outdir, opts, rp=None):
         job.setdefault("bitti", time.time())
 
 
-def new_job(name, data, opts, rp=None):
+def new_job(name, data, opts, rp=None, ma3al=None):
     jid = f"{int(time.time())}_{slug(name)}"
     outdir = os.path.join(OUT_ROOT, jid)
     os.makedirs(outdir, exist_ok=True)
     ext = os.path.splitext(name)[1].lower()
     ext = ext if re.fullmatch(r"\.[a-z0-9]{2,5}", ext) else ".mp3"
     path = os.path.join(outdir, slug(name) + ext)
-    with open(path, "wb") as f:
-        f.write(data)
+    if data is not None:
+        with open(path, "wb") as f:
+            f.write(data)
     job = {"id": jid, "slug": slug(name), "ad": name, "durum": "sirada", "log": [], "outdir": outdir,
            "olusturuldu": time.time()}
     with JOBS_LOCK:
         JOBS[jid] = job
     if rp:
         job["reaper"] = True
-    threading.Thread(target=run_job, args=(job, path, outdir, opts, rp), daemon=True).start()
+    if data is None and ma3al and ma3al.get("_ses"):  # müzik seçilmedi: timecode'un içindeki müzik
+        shutil.copy(ma3al["_ses"], path)
+    threading.Thread(target=run_job, args=(job, path, outdir, opts, rp, ma3al), daemon=True).start()
     return job
+
+
+MA3AL_DIR = lambda: os.path.join(OUT_ROOT, ".ma3al")
+
+
+def ma3_tc_cek(tc_no, bekle=25.0):
+    """MA3'ten TC al: konsola timecode'u kütüphaneye dışa aktarmasını söyler (OSC), XML'i okur, sonucu ve içindeki müziği
+    sonuclar/.ma3al/<anahtar>/ altına koyar. onPC bu bilgisayarda olmalı (XML onun kütüphanesine yazılır)."""
+    import ma3_al
+    import ma3_canli
+    tc_no = int(tc_no)
+    kut = ma3_canli.ma3_kutuphane()
+    if not kut:
+        raise ValueError("Bu bilgisayarda grandMA3 onPC kütüphanesi yok (ProgramData\\MALightingTechnology\\gma3_library). "
+                         "MA3'ten al için onPC bu bilgisayarda çalışmalı.")
+    c = motor().ayar["ma3"]
+    if not c.get("ip"):
+        raise ValueError("Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)")
+    kdir = os.path.join(kut, "datapools", "timecodes")
+    os.makedirs(kdir, exist_ok=True)
+    dosya = f"muzikanaliz_al_{tc_no}"
+    fp = os.path.join(kdir, dosya + ".xml")
+    if os.path.exists(fp):
+        os.remove(fp)  # eski dışa aktarım okunmasın
+    d = kdir.replace("\\", "/").replace("'", "").rstrip("/") + "/"
+    bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
+    bg.komutlar([ma3_canli._lua(
+        f"local o=DataPool().Timecodes[{tc_no}] if not o then Printf('MuzikAnaliz: timecode {tc_no} yok') return end "
+        f"local ok,r=pcall(function() return o:Export('{d}','{dosya}.xml') end) "
+        f"if not (ok and r) then Cmd('Export Timecode {tc_no} \\034{dosya}\\034 /nc') end "
+        f"Printf('MuzikAnaliz: timecode {tc_no} disa aktarildi')")])
+    t0, boy = time.time(), -1
+    while time.time() - t0 < bekle:  # dosya yazılıp boyu sabitlenene kadar
+        if os.path.isfile(fp):
+            b = os.path.getsize(fp)
+            if b > 0 and b == boy:
+                break
+            boy = b
+        time.sleep(0.5)
+    else:
+        raise ValueError(f"Timecode {tc_no} gelmedi ({int(bekle)} sn). Konsolda timecode {tc_no} var mı, Ayarlar'daki IP doğru mu?")
+    return ma3_tc_ac(fp, tc_no)
+
+
+def ma3_tc_ac(xml, tc_no):
+    """XML'i okuyup sonucu saklar: {anahtar, ad, muzik, ozet}."""
+    import ma3_al
+    tc = ma3_al.oku(xml)
+    if not tc["trackler"] and not tc["markerlar"]:
+        raise ValueError("timecode boş: sequence track'i ya da marker yok")
+    kok = MA3AL_DIR()
+    os.makedirs(kok, exist_ok=True)
+    for f in os.listdir(kok):  # bir günden eski alımlar silinsin
+        try:
+            if time.time() - os.path.getmtime(os.path.join(kok, f)) > 86400:
+                shutil.rmtree(os.path.join(kok, f), ignore_errors=True)
+        except OSError:
+            pass
+    anahtar = f"{int(time.time() * 1000)}_{int(tc_no)}"
+    d = os.path.join(kok, anahtar)
+    os.makedirs(d)
+    ses = tc.pop("ses")
+    muzik = None
+    if ses and ses["veri"]:
+        muzik = os.path.basename(ses["dosya"]) or "muzik.mp3"
+        with open(os.path.join(d, "muzik" + (os.path.splitext(muzik)[1].lower() or ".mp3")), "wb") as f:
+            f.write(ses["veri"])
+    ad = re.sub(r"\s+TC$", "", tc["ad"].strip()) or f"Timecode {tc_no}"
+    tc.update({"tc_no": int(tc_no), "parca": ad, "muzik": muzik})
+    with open(os.path.join(d, "tc.json"), "w", encoding="utf-8") as f:
+        json.dump(tc, f, ensure_ascii=False)
+    oz = {"serit": len([t for t in tc["trackler"] if t["olaylar"]]), "olay": sum(1 for t in tc["trackler"] for e in t["olaylar"] if e[1] != "Off"),
+          "bolum": len(tc["markerlar"])}
+    return {"anahtar": anahtar, "ad": ad, "muzik": muzik, "ozet": oz, "sure": tc["sure"]}
+
+
+def ma3al_yukle(anahtar):
+    if not re.fullmatch(r"\d+_\d+", str(anahtar or "")):
+        return None, None
+    d = os.path.join(MA3AL_DIR(), anahtar)
+    try:
+        tc = json.load(open(os.path.join(d, "tc.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None
+    ses = next((os.path.join(d, f) for f in os.listdir(d) if f.startswith("muzik.")), None)
+    return tc, ses
+
+
+def ma3al_hizli(path, outdir, tc):
+    """Analizsiz açılış: yalnız tempo / vuruşlar (dalga ve ızgara için), şeritler ve bölümler MA3'ten."""
+    import numpy as np
+    import librosa
+    import ses
+    import serit
+    sr = 22050
+    y = ses.oku(path, sr, mono=True)
+    sure = round(len(y) / sr, 2)
+    try:
+        tempo, beats = librosa.beat.beat_track(y=y, sr=sr, units="time")
+        bpm = float(np.atleast_1d(tempo)[0]) or 120.0
+        beats = [round(float(b), 3) for b in beats]
+    except Exception:
+        bpm, beats = 120.0, []
+    if not beats:
+        beats = [round(i * 60.0 / bpm, 3) for i in range(int(sure * bpm / 60))]
+    data = {"surum": serit.SURUM, "parca": tc.get("parca") or os.path.splitext(os.path.basename(path))[0],
+            "mp3": os.path.abspath(path), "sure": sure, "bpm": round(bpm, 2), "olcu_basina_vurus": 4,
+            "vuruslar": beats, "olcu_baslari": beats[::4],
+            "bolumler": [{"ad": "parca", "etiket": "groove", "bas": 0.0, "bit": sure, "enerji": 5, "ilk_olcu": 1}],
+            "enerji": [], "seritler": [], "ma3": {"seq_base": 101, "tc_no": int(tc.get("tc_no") or 101), "bitis": "off"},
+            "katman_v": 4, "adaylar": [], "bloklar": [], "kanallar": []}
+    return data
+
+
+def _ma3al_uygula(outdir, ma3al, log=None):
+    import ma3_al
+    import serit
+    fp = os.path.join(outdir, "seritler.json")
+    data = serit.yukle(fp)
+    oz = ma3_al.uygula(data, ma3al, ma3al.get("tc_no"))
+    serit.kaydet(data, fp)
+    if log:
+        log(f"MA3'ten: {oz['serit']} şerit, {oz['olay']} olay, {oz['bolum']} bölüm (timecode {ma3al.get('tc_no')})")
+    return oz
 
 
 def find_job(jid):
@@ -828,6 +965,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
+        if len(parts) == 3 and parts[:2] == ["api", "ma3al"]:
+            return self.ma3al_post(parts[2], {k: v[0] for k, v in parse_qs(u.query).items()})
         if len(parts) == 3 and parts[0] == "api" and parts[1] in ("serit", "yaz", "reaper", "efekt", "canli_tc", "kilit", "cueler", "kanal_sil", "etiketler", "yeniden_analiz"):
             return self.api_post(parts[1], parts[2])
         if len(parts) == 3 and parts[:2] == ["api", "canli"]:
@@ -896,6 +1035,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, "yok", "text/plain")
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         n = int(self.headers.get("Content-Length") or 0)
+        ma3al = None
+        if q.get("ma3al"):  # MA3'ten TC al: seçilen müzik (gövde) ya da boş gövde = timecode'un içindeki müzik
+            tc, ses_yol = ma3al_yukle(q["ma3al"])
+            if not tc:
+                return self.send(400, json.dumps({"hata": "MA3'ten alınan timecode bulunamadı, tekrar al"}, ensure_ascii=False))
+            ma3al = dict(tc, analiz=q.get("analiz", "1") != "0", _ses=ses_yol)
+            if n <= 0:
+                if not ses_yol:
+                    return self.send(400, json.dumps({"hata": "timecode'da müzik yok: müzik dosyası seç"}, ensure_ascii=False))
+                job = new_job(tc["parca"] + os.path.splitext(ses_yol)[1], None,
+                              {"seq_base": 101, "tc_no": int(tc.get("tc_no") or 101), "exec_spec": None, "derin": q.get("derin", "1") != "0"},
+                              None, ma3al)
+                return self.send(200, json.dumps({"id": job["id"]}))
         if n <= 0 or n > MAX_BYTES:
             return self.send(400, json.dumps({"hata": f"dosya boş ya da {MAX_BYTES // 2**20} MB'tan büyük"}))
         data = self.rfile.read(n)
@@ -913,7 +1065,9 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError):
             return self.send(400, json.dumps({"hata": "grandMA3 numaraları sayı olmalı (executor: sayfa.numara, ör. 1.201)"}))
         rp = _rpp_parca(q.get("rpp"), q.get("parca"))
-        job = new_job(q.get("ad") or "parca.mp3", data, opts, rp)
+        if ma3al:
+            opts["tc_no"] = int(ma3al.get("tc_no") or opts["tc_no"])
+        job = new_job(q.get("ad") or "parca.mp3", data, opts, rp, ma3al)
         self.send(200, json.dumps({"id": job["id"]}))
 
 
@@ -1032,6 +1186,37 @@ class Handler(BaseHTTPRequestHandler):
                 os.remove(tmp)
             except OSError:
                 pass
+
+    def ma3al_post(self, islem, q):
+        """MA3'ten TC al. 'cek': konsoldan timecode'u alır (yeni şarkı ya da düzenleyici için). 'sarki': alınanı açık
+        şarkıya uygular, düzenleyiciye şeritleri ve bölümleri döner (kaydetmez: geri al ile dönülebilir)."""
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            j = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 65536 else {}
+        except ValueError:
+            j = {}
+        try:
+            if islem == "cek":
+                return self.send(200, json.dumps(ma3_tc_cek(int(j.get("tc") or 1)), ensure_ascii=False))
+            if islem == "dosya" and os.environ.get("MUZIK_TEST"):  # test: XML'i dosyadan (konsolsuz)
+                return self.send(200, json.dumps(ma3_tc_ac(str(j.get("yol")), int(j.get("tc") or 1)), ensure_ascii=False))
+            if islem == "sarki":
+                import ma3_al
+                import serit
+                tc, _ = ma3al_yukle(j.get("anahtar"))
+                job = find_job(str(j.get("id") or ""))
+                if not tc or not job:
+                    return self.send(404, json.dumps({"hata": "timecode ya da şarkı bulunamadı"}, ensure_ascii=False))
+                data = serit.yukle(os.path.join(job["outdir"], "seritler.json"))
+                oz = ma3_al.uygula(data, tc, tc.get("tc_no"))
+                return self.send(200, json.dumps({"seritler": [L for L in data["seritler"] if not L.get("bulgu")],
+                                                  "bolumler": data["bolumler"] if tc["markerlar"] else None,
+                                                  "ma3": data["ma3"], "ozet": oz}, ensure_ascii=False))
+        except (ValueError, OSError) as e:
+            return self.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+        except Exception as e:
+            return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        return self.send(404, '{"hata":"yok"}')
 
     def api_post(self, kind, jid):
         import serit

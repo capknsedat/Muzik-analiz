@@ -797,6 +797,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
         # şerit adı tam kalsın (CLAP DESEN 3 / CLAP DESEN A kesilip aynı ada düşmesin), şarkı adı kalan yere sığsın
         sad = ma3.clean(L["ad"], 24)
         name = (ma3.clean(song, max(0, 30 - len(sad) - 1)) + " " + sad).strip()
+        if L0.get("ma3_ad"):  # MA3'ten alınan şerit: konsoldaki sequence'in kendi adı (Update yenisini açmasın)
+            name = "".join(ch for ch in str(L0["ma3_ad"]) if ch not in "'\"\\").strip()[:40] or name
         if not L["olaylar"]:  # şeridin bütün vuruşları seçimle cue almış
             cues, ev, tur = [], [], L["tur"]
         elif L["tur"] == "go":
@@ -828,7 +830,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
                 cues = _cue_listesi(L)
             ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
-        elif L["tur"] == "temp" and L["ad"] in COK_CUE:
+        elif L["tur"] == "temp" and L["ad"] in COK_CUE and not L0.get("ma3_ad"):
             # Birden çok cue'lu temp: Goto 1 (başta), Goto 2 (ortada), Goto 3 (son çeyrek), Off (sonda).
             # Temp tuşunun "basılıyken" davranışına güvenmek yerine numarayla gidilir: hangi cue'da olacağı kesin.
             names = COK_CUE[L["ad"]]
@@ -856,7 +858,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
                 ev.append(("off", e["bit"], k, nos[k]))
             cues = [{"no": k, "ad": nos[k], "fade": 0.0} for k in sorted(nos)]
             tur = "cuecue"
-        elif (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP) and not L.get("yapi"):
+        elif (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP) and not L.get("yapi") and not L0.get("ma3_ad"):
+            # (MA3'ten alınan şerit konsoldaki yapısıyla gider: KICK Temp ise Temp)
             # (kullanıcı şerit ayarında yapı seçtiyse — tek cue / çok cue — o geçerli; bu özel yol yalnız analizin varsayılanı)
             # Bölüm başına cue (adında önerilen yoğunluk): sakin bölümde hafif, doruğa (drop) tam güç saklanır.
             cues, ev, nos = [], [], {}
@@ -939,9 +942,10 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
         seqs.append({"no": no, "sira": no - seq_base, "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
                      "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart"),
                      "komut_var": bool(L0.get("cue_komut") or L0.get("cueler")),
+                     "koru": bool(L0.get("ma3_ad")),  # konsoldan gelen sequence: fazla cue silinmez, cue adları ezilmez
                      "cue_sil": [c for c in (L0.get("cue_sil") or []) if isinstance(c, (int, float))],
-                     "duzenlenebilir": L["tur"] not in ("go", "cuecue", "top") and not (L["tur"] == "temp" and L["ad"] in COK_CUE)
-                     and not (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP)})
+                     "duzenlenebilir": L["tur"] not in ("go", "cuecue", "top") and (bool(L0.get("ma3_ad")) or (not (L["tur"] == "temp" and L["ad"] in COK_CUE)
+                     and not (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP)))})
     # TIME SHIFT: timecode'da olaylar olay ofseti, bölüm marker'ları ve müzik müzik ofseti kadar geç
     # (ofsetli=False: düzenleyicinin etiketleri gibi müzik zamanında isteyenler)
     mo, oo = zaman(data)[:2] if ofsetli else (0.0, 0.0)
