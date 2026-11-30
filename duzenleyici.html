@@ -125,7 +125,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef .grp{cursor:pointer;padding:5px 6px;border-radius:3px;border-bottom:0;margin-bottom:2px;background:#151515}#ef .grp:hover{background:#1e1e1e}#ef .grp.on{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}
 #ef .row.efyeni{margin-top:0}#ef .row.efyeni>button{padding:6px 11px;background:#1f2c35;border-color:#3d6b85;color:#cfe8f7}#ef_liste{display:flex;flex-wrap:wrap;gap:4px}
 #ef_liste .kl{display:flex;gap:6px;align-items:center;padding:5px 10px;border-radius:3px;border:1px solid #333;background:#181818;cursor:pointer;font-size:12px}#ef_liste .note{margin:0}
-#ef_liste .kl b{flex:none!important;max-width:220px}#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
+#ef .fwkartlar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}#ef .fwk{border:1px solid #333;border-radius:3px;padding:5px 7px;background:#151515}#ef .fwk b{color:#e9c46a}#ef .fwk input[type=color]{width:30px;height:22px;padding:0;border:1px solid #444}#ef .fwgizli{display:none!important}#ef_liste .kl b{flex:none!important;max-width:220px}#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
 #ef_a_gal .gtiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}#ef_a_gal .gt canvas{height:34px}
 #ef .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 #ef select,#ef input{font-size:12px;padding:3px 6px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:5px}
@@ -234,7 +234,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
       <div id="ef_hedef" class="note" style="display:none"></div></div>
-    <div id="ef_a_ayar"><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_c" title="Piksel line cihazlar için comet: tek yöne akan kuyruk, comet random, karşılıklı iki comet">+ Comet</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button>
+    <div id="ef_a_ayar"><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button>
       <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div></div>
       <div id="ef_katmanlar"></div>
     <div class="box"><h4>MA3</h4>
@@ -1475,13 +1475,13 @@ $('#ma3al').onclick=async()=>{if(KILIT)return kilitUyar();
   catch(e){msg('MA3\'ten alınamadı: '+e.message,8000)}};
 // ---- Efekt paneli: grup + phaser katmanları -> MA3 programmer (OSC). Cue'lara yazmaz; Store masadan. ----
 // dimmer / piksel efektleri MA3'e sabit 60 BPM gider (efekt.DIMMER_BPM); önizleme de öyle
-function fxBpm(k){const h=k.tur==='hazir'&&typeof HAZIR!=='undefined'&&HAZIR[k.sekil];return (k.tur==='dimmer'||k.tur==='piksel'||(h&&h.kat==='dim'))?60:(D.bpm||120)}
+function fxBpm(k){const h=k.tur==='hazir'&&typeof HAZIR!=='undefined'&&HAZIR[k.sekil];return (k.tur==='dimmer'||k.tur==='piksel'||k.tur==='firework'||(h&&h.kat==='dim'))?60:(D.bpm||120)}
 const EF={rig:[],presetler:[],seqler:{},tc:null,live:false,t:null,onz:0};
-const SEK={dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit'},
+const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit'},
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
   pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan'},adim:{ozel:'Adım adım'},
   kombo:{ozel:'Kombine'},hazir:{},
-  piksel:{kuyruklu:'Comet (tek yöne akan kuyruk)',havai_fisek:'Comet random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki comet'}};
+  piksel:{kuyruklu:'Color shift (tek yöne akan renk)',havai_fisek:'Color shift random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki color shift'}};
 const PIKSEL_VARS={sablon:'ates',renk1:'beyaz',renk2:'amber',renk3:'turuncu',renk4:'kirmizi',yog:100,bas_u:5,govde_u:28,kuyruk_u:37,titreme:70,rastgele:true,tekrar:1,kayma:0,adim:24,vurus:4,tohum:7};
 // Hazır şablonlar (seçince alanları doldurur, sonra istediğin gibi değiştirirsin)
 const PIKSEL_SABLON={
@@ -1593,24 +1593,31 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       +`<div class="row" style="width:100%"><label>Renk${ss('renk_sekil','renk')}</label>${rs('renk1')}${rs('renk2')}${k.renk_sekil==='uc_renk'?rs('renk3'):''}${num('renk_kat','Döngü x',4,0.25,16,0.25)}</div>`
       +`<div class="row" style="width:100%"><label>Pozisyon${ss('poz_sekil','pozisyon')}</label>${num('boyut','Boyut°',25,1,90)}${num('poz_kat','Döngü x',2,0.25,16,0.25)}</div>`;
     if(t==='adim')p=adimTablo(k,rp);
+    if(t==='firework'){const kart=(n,ad)=>`<div class="fwk"><div class="row" style="margin:0"><b>${n} · ${ad}</b><input type="color" class="f_fw_c${n}" value="${k['fw_c'+n]||'#ffffff'}" style="margin-left:auto"></div>`
+        +`<div class="row">${num('fw_d'+n,'Dimmer',0,0,100)}${num('fw_w'+n,'Genişlik %',2,0,3200)}</div><div class="row">${num('fw_tf'+n,'Geçiş %',0,0,100)}${num('fw_tt'+n,'thru',0,0,100)}</div></div>`;
+      p=`<label>Hazır<select class="f_fw_hazir">${Object.keys(FW_HAZIR).map(a=>`<option${a===k.fw_hazir?' selected':''}>${a}</option>`).join('')}</select></label>`
+        +`<label>Palet<select class="f_fw_palet">${Object.keys(FW_PALET).map(a=>`<option${a===k.fw_palet?' selected':''}>${a}</option>`).join('')}</select></label>`
+        +`<div class="fwkartlar">${kart(1,'Kıvılcım')}${kart(2,'Ana')}${kart(3,'Kuyruk')}</div>`
+        +`<label title="Açık: her fikstür geçişini a..b arasından karışık alır (kıvılcımlar farklı söner)"><input type="checkbox" class="f_fw_shuffle"${k.fw_shuffle===false?'':' checked'}> Shuffle</label>${num('tohum','Tohum',7,1,9999)}<button class="f_fw_tohum" type="button">Yeni tohum</button>`
+        +num('fw_ywings','Y wings',0,0,8)+num('fw_yfaz','Y faz°',0,-1440,1440,15)}
     if(t==='piksel')p=`<label>Şablon<select class="f_sablon">${Object.entries(PIKSEL_SABLON).map(([a,b])=>`<option value="${a}"${a===k.sablon?' selected':''}>${b[0]}</option>`).join('')}</select></label>`
       +`<label>Baş${rs('renk1')}</label><label>Gövde${rs('renk2')}</label><label>Kuyruk başı${rs('renk3')}</label><label>Kuyruk ucu${rs('renk4')}</label>`+num('yog','Parlaklık',100,0,100)
       +segBar(k)+`<label title="Kapalı: kuyruk titremeden, düz söner"><input type="checkbox" class="f_titreme_acik"${k.titreme_acik===false?'':' checked'}> Titreme</label>`+num('titreme','Titreme %',60,0,100,5)
       +`<label title="Açık: kuyruktaki titreme adım adım rastgele (her piksel farklı anda kıvılcımlanır). Kapalı: düzenli yanıp sönme."><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Rastgele</label>`
       +num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',24,6,48)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
-      <select class="f_tur">${['dimmer','renk','pozisyon','piksel','kombo','hazir','adim'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x==='adim'?'adım adım':x==='piksel'?'comet (piksel)':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
+      <select class="f_tur">${['dimmer','renk','pozisyon','piksel','firework','kombo','hazir','adim'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x==='adim'?'adım adım':x==='piksel'?'color shift':x==='firework'?'comet':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
       <div class="row">${p}${num('vurus','Döngü (vuruş)',1,0.125,32,0.125)}${t==='piksel'?num('faz0','Faz başı°',0,-1440,1440,15)+num('faz1','Faz sonu°',360*(+k.tekrar||1),-1440,1440,15):num('faz0','Faz başı°',0,-720,720,15)+num('faz','Faz°',360,0,1440,15)}
-      ${t==='piksel'?'':`<label title="Adımlar arası geçiş. Snap ve Fade halini aşağıdan iki preset'e kaydedip masada makroyla değiştirebilirsin.">Dalga<select class="f_form">${Object.entries(FORM).map(([a,b])=>`<option value="${a}"${a===(k.form||'')?' selected':''}>${b}</option>`).join('')}</select></label>`}
+      ${t==='piksel'||t==='firework'?'':`<label title="Adımlar arası geçiş. Snap ve Fade halini aşağıdan iki preset'e kaydedip masada makroyla değiştirebilirsin.">Dalga<select class="f_form">${Object.entries(FORM).map(([a,b])=>`<option value="${a}"${a===(k.form||'')?' selected':''}>${b}</option>`).join('')}</select></label>`}
       ${(()=>{const hk=t==='hazir'?(HAZIR[k.sekil]||{}).kat:'';const relV=t==='adim'||t==='pozisyon'||(t==='kombo'&&k.poz_sekil)||['mov','beam','mix'].includes(hk),dimV=t==='adim'||t==='dimmer'||(t==='kombo'&&k.dim_sekil)||['dim','mix'].includes(hk);
         return (relV?`<label title="Açık (varsayılan): At Relative. Pozisyon preset'inin / cue'daki zoom-iris'in etrafında döner. Kapalı: mutlak değerler."><input type="checkbox" class="f_rel"${k.rel===false?'':' checked'}> Relative</label>`:'')
           +(dimV?`<label title="Açık: dimmer At Relative. Üst 100 / Alt 0 = Relative 0 ile -100: efekt cue'daki dimmer değeri ile 0 arasında gider. Kapalı (varsayılan): mutlak."><input type="checkbox" class="f_dimrel"${k.dimrel===true?' checked':''}> Dimmer relative</label>`:'')})()}
       <button class="f_yavas" title="Yarı hız">/2</button><button class="f_hizli" title="İki kat hız">x2</button>
-      <label>Yayılım<select class="f_yayilim">${Object.entries(YAYILIM).map(([a,b])=>`<option value="${a}"${a===yayOf(k)?' selected':''}>${b}</option>`).join('')}</select></label>
+      ${t==='firework'?num('wings','X wings',0,0,8):''}<span class="${t==='firework'?'fwgizli':''}" style="display:contents"><label>Yayılım<select class="f_yayilim">${Object.entries(YAYILIM).map(([a,b])=>`<option value="${a}"${a===yayOf(k)?' selected':''}>${b}</option>`).join('')}</select></label>
       <label title="Grid'e göre yön (2 boyutlu dizilimde). Seçilirse yayılımın yerine geçer.">Grid yönü<select class="f_yon2d">${Object.entries(YON2D).map(([a,b])=>`<option value="${a}"${a===(k.yon2d||'')?' selected':''}>${b}</option>`).join('')}</select></label>
       <select class="f_eksen">${['X','Y'].map(x=>`<option${x===(k.eksen||'X')?' selected':''}>${x}</option>`).join('')}</select>
-      ${num('wings','Wings',0,0,8)}${num('blocks','Blocks',0,0,8)}${num('groups','Groups',0,0,8)}</div>${ileriHTML(k,i)}</div>`}).join('')||'<div class="note">Bu bölümde katman yok. "Öner" ya da "+ Katman".</div>';
+      ${t==='firework'?'':num('wings','Wings',0,0,8)}${num('blocks','Blocks',0,0,8)}${num('groups','Groups',0,0,8)}</span></div>${ileriHTML(k,i)}</div>`}).join('')||'<div class="note">Bu bölümde katman yok. "Öner" ya da "+ Katman".</div>';
   el.querySelectorAll('.box.k').forEach(b=>{const k=L[+b.dataset.i];
     b.querySelectorAll('[data-s]').forEach(inp=>inp.addEventListener(inp.tagName==='INPUT'?'input':'change',()=>{const st=(k.adimlar||[])[+inp.dataset.s];if(!st)return;st[inp.dataset.f]=inp.value;dirty=true;efDegisti()}));
     b.querySelectorAll('[data-adim]').forEach(bt=>bt.onclick=()=>{const L2=k.adimlar=k.adimlar||[],j=+bt.dataset.j,a=bt.dataset.adim;
@@ -1620,7 +1627,8 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       const n=inp.className.replace('f_','');let v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
       // sayı kutusu sınırları: yazılan değer sessizce başka bir şeye dönmesin (ör. Adım 100 -> en çok 48), kutuda da görünsün
       if(inp.type==='number'&&inp.value!==''&&inp.max!==''&&inp.min!==''){const c=Math.max(+inp.min,Math.min(+inp.max,v));if(c!==v){v=c;inp.value=c;msg(`${n}: ${inp.min} ile ${inp.max} arası olabilir, ${c} yapıldı`,2500)}}
-      k[n]=v;if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
+      k[n]=v;if(n==='fw_hazir'){fwUygula(k,v);efCiz()}if(n==='fw_palet'){fwPalet(k,v);efCiz()}if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='firework')fwYeniK(k);if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
+    const ft=b.querySelector('.f_fw_tohum');if(ft)ft.onclick=()=>{k.tohum=1+Math.floor(Math.random()*9999);dirty=true;efCiz();efDegisti()};
     b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti(true)};
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
       dt.querySelector('.f_ileri_sil').onclick=()=>{for(const a of Object.keys(k))if(/^(mx|px)_/.test(a))delete k[a];dirty=true;efCiz();efDegisti()}}
@@ -1640,7 +1648,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
   if(EF.aktif==null||EF.aktif<0||EF.aktif>=L.length)EF.aktif=L.length-1;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===EF.aktif));efListe();galeriCiz()}
 // sol: bu bölümün katmanları (tıkla: sağda o katmanın ayarları açılır)
 function efListe(){const el=$('#ef_liste');if(!el)return;const L=efKatmanlar(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const ad=k=>{const t=k.tur||'dimmer';return t==='hazir'?((HAZIR[k.sekil]||{}).ad||k.sekil):t==='piksel'?'comet':t==='adim'?'adım adım':t==='kombo'?'kombo':(SEK[t]&&SEK[t][k.sekil]||t).split(' (')[0]};
+  const ad=k=>{const t=k.tur||'dimmer';return t==='hazir'?((HAZIR[k.sekil]||{}).ad||k.sekil):t==='piksel'?'color shift':t==='firework'?'comet':t==='adim'?'adım adım':t==='kombo'?'kombo':(SEK[t]&&SEK[t][k.sekil]||t).split(' (')[0]};
   el.innerHTML=L.map((k,i)=>`<div class="kl${i===EF.aktif?' akt':''}${k.acik===false?' off':''}" data-i="${i}" title="Tıkla: aç · sağ tık: sil"><b>${q(k.grup||'grup yok')} · ${q(ad(k))}</b><span>${+k.vurus||1} vuruş</span></div>`).join('')||'<div class="note">Henüz yok: soldaki düğmelerden bir efekt tipi ekle.</div>';
   el.querySelectorAll('.kl').forEach(d=>{const i=+d.dataset.i;d.oncontextmenu=e=>{e.preventDefault();if(!confirm(d.textContent.trim()+' silinsin mi?'))return;L.splice(i,1);if(EF.aktif>=L.length)EF.aktif=L.length-1;dirty=true;efCiz();efDegisti(true)};
     d.onclick=e=>{if(e.target.tagName==='INPUT')return;EF.aktif=i;EF.galKat=null;$('#ef_katmanlar').querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===i));el.querySelectorAll('.kl').forEach(x=>x.classList.toggle('akt',x===d));galeriCiz()}})}
@@ -1658,11 +1666,11 @@ $('#ef_bolum').onchange=()=>{efCiz();efDegisti(true)};
 function efYeni(tur){const pg=EF.rig.find(g=>g.rol==='pixel'),g0=(tur==='piksel'&&pg?pg:EF.rig[0])?.ad||'';
   const k={grup:g0,tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360};k.tur=tur;k.sekil=Object.keys(SEK[tur])[0];
   if(tur==='piksel')Object.assign(k,PIKSEL_VARS,{sekil:'kuyruklu'});if(tur==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}
-  if(tur==='adim')k.adimlar=ADIM_VARS.map(x=>({...x}));
+  if(tur==='adim')k.adimlar=ADIM_VARS.map(x=>({...x}));if(tur==='firework')fwYeniK(k);
   efKatmanlar().push(k);EF.aktif=efKatmanlar().length-1;EF.galKat=null;dirty=true;efCiz();efDegisti();efVurgula(efKatmanlar().length-1)}
 // yeni katman görünsün: pencerede oraya kaydır ve kısa süre parlat (eklendiği anlaşılmıyordu)
 function efVurgula(i){const el=$('#ef_katmanlar'),k=el&&el.children[i];if(!k)return;k.classList.add('efyenik');try{k.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){k.scrollIntoView()}setTimeout(()=>k.classList.remove('efyenik'),1600)}
-$('#ef_ekle_h').onclick=()=>efYeni('hazir');$('#ef_ekle_c').onclick=()=>efYeni('piksel');$('#ef_ekle_a').onclick=()=>efYeni('adim');
+$('#ef_ekle_h').onclick=()=>efYeni('hazir');$('#ef_ekle_f').onclick=()=>efYeni('firework');$('#ef_ekle_c').onclick=()=>efYeni('piksel');$('#ef_ekle_a').onclick=()=>efYeni('adim');
 $('#ef_ekle').onclick=()=>{efKatmanlar().push({grup:EF.rig[0]?.ad||'',tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360});EF.aktif=efKatmanlar().length-1;EF.galKat=null;dirty=true;efCiz();efDegisti();efVurgula(efKatmanlar().length-1)};
 $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Konsoldan oku" ile grupları al (ya da elle katman ekle).',4000);return}
   const {ok,j}=await efPost('efekt',{islem:'oner',bolum:$('#ef_bolum').value,gruplar:EF.rig});if(!ok)return;
@@ -1789,7 +1797,22 @@ function pikselDeger(k,tab,p,faz){const N=tab.T.length,s=Math.floor((((faz%1)+1)
 
   return [v/100,rgbOf(st[1]).map(c=>c/100)]}
 // Her fikstürün döngüdeki gecikmesi (0..faz/360). efekt.py yayilim_komutlari ile aynı mantık.
+// Firework (efekt.py FW_HAZIR / FW_PALET ile aynı)
+const FW_HAZIR={"Firework Original":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Soft Spark":{"w":[5,8,75],"tf":[0,0,0],"tt":[0,35,35],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Long Tail":{"w":[3,12,100],"tf":[0,0,0],"tt":[0,75,75],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Fast Spark":{"w":[1,4,40],"tf":[0,0,0],"tt":[0,25,25],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Off Shuffle":{"w":[1,1,40],"tf":[0,10,10],"tt":[0,10,10],"d":[60,40,0],"sh":false,"xw":0,"yw":0,"xf":360,"yf":0},"X Wings 2":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":0,"xf":360,"yf":0},"Y Wings 2":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":0,"yw":2,"xf":360,"yf":360},"XY Wings 2":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":2,"xf":360,"yf":360},"X Wings 2 Shuffle":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":2,"yw":0,"xf":360,"yf":0},"XY Wings 2 Shuffle":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":2,"yw":2,"xf":360,"yf":360},"X Wings 2 0-180":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":0,"xf":180,"yf":0}},FW_PALET={"Golden Violet":["#fff5de","#ff8700","#ab00ff"],"Electric Blue":["#fff5de","#0059ff","#ab00ff"],"Sunset Sky":["#ffd494","#ff520d","#b200e5"],"Amber Teal":["#ffeba6","#ff7a00","#00bfb8"],"Pink Ocean":["#ffd6eb","#ff0a6b","#0075ff"],"Violet Gold":["#ffe5ff","#8c00ff","#ffa100"],"Blue Gold":["#e5f5ff","#003dff","#ff9e00"],"Red Ice":["#ffede5","#ff0014","#00d9ff"],"Lime Purple":["#f2ffd9","#8cff00","#a600ff"],"Cyan Coral":["#e5ffff","#00d9ff","#ff402e"],"Magenta Lime":["#ffe0fa","#ff00b8","#8cff00"],"Royal Gold":["#f5e5ff","#4c00ff","#ffbf00"],"Tropical":["#e5ffed","#00ff7f","#0059ff"],"Fire Storm":["#fff2bf","#ff7a00","#ff0008"],"Aurora":["#d9fff2","#00ffa6","#570dff"],"Cherry Blossom":["#fff0f7","#ff5c9e","#bf0aa6"],"Ocean Depths":["#e0ffff","#00bfff","#001fd9"],"Emerald Glow":["#e5ffe5","#00ff61","#00857f"],"Rose Gold":["#fff0d1","#ff6b52","#cc1459"],"Neon Party":["#ffe5ff","#ff00b2","#00d9ff"],"Citrus":["#ffffd1","#ffa600","#8cff00"],"Ice Fire":["#e5ffff","#00b2ff","#ff4000"],"Ruby Gold":["#fff0d1","#ff081a","#ffb200"],"Northern Lights":["#d9fff2","#00ffa6","#b200e5"]};
+function fwUygula(k,ad){const h=FW_HAZIR[ad]||FW_HAZIR['Firework Original'];k.fw_hazir=ad;for(let n=1;n<=3;n++){k['fw_d'+n]=h.d[n-1];k['fw_w'+n]=h.w[n-1];k['fw_tf'+n]=h.tf[n-1];k['fw_tt'+n]=h.tt[n-1]}
+  k.fw_shuffle=h.sh;k.wings=h.xw;k.fw_ywings=h.yw;k.faz0=0;k.faz=h.xf;k.fw_yfaz=h.yf;k.vurus=3}
+function fwPalet(k,ad){const p=FW_PALET[ad]||FW_PALET['Golden Violet'];k.fw_palet=ad;for(let n=1;n<=3;n++)k['fw_c'+n]=p[n-1]}
+function fwYeniK(k){fwUygula(k,'Firework Original');fwPalet(k,'Golden Violet');k.tohum=7}
+// önizleme (MA3 phaser gibi): adım süresinin Width %'si kadar etkin, dışında 0. Etkin kısmın başındaki "geçiş" kadarında
+// önceki adımın değerinden bu adımınkine kayar (kuyruk = ana'dan 0'a sönme). Shuffle: her fikstürün geçişi a..b arasından
+function fwDeger(k,i,cyc){const f=((cyc%1)+1)%1,s=Math.min(2,Math.floor(f*3)),u=f*3-s,n=s+1,pn=s?s:3,w=Math.max(0.005,Math.min(1,(+k['fw_w'+n]||0)/100));
+  const a=(+k['fw_tf'+n]||0)/100,b=(+k['fw_tt'+n]||0)/100,tr=k.fw_shuffle===false?a+(b-a)*0.5:a+(b-a)*rnd(k.tohum||7,i*3+s,997);
+  const c1=rgbOf(k['fw_c'+n]||'#ffffff'),c0=rgbOf(k['fw_c'+pn]||'#ffffff'),d1=(+k['fw_d'+n]||0)/100,d0=(+k['fw_d'+pn]||0)/100;
+  if(u>=w)return [0,c1.map(c=>c/100)];const t=u/w,g=tr>0&&t<tr?t/tr:1;
+  return [d0+(d1-d0)*g,c1.map((c,j)=>(c0[j]+(c-c0[j])*g)/100)]}
 function fazlar(k,fx){let F=+k.faz||0,y=yayOf(k);
+  if(k.tur==='firework'){y='sag';if(+k.fw_yfaz){const xs=fx.map(f=>f.x),ys=fx.map(f=>f.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    return fx.map(f=>((x1>x0?(f.x-x0)/(x1-x0):0)*F+(y1>y0?(f.y-y0)/(y1-y0):0)*(+k.fw_yfaz))/360+(+k.faz0||0)/360)}}
   if(k.tur==='piksel'){F=(k.faz1!=null&&String(k.faz1).trim()!=='')?(+k.faz1)-(+k.faz0||0):360*(k.tekrar||1);if(k.sekil==='cift_kuyruklu')y=y==='merkez'?'merkez':'dis';if(k.sekil==='havai_fisek')y='rastgele'}
   const n=fx.length;if(!n)return [];
   const mv=n2=>{const v=k[n2];return v==null||String(v).trim()===''?null:+v};
@@ -1816,7 +1839,7 @@ function efPoz(k,g){return fazlar(k,g.fikstur||[])}
 function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
   if(k.tur==='hazir'){const qs=hazirAc(k);if(qs.length===1&&qs[0]===k)hazirDeger(k,cycB-ph,out);else for(const q of qs)katmanCikti(q,null,i,cycB*(+k.vurus||1)/(+q.vurus||1),ph,out);return}
   if(k.tur==='adim'){adimDeger(k,cycB-ph,out,i);return}
-  const cyc=cycB-ph;if(k.tur==='piksel'){const pv=pikselDeger(k,tab||pikselTablo(k),i,cyc);out.dim=pv[0];out.col=pv[1];return}
+  const cyc=cycB-ph;if(k.tur==='firework'){const pv=fwDeger(k,i,cyc);out.dim=pv[0];out.col=pv[1];return}if(k.tur==='piksel'){const pv=pikselDeger(k,tab||pikselTablo(k),i,cyc);out.dim=pv[0];out.col=pv[1];return}
   const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=v}
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----
 const GAL_YAY=['sag','sol','merkez','dis','rastgele'];
@@ -1828,6 +1851,8 @@ function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar(
       +`<div class="gtiles">${Object.entries(HAZIR).filter(([,f])=>f.kat===kat).map(([a,f])=>`<div class="gt${k.sekil===a?' on':''}" data-s="${a}" data-y="${y}"><b>${f.ad}</b><span>${f.kat==='mix'?'mix':hazirVurus(a)+' vuruş'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
     el.querySelectorAll('.gf').forEach(b=>b.onclick=()=>{EF.galKat=b.dataset.k;galeriCiz()});
     el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;k.sekil=d.dataset.s;k.vurus=hazirVurus(k.sekil);dirty=true;efCiz();efDegisti()});return}
+  if(t==='firework'){el.innerHTML=`<div class="row"><span class="mut">Comet hazırları (renkler katmandan)</span></div><div class="gtiles">${Object.keys(FW_HAZIR).map(a=>`<div class="gt${k.fw_hazir===a?' on':''}" data-s="${a}"><b>${a}</b><span>${FW_HAZIR[a].sh?'shuffle':'düz'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
+    el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;fwUygula(k,d.dataset.s);dirty=true;efCiz();efDegisti()});return}
   const chips=`<div class="row"><button class="gf${fil?'':' on'}" data-f="">Hepsi</button>${Object.entries(t==='kombo'?{}:SEK[t]).map(([a,b])=>`<button class="gf${a===fil?' on':''}" data-f="${a}">${b.split(' (')[0]}</button>`).join('')}</div>`;
   const kaynak=t==='kombo'?Object.fromEntries(Object.entries(KOMBO_SABLON).map(([a,b])=>[a,b[0]])):SEK[t];
   const tiles=[];for(const [sk,ad] of Object.entries(kaynak)){if(fil&&sk!==fil)continue;const tek={havai_fisek:['rastgele'],cift_kuyruklu:['dis','merkez']}[sk];for(const y of (tek||GAL_YAY))tiles.push([sk,y,ad.split(' (')[0]])}
@@ -1836,7 +1861,7 @@ function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar(
   el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;if(k.tur==='kombo'){Object.assign(k,KOMBO_SABLON[d.dataset.s][1]);k.ksablon=d.dataset.s}else k.sekil=d.dataset.s;k.yayilim=d.dataset.y;k.yon2d='';
     if(k.tur==='piksel'&&!k.renk4)Object.assign(k,PIKSEL_VARS,{sekil:d.dataset.s,yayilim:d.dataset.y});dirty=true;efCiz();efDegisti()})}
 const GAL_FX=Array.from({length:12},(_,i)=>({x:i,y:0}));
-function galK(k0,d){return k0.tur==='kombo'?{...k0,...KOMBO_SABLON[d.dataset.s][1],yayilim:d.dataset.y,yon2d:''}:k0.tur==='hazir'?{...k0,sekil:d.dataset.s,vurus:hazirVurus(d.dataset.s)}:{...k0,sekil:d.dataset.s,yayilim:d.dataset.y,yon2d:''}}
+function galK(k0,d){if(k0.tur==='firework'){const c={...k0};fwUygula(c,d.dataset.s);return c}return k0.tur==='kombo'?{...k0,...KOMBO_SABLON[d.dataset.s][1],yayilim:d.dataset.y,yon2d:''}:k0.tur==='hazir'?{...k0,sekil:d.dataset.s,vurus:hazirVurus(d.dataset.s)}:{...k0,sekil:d.dataset.s,yayilim:d.dataset.y,yon2d:''}}
 // Katman pan/tilt üretiyor mu (hareket şeması çizilsin mi)
 function pozVar(k){for(const c of [0.13,0.41,0.77]){const o={};katmanCikti(k,null,0,c,0,o);if(o.pz)return true}return false}
 // Bir döngü boyunca 0. fikstürün pan/tilt izi (şemadaki gri çizgi)

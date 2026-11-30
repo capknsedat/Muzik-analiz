@@ -43,11 +43,12 @@ SEKILLER = {
         "sabit": "Sabit renk",
     },
     "piksel": {
-        "kuyruklu": "Comet (baş, gövde, titreyen kuyruk)",
-        "havai_fisek": "Comet random (piksel line: rastgele yerlerde parlar, kıvılcımla söner)",
-        "cift_kuyruklu": "Karşılıklı iki comet (ortada buluşur)",
+        "kuyruklu": "Color shift (baş, gövde, titreyen kuyruk)",
+        "havai_fisek": "Color shift random (piksel line: rastgele yerlerde parlar, kıvılcımla söner)",
+        "cift_kuyruklu": "Karşılıklı iki color shift (ortada buluşur)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
+    "firework": {"firework": "Comet (kıvılcım, ana, kuyruk)"},
     "adim": {"ozel": "Adım adım (phaser editörü gibi)"},
     "hazir": {k: v["ad"] for k, v in HAZIR.items()},
     "pozisyon": {
@@ -237,6 +238,7 @@ def temizle(k):
         "dimrel": k.get("dimrel") is True,
         **ileri_temizle(k),
         "adimlar": adimlar_temizle(k.get("adimlar")) if tur == "adim" else [],
+        **(firework_temizle(k) if tur == "firework" else {}),
     }
 
 
@@ -507,6 +509,8 @@ def katman_komutlari(k, bpm, tek_attr=False):
         return []
     if k["tur"] == "piksel":
         return piksel_komutlari(k, bpm)
+    if k["tur"] == "firework":
+        return firework_komutlari(k)
     adimlar, gecis, genislik = _adimlar(k)
     out = []
     for g in k["gruplar"]:
@@ -851,6 +855,110 @@ def piksel_tablosu(k, n=1):
             for s_ in kuyruk:
                 ozel[(p, s_)] = kuyruk_degeri(k, (s_ - H - G + 1) / (T + 1), p, s_, True)
     return temel, ozel, kuyruk
+
+
+# ---------------- Firework: 3 adımlı Dimmer + RGB phaser (kıvılcım / ana / kuyruk) ----------------
+# Yapı, sedat'ın gönderdiği Firework Designer eklentisinin konsola verdiği komutlarla aynı (eklenti kurulmaz, kod
+# kopyalanmaz; yalnız komut dizisi): adım başına Dimmer + RGB, Width, "Transition a Thru b" (Shuffle açıkken her fikstür
+# kendi geçişini bu aralıktan alır: kıvılcımlar farklı söner), Measure, Phase. Y fazı varsa MAtricks PhaseFrom/To X/Y.
+FW_PALET = {
+    "Golden Violet": ((100, 96, 87), (100, 53, 0), (67, 0, 100)), "Electric Blue": ((100, 96, 87), (0, 35, 100), (67, 0, 100)),
+    "Sunset Sky": ((100, 83, 58), (100, 32, 5), (70, 0, 90)), "Amber Teal": ((100, 92, 65), (100, 48, 0), (0, 75, 72)),
+    "Pink Ocean": ((100, 84, 92), (100, 4, 42), (0, 46, 100)), "Violet Gold": ((100, 90, 100), (55, 0, 100), (100, 63, 0)),
+    "Blue Gold": ((90, 96, 100), (0, 24, 100), (100, 62, 0)), "Red Ice": ((100, 93, 90), (100, 0, 8), (0, 85, 100)),
+    "Lime Purple": ((95, 100, 85), (55, 100, 0), (65, 0, 100)), "Cyan Coral": ((90, 100, 100), (0, 85, 100), (100, 25, 18)),
+    "Magenta Lime": ((100, 88, 98), (100, 0, 72), (55, 100, 0)), "Royal Gold": ((96, 90, 100), (30, 0, 100), (100, 75, 0)),
+    "Tropical": ((90, 100, 93), (0, 100, 50), (0, 35, 100)), "Fire Storm": ((100, 95, 75), (100, 48, 0), (100, 0, 3)),
+    "Aurora": ((85, 100, 95), (0, 100, 65), (34, 5, 100)), "Cherry Blossom": ((100, 94, 97), (100, 36, 62), (75, 4, 65)),
+    "Ocean Depths": ((88, 100, 100), (0, 75, 100), (0, 12, 85)), "Emerald Glow": ((90, 100, 90), (0, 100, 38), (0, 52, 50)),
+    "Rose Gold": ((100, 94, 82), (100, 42, 32), (80, 8, 35)), "Neon Party": ((100, 90, 100), (100, 0, 70), (0, 85, 100)),
+    "Citrus": ((100, 100, 82), (100, 65, 0), (55, 100, 0)), "Ice Fire": ((90, 100, 100), (0, 70, 100), (100, 25, 0)),
+    "Ruby Gold": ((100, 94, 82), (100, 3, 10), (100, 70, 0)), "Northern Lights": ((85, 100, 95), (0, 100, 65), (70, 0, 90)),
+}
+# hazırlar: genişlik, geçiş başı, geçiş sonu, dimmer (3 adım), shuffle, X wings, Y wings, X faz sonu, Y faz sonu
+FW_HAZIR = {
+    "Firework Original": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 0, 0, 360, 0),
+    "Soft Spark": ((5, 8, 75), (0, 0, 0), (0, 35, 35), (60, 40, 0), True, 0, 0, 360, 0),
+    "Long Tail": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), True, 0, 0, 360, 0),
+    "Fast Spark": ((1, 4, 40), (0, 0, 0), (0, 25, 25), (60, 40, 0), True, 0, 0, 360, 0),
+    "Off Shuffle": ((1, 1, 40), (0, 10, 10), (0, 10, 10), (60, 40, 0), False, 0, 0, 360, 0),
+    "X Wings 2": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 360, 0),
+    "Y Wings 2": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 0, 2, 360, 360),
+    "XY Wings 2": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 2, 360, 360),
+    "X Wings 2 Shuffle": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 0, 360, 0),
+    "XY Wings 2 Shuffle": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 2, 360, 360),
+    "X Wings 2 0-180": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 180, 0),
+}
+FW_ATTR = ("Dimmer", "ColorRGB_R", "ColorRGB_G", "ColorRGB_B")
+
+
+def _fw_hex(rgb):
+    return "#%02x%02x%02x" % tuple(round(v * 2.55) for v in rgb)
+
+
+def firework_temizle(k):
+    h = FW_HAZIR.get(k.get("fw_hazir")) or FW_HAZIR["Firework Original"]
+    pal = FW_PALET.get(k.get("fw_palet")) or FW_PALET["Golden Violet"]
+    out = {"fw_hazir": k.get("fw_hazir") if k.get("fw_hazir") in FW_HAZIR else "Firework Original",
+           "fw_palet": k.get("fw_palet") if k.get("fw_palet") in FW_PALET else "Golden Violet",
+           "fw_shuffle": k.get("fw_shuffle", h[4]) is not False,
+           "fw_ywings": int(_sayi(k.get("fw_ywings"), h[6], 0, 8)),
+           "fw_yfaz": int(_sayi(k.get("fw_yfaz"), h[8], -1440, 1440)),
+           "vurus": _sayi(k.get("vurus"), 3, 0.125, 32)}
+    for s_ in range(3):
+        n = s_ + 1
+        out[f"fw_d{n}"] = _sayi(k.get(f"fw_d{n}"), h[3][s_], 0, 100)
+        out[f"fw_w{n}"] = _sayi(k.get(f"fw_w{n}"), h[0][s_], 0, 3200)
+        out[f"fw_tf{n}"] = _sayi(k.get(f"fw_tf{n}"), h[1][s_], 0, 100)
+        out[f"fw_tt{n}"] = _sayi(k.get(f"fw_tt{n}"), h[2][s_], 0, 100)
+        c = k.get(f"fw_c{n}")
+        out[f"fw_c{n}"] = c if _hex(c) else _fw_hex(pal[s_])
+    return out
+
+
+def firework_komutlari(k):
+    out = []
+    seed = int(k.get("tohum") or 7)
+    tohumlar = (seed, seed * 7 % 32749 + 1, seed * 13 % 32749 + 1)
+    for g in k["gruplar"]:
+        gk = _grup_komutu(g)
+        if not gk:
+            continue
+        out += ["ClearSelection", gk] + MX_SIFIR
+        dimsiz = dimmersiz_mi(g)
+        for n in (1, 2, 3):
+            out.append(_adim(n))
+            out += _parlak_rgb(round(k[f"fw_d{n}"], 3), k[f"fw_c{n}"], dimsiz)
+            for a in FW_ATTR:
+                out += [f'Attribute "{a}" At Acceleration 0', f'Attribute "{a}" At Deceleration 0']
+        if k.get("_hizyok"):
+            out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR]
+        elif k.get("_sm"):
+            out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}' for a in FW_ATTR] + [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR]
+        else:  # eklentideki gibi: Measure (döngü) + Speed 60 BPM (dimmer efektleri gibi sabit)
+            out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR] + [f'Attribute "{a}" At Speed BPM {DIMMER_BPM}' for a in FW_ATTR]
+        for n in (1, 2, 3):
+            out.append(_adim(n))
+            out += [f'Attribute "{a}" At Width %g' % k[f"fw_w{n}"] for a in FW_ATTR]
+        # geçişler: Shuffle açıkken "Transition a Thru b" fikstürlere karışık dağılır
+        if k["fw_shuffle"]:
+            out += [f'Set Selection MAtricks "{ax}Shuffle" {t}' for ax, t in zip("XYZ", tohumlar)]
+        for n in (1, 2, 3):
+            out.append(_adim(n))
+            out += [f'Attribute "{a}" At Transition %g Thru %g' % (k[f"fw_tf{n}"], k[f"fw_tt{n}"]) for a in FW_ATTR]
+        out += MX_SIFIR
+        if k["wings"]:
+            out.append(f'Set Selection MAtricks "XWings" {k["wings"]}')
+        if k["fw_ywings"]:
+            out.append(f'Set Selection MAtricks "YWings" {k["fw_ywings"]}')
+        f0, f1 = int(k.get("faz0") or 0), int(k.get("faz0") or 0) + int(k.get("faz") or 0)
+        if k["fw_yfaz"]:  # grid fazı: X ve Y ayrı (eklentideki nx·X + ny·Y), MAtricks ile
+            out += [f'Set Selection MAtricks "PhaseFromX" {f0}', f'Set Selection MAtricks "PhaseToX" {f1}',
+                    'Set Selection MAtricks "PhaseFromY" 0', f'Set Selection MAtricks "PhaseToY" {k["fw_yfaz"]}']
+        else:
+            out += [f'Attribute "{a}" At Phase {f0} Thru {f1}' for a in FW_ATTR]
+        out.append(_adim(1))
+    return out
 
 
 def piksel_komutlari(k, bpm):
