@@ -713,7 +713,7 @@ def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
                 "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
         "local DI=P(function() return GetAttributeIndex('Dimmer') end) "
         "local ok,e=pcall(function() "
-        "for _,pn in ipairs({4,1}) do pcall(function() local m=0 "
+        "for _,pn in ipairs({4,1,2,3,5}) do pcall(function() local m=0 "
         "for _,pr in ipairs(DataPool().PresetPools[pn]:Children()) do m=m+1 if m>250 then break end "
         "local pno=N(pr) "
         "if pno then S('p',pn..';'..pno..';'..T(pr.name)) end end end) end "
@@ -769,7 +769,7 @@ def _yerel_ipler():
 
 def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     """Komutu yollar, cevapları bekler. Dönüş: gruplar [{no, ad, rol, fikstur: [{sira, x, y, z, fid, tip, ad}]}], hata,
-    presetler [{havuz (4 renk, 1 dimmer), no, ad}]."""
+    presetler [{havuz (1 dimmer, 2 position, 3 gobo, 4 renk, 5 beam), no, ad}]."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:

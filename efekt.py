@@ -871,8 +871,8 @@ def piksel_tablosu(k, n=1):
 
     def renk(no, u):
         g = k.get(f"gec{no}", "snap")
-        if no == 1 or g == "snap":
-            return R[no]
+        if no == 1 or g == "snap" or _preset(R[no]) or _preset(R[no - 1]):
+            return R[no]  # preset rengi: ara rengi konsol karıştırır (rengin ilk adımında Transition)
         t = min(1.0, u / 0.6)
         if g == "sine":
             t = 0.5 - 0.5 * math.cos(math.pi * t)
