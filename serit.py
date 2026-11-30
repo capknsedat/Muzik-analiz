@@ -705,6 +705,28 @@ def _zincir_cue(once, cues):
     return cur
 
 
+def _go_hizala(ev, cues, ek_ev):
+    """MA3'ten gelen Go+ şeridi: bir olay Temp / Flash / Goto'ya çevrilince (ya da araya cue girince) sonraki Go+'lar
+    konsoldaki sıradan kaymasın. Her Go+ açık Goto olur: bir önceki olayın cue'sundan sonraki cue. Temp'in bitişte
+    önceki cue'ya dönmesi sırayı değiştirmez (Go+ 4'e dönüp yine 5'i çalmasın, 6'ya geçsin)."""
+    nos = sorted(_no(c["no"]) for c in cues)
+    if not nos:
+        return ev
+    hedef = {(round(e["bas"], 3), _no(e["ek"]["no"])) for e in ek_ev if e["ek"].get("no")}
+    ptr, out = None, []
+    for q in sorted(ev, key=lambda q: q[1]):
+        if q[0] == "go+":
+            sonra = [n for n in nos if ptr is None or n > ptr]
+            ptr = sonra[0] if sonra else nos[0]
+            q = ("goto", q[1], ptr) + tuple(q[3:])
+        elif q[0] == "top":
+            ptr = nos[0]
+        elif q[2] is not None and (round(q[1], 3), _no(q[2])) in hedef:
+            ptr = _no(q[2])
+        out.append(q)
+    return out
+
+
 def _ek_cueler(data, L, cues, ev, ek_ev):
     """Seçimle cue verilmiş vuruşlar: her (grup, sıra) şeridin son cue'sundan sonra yeni bir cue. Go+ / Top cue seçmez;
     Goto cue'ya gider; Temp / Flash / Swap / Toggle o cue'ya Goto, vuruş bitince Off (çok cue'lu şeritlerdeki gibi)."""
@@ -934,6 +956,8 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
             tur = L["tur"]
         if ek_ev:
             cues, ev = _ek_cueler(data, L, cues, ev, ek_ev)
+            if L0.get("ma3_ad") and any(q[0] == "go+" for q in ev):
+                ev = _go_hizala(ev, cues, ek_ev)
         ova = L0.get("cue_adlari") or {}  # kullanıcının şerit ayarında verdiği cue adları (cue no -> ad)
         kom = L0.get("cue_komut") or {}  # cue no -> MA komutu (cue'nun Command özelliği)
         for c in cues:

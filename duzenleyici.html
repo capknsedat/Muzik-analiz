@@ -1345,10 +1345,11 @@ $('#i_kson').onchange=ev=>{if(!sel)return;snapshot();sel.s.kutu_son=ev.target.va
 // Çoklu seçimdeyse (Ctrl / Alt kutu) seçili olayların hepsi aynı moda geçer. Sequence tek kalır, MA3'te her cue kendi modunda çalar.
 const TUSA={go:'Goto',gop:'Go+',flash:'Flash',swap:'Swap',temp:'Temp',cuecue:'Cue cue',toggle:'Toggle',top:'Top'};
 // olayın şu an çaldığı cue (çok cue'lu Flash / Temp şeridinde sırayla: 1, 2, 3 … cueSureUygula ile aynı kural)
-function olayCueNo(L,e){if(L.tur==='cuecue')return e.cue||1;const sira=L.olaylar.filter(o=>!o.ek).sort((a,b)=>a.bas-b.bas),i=Math.max(0,sira.indexOf(e)),n=Math.max(1,L.cue_sayisi||1),nos=L.cueler&&L.cueler.length?L.cueler.map(c=>c.no):null;
+function olayCueNo(L,e){if(L.tur==='cuecue'||(L.tur==='go'&&e.cue))return e.cue||1;const sira=L.olaylar.filter(o=>!o.ek).sort((a,b)=>a.bas-b.bas),i=Math.max(0,sira.indexOf(e)),n=Math.max(1,L.cue_sayisi||1),nos=L.cueler&&L.cueler.length?L.cueler.map(c=>c.no):null;
   return n>1?(nos?nos[i%nos.length]:i%n+1):(nos?nos[0]:1)}
 function cueModu(s,e,v,per,no){if(!v){if(e.ek&&!s.elle){delete e.ek}return}
-  if(!e.ek){const tekCue=['flash','swap','temp','toggle','cuecue'].includes(s.tur);e.ek=tekCue?{g:'e',no:no||olayCueNo(s,e),ad:e.ad,tus:v}:{g:Math.random().toString(16).slice(2,10),k:1,ad:e.ad||s.ad,tus:v}}
+  if(!e.ek){const tekCue=['flash','swap','temp','toggle','cuecue'].includes(s.tur)||!!s.ma3_ad;  // MA3'ten gelen şerit: mod değişince olay kendi cue'sunda kalır, yeni cue açılmaz
+  e.ek=tekCue?{g:'e',no:no||olayCueNo(s,e),ad:e.ad,tus:v}:{g:Math.random().toString(16).slice(2,10),k:1,ad:e.ad||s.ad,tus:v}}
   e.ek.tus=v;if(['Goto','Go+','Off'].includes(v))e.bit=e.bas;else if(!(e.bit>e.bas+0.02))e.bit=+(e.bas+per).toFixed(3)}
 $('#i_tus').onchange=ev=>{if(!sel||sel.s.bulgu)return;const v=ev.target.value,per=60/D.bpm;
   if(!sel.e.ek||MS.size>1&&MS.has(sel.e)){snapshot();const L=MS.size>1&&MS.has(sel.e)?[...MS].filter(([o,ls])=>!ls.bulgu):[[sel.e,sel.s]];const N=L.map(([o,ls])=>o.ek?0:olayCueNo(ls,o));L.forEach(([o,ls],i)=>cueModu(ls,o,v,per,N[i]));
