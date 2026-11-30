@@ -935,10 +935,19 @@ class Motor:
         if self.dis is None:
             return None
         tc, t, fps, kay = self.dis
-        yas = time.monotonic() - t
+        simdi = time.monotonic()
+        yas = simdi - t
         if yas * 1000 > max(200.0, float(c.get("birak_ms") or 600)):
             return None
-        return tc + yas, time.monotonic(), fps, kay
+        import mtc
+        # gelen örnekler sarsıntılı (rtpMIDI / Wi-Fi / USB); düz akan saat çıkar ki şarkı ve giden TC takılmasın
+        y = getattr(self, "_yumusat", None)
+        if y is None or y[0] != kay:
+            y = self._yumusat = (kay, mtc.Yumusat(), [None])
+        if y[2][0] != (tc, t):
+            y[2][0] = (tc, t)
+            y[1].ornek(tc, t)
+        return y[1].deger(simdi), simdi, fps, kay
 
     def _artnet_dinle_ac(self, ip):
         try:

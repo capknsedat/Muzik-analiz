@@ -30,12 +30,17 @@ def tam_kare(k, fps):
 
 
 class Okuyucu:
-    """Gelen MIDI mesajlarından timecode. besle(mesaj, zaman) -> self.son = (tc_saniye, zaman, fps)."""
+    """Gelen MIDI mesajlarından timecode. besle(mesaj, zaman) -> self.son = (tc_saniye, zaman, fps).
+
+    Tam zaman 8 çeyrekte (2 karede) bir gelir; arada her çeyrek kare zamanı 1/4 kare ilerletir.
+    Böylece saat 2 karede bir değil saniyede 4*fps kez tazelenir, ağ (rtpMIDI) sarsıntısı yumuşatılabilir.
+    """
 
     def __init__(self):
         self.p = [None] * 8
         self.beklenen = 0
         self.son = None
+        self._tc = None  # (son bilinen tc, fps): sıradaki çeyrek gelince 1/4 kare ekle
         self.kilit = threading.Lock()
 
     def besle(self, msg, t):
@@ -45,6 +50,7 @@ class Okuyucu:
             n, v = msg[1] >> 4, msg[1] & 15
             if n != self.beklenen:  # sıra bozuldu ya da geri sarılıyor: baştan topla
                 self.p = [None] * 8
+                self._tc = None
                 if n != 0:
                     self.beklenen = 0
                     return
@@ -55,13 +61,48 @@ class Okuyucu:
                 fps = KOD_HIZ.get((p[7] >> 1) & 3, 25)
                 f, s, m, h = p[0] | (p[1] << 4), p[2] | (p[3] << 4), p[4] | (p[5] << 4), p[6] | ((p[7] & 1) << 4)
                 # 7. çeyrek geldiğinde grubun ilk karesinden 1.75 kare geçmiştir
+                tc = h * 3600 + m * 60 + s + (f + 1.75) / fps
+                self._tc = (tc, fps)
                 with self.kilit:
-                    self.son = (h * 3600 + m * 60 + s + (f + 1.75) / fps, t, fps)
+                    self.son = (tc, t, fps)
+            elif self._tc is not None:
+                tc, fps = self._tc
+                tc += 0.25 / fps
+                self._tc = (tc, fps)
+                with self.kilit:
+                    self.son = (tc, t, fps)
         elif msg[0] == 0xF0 and len(msg) >= 10 and msg[1:5] == [0x7F, 0x7F, 0x01, 0x01]:
             fps = KOD_HIZ.get((msg[5] >> 5) & 3, 25)
             h = msg[5] & 31
+            self._tc = None
             with self.kilit:
                 self.son = (h * 3600 + msg[6] * 60 + msg[7] + msg[8] / fps, t, fps)
+
+
+class Yumusat:
+    """Gelen saati düz akıt: her örnek ağ / USB sarsıntısıyla (10-50 ms) geç gelir.
+    Yerel saatle tahmin yürütür, her örnekte farkın küçük bir kısmı kadar düzeltir (PLL gibi).
+    Büyük fark (atlama, geri sarma) ya da uzun sessizlikte doğrudan yeni değere geçer."""
+
+    def __init__(self, esik=0.25):
+        self.b = None  # (tc, zaman)
+        self.oran = 1.0
+        self.esik = esik
+
+    def ornek(self, tc, t):
+        if self.b is None or t - self.b[1] > 0.5:
+            self.b, self.oran = (tc, t), 1.0
+            return
+        tah = self.b[0] + (t - self.b[1]) * self.oran
+        e = tc - tah
+        if abs(e) > self.esik:
+            self.b, self.oran = (tc, t), 1.0
+            return
+        self.b = (tah + e * 0.05, t)
+        self.oran = min(1.05, max(0.95, self.oran + e * 0.01))
+
+    def deger(self, t):
+        return self.b[0] + (t - self.b[1]) * self.oran
 
 
 def _duz(ad):
