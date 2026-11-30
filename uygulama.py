@@ -140,7 +140,9 @@ def _analiz_cocuk(path, outdir, opts, rp, slug_, q, ma3al=None):
 
 def run_job(job, path, outdir, opts, rp=None, ma3al=None):
     job["durum"] = "sirada"
-    with RUN_LOCK:
+    import contextlib
+    # MA3'ten al (analizsiz) sıraya girmez: yalnız tempo okur, süren analizi beklemez
+    with (contextlib.nullcontext() if ma3al and not ma3al.get("analiz", True) else RUN_LOCK):
         job["durum"] = "calisiyor"
         job["basladi"] = time.time()
         import multiprocessing as mp
