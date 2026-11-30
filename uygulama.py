@@ -830,6 +830,23 @@ def job_json(job):
     return d
 
 
+def _surum():
+    try:
+        return open(os.path.join(HERE, "SURUM.txt"), encoding="utf-8").read().strip()
+    except OSError:
+        return ""
+
+
+def _acik_surum(port):
+    """Portu tutan açık programın sürümü; eski sürümlerde bu adres yok -> boş."""
+    try:
+        import urllib.request
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/program_surum", timeout=2) as r:
+            return json.loads(r.read().decode("utf-8")).get("surum") or ""
+    except Exception:
+        return ""
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "MuzikAnaliz"
 
@@ -873,6 +890,8 @@ class Handler(BaseHTTPRequestHandler):
             f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js"}[u.path]
             ct = "text/css; charset=utf-8" if f.endswith(".css") else "text/html; charset=utf-8"
             return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
+        if u.path == "/api/program_surum":  # ikinci kopya, açık olanın sürümünü buradan sorar
+            return self.send(200, json.dumps({"surum": _surum()}), extra={"Cache-Control": "no-store"})
         if u.path == "/klasik":
             return self.send(200, PAGE, "text/html; charset=utf-8")
         if u.path == "/api/sahne/durum":  # exe'nin kendi (hep üstte) sahne penceresi var mı, açık mı
@@ -1542,16 +1561,24 @@ def main():
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     except OSError:  # program zaten açık: ikinci kopya arkada sessizce kalmasın, açık olanı göster ve çık
+        acik = _acik_surum(a.port)
+        if acik != _surum():  # eski (ya da başka) sürüm açık: yeni sürüm sanıp eskisini kullanmasın
+            m = (f"Arkada başka bir MuzikAnaliz açık ({acik or 'eski sürüm'}).\n"
+                 f"Bu {_surum()}. Önce açık olanı kapatın (siyah pencere dahil), sonra bunu yeniden açın.")
+            print(m)
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0, m, "MuzikAnaliz", 0x30)
+            except Exception:
+                time.sleep(8)
+            return
         print(f"MuzikAnaliz zaten açık (port {a.port}). Açık olan pencere tarayıcıda gösteriliyor.")
         if not a.tarayici_yok:
             webbrowser.open(f"http://localhost:{a.port}")
         time.sleep(3)
         return
     url = f"http://localhost:{a.port}"
-    try:
-        _sv = open(os.path.join(HERE, "SURUM.txt"), encoding="utf-8").read().strip()
-    except OSError:
-        _sv = ""
+    _sv = _surum()
     print(f"MuzikAnaliz {_sv} · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
     if not a.tarayici_yok:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
