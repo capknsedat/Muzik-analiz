@@ -117,15 +117,15 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef .box h4{margin:0 0 6px;font-size:13px;display:flex;gap:6px;align-items:center}
 /* v6.2 geniş efekt ekranı (onaylı taslak): sol üst gruplar | sağ üst grid önizleme; sol orta efekt tipi + katmanlar | sağ orta seçili efektin ayarları; altta galeri */
 #ef{left:14px;right:14px;top:52px;bottom:34px;width:auto;max-width:none}
-#ef .body{display:grid;grid-template-columns:minmax(260px,300px) 1fr;grid-template-rows:minmax(190px,28%) minmax(0,1fr) minmax(160px,26%);gap:8px;overflow:hidden}
+#ef .body{display:grid;grid-template-columns:minmax(260px,300px) 1fr;grid-template-rows:minmax(150px,22%) minmax(0,1fr) minmax(150px,25%);gap:8px;overflow:hidden}
 #ef .body>*{min-height:0;margin:0!important;overflow:auto}
-#ef_a_grp{grid-area:1/1}#ef_a_onz{grid-area:1/2;display:flex;flex-direction:column}#ef_a_tip{grid-area:2/1}#ef_a_ayar{grid-area:2/2}#ef_a_gal{grid-area:3/1/4/3}
+#ef_a_grp{grid-area:1/1/3/2}#ef_a_onz{grid-area:1/2;display:flex;flex-direction:column}#ef_a_tip{grid-area:3/1}#ef_a_ayar{grid-area:2/2}#ef_a_gal{grid-area:3/2}#ef_onz{display:none}
 #ef_a_onz canvas{flex:1;min-height:0;height:auto!important}#ef_a_ayar>.box{margin-bottom:8px}
 #ef_a_ayar .box.k:not(.akt){display:none}
 #ef .grp{cursor:pointer;padding:5px 6px;border-radius:3px;border-bottom:0;margin-bottom:2px;background:#151515}#ef .grp:hover{background:#1e1e1e}#ef .grp.on{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}
-#ef .row.efyeni{display:grid;grid-template-columns:1fr 1fr;gap:5px}#ef .row.efyeni .efsec{grid-column:1/3}#ef .row.efyeni button{text-align:left;padding:7px 9px}
-#ef_liste .kl{display:flex;gap:6px;align-items:center;padding:6px 7px;border-radius:3px;margin-bottom:3px;background:#151515;cursor:pointer;font-size:12px}
-#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
+#ef .row.efyeni{margin-top:0}#ef .row.efyeni>button{padding:6px 11px;background:#1f2c35;border-color:#3d6b85;color:#cfe8f7}#ef_liste{display:flex;flex-wrap:wrap;gap:4px}
+#ef_liste .kl{display:flex;gap:6px;align-items:center;padding:5px 10px;border-radius:3px;border:1px solid #333;background:#181818;cursor:pointer;font-size:12px}#ef_liste .note{margin:0}
+#ef_liste .kl b{flex:none!important;max-width:220px}#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
 #ef_a_gal .gtiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}#ef_a_gal .gt canvas{height:34px}
 #ef .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 #ef select,#ef input{font-size:12px;padding:3px 6px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:5px}
@@ -232,11 +232,11 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select></h4><canvas id="ef_cv" width="900" height="300"></canvas>
       <div class="note">Seçili grup, konsoldaki selection grid dizilimiyle; bu bölümdeki katmanlar canlı oynar (faz, wings, yön).</div></div>
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
-      <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" title="Bölüme ve grupların tipine göre efekt öner">Öner</button></div>
-      <div class="row efyeni"><span class="mut efsec" style="font-size:12px">Efekt tipi (ekle):</span><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_c" title="Piksel line cihazlar için comet: tek yöne akan kuyruk, comet random, karşılıklı iki comet">+ Comet</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button></div>
-      <div id="ef_hedef" class="note"></div>
-      <h4 style="margin-top:10px">Bu bölümdeki katmanlar</h4><div id="ef_liste"></div></div>
-    <div id="ef_a_ayar"><div id="ef_katmanlar"></div>
+      <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
+      <div id="ef_hedef" class="note" style="display:none"></div></div>
+    <div id="ef_a_ayar"><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_c" title="Piksel line cihazlar için comet: tek yöne akan kuyruk, comet random, karşılıklı iki comet">+ Comet</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button>
+      <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div></div>
+      <div id="ef_katmanlar"></div>
     <div class="box"><h4>MA3</h4>
       <div class="row"><label class="btn canli" id="ef_livel"><input type="checkbox" id="ef_live"> LIVE</label><button id="ef_gonder" class="main">Programmer'a gönder</button><button id="ef_temizle">Programmer'ı temizle</button><label title="Açık (önerilen): bütün komutlar birkaç Lua paketinde gider, masa programmer'ı kendi içinde kurar; yüzlerce satırlık piksel efektlerde bile hızlı. Kapalı: komutlar tek tek OSC ile."><input type="checkbox" id="ef_paket" checked> Paket (Lua)</label></div>
       <div class="row"><label title="Varsayılan: hız yazılmaz, speed master'ı masada sen bağlarsın (Döngü (vuruş) Measure olarak gider). İstersen BPM'den sabit hız ya da seçtiğin bir speed master.">Hız<select id="ef_hiz"><option value="yok">Yazma, masada bağlarım</option><option value="bpm">BPM'den sabit hız</option><option value="sm">Speed master'a bağla</option></select></label><label>Master 3.<input id="ef_smno" type="number" min="1" max="16" value="1"></label></div>
@@ -1641,8 +1641,8 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
 // sol: bu bölümün katmanları (tıkla: sağda o katmanın ayarları açılır)
 function efListe(){const el=$('#ef_liste');if(!el)return;const L=efKatmanlar(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const ad=k=>{const t=k.tur||'dimmer';return t==='hazir'?((HAZIR[k.sekil]||{}).ad||k.sekil):t==='piksel'?'comet':t==='adim'?'adım adım':t==='kombo'?'kombo':(SEK[t]&&SEK[t][k.sekil]||t).split(' (')[0]};
-  el.innerHTML=L.map((k,i)=>`<div class="kl${i===EF.aktif?' akt':''}${k.acik===false?' off':''}" data-i="${i}"><input type="checkbox"${k.acik===false?'':' checked'}><b>${q(k.grup||'grup yok')} · ${q(ad(k))}</b><span>${+k.vurus||1} vuruş</span></div>`).join('')||'<div class="note">Henüz katman yok: yukarıdan bir efekt tipi ekle ya da "Öner".</div>';
-  el.querySelectorAll('.kl').forEach(d=>{const i=+d.dataset.i;d.querySelector('input').onchange=e=>{L[i].acik=e.target.checked;dirty=true;efCiz();efDegisti(true)};
+  el.innerHTML=L.map((k,i)=>`<div class="kl${i===EF.aktif?' akt':''}${k.acik===false?' off':''}" data-i="${i}" title="Tıkla: aç · sağ tık: sil"><b>${q(k.grup||'grup yok')} · ${q(ad(k))}</b><span>${+k.vurus||1} vuruş</span></div>`).join('')||'<div class="note">Henüz yok: soldaki düğmelerden bir efekt tipi ekle.</div>';
+  el.querySelectorAll('.kl').forEach(d=>{const i=+d.dataset.i;d.oncontextmenu=e=>{e.preventDefault();if(!confirm(d.textContent.trim()+' silinsin mi?'))return;L.splice(i,1);if(EF.aktif>=L.length)EF.aktif=L.length-1;dirty=true;efCiz();efDegisti(true)};
     d.onclick=e=>{if(e.target.tagName==='INPUT')return;EF.aktif=i;EF.galKat=null;$('#ef_katmanlar').querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===i));el.querySelectorAll('.kl').forEach(x=>x.classList.toggle('akt',x===d));galeriCiz()}})}
 // Adımlar arasından yumuşak eğri (Hermite). m: teğet çarpanı; n adımlı düzgün şekilde daireye yakın sonuç verir
 function egriM(n){return n>=3?(2*Math.PI/n)/Math.sin(2*Math.PI/n):1}

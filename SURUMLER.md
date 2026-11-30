@@ -31,6 +31,8 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Sağ üstteki (saatin yanı) Ekrana bas gereksiz, sağ alttaki Video penceresinde zaten var | v6.6 | v6.7: üst çubuktan kaldırıldı (derlenmedi) |
 | v6.6 testi (sedat): eski proje açılıyor, Auto play yenilemeden yeşil, analiz listesi ve katlar sürükle bırak, ok imleci, mp4 çalarken mp3 analizi kasmıyor, video oynatma | v6.6 | ✓ |
 | MA3'e gidenlerden şerit silince Update yeşil yanmıyor, "değişiklik yok" diyor | v6.6 | v6.7: silinen (ya da tiki kapatılan) şerit Update'te sayılır, penceresinde "silindi: track timecode'dan kalkar" yazar, gönderince konsoldaki track'i timecode'dan silinir (sequence pool'da kalır). Playwright + sahte konsolla denendi (derlenmedi) |
+| Efekt ekranı karışık: bölüm önerisi, tik listesi, önizlemede ayrı grup seçici gereksiz | v6.6 | v6.7: solda gruplar + bölüm; sağda önizleme, efekt tipi düğmeleri + bölümdeki efektler sekme (tık aç, sağ tık sil), altında grup düğmeleri ve ayarlar, MA3, galeri. Öner / cue ipucu / ayrı grup seçici kalktı (taslak onaylı, 1366×680 denendi, derlenmedi) |
+| Galeride efektler karışık: yumuşak / orta / sert diye tiplerine göre ayrılsın | v6.6 | yapılacak (önce PNG) |
 | Comet: karanlık adımlarda MA3'te başın rengi (yeşil) yanık kalıyor | v6.6 | v6.7: karanlık adımlarda renk de siyah gider (Dimmer 0 + RGB 0); dimmer'ı algılanmayan piksellerde de söner (komut çıktısıyla denendi, derlenmedi) |
 | v6.6 testi: Müzik başlığı sağ tık menüsü | v6.6 | ✓ sedat: menü geliyor (yukarı taşı vb.) |
 | v6.6 testi: kılavuz çizgisi | v6.6 | ✓ sedat: G ile açılıp kapanıyor, cue sürüklerken de açılıyor |
