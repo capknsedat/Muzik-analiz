@@ -911,6 +911,7 @@ def firework_temizle(k):
         out[f"fw_w{n}"] = _sayi(k.get(f"fw_w{n}"), h[0][s_], 0, 3200)
         out[f"fw_tf{n}"] = _sayi(k.get(f"fw_tf{n}"), h[1][s_], 0, 100)
         out[f"fw_tt{n}"] = _sayi(k.get(f"fw_tt{n}"), h[2][s_], 0, 100)
+        out[f"fw_g{n}"] = k.get(f"fw_g{n}") if k.get(f"fw_g{n}") in ("snap", "lineer", "sine") else "lineer"  # bu renge geçiş şekli
         c = k.get(f"fw_c{n}")
         out[f"fw_c{n}"] = c if _hex(c) else _fw_hex(pal[s_])
     return out
@@ -929,8 +930,9 @@ def firework_komutlari(k):
         for n in (1, 2, 3):
             out.append(_adim(n))
             out += _parlak_rgb(round(k[f"fw_d{n}"], 3), k[f"fw_c{n}"], dimsiz)
+            ac = -100 if k.get(f"fw_g{n}") == "sine" else 0  # Sine: yumuşak (basepack'teki Sin gibi Accel / Decel -100)
             for a in FW_ATTR:
-                out += [f'Attribute "{a}" At Acceleration 0', f'Attribute "{a}" At Deceleration 0']
+                out += [f'Attribute "{a}" At Acceleration {ac}', f'Attribute "{a}" At Deceleration {ac}']
         if k.get("_hizyok"):
             out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR]
         elif k.get("_sm"):
@@ -945,7 +947,10 @@ def firework_komutlari(k):
             out += [f'Set Selection MAtricks "{ax}Shuffle" {t}' for ax, t in zip("XYZ", tohumlar)]
         for n in (1, 2, 3):
             out.append(_adim(n))
-            out += [f'Attribute "{a}" At Transition %g Thru %g' % (k[f"fw_tf{n}"], k[f"fw_tt{n}"]) for a in FW_ATTR]
+            if k.get(f"fw_g{n}") == "snap":  # keskin: geçiş yok
+                out += [f'Attribute "{a}" At Transition 0' for a in FW_ATTR]
+            else:
+                out += [f'Attribute "{a}" At Transition %g Thru %g' % (k[f"fw_tf{n}"], k[f"fw_tt{n}"]) for a in FW_ATTR]
         out += MX_SIFIR
         if k["wings"]:
             out.append(f'Set Selection MAtricks "XWings" {k["wings"]}')
