@@ -807,7 +807,8 @@ def kuyruk_degeri(k, j, p, s_, rastgele):
     """Kuyruk adımında bir pikselin parlaklığı. j: 0 (gövdenin hemen arkası) -> 1 (kuyruğun ucu).
     Rastgele: piksel kimi adımda kıvılcım gibi parlar, kimi adımda neredeyse söner (seyreldikçe söner)."""
     y, tit = k["yog"], k["titreme"] / 100
-    taban = y * 0.8 * (1 - j) ** 1.2
+    # kuyruk boyunca hafif söner (%95 -> ~%60): ucundaki renk (ör. kırmızı) de seçilir; eskiden ucu %2'ye düşüp sönük kalıyordu
+    taban = y * (0.95 - 0.35 * j)
     if not rastgele:
         return round(taban * (1 - tit * (0.8 if s_ % 2 else 0)))
     r, r2 = rnd(k["tohum"], p, s_), rnd(k["tohum"], p, s_ + 500)

@@ -1820,7 +1820,7 @@ function rgbHex(v){return '#'+rgbOf(v).map(c=>Math.round(c*2.55).toString(16).pa
 const PM=2147483647;
 function rnd(t,p,s){let x=(t*1000003+p*7919+s*104729)%(PM-1)+1;for(let i=0;i<4;i++){x=x*16807%PM;x=(x^Math.floor(x/8192))%(PM-1)+1}return x/PM}
 function karisim(a,b,t){if(/^P/.test(a||'')||/^P/.test(b||''))return t<.5?a:b;const A=rgbOf(a),B=rgbOf(b);return '#'+A.map((x,i)=>Math.round((x+(B[i]-x)*t)*2.55).toString(16).padStart(2,'0')).join('')}
-function kuyrukDeger(k,j,p,s,rast){const y=k.yog??100,tit=k.titreme_acik===false?0:(k.titreme??60)/100,taban=y*.8*Math.pow(1-j,1.2);
+function kuyrukDeger(k,j,p,s,rast){const y=k.yog??100,tit=k.titreme_acik===false?0:(k.titreme??60)/100,taban=y*(.95-.35*j);
   if(!rast)return Math.round(taban*(1-tit*(s%2?.8:0)));const r=rnd(k.tohum||7,p,s),r2=rnd(k.tohum||7,p,s+500),yg=1-tit*(.35+.55*j);
   return Math.max(0,Math.min(100,Math.round(r<yg?taban*(.55+.45*r2):taban*.08)))}
 // efekt.py piksel_tablosu ile aynı hesap
