@@ -916,6 +916,7 @@ class Motor:
         dis = self._dis()
         if dis:
             d["dis_tc"] = tc_yazi(dis[0], dis[2])
+            d["dis_sn"] = dis[0]
             d["dis_fps"] = dis[2]
             d["dis_kaynak"] = dis[3]
         return d
