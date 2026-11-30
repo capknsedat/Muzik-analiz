@@ -1079,6 +1079,8 @@ function addAt(ln,t,secili){if(ln.elle){elleEkle({L:ln,t0:+t.toFixed(3),t1:null}
   const len=ln.tur==='flash'||ln.tur==='swap'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'||ln.tur==='toggle'?per*4:0);
   const cc=ln.tur==='cuecue'?Math.max(0,...ln.olaylar.map(o=>o.cue||1))+1:1;
   const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:ln.tur==='go'?'yeni cue':(ln.tur==='cuecue'?ln.ad+' '+cc:ln.ad.toLowerCase()),cue:cc,fade:0,guc:1};
+  // MA3'ten alınan şerit: yeni vuruş var olan cue'ya gitmesin, iki cue arasına yeni cue olsun (1 ile 2 arası 1.5), konsolda sequence'e eklenir
+  if(ln.ma3_ad&&(ln.tur==='go'||ln.tur==='gop')){const no=elleNo(ln,t);e.cue=no;e.ad=ln.ad+' '+no;e.bit=t;if(ln.tur==='go')e.cue_sabit=true;e.ek={g:'e',no,ad:e.ad,tus:'Goto'}}
   ln.acik=true;ln.olaylar.push(e);ln.olaylar.sort((a,b)=>a.bas-b.bas);renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
 cv.addEventListener('contextmenu',ev=>{const r=cv.getBoundingClientRect(),y=LY(ev.clientY-r.top);if(bolumSatiri(y)){ev.preventDefault();bolumPencere(ev,T(ev.clientX-r.left));return}
   // MA3'e giden olaya sağ tık: cue modu (çoklu seçimdeyse seçili olayların hepsi)
