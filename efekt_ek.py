@@ -54,7 +54,35 @@ def _s(sekil):
     return [[[float(v), float(w), float(t)]] for v, w, t in sekil]
 
 
+def _basepack(H):
+    """sedat'ın gönderdiği phaser basepack (23 preset, MA3 Universal) bizim biçimde. Değerler pakettekiyle aynı
+    (genişlik 100, geçiş yazılmamışsa 100). RND (shuffle) bizde yok: PWM 1/3 ile aynı adımlar olacağından alınmadı."""
+    def tek(adimlar):
+        return [[[float(v), float(w), float(t)]] for v, w, t in adimlar]
+    for n in (2, 3, 4):
+        m = n / 2.0  # her adım yarım vuruş (Chase 1 Of N gibi)
+        H[f"bp_sin_1_{n}"] = {"ad": f"Sin 1/{n}", "kat": "dim", "m": m, "a": ["Dimmer"],
+                              "s": tek([(100, 100, 100)] + [(0, 100, 100)] * (n - 1))}
+        H[f"bp_ramp_1_{n}"] = {"ad": f"Ramp 1/{n}", "kat": "dim", "m": m, "a": ["Dimmer"],
+                               "s": tek([(100, 100, 0), (0, 100, 100)] if n == 2 else [(100, 1, 0)] + [(0, 100, 100)] * (n - 1))}
+        H[f"bp_pwm_1_{n}"] = {"ad": f"PWM 1/{n}", "kat": "dim", "m": m, "a": ["Dimmer"],
+                              "s": tek([(100, 100, 0)] + [(0, 100, 0)] * (n - 1))}
+        H[f"bp_color_1_{n}"] = {"ad": f"Color 1/{n}", "kat": "col", "m": float(n), "a": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"],
+                                "s": [[[100.0, 100.0, 100.0]] * 3] + [[[100.0, 100.0, 100.0], [0.0, 100.0, 100.0], [0.0, 100.0, 100.0]]] * (n - 1)}
+    H["bp_rainbow"] = {"ad": "Rainbow", "kat": "col", "m": 6.0, "a": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"],
+                       "s": [[[100.0 if i == j else 0.0, 100.0, 100.0] for j in range(3)] for i in range(3)]}
+    for ad, r in (("Circle", 30.0), ("Circle Medium", 8.6), ("Circle Small", 4.1)):
+        H["bp_" + _anahtar(ad)] = {"ad": ad, "kat": "mov", "m": 8.0, "a": ["Pan", "Tilt"], "rel": 1,
+                                   "s": [[[0.0, 100.0, 100.0], [r, 100.0, 100.0]], [[r, 100.0, 100.0], [0.0, 100.0, 100.0]],
+                                         [[0.0, 100.0, 100.0], [-r, 100.0, 100.0]], [[-r, 100.0, 100.0], [0.0, 100.0, 100.0]]]}
+    for ad, at, a, b in (("Pan", "Pan", -30, 30), ("Pan Med", "Pan", -25, 25), ("Pan Small", "Pan", -15, 15),
+                         ("Tilt", "Tilt", -30, 30), ("Tilt Med", "Tilt", -25, 15), ("Tilt Small", "Tilt", -15, 10)):
+        H["bp_" + _anahtar(ad)] = {"ad": ad, "kat": "mov", "m": 8.0, "a": [at], "rel": 1,
+                                   "s": [[[float(a), 100.0, 100.0]], [[float(b), 100.0, 100.0]]]}
+
+
 def ekle(H):
+    _basepack(H)
     imza = {(v["kat"], tuple(v.get("a", [])), str(v.get("s")), float(v.get("m", 0))) for v in H.values() if "s" in v}
 
     def koy(k, fx):

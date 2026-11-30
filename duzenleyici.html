@@ -1852,13 +1852,19 @@ function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of kom
   const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=v}
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----
 const GAL_YAY=['sag','sol','merkez','dis','rastgele'];
+// Galeride keskinlik: adım geçişleri hep yumuşaksa Soft, hep sertse Hard, karışıksa Mid; Basepack = sedat'ın phaser paketi
+const SERTLIK={soft:'Soft',mid:'Mid',hard:'Hard',bp:'Basepack'};
+function sertlik(a,f){const t=(f.s||[]).flatMap(st=>st.map(x=>x[2]));if(!t.length)return 'mid';return t.every(v=>v>=99)?'soft':t.every(v=>v<=1)?'hard':'mid'}
 function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar()[EF.aktif];
   if(!k){el.innerHTML='<div class="note">Galeri için önce bir katman ekle.</div>';return}
   const t=k.tur||'dimmer',fil=EF.galFiltre&&SEK[t][EF.galFiltre]?EF.galFiltre:'';
   if(t==='hazir'){const kat=HKAT[EF.galKat]?EF.galKat:(HAZIR[k.sekil]||{}).kat||'dim',y=yayOf(k);
+    const hepsi=Object.entries(HAZIR).filter(([,f])=>f.kat===kat),gruplar=Object.entries(SERTLIK).filter(([g])=>g!=='bp'?kat!=='mov'&&kat!=='mix':hepsi.some(([a])=>a.startsWith('bp_'))),
+      sg=gruplar.some(([g])=>g===EF.galSert)?EF.galSert:'',liste=hepsi.filter(([a,f])=>!sg||sertlik(a,f)===sg||(sg==='bp'&&a.startsWith('bp_'))).sort((x,z)=>z[0].startsWith('bp_')-x[0].startsWith('bp_'));
     el.innerHTML=`<div class="row">${Object.entries(HKAT).map(([c,ca])=>`<button class="gf${c===kat?' on':''}" data-k="${c}">${ca} (${Object.values(HAZIR).filter(f=>f.kat===c).length})</button>`).join('')}<span class="mut">Yayılım: ${YAYILIM[y]} (katmandan)</span></div>`
-      +`<div class="gtiles">${Object.entries(HAZIR).filter(([,f])=>f.kat===kat).map(([a,f])=>`<div class="gt${k.sekil===a?' on':''}" data-s="${a}" data-y="${y}"><b>${f.ad}</b><span>${f.kat==='mix'?'mix':hazirVurus(a)+' vuruş'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
-    el.querySelectorAll('.gf').forEach(b=>b.onclick=()=>{EF.galKat=b.dataset.k;galeriCiz()});
+      +(gruplar.length?`<div class="row">${[['','Hepsi'],...gruplar].map(([g,ga])=>`<button class="gf gs${g===sg?' on':''}" data-g="${g}">${ga} (${g?hepsi.filter(([a,f])=>g==='bp'?a.startsWith('bp_'):sertlik(a,f)===g).length:hepsi.length})</button>`).join('')}</div>`:'')
+      +`<div class="gtiles">${liste.map(([a,f])=>`<div class="gt${k.sekil===a?' on':''}" data-s="${a}" data-y="${y}"><b>${f.ad}</b><span>${f.kat==='mix'?'mix':hazirVurus(a)+' vuruş'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
+    el.querySelectorAll('.gf').forEach(b=>b.onclick=()=>{if(b.dataset.g!=null)EF.galSert=b.dataset.g;else{EF.galKat=b.dataset.k;EF.galSert=''}galeriCiz()});
     el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;k.sekil=d.dataset.s;k.vurus=hazirVurus(k.sekil);dirty=true;efCiz();efDegisti()});return}
   if(t==='firework'){el.innerHTML=`<div class="row"><span class="mut">Comet hazırları (renkler katmandan)</span></div><div class="gtiles">${Object.keys(FW_HAZIR).map(a=>`<div class="gt${k.fw_hazir===a?' on':''}" data-s="${a}"><b>${a}</b><span>${FW_HAZIR[a].sh?'shuffle':'düz'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
     el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;fwUygula(k,d.dataset.s);dirty=true;efCiz();efDegisti()});return}
