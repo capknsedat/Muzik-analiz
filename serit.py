@@ -754,8 +754,12 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
         nos[k] = _no(x["no"])
         if nos[k] not in var:
             var.add(nos[k])
-            cues.append({"no": nos[k], "ad": ma3.clean(str(x.get("ad") or f"{L['ad']} {nos[k]}"), 48) or f"Cue {nos[k]}", "fade": 0.0, "yeni": True,
-                         "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
+            c = {"no": nos[k], "ad": ma3.clean(str(x.get("ad") or f"{L['ad']} {nos[k]}"), 48) or f"Cue {nos[k]}", "fade": 0.0, "yeni": True}
+            if x.get("kopya"):  # kopyalanan vuruş: konsolda kaynak cue'nun kopyası olur (görünüşü de onunki, bölüm rengi verilmez)
+                c["kopya"] = _no(x["kopya"])
+            else:
+                c.update(renk=bolum_rengi(data, e["bas"]), bolum=bolum_at(data, e["bas"]))
+            cues.append(c)
     no = int(max(var or {0}))  # otomatik numaralar tam sayı, en büyüğün üstünden
     # numara sırası: önce atamanın (g) ilk görüldüğü sıra, sonra k (ölçüye göre: 1. vuruş hep ilk yeni cue)
     gs = []

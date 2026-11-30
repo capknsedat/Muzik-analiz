@@ -993,10 +993,10 @@ cv.addEventListener('mousedown',ev=>{
   // seçili birden çok vuruştan birini tutunca hepsi birlikte gider (Ctrl / C: kopyaları gider, asılları yerinde kalır)
   let grup=null;if(MS.size>1&&MS.has(h.e)&&!ctrl)h.part='move';  // seçili gruptan tutunca kenar değil hep taşıma (kısa vuruşta kenar payı vuruşu kaplıyor)
   if(h.part==='move'&&MS.size>1&&MS.has(h.e)){grup=[...MS].map(([e,s])=>({e,s}));
-    if(KOPYA||ctrl){grup=grup.map(({e,s})=>{const k={...e,id:rid(),...(e.ek?{ek:{...e.ek}}:{})};s.olaylar.push(k);return {e:k,s,asil:e}})}
+    if(KOPYA||ctrl){grup=grup.map(({e,s})=>{const k={...e,id:rid(),_kaynak:kaynakNo(s,e),...(e.ek?{ek:{...e.ek}}:{})};s.olaylar.push(k);return {e:k,s,asil:e}})}
     grup.forEach(g=>{g.b0=g.e.bas;g.e0=g.e.bit});const ana=grup.find(g=>(g.asil||g.e)===h.e);sel={s:h.s,e:ana.e};$('#insp').style.display='none'}  // grup sürüklerken olay kutusu açılmaz
   else if(!ctrl)MS.clear();
-  let kopya=false;if(!grup&&h.part==='move'&&(KOPYA||ctrl)){const k={...h.e,id:rid(),...(h.e.ek?{ek:{...h.e.ek}}:{})};h.s.olaylar.push(k);sel.e=k;kopya=true}
+  let kopya=false;if(!grup&&h.part==='move'&&(KOPYA||ctrl)){const k={...h.e,id:rid(),_kaynak:kaynakNo(h.s,h.e),...(h.e.ek?{ek:{...h.e.ek}}:{})};h.s.olaylar.push(k);sel.e=k;kopya=true}
   drag={part:h.part,x0:x,y0:y,bas:h.e.bas,bit:UZ?ubit(h.e):h.e.bit,moved:false,kopya:kopya||!!(grup&&(KOPYA||ctrl)),asil:h.e,grup,ctrl,li0:h.li,hedef:null,yatay:true};draw();
 });
 window.addEventListener('mousemove',ev=>{
@@ -1033,7 +1033,7 @@ window.addEventListener('mouseup',()=>{if(vsec&&vsec.surukle){vsec.surukle=false
       else if(d.ctrl&&d.grup){MS.delete(d.asil);sel=null;insp()}}
     else{const ogeler=d.grup?d.grup.map(g=>({e:g.e,s:g.s})):[{e:sel.e,s:sel.s}];
       if(d.hedef!=null)seriteTasi(ogeler,d.hedef==='yeni'?null:D.seritler[d.hedef],d.kopya);
-      else{ogeler.forEach(o=>o.s.olaylar.sort((a,b)=>a.bas-b.bas));if(d.kopya){renumber();msg(ogeler.length>1?ogeler.length+' vuruş kopyalandı':'Vuruş kopyalandı',1500)}}
+      else{ogeler.forEach(o=>o.s.olaylar.sort((a,b)=>a.bas-b.bas));if(d.kopya){ma3Kopyalar(ogeler);renumber();msg(ogeler.length>1?ogeler.length+' vuruş kopyalandı':'Vuruş kopyalandı',1500)}}
       if(d.grup){MS.clear();ogeler.forEach(o=>MS.set(o.e,o.s))}}
     labels();resize();draw()}});
 // Alt + sürükle kutusu: altında kalan şeritlerdeki, zaman aralığındaki vuruşlar seçilir (Ctrl ile öncekilere eklenir)
@@ -1059,7 +1059,7 @@ function elleNo(L,t){const ma3=!!L.ma3_ad;
   const ust=Math.floor(Math.max(0,...U))+1;if(t==null)return ust;
   const sira=L.olaylar.filter(e=>cueOf(e)>0).sort((x,y)=>x.bas-y.bas),once=sira.filter(e=>e.bas<=t+0.001).pop(),sonra=sira.find(e=>e.bas>t+0.001);
   const a=once?cueOf(once):0,b=sonra?cueOf(sonra):Infinity;if(!(b>a)||b===Infinity)return ust;
-  for(const st of [1,0.5,0.1,0.05,0.01,0.001])for(let v=+(a+st).toFixed(3);v<b-1e-9;v=+(v+st).toFixed(3))if(!U.has(v))return v;
+  for(const st of [1,0.1,0.01,0.001])for(let v=+(a+st).toFixed(3);v<b-1e-9;v=+(v+st).toFixed(3))if(!U.has(v))return v;
   return ust}
 function ekNokta(e){return !!e.ek&&(['Goto','Go+','Top','Off'].includes(e.ek.tus||'Goto')||!(e.bit>e.bas+0.02))}
 function elleEkle(c){const L=c.L;if(!D.seritler.includes(L))return;try{snapshot()}catch(_){return}
@@ -1320,7 +1320,18 @@ function yapistir(){try{snapshot()}catch(e){return}const rid=()=>Math.random().t
     const e={...JSON.parse(JSON.stringify(o.e)),id:rid(),bas:+(o.e.bas+d).toFixed(3),bit:+(o.e.bit+d).toFixed(3)};delete e.blok;
     if(['go','gop','top'].includes(s.tur))e.bit=e.bas;else if(e.bit<e.bas+0.02)e.bit=+(e.bas+per/4).toFixed(3);
     s.olaylar.push(e);s.olaylar.sort((a,b)=>a.bas-b.bas);s.acik=true;MS.set(e,s);n++});
-  renumber();sel=null;insp();dirty=true;labels();draw();msg(n+' vuruş yapıştırıldı ('+fmt(t)+') · Ctrl+Z: geri al',2500)}
+  ma3Kopyalar([...MS].map(([e,s])=>({e,s})));renumber();sel=null;insp();dirty=true;labels();draw();msg(n+' vuruş yapıştırıldı ('+fmt(t)+') · Ctrl+Z: geri al',2500)}
+function kaynakNo(s,e){return e.ek&&e.ek.no?+e.ek.no:olayCueNo(s,e)}
+// MA3'ten gelen şeride kopyalanan vuruşlar: araya düşen her kopya kendi ara cue'su olur (1 ile 2 arası 1.1, 1.2, 1.3 …),
+// konsolda kaynak cue'nun kopyası olarak açılır; sonraki cue'lar yerinde kalır. Sona düşen kopya Go+ şeritte düz Go+.
+function ma3Kopyalar(list){const by=new Map();
+  list.forEach(({e,s})=>{if(s&&s.ma3_ad&&(s.tur==='go'||s.tur==='gop')){if(!by.has(s))by.set(s,[]);by.get(s).push(e)}else if(e)delete e._kaynak});
+  for(const [L,es] of by){es.sort((a,b)=>a.bas-b.bas);L.olaylar=L.olaylar.filter(x=>!es.includes(x));
+    for(const e of es){const src=e._kaynak;delete e._kaynak;const sonra=L.olaylar.some(o=>o.bas>e.bas+0.001);let no=sonra?elleNo(L,e.bas):null;
+      if(no!=null&&Number.isInteger(no)&&L.tur==='go'){const V=new Set(L.olaylar.map(o=>+o.cue||0));no=no-0.5;while(V.has(no))no=+(no+0.1).toFixed(3)}
+      if(no==null||(Number.isInteger(no)&&L.tur==='gop')){if(L.tur==='gop'){delete e.ek;e.cue=1}}
+      else{e.cue=no;e.ad=L.ad+' '+no;if(L.tur==='go')e.cue_sabit=true;e.ek={g:'e',no,ad:e.ad,tus:(e.ek&&e.ek.tus)||'Goto',...(src?{kopya:src}:{})}}
+      L.olaylar.push(e);L.olaylar.sort((a,b)=>a.bas-b.bas)}}}
 function renumber(){for(const s of D.seritler)if(s.tur==='go'&&!s.olaylar.some(e=>e.cue_sabit))s.olaylar.forEach((e,i)=>e.cue=i+1)}
 function del(){if(MS.size){try{snapshot()}catch(e){return}const n=MS.size;MS.forEach((s,e)=>{const a=s.olaylar,i=a.indexOf(e);if(i>=0)a.splice(i,1)});MS.clear();renumber();sel=null;insp();labels();draw();msg(n+' vuruş silindi · Ctrl+Z: geri al',2500);return}
   if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
@@ -1380,7 +1391,7 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
   else if(ev.key==='Escape'&&LSEC.size){LSEC.clear();labels()}
   else if(ev.key==='Escape'&&MS.size){MS.clear();draw()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.code==='KeyC'){const o=MS.size?[...MS].map(([e,s])=>({e,s})):sel?[sel]:[];if(!o.length)return;ev.preventDefault();
-    const t0=Math.min(...o.map(x=>x.e.bas));PANO={t0,ogeler:o.map(x=>({sid:x.s.id,e:JSON.parse(JSON.stringify(x.e))}))};msg(o.length+' vuruş kopyalandı · Ctrl+V: çalma çizgisinin yerine yapıştır',2500)}
+    const t0=Math.min(...o.map(x=>x.e.bas));PANO={t0,ogeler:o.map(x=>({sid:x.s.id,e:{...JSON.parse(JSON.stringify(x.e)),_kaynak:kaynakNo(x.s,x.e)}}))};msg(o.length+' vuruş kopyalandı · Ctrl+V: çalma çizgisinin yerine yapıştır',2500)}
   else if((ev.ctrlKey||ev.metaKey)&&ev.code==='KeyV'){if(!PANO)return;ev.preventDefault();yapistir()}
   else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}

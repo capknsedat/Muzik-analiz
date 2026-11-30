@@ -192,6 +192,7 @@ def _seq_kur(no, ad, cues, restart=None, sil=()):
     a = _ad_temiz(ad)
     return _lua(
         _K_TANIM + _QA + _lua_dizi("C", cues or [1]) + (_lua_dizi("D", sil).replace("function R(", "function RD(").replace(" R(", " RD(") if sil else "")
+        + "local KP={} " + " ".join(f"KP[{_cue_no(c)}]={_cue_no(c['kopya'])}" for c in cues or [] if isinstance(c, dict) and c.get("kopya")) + " "
         + f"local a='{a}' local q=QA(a) "
         f"if not q then local n={int(no)} while DataPool().Sequences[n] do n=n+1 end "
         f"if n~={int(no)} then Printf('MuzikAnaliz canli: sequence {int(no)} dolu, '..a..' '..n..' numaraya kuruluyor') end "
@@ -203,7 +204,8 @@ def _seq_kur(no, ad, cues, restart=None, sil=()):
         # sequence vardı: exe'de eklenen yeni cue'lar konsolda yoksa açılır (timecode 'cue yok' demesin)
         "else local var={} for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k then var[k]=true var[k/1000]=true end end local yeni={} "
         "for _,k in ipairs(C) do if not var[k] then "
-        "Cmd('Store '..q:ToAddr()..' Cue '..k..' /m /nc') yeni[#yeni+1]=k end end "
+        "if KP[k] and var[KP[k]] then Cmd('Copy '..q:ToAddr()..' Cue '..KP[k]..' At '..q:ToAddr()..' Cue '..k..' /nc') "
+        "else Cmd('Store '..q:ToAddr()..' Cue '..k..' /m /nc') end yeni[#yeni+1]=k end end "
         "if #yeni>0 then Printf('MuzikAnaliz canli: '..a..' yeni cue: '..#yeni) end "
         # exe'de silinen cue'lar konsolda da silinir (yoksa sessizce geçilir)
         + ("for _,k in ipairs(D) do if var[k] then Cmd('Delete '..q:ToAddr()..' Cue '..k..' /nc') Printf('MuzikAnaliz canli: '..a..' cue '..k..' silindi') end end " if sil else "")
