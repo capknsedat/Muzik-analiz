@@ -212,6 +212,11 @@ function slCiz(){
 async function slYolla(){try{goster(await api('setlist',SL))}catch(e){hata(e.message)}}
 $('#sl').addEventListener('change',e=>{const t=e.target,i=+t.closest('tr').dataset.i;if(!t.dataset.k)return;
   let v=t.value;if(t.dataset.k==='tc')v=tcDuz(v);if(t.dataset.k==='tc_in')v=v.trim()?tcDuz(v):'';if(t.dataset.k==='bpm')v=parseFloat(v.replace(',','.'))||0;SL.parcalar[i][t.dataset.k]=v;slCiz();slYolla()});
+// TC kutusuna girince hepsi seçili: yeni saat doğrudan yazılır (fare bırakınca seçim bozulmasın)
+let TC_SEC=null;const tcK=t=>t&&t.dataset&&(t.dataset.k==='tc'||t.dataset.k==='tc_in');
+$('#sl').addEventListener('focusin',e=>{if(tcK(e.target)){TC_SEC=e.target;e.target.select()}});
+$('#sl').addEventListener('mouseup',e=>{if(TC_SEC&&e.target===TC_SEC){e.preventDefault();TC_SEC.select()}TC_SEC=null});
+$('#sl').addEventListener('input',e=>{const t=e.target;if(t.dataset&&(t.dataset.k==='tc'||t.dataset.k==='tc_in'))tcMaske(t)});
 $('#sl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,P=SL.parcalar;
   if(b.dataset.a==='git')return komut('git',i);
   if(b.dataset.a==='kilit')P[i].kilit=!P[i].kilit;
@@ -244,7 +249,10 @@ function surukle(kap,satirSec,tutSec,bitti){
 }
 surukle($('#sl'),'tr[data-i]','td.no',(a,b)=>{const P=SL.parcalar;P.splice(b,0,P.splice(a,1)[0]);slCiz();slYolla()});
 $('#sl').addEventListener('dblclick',e=>{const tr=e.target.closest('tr[data-i]');if(tr&&e.target.tagName!=='INPUT')komut('git',+tr.dataset.i)});
-function tcDuz(v){const p=String(v).split(/[:;.]/).map(x=>parseInt(x)||0);while(p.length<4)p.unshift(0);return p.slice(-4).map(x=>String(x).padStart(2,'0')).join(':')}
+// TC yazımı soldan: "23" = 23:00:00:00, "2301" = 23:01:00:00; iki nokta yazmak gerekmez
+function tcDuz(v){const d=String(v).replace(/\D/g,'');const p=/[:;.]/.test(v)?String(v).split(/[:;.]/).map(x=>parseInt(x)||0):(d.match(/.{1,2}/g)||[]).map(x=>+x);
+  while(p.length<4)p.push(0);return p.slice(0,4).map(x=>String(Math.min(99,x)).padStart(2,'0')).join(':')}
+function tcMaske(t){const d=t.value.replace(/\D/g,'').slice(0,8),y=(d.match(/.{1,2}/g)||[]).join(':');if(t.value!==y){t.value=y;t.setSelectionRange(y.length,y.length)}}
 const yeniTc=()=>String(SL.parcalar.length+1).padStart(2,'0')+':00:00:00';
 // Kilitli şarkıların TC'si korunur; diğerleri sırayla, kilitlilerin saatini atlayarak 01, 02, 03 ... alır
 $('#b_tc').onclick=()=>{const P=SL.parcalar,dolu=new Set(P.filter(p=>p.kilit).map(p=>parseInt(p.tc)||0));
