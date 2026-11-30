@@ -130,7 +130,7 @@ def seritlere(tc):
         nolar = {}
         for tus, bas, bit, cad, cno in bs:
             if cad and cad not in nolar:
-                nolar[cad] = int(cno) if isinstance(cno, (int, float)) and cno and float(cno).is_integer() else None
+                nolar[cad] = (int(cno) if float(cno).is_integer() else round(float(cno), 3)) if isinstance(cno, (int, float)) and cno else None  # 1.5 gibi ara cue'lar korunur
         dolu = {v for v in nolar.values() if v}
         k = 0
         for cad in nolar:

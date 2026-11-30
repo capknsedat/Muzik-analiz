@@ -134,7 +134,7 @@ def _id():
 def olay(bas, bit=None, ad="", cue=1, fade=0.0, guc=1.0):
     bas = round(float(bas), 3)
     bit = round(float(bit if bit is not None else bas), 3)
-    return {"id": _id(), "bas": bas, "bit": max(bas, bit), "ad": ad, "cue": int(cue), "fade": round(float(fade), 2),
+    return {"id": _id(), "bas": bas, "bit": max(bas, bit), "ad": ad, "cue": _no(cue), "fade": round(float(fade), 2),
             "guc": round(float(guc), 2)}
 
 
@@ -656,7 +656,7 @@ def _cue_listesi(L):
     out, gor = [], set()
     for c in L.get("cueler") or []:
         try:
-            no = int(c.get("no"))
+            no = _no(c.get("no"))
         except (TypeError, ValueError, AttributeError):
             continue
         if no < 1 or no in gor:
@@ -679,21 +679,27 @@ def olcu_sira(data, t):
     return int(round((t - bars[i]) / per)) % bpb + 1
 
 
+def _no(v):
+    """Cue numarası: tam sayıysa int, değilse 3 haneli ondalık (araya eklenen cue: 1.5, 1.25)."""
+    f = round(float(v), 3)
+    return int(f) if f == int(f) else f
+
+
 def _zincir_cue(once, cues):
     """Kutu bitince dönülecek cue: önceki olaylar sırayla oynatılınca sequence hangi cue'da kalır (Goto o cue; Go+ bir sonraki
     cue, sondan sonra başa döner). Son olay Off ise / hiç olay yoksa None (Off gider)."""
-    nos = [int(c["no"]) for c in cues]
+    nos = [_no(c["no"]) for c in cues]
     cur = None
     for q in once:
         if q[0] == "goto" and q[2] is not None:
-            cur = int(q[2])
+            cur = _no(q[2])
         elif q[0] == "go+" and nos:
             sonra = [n for n in nos if cur is None or n > cur]
             cur = sonra[0] if sonra else nos[0]
         elif q[0] == "off":
             cur = None
         elif q[0] in ("flash", "temp", "swap", "toggle"):  # şeridin kendi basışları: basılıyken o cue, bırakınca kapalı
-            cur = (int(q[2]) if q[2] is not None else None) if (len(q) < 5 or q[4] != "Off") else None
+            cur = (_no(q[2]) if q[2] is not None else None) if (len(q) < 5 or q[4] != "Off") else None
         elif q[0] == "top" and nos:
             cur = nos[0]
     return cur
@@ -709,11 +715,11 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
     def anahtar(x):
         """aynı anahtar = aynı cue. "no" verilmişse (elle sequence, bağlı kopya, var olan cue seçimi) o numara."""
         if x.get("no"):
-            return ("#", int(x["no"]))
+            return ("#", _no(x["no"]))
         return (str(x.get("g") or ""), int(x.get("k") or 1))
 
     # elle verilen numaralar önce ayrılır; şeridin kendi cue'su varsa o kullanılır (yeniden yazılmaz)
-    var = {int(c["no"]) for c in cues}
+    var = {_no(c["no"]) for c in cues}
     nos = {}
     for e in sira:
         x = e["ek"]
@@ -722,12 +728,12 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
         k = anahtar(x)
         if k in nos:
             continue
-        nos[k] = int(x["no"])
+        nos[k] = _no(x["no"])
         if nos[k] not in var:
             var.add(nos[k])
             cues.append({"no": nos[k], "ad": ma3.clean(str(x.get("ad") or f"{L['ad']} {nos[k]}"), 48) or f"Cue {nos[k]}", "fade": 0.0, "yeni": True,
                          "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
-    no = max(var or {0})
+    no = int(max(var or {0}))  # otomatik numaralar tam sayı, en büyüğün üstünden
     # numara sırası: önce atamanın (g) ilk görüldüğü sıra, sonra k (ölçüye göre: 1. vuruş hep ilk yeni cue)
     gs = []
     for e in sira:
@@ -741,8 +747,8 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
         e = next(x for x in sira if anahtar(x["ek"]) == key)
         cues.append({"no": no, "ad": ma3.clean(str(e["ek"].get("ad") or f"{L['ad']} {no}"), 48) or f"Cue {no}", "fade": 0.0, "yeni": True,
                      "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
-    cues.sort(key=lambda c: int(c["no"]))
-    adi = lambda c: next(q["ad"] for q in cues if int(q["no"]) == c)
+    cues.sort(key=lambda c: float(c["no"]))
+    adi = lambda c: next(q["ad"] for q in cues if _no(q["no"]) == _no(c))
     # kutu bitince: o anki durum (şeridin kendi olayları + çizgi olan Goto'lar) neyse ona dön: son olay Goto ise o cue'ya Goto,
     # Off ise / hiç yoksa Off. Kutu sürerken başka olay geldiyse o devraldı, bir şey eklenmez. Şerit "kutu_son": "off" ise hep Off.
     taban = sorted(ev + [("goto", e["bas"], nos[anahtar(e["ek"])], None) for e in sira if str(e["ek"].get("tus") or "Goto") == "Goto"]
@@ -753,7 +759,7 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
         tus = str(x.get("tus") or "Goto")
         if tus == "Off":  # elle Off çizgisi: sequence'ı kapatır
             if cues:
-                ev.append(("off", e["bas"], int(cues[0]["no"]), cues[0]["ad"]))
+                ev.append(("off", e["bas"], _no(cues[0]["no"]), cues[0]["ad"]))
             continue
         if tus in nokta_tus:
             ev.append(("go+" if tus == "Go+" else "top", e["bas"], None if tus == "Go+" else 1, None if tus == "Go+" else (cues[0]["ad"] if cues else L["ad"])))

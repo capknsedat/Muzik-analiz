@@ -319,13 +319,13 @@ def _tc_sil(tc, ad, n_ev, seq_ad="", app=0):
 
 
 def _tc_ekle(tc, ad, olaylar):
-    ev = ",".join("{%.3f,'%s',%d}" % e for e in olaylar)
+    ev = ",".join("{%.3f,'%s',%s}" % (e[0], e[1], _cue_no(e[2])) for e in olaylar)  # cue no ondalık olabilir (1.5)
     return _lua(
         "local ok,e=pcall(function() " + _TC_YARDIM +
         f"local t=TB({tc},'{ad}') if not t then return end local s=SUB(t) if not s then return end local q=t.target "
         ""
         "local function CB(no) for _,c in ipairs(K(q)) do "
-        "local n=tonumber(c.no) if n==no or n==no*1000 then return c end end end "
+        "local n=tonumber(c.no) if n==no or n==math.floor(no*1000+0.5) then return c end end end "
         f"for _,x in ipairs({{{ev}}}) do local v=s:Append('CmdEvent') v:Set('Time',string.format('%.3f',x[1])) "
         "v:Set('Token',x[2]) if x[2]=='Goto' then local c=CB(x[3]) if c then v:Set('CueDestination',c) end end end "
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")

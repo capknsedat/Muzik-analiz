@@ -1050,20 +1050,29 @@ function seriteTasi(ogeler,hedef,kopya){const per=60/D.bpm,kay=ogeler[0].s;
 // ---- elle sequence: çizgi (Go) / kutu (Temp, Flash) olayları; her olay e.ek = {no, ad, tus} ile kendi cue'sunu tetikler ----
 // aynı no = aynı cue (bağlı kopya). Kutu bitince şerit ayarı: önceki cue'ya dön (varsayılan) ya da Off.
 function ekAnahtar(e){return e.ek?(e.ek.no?'#'+e.ek.no:(e.ek.g||'')+'/'+(e.ek.k||1)):'c'+(e.cue||1)}
-function elleNo(L){const ma3=!!L.ma3_ad;  // MA3'ten alınan şerit: konsoldaki cue'ların (Go+ 45 cue gibi) üstüne yeni numara
-  return Math.max(0,ma3?(+L.cue_sayisi||0):0,...(ma3&&L.cueler?L.cueler.map(c=>+c.no||0):[]),...L.olaylar.map(e=>e.ek?(+e.ek.no||0):(L.tur==='cuecue'||ma3?(+e.cue||0):0)))+1}
+// Yeni elle cue'nun numarası. t verilirse zamana göre: önceki ve sonraki olayın cue'ları arasına (1 ile 2 arası -> 1.5),
+// konsoldaki sıra ve cue'lar bozulmaz (Go+ da araya giren cue'ya uğrar). Sonda ise / t yoksa en büyüğün üstüne tam sayı.
+function elleNo(L,t){const ma3=!!L.ma3_ad;
+  const cueOf=e=>e.ek?(+e.ek.no||0):L.tur==='gop'?(ma3||(L.cue_sayisi||1)>1?+olayCueNo(L,e)||0:0):(L.tur==='cuecue'||ma3?(+e.cue||0):0);
+  const U=new Set([...(ma3&&L.cueler?L.cueler.map(c=>+c.no||0):[]),...L.olaylar.map(cueOf)].filter(x=>x>0).map(x=>+x.toFixed(3)));
+  if(ma3&&L.tur==='gop')for(let i=1;i<=(+L.cue_sayisi||0);i++)U.add(i);
+  const ust=Math.floor(Math.max(0,...U))+1;if(t==null)return ust;
+  const sira=L.olaylar.filter(e=>cueOf(e)>0).sort((x,y)=>x.bas-y.bas),once=sira.filter(e=>e.bas<=t+0.001).pop(),sonra=sira.find(e=>e.bas>t+0.001);
+  const a=once?cueOf(once):0,b=sonra?cueOf(sonra):Infinity;if(!(b>a)||b===Infinity)return ust;
+  for(const st of [1,0.5,0.1,0.05,0.01,0.001])for(let v=+(a+st).toFixed(3);v<b-1e-9;v=+(v+st).toFixed(3))if(!U.has(v))return v;
+  return ust}
 function ekNokta(e){return !!e.ek&&(['Goto','Go+','Top','Off'].includes(e.ek.tus||'Goto')||!(e.bit>e.bas+0.02))}
 function elleEkle(c){const L=c.L;if(!D.seritler.includes(L))return;try{snapshot()}catch(_){return}
-  const rid=()=>Math.random().toString(16).slice(2,12),no=elleNo(L),kutu=c.t1!=null&&Math.abs(c.t1-c.t0)>=0.03;
+  const rid=()=>Math.random().toString(16).slice(2,12),no=elleNo(L,c.t1!=null?Math.min(c.t0,c.t1):c.t0),kutu=c.t1!=null&&Math.abs(c.t1-c.t0)>=0.03;
   const a=+Math.max(0,kutu?Math.min(c.t0,c.t1):c.t0).toFixed(3),b=kutu?+Math.max(c.t0,c.t1).toFixed(3):a;
   const e={id:rid(),bas:a,bit:b,ad:L.ad+' '+no,cue:no,fade:0,guc:1,ek:{g:'e',no,ad:L.ad+' '+no,tus:kutu?(L.kutu_tus||'Temp'):'Goto'}};
   L.olaylar.push(e);L.olaylar.sort((p,q)=>p.bas-q.bas);aktif=L;sel=null;MS.clear();MS.set(e,L);dirty=true;insp();labels();draw();  // olay kutusu açılmaz (alttaki şeridi kapatmasın); tıklayınca açılır
   msg(`${kutu?e.ek.tus+' kutusu':'Go çizgisi'} · cue ${no} · ${fmt(a)}`+(kutu?' – '+fmt(b):'')+' · üstüne tıkla: tür / cue / ad',2500)}
 // olayın cue'sunu ayır: kendi yeni cue'su olur (bağlı kopyalardan kopar)
 function yeniCueYap(s,e){try{snapshot()}catch(_){return}
-  if(e.ek&&(e.ek.no||s.elle)){const no=elleNo(s);e.ek={...e.ek,g:'e',no,ad:s.ad+' '+no};e.ad=e.ek.ad;e.cue=no}
+  if(e.ek&&(e.ek.no||s.elle)){const no=elleNo(s,e.bas);e.ek={...e.ek,g:'e',no,ad:s.ad+' '+no};e.ad=e.ek.ad;e.cue=no}
   else if(e.ek){const g=Math.random().toString(16).slice(2,10);e.ek={...e.ek,g,k:1,ad:e.ek.ad+' Y'};e.ad=e.ek.ad}
-  else if(s.tur==='cuecue'){const no=elleNo(s);e.cue=no;e.ad=s.ad+' '+no}
+  else if(s.tur==='cuecue'){const no=elleNo(s,e.bas);e.cue=no;e.ad=s.ad+' '+no}
   else{const g=Math.random().toString(16).slice(2,10);e.ek={g,k:1,ad:s.ad+' Y',tus:({flash:'Flash',swap:'Swap',toggle:'Toggle',temp:'Temp',gop:'Go+',top:'Top'}[s.tur])||'Goto'};e.ad=e.ek.ad}
   dirty=true;insp();draw();msg('Ayrı cue oldu: '+(e.ek?e.ek.ad:e.ad),2000)}
 function addAt(ln,t,secili){if(ln.elle){elleEkle({L:ln,t0:+t.toFixed(3),t1:null});return ln.olaylar.find(o=>o.bas===+t.toFixed(3))}snapshot();const per=60/D.bpm;t=+t.toFixed(3);
@@ -1344,7 +1353,7 @@ $('#i_tus').onchange=ev=>{if(!sel||sel.s.bulgu)return;const v=ev.target.value,pe
     dirty=true;insp();draw();if(L.length>1)msg(L.length+' olay: '+(v||'şeridin modu'),2000);return}
   snapshot();const e=sel.e;e.ek.tus=v;
   if(['Goto','Go+','Off'].includes(v))e.bit=e.bas;else if(!(e.bit>e.bas+0.02))e.bit=+(e.bas+per).toFixed(3);
-  if(v!=='Off'&&v!=='Go+'&&!e.ek.no&&sel.s.elle){const no=elleNo(sel.s);e.ek.no=no}dirty=true;insp();draw()};
+  if(v!=='Off'&&v!=='Go+'&&!e.ek.no&&sel.s.elle){const no=elleNo(sel.s,sel.e.bas);e.ek.no=no}dirty=true;insp();draw()};
 $('#i_ekey').onchange=ev=>{if(!sel||!sel.e.ek)return;const v=ev.target.value,e=sel.e,s=sel.s;if(v==='__yeni'){yeniCueYap(s,e);return}
   const f=s.olaylar.find(o=>o.ek&&ekAnahtar(o)===v);if(!f)return;snapshot();e.ek={...e.ek,g:f.ek.g,k:f.ek.k,ad:f.ek.ad};if(f.ek.no)e.ek.no=f.ek.no;else delete e.ek.no;e.ad=f.ek.ad;e.cue=f.cue;dirty=true;insp();draw();msg('Aynı cue: '+f.ek.ad,1500)};$('#i_close').onclick=()=>{sel=null;insp();draw()};
 let KOPYA=false;
