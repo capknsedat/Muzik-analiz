@@ -31,6 +31,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Sağ üstteki (saatin yanı) Ekrana bas gereksiz, sağ alttaki Video penceresinde zaten var | v6.6 | v6.7: üst çubuktan kaldırıldı (derlenmedi) |
 | v6.6 testi (sedat): eski proje açılıyor, Auto play yenilemeden yeşil, analiz listesi ve katlar sürükle bırak, ok imleci, mp4 çalarken mp3 analizi kasmıyor, video oynatma | v6.6 | ✓ |
 | MA3'e gidenlerden şerit silince Update yeşil yanmıyor, "değişiklik yok" diyor | v6.6 | v6.7: silinen (ya da tiki kapatılan) şerit Update'te sayılır, penceresinde "silindi: track timecode'dan kalkar" yazar, gönderince konsoldaki track'i timecode'dan silinir (sequence pool'da kalır). Playwright + sahte konsolla denendi (derlenmedi) |
+| Comet: karanlık adımlarda MA3'te başın rengi (yeşil) yanık kalıyor | v6.6 | v6.7: karanlık adımlarda renk de siyah gider (Dimmer 0 + RGB 0); dimmer'ı algılanmayan piksellerde de söner (komut çıktısıyla denendi, derlenmedi) |
 | v6.6 testi: Müzik başlığı sağ tık menüsü | v6.6 | ✓ sedat: menü geliyor (yukarı taşı vb.) |
 | v6.6 testi: kılavuz çizgisi | v6.6 | ✓ sedat: G ile açılıp kapanıyor, cue sürüklerken de açılıyor |
 | MA3'ten alınan Go+ sequence'e exe'de cue eklenince konsolda sequence'e cue eklenmiyor, timecode'a event ekleniyor | v6.6 | v6.7: yeni cue'lar konsoldakilerin üstüne numaralanır (BAS 45 → 46, 47…) ve adıyla açılır. Sebep: yeni cue 1'den numaralanıyordu, konsolda 1–9 zaten var sanılıp eklenmiyordu, event'ler ADIM 1–9'a Goto oluyordu (denendi, derlenmedi) |

@@ -843,7 +843,9 @@ def piksel_tablosu(k, n=1):
             # rastgele: titreme adım adım rastgele (her piksel fazı yüzünden farklı adımda -> farklı titrer); pikseller tek tek yazılmaz
             temel.append((kuyruk_degeri(k, j, 0, s_, k["rastgele"] and k["titreme"] > 0), _karisim(k["renk3"], k["renk4"], j)))
         else:
-            temel.append((0, k["renk1"]))  # karanlıkta rengi başın rengine çek (sonraki turda baş temiz çıksın)
+            # karanlık adım: renk de siyah. Dimmer'ı olmayan / algılanamayan piksellerde Dimmer 0 yetmiyor, başın rengi
+            # (ör. yeşil) yanık kalıyordu. Baş preset rengiyse (ölçeklenemez) eskisi gibi preset kalır.
+            temel.append((0, k["renk1"] if _preset(k["renk1"]) else "#000000"))
     if k["rastgele"] and n > 1 and k["titreme"] > 0:
         for p in range(n):
             for s_ in kuyruk:
