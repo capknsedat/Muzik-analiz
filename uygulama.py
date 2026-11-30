@@ -347,6 +347,11 @@ def _ma3al_uygula(outdir, ma3al, log=None):
     data = serit.yukle(fp)
     oz = ma3_al.uygula(data, ma3al, ma3al.get("tc_no"))
     serit.kaydet(data, fp)
+    try:
+        import ma3_canli
+        ma3_canli.gonderilmis_say(outdir, data)
+    except Exception:
+        pass
     if log:
         log(f"MA3'ten: {oz['serit']} şerit, {oz['olay']} olay, {oz['bolum']} bölüm (timecode {ma3al.get('tc_no')})")
     return oz
@@ -1237,6 +1242,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, json.dumps({"hata": "timecode ya da şarkı bulunamadı"}, ensure_ascii=False))
                 data = serit.yukle(os.path.join(job["outdir"], "seritler.json"))
                 oz = ma3_al.uygula(data, tc, tc.get("tc_no"))
+                try:
+                    import ma3_canli
+                    ma3_canli.gonderilmis_say(job["outdir"], data)
+                except Exception:
+                    pass
                 return self.send(200, json.dumps({"seritler": [L for L in data["seritler"] if not L.get("bulgu")],
                                                   "bolumler": data["bolumler"] if tc["markerlar"] else None,
                                                   "ma3": data["ma3"], "ozet": oz}, ensure_ascii=False))

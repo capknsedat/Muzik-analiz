@@ -1469,7 +1469,7 @@ $('#ma3al').onclick=async()=>{if(KILIT)return kilitUyar();
   try{let r=await fetch(window.MA3AL_TEST?'/api/ma3al/dosya':'/api/ma3al/cek',{method:'POST',body:JSON.stringify({tc,yol:window.MA3AL_TEST})});let j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
     r=await fetch('/api/ma3al/sarki',{method:'POST',body:JSON.stringify({anahtar:j.anahtar,id:JID})});const k=await r.json();if(!r.ok)throw new Error(k.hata||r.status);
     snapshot();D.seritler=D.seritler.filter(s=>s.bulgu).concat(k.seritler);if(k.bolumler)D.bolumler=k.bolumler;D.ma3=k.ma3;
-    katmanSirala();sel=null;MS.clear();insp();labels();resize();draw();
+    katmanSirala();sel=null;MS.clear();insp();labels();resize();draw();CANLI.son=seritImza();bekleyenCiz();  // konsoldaki hal = Update'in karşılaştırma noktası
     msg('MA3\'ten alındı (timecode '+tc+'): '+k.ozet.serit+' şerit, '+k.ozet.olay+' olay'+(k.bolumler?', '+k.ozet.bolum+' bölüm':'')+' · kaydetmeyi unutma · Ctrl+Z geri alır',7000)}
   catch(e){msg('MA3\'ten alınamadı: '+e.message,8000)}};
 // ---- Efekt paneli: grup + phaser katmanları -> MA3 programmer (OSC). Cue'lara yazmaz; Store masadan. ----
@@ -1913,7 +1913,7 @@ function degisimAcikla(a){const es=CANLI.son&&CANLI.son[a],ys=seritImza()[a];if(
   if(eklenen||silinen){const t=Math.min(eklenen,silinen);L.push([t?`${t} olay değişti / taşındı`:'',eklenen-t?`${eklenen-t} olay eklendi`:'',silinen-t?`${silinen-t} olay silindi`:''].filter(Boolean).join(', '))}
   if(JSON.stringify(E[6])!==JSON.stringify(Y[6]))L.push('bölüm renkleri (cue renkleri)');return L.join(' · ')||'değişti'}
 $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.length){msg('Değişiklik yok: MA3 güncel',3000);return}
-  let P={kayit_var:true,ilk_kez:[]};try{const {ok,j}=await efPost('canli_tc',{plan:true});if(ok)P=j}catch(e){}
+  let P={kayit_var:true,ilk_kez:[]};try{if(dirty)await save();const {ok,j}=await efPost('canli_tc',{plan:true});if(ok)P=j}catch(e){}
   const ilk=(P.ilk_kez||[]).filter(a=>!b.includes(a));let w=$('#ud');if(!w){w=document.createElement('div');w.id='ud';document.body.appendChild(w)}
   const sat=b.map(a=>`<div class="ud_s"><b>${esc(a===BKEY?'Bölümler (marker)':a===ZKEY?'Time shift':a)}</b><span>${esc(degisimAcikla(a))}</span></div>`).join('');
   w.innerHTML=`<h3>⟳ Update: bulunan değişiklikler</h3><div class="ud_l">${sat}</div>`

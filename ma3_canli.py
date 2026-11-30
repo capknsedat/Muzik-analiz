@@ -462,6 +462,20 @@ def setlist_tc_komutu(tc, out_tc, slot=1):
     return _lua("".join(k))
 
 
+def gonderilmis_say(outdir, data):
+    """MA3'ten alınan şeritler konsolda zaten var: gönderim kaydına yazılır ki Update onları
+    "hiç gönderilmemiş" sanıp yeniden göndermeye kalkmasın."""
+    import os
+    import json as _js
+    import serit
+    spec = serit.ma3_spec(data)
+    tc = int((data.get("ma3") or {}).get("tc_no") or spec["tc_no"])
+    kayit = os.path.join(outdir, ".onbellek", f"ma3_gonderilen_{tc}.json")
+    os.makedirs(os.path.dirname(kayit), exist_ok=True)
+    _js.dump([_ad_temiz(x.get("satir") or x["ad"]) for x in spec["sequenceler"]], open(kayit, "w", encoding="utf-8"),
+             ensure_ascii=False)
+
+
 def gonderim_plani(outdir, tc_no=None):
     """Update onay penceresi için (hiçbir şey göndermez): bu timecode'a daha önce gönderilmiş şerit kaydı var mı,
     hangi şeritler bu bilgisayardan hiç gönderilmemiş görünüyor (Update bunları da gönderirdi)."""
