@@ -1080,7 +1080,11 @@ function addAt(ln,t,secili){if(ln.elle){elleEkle({L:ln,t0:+t.toFixed(3),t1:null}
   const cc=ln.tur==='cuecue'?Math.max(0,...ln.olaylar.map(o=>o.cue||1))+1:1;
   const e={id:Math.random().toString(16).slice(2,12),bas:t,bit:+(t+len).toFixed(3),ad:ln.tur==='go'?'yeni cue':(ln.tur==='cuecue'?ln.ad+' '+cc:ln.ad.toLowerCase()),cue:cc,fade:0,guc:1};
   // MA3'ten alınan şerit: yeni vuruş var olan cue'ya gitmesin, iki cue arasına yeni cue olsun (1 ile 2 arası 1.5), konsolda sequence'e eklenir
-  if(ln.ma3_ad&&(ln.tur==='go'||ln.tur==='gop')){const no=elleNo(ln,t);e.cue=no;e.ad=ln.ad+' '+no;e.bit=t;if(ln.tur==='go')e.cue_sabit=true;e.ek={g:'e',no,ad:e.ad,tus:'Goto'}}
+  // Sonda (arkasında olay yok): Go+ şeritte düz Go+ kalır (konsoldaki sıradaki cue'ya geçer, sequence'te exe'nin bilmediği cue'lar olabilir);
+  // Goto şeritte numara çakışmasın diye en büyüğün yarım üstü (2 -> 2.5)
+  if(ln.ma3_ad&&(ln.tur==='go'||ln.tur==='gop')){let no=elleNo(ln,t);
+    if(Number.isInteger(no)&&ln.tur==='go'){const V=new Set(ln.olaylar.map(o=>+o.cue||0));no=no-0.5;while(V.has(no))no=+(no+0.1).toFixed(3)}
+    if(!(Number.isInteger(no)&&ln.tur==='gop')){e.cue=no;e.ad=ln.ad+' '+no;e.bit=t;if(ln.tur==='go')e.cue_sabit=true;e.ek={g:'e',no,ad:e.ad,tus:'Goto'}}}
   ln.acik=true;ln.olaylar.push(e);ln.olaylar.sort((a,b)=>a.bas-b.bas);renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
 cv.addEventListener('contextmenu',ev=>{const r=cv.getBoundingClientRect(),y=LY(ev.clientY-r.top);if(bolumSatiri(y)){ev.preventDefault();bolumPencere(ev,T(ev.clientX-r.left));return}
   // MA3'e giden olaya sağ tık: cue modu (çoklu seçimdeyse seçili olayların hepsi)
@@ -1346,6 +1350,7 @@ $('#i_kson').onchange=ev=>{if(!sel)return;snapshot();sel.s.kutu_son=ev.target.va
 const TUSA={go:'Goto',gop:'Go+',flash:'Flash',swap:'Swap',temp:'Temp',cuecue:'Cue cue',toggle:'Toggle',top:'Top'};
 // olayın şu an çaldığı cue (çok cue'lu Flash / Temp şeridinde sırayla: 1, 2, 3 … cueSureUygula ile aynı kural)
 function olayCueNo(L,e){if(L.tur==='cuecue'||(L.tur==='go'&&e.cue))return e.cue||1;const sira=L.olaylar.filter(o=>!o.ek).sort((a,b)=>a.bas-b.bas),i=Math.max(0,sira.indexOf(e)),n=Math.max(1,L.cue_sayisi||1),nos=L.cueler&&L.cueler.length?L.cueler.map(c=>c.no):null;
+  if(L.ma3_ad&&L.tur==='gop'&&!nos)return i+1;  // MA3'ten gelen Go+: konsoldaki sequence'te TC'de geçenden çok cue olabilir, başa sarmaz
   return n>1?(nos?nos[i%nos.length]:i%n+1):(nos?nos[0]:1)}
 function cueModu(s,e,v,per,no){if(!v){if(e.ek&&!s.elle){delete e.ek}return}
   if(!e.ek){const tekCue=['flash','swap','temp','toggle','cuecue'].includes(s.tur)||!!s.ma3_ad;  // MA3'ten gelen şerit: mod değişince olay kendi cue'sunda kalır, yeni cue açılmaz

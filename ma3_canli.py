@@ -582,7 +582,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         if s.get("koru"):  # MA3'ten gelen sequence: yalnız exe'nin açtığı cue'lar, exe'de artık yoksa konsoldan da silinir
             acilan = [_cue_no(k) for k in yeni_kayit.get(s["ad"], [])]
             sil += [k for k in acilan if k not in simdi_no and k not in sil]
-            yeni_kayit[s["ad"]] = sorted({k for k in acilan if k in simdi_no} | {_cue_no(c) for c in s["cues"] if c.get("yeni")})
+            # yalnız ara numaralar (1.5): tam sayılı cue konsolda zaten olabilir (ör. ADIM 3), exe açmamış olabilir, silinmesin
+            yeni_kayit[s["ad"]] = sorted({k for k in acilan if k in simdi_no} | {_cue_no(c) for c in s["cues"] if c.get("yeni") and not isinstance(_cue_no(c), int)})
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
         if not s.get("koru"):  # MA3'ten alınan sequence'in konsoldaki cue'ları (TC'de geçmeyenler de) silinmez
             out.append(_seq_yedek(s["ad"], s["cues"]))

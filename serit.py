@@ -717,7 +717,8 @@ def _go_hizala(ev, cues, ek_ev):
     for q in sorted(ev, key=lambda q: q[1]):
         if q[0] == "go+":
             sonra = [n for n in nos if ptr is None or n > ptr]
-            ptr = sonra[0] if sonra else nos[0]
+            # bilinen cue'ların sonu: konsoldaki sequence'te daha çok cue olabilir (MA3'ten yalnız TC'de geçenler gelir), başa sarmaz
+            ptr = sonra[0] if sonra else int(ptr) + 1
             q = ("goto", q[1], ptr) + tuple(q[3:])
         elif q[0] == "top":
             ptr = nos[0]
