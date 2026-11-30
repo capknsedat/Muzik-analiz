@@ -1050,7 +1050,8 @@ function seriteTasi(ogeler,hedef,kopya){const per=60/D.bpm,kay=ogeler[0].s;
 // ---- elle sequence: çizgi (Go) / kutu (Temp, Flash) olayları; her olay e.ek = {no, ad, tus} ile kendi cue'sunu tetikler ----
 // aynı no = aynı cue (bağlı kopya). Kutu bitince şerit ayarı: önceki cue'ya dön (varsayılan) ya da Off.
 function ekAnahtar(e){return e.ek?(e.ek.no?'#'+e.ek.no:(e.ek.g||'')+'/'+(e.ek.k||1)):'c'+(e.cue||1)}
-function elleNo(L){return Math.max(0,...L.olaylar.map(e=>e.ek?(+e.ek.no||0):(L.tur==='cuecue'?(+e.cue||0):0)))+1}
+function elleNo(L){const ma3=!!L.ma3_ad;  // MA3'ten alınan şerit: konsoldaki cue'ların (Go+ 45 cue gibi) üstüne yeni numara
+  return Math.max(0,ma3?(+L.cue_sayisi||0):0,...(ma3&&L.cueler?L.cueler.map(c=>+c.no||0):[]),...L.olaylar.map(e=>e.ek?(+e.ek.no||0):(L.tur==='cuecue'||ma3?(+e.cue||0):0)))+1}
 function ekNokta(e){return !!e.ek&&(['Goto','Go+','Top','Off'].includes(e.ek.tus||'Goto')||!(e.bit>e.bas+0.02))}
 function elleEkle(c){const L=c.L;if(!D.seritler.includes(L))return;try{snapshot()}catch(_){return}
   const rid=()=>Math.random().toString(16).slice(2,12),no=elleNo(L),kutu=c.t1!=null&&Math.abs(c.t1-c.t0)>=0.03;

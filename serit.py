@@ -725,7 +725,7 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
         nos[k] = int(x["no"])
         if nos[k] not in var:
             var.add(nos[k])
-            cues.append({"no": nos[k], "ad": ma3.clean(str(x.get("ad") or f"{L['ad']} {nos[k]}"), 48) or f"Cue {nos[k]}", "fade": 0.0,
+            cues.append({"no": nos[k], "ad": ma3.clean(str(x.get("ad") or f"{L['ad']} {nos[k]}"), 48) or f"Cue {nos[k]}", "fade": 0.0, "yeni": True,
                          "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
     no = max(var or {0})
     # numara sırası: önce atamanın (g) ilk görüldüğü sıra, sonra k (ölçüye göre: 1. vuruş hep ilk yeni cue)
@@ -739,7 +739,7 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
         no += 1
         nos[key] = no
         e = next(x for x in sira if anahtar(x["ek"]) == key)
-        cues.append({"no": no, "ad": ma3.clean(str(e["ek"].get("ad") or f"{L['ad']} {no}"), 48) or f"Cue {no}", "fade": 0.0,
+        cues.append({"no": no, "ad": ma3.clean(str(e["ek"].get("ad") or f"{L['ad']} {no}"), 48) or f"Cue {no}", "fade": 0.0, "yeni": True,
                      "renk": bolum_rengi(data, e["bas"]), "bolum": bolum_at(data, e["bas"])})
     cues.sort(key=lambda c: int(c["no"]))
     adi = lambda c: next(q["ad"] for q in cues if int(q["no"]) == c)
