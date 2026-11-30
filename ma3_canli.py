@@ -549,6 +549,11 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         _js.dump([a for a in simdiki if istek is None or not ilk_kez or a in onceki or a in istek], open(kayit, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError:
         pass
+    yeni_yol = os.path.join(outdir, ".onbellek", f"ma3_yeni_cue_{tc}.json")  # exe'nin MA3'ten gelen sequence'lere açtığı cue'lar
+    try:
+        yeni_kayit = _js.load(open(yeni_yol, encoding="utf-8"))
+    except Exception:
+        yeni_kayit = {}
     bolum_app = _bolum_app_kur(spec, out)  # bölüm renkleri her gönderimde (hangi şerit giderse gitsin) önce kurulur
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
@@ -572,7 +577,12 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             else:
                 olaylar.append((t, "Go+", 0))
         a = _ad_temiz(ad)
-        sil = [k for k in s.get("cue_sil") or [] if k not in {c["no"] for c in s["cues"]}]
+        simdi_no = {_cue_no(c) for c in s["cues"]}
+        sil = [k for k in s.get("cue_sil") or [] if k not in simdi_no]
+        if s.get("koru"):  # MA3'ten gelen sequence: yalnız exe'nin açtığı cue'lar, exe'de artık yoksa konsoldan da silinir
+            acilan = [_cue_no(k) for k in yeni_kayit.get(s["ad"], [])]
+            sil += [k for k in acilan if k not in simdi_no and k not in sil]
+            yeni_kayit[s["ad"]] = sorted({k for k in acilan if k in simdi_no} | {_cue_no(c) for c in s["cues"] if c.get("yeni")})
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
         if not s.get("koru"):  # MA3'ten alınan sequence'in konsoldaki cue'ları (TC'de geçmeyenler de) silinmez
             out.append(_seq_yedek(s["ad"], s["cues"]))
@@ -596,6 +606,10 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                         + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"]]
                            if s.get("komut_var") else []))  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")
+    try:
+        _js.dump(yeni_kayit, open(yeni_yol, "w", encoding="utf-8"), ensure_ascii=False)
+    except OSError:
+        pass
     if True:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)
         try:
             sk, notu = ses_komutlari(outdir, tc, data, spec)
