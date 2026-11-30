@@ -90,7 +90,6 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
   <button id="t_ayar" data-s="ayarlar">Ayarlar</button>
   <span class="sp"></span>
   <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="ttc">--:--:--:--</span>
-  <button id="b_video" title="Videoyu ikinci ekrana (HDMI / projeksiyon) tam ekran bas: düğme, yazı, imleç görünmez; ses setlistten">🖥 Ekrana bas</button>
   <button id="b_setlist" class="on" title="Sağdaki Live setlist panelini aç / kapat">Live setlist</button>
 </div>
 
@@ -157,7 +156,7 @@ ayiracKur('ayr_sol','--sol',310,200,0.4,1);ayiracKur('ayr_sag','--sag',440,300,0
 function setlistGoster(on){$('#muzik').classList.toggle('kapali',!on);$('#b_setlist').classList.toggle('on',on);ls.set('setlist',on)}
 setlistGoster(ls.get('setlist',true));
 $('#b_setlist').onclick=()=>setlistGoster($('#muzik').classList.contains('kapali'));
-$('#b_video').onclick=ekranaBagla;
+{const b=$('#b_video');if(b)b.onclick=ekranaBagla}  // üst çubuktaki Ekrana bas kaldırıldı (sağ alttaki Video penceresinde var)
 
 // analiz ayarları
 ['o_seq','o_tc','o_ex','o_derin'].forEach(id=>{const e=$('#'+id),v=ls.get(id,null);if(v!==null){if(e.type==='checkbox')e.checked=v;else e.value=v}
