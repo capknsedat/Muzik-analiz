@@ -305,9 +305,35 @@ def ma3al_hizli(path, outdir, tc):
         bpm, beats = 120.0, []
     if not beats:
         beats = [round(i * 60.0 / bpm, 3) for i in range(int(sure * bpm / 60))]
+    # exe'nin kendi cue adlarında ölçü numarası var ("nakarat 2 olcu 67"): tempo ve ölçü başları onlardan (beat_track
+    # hızlı şarkıda yarı / 2/3 tempo bulabiliyor; ızgara cue adlarıyla tutmuyordu)
+    nok = []
+    for tr in tc.get("trackler") or []:
+        for t, tus, cad, _ in tr.get("olaylar") or []:
+            m = re.search(r"olcu (\d+)", str(cad or ""))
+            if m:
+                nok.append((int(m.group(1)), float(t)))
+    nok = sorted(set(nok))
+    if len(nok) >= 3 and nok[-1][0] > nok[0][0]:
+        xs = np.array([n for n, _ in nok], float)
+        ys = np.array([t for _, t in nok], float)
+        olcu, bas0 = np.polyfit(xs, ys, 1)  # ölçü süresi, 0. ölçünün zamanı
+        if 0.8 < olcu < 6 and float(np.max(np.abs(ys - (olcu * xs + bas0)))) < olcu * 0.3:
+            bpm = float(4 * 60.0 / olcu)
+            b0 = bas0 + olcu  # 1. ölçü
+            while b0 - olcu / 4 > 0:
+                b0 -= olcu / 4
+            beats = [round(float(b0 + i * olcu / 4), 3) for i in range(int((sure - b0) / (olcu / 4)) + 1)]
+            bars = [round(float(bas0 + k * olcu), 3) for k in range(1, int((sure - bas0) / olcu) + 1)]
+            return _ma3al_veri(path, tc, sure, bpm, beats, bars)
+    return _ma3al_veri(path, tc, sure, bpm, beats, beats[::4])
+
+
+def _ma3al_veri(path, tc, sure, bpm, beats, bars):
+    import serit
     data = {"surum": serit.SURUM, "parca": tc.get("parca") or os.path.splitext(os.path.basename(path))[0],
             "mp3": os.path.abspath(path), "sure": sure, "bpm": round(bpm, 2), "olcu_basina_vurus": 4,
-            "vuruslar": beats, "olcu_baslari": beats[::4],
+            "vuruslar": beats, "olcu_baslari": bars,
             "bolumler": [{"ad": "parca", "etiket": "groove", "bas": 0.0, "bit": sure, "enerji": 5, "ilk_olcu": 1}],
             "enerji": [], "seritler": [], "ma3": {"seq_base": 101, "tc_no": int(tc.get("tc_no") or 101), "bitis": "off"},
             "katman_v": 4, "adaylar": [], "bloklar": [], "kanallar": []}
