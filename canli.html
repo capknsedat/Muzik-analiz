@@ -35,7 +35,7 @@ td.no{width:1%;text-align:center;color:#aaa;cursor:grab;user-select:none}td.no:h
 #dis{text-align:center;font:12px Consolas,monospace;color:#8f8f8f;min-height:16px}
 .tus{display:flex;gap:5px;justify-content:center;margin:8px 0 6px}
 .tus button{width:58px;height:42px;font-size:19px}
-#bar{height:12px;background:#000;border:1px solid #333;border-radius:2px;position:relative;cursor:pointer;overflow:hidden}
+#bar{height:12px;background:#000;border:1px solid #333;border-radius:2px;position:relative;cursor:ew-resize;overflow:hidden;touch-action:none;user-select:none}
 #bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ma-gold);opacity:.8}
 #zaman{display:flex;justify-content:space-between;color:#8f8f8f;font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
 .pills{display:flex;flex-wrap:wrap;gap:4px}
@@ -281,7 +281,13 @@ $('#b_vpen').onclick=ekranaBagla;
 async function komut(k,d){try{goster(await api('komut',{k,d}))}catch(e){hata(e.message)}}
 $('#b_cal').onclick=()=>komut(D.durum==='caliyor'?'duraklat':'oynat');
 $('#b_dur').onclick=()=>komut('dur');$('#b_onc').onclick=()=>komut('onceki');$('#b_son').onclick=()=>komut('sonraki');
-$('#bar').onclick=e=>{if(!D.sure)return;const r=e.currentTarget.getBoundingClientRect();komut('konum',(e.clientX-r.left)/r.width*D.sure)};
+// çubuk: tıkla ya da tutup sürükle; bırakınca o yere atlar (sürüklerken çubuk ve süre elle gösterilir)
+let BARSURUK=null;{const b=$('#bar');const fr=e=>{const r=b.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))};
+  const goster=f=>{$('#bar i').style.width=f*100+'%';$('#z0').textContent=fmt(f*D.sure)};
+  b.addEventListener('pointerdown',e=>{if(!D.sure||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);BARSURUK=fr(e);goster(BARSURUK)});
+  b.addEventListener('pointermove',e=>{if(BARSURUK==null)return;BARSURUK=fr(e);goster(BARSURUK)});
+  const bit=e=>{if(BARSURUK==null)return;const f=BARSURUK;BARSURUK=null;try{b.releasePointerCapture(e.pointerId)}catch(_){}komut('konum',f*D.sure)};
+  b.addEventListener('pointerup',bit);b.addEventListener('pointercancel',e=>{BARSURUK=null})}
 document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if(e.code==='Space'){e.preventDefault();$('#b_cal').click()}else if(e.key==='Escape')komut('dur');
   else if(e.key==='ArrowRight')komut('sonraki');else if(e.key==='ArrowLeft')komut('onceki')});
@@ -321,8 +327,8 @@ function goster(d){if(A&&A.ma3&&d&&'ma3_ip' in d){A.ma3.ip=d.ma3_ip;A.ma3.oto_pl
   $('#dis').textContent=d.dis_tc?`Gelen ${d.dis_kaynak}: ${d.dis_tc} @ ${d.dis_fps} fps`:'';
   // Ayarlar › Dış senkron: gelen saat canlı görünür; setlistteki In TC buna göre yazılır
   const da=$('#dis_ayar');if(da){const ac=A&&A.chase&&A.chase.acik;da.className=d.dis_tc?'':'yok';da.innerHTML=d.dis_tc?`${esc(d.dis_tc)}<small>Gelen ${esc(d.dis_kaynak)} · ${d.dis_fps} fps · setlistte o şarkının In TC'sine bu saati yaz</small>`:ac?'Sinyal yok<small>Kaynağı ve girişi kontrol et; karşı taraf play\'e basınca gelen saat burada akar</small>':'Dış senkron kapalı<small>Gelen saati görmek için yukarıdan Açık\'ı işaretle</small>'}
-  const k=Math.max(0,d.konum);$('#bar i').style.width=(d.sure?Math.min(100,k/d.sure*100):0)+'%';
-  $('#z0').textContent=(d.konum<0?'-':'')+fmt(Math.abs(d.konum));$('#z1').textContent=fmt(d.sure);
+  const k=Math.max(0,d.konum);if(BARSURUK==null){$('#bar i').style.width=(d.sure?Math.min(100,k/d.sure*100):0)+'%';
+  $('#z0').textContent=(d.konum<0?'-':'')+fmt(Math.abs(d.konum))}$('#z1').textContent=fmt(d.sure);
   hata(d.hata);
   if(eskiS!==undefined&&eskiS!==d.surum)yukle();
   else if(eskiI!==d.indeks)slCiz();
