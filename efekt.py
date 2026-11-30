@@ -15,6 +15,7 @@ Bir katman:
   wings, blocks, groups   MAtricks (eksen: X ya da Y, konsoldaki selection grid'e göre)
   vurus    bir tam döngü kaç vuruş sürer (0.25 - 32); hız şarkının BPM'inden hesaplanır
 """
+import math
 import re
 
 from efekt_hazir import HAZIR, RENK_CS
@@ -224,6 +225,10 @@ def temizle(k):
         # Titreme kutusu kapalıysa kuyruk düz söner (titreme 0)
         "titreme": int(_sayi(k.get("titreme"), 60, 0, 100)) if k.get("titreme_acik", True) is not False else 0,
         "rastgele": k.get("rastgele", True) is not False,
+        # Color shift renk başına (1 baş, 2 gövde, 3 kuyruk başı, 4 kuyruk ucu) titreme % ve geçiş şekli; kuyruk_ort: kuyruğun ne kadarı renk 3
+        **{f"tit{n}": _tit(k, n) for n in (1, 2, 3, 4)},
+        **{f"gec{n}": k.get(f"gec{n}") if k.get(f"gec{n}") in ("snap", "lineer", "sine") else ("lineer" if n == 4 else "snap") for n in (1, 2, 3, 4)},
+        "kuyruk_ort": _sayi(k.get("kuyruk_ort"), 0.5, 0.05, 0.95),
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
@@ -803,6 +808,27 @@ def _karisim(a, b, t):
     return "#" + "".join("%02x" % round((x + (y - x) * t) * 2.55) for x, y in zip(ca, cb))
 
 
+def _tit(k, n):
+    """Renk n'nin titremesi. Eski kayıtta yoksa: baş / gövde titremez, kuyruk eski Titreme % ile."""
+    v = k.get(f"tit{n}")
+    if v not in (None, ""):
+        return int(_sayi(v, 0, 0, 100))
+    if n < 3 or k.get("titreme_acik", True) is False:
+        return 0
+    return int(_sayi(k.get("titreme"), 60, 0, 100))
+
+
+def tit_degeri(k, taban, tit, jg, p, s_, rastgele):
+    """Titreyen adımın parlaklığı (önizlemedeki titDeger ile aynı). tit 0..1; jg titremenin gücü (kuyrukta uca doğru, baş/gövdede 1)."""
+    if tit <= 0:
+        return round(taban)
+    if not rastgele:
+        return round(taban * (1 - tit * (0.8 if s_ % 2 else 0)))
+    r, r2 = rnd(k["tohum"], p, s_), rnd(k["tohum"], p, s_ + 500)
+    yogunluk = 1 - tit * (0.35 + 0.55 * jg)
+    return int(max(0, min(100, round(taban * (0.55 + 0.45 * r2) if r < yogunluk else taban * 0.08))))
+
+
 def kuyruk_degeri(k, j, p, s_, rastgele):
     """Kuyruk adımında bir pikselin parlaklığı. j: 0 (gövdenin hemen arkası) -> 1 (kuyruğun ucu).
     Rastgele: piksel kimi adımda kıvılcım gibi parlar, kimi adımda neredeyse söner (seyreldikçe söner)."""
@@ -819,8 +845,11 @@ def kuyruk_degeri(k, j, p, s_, rastgele):
 def parcalar(k):
     """(baş, gövde, kuyruk) adım sayıları; toplam adım sayısını aşmaz, en az 1 karanlık adım kalır."""
     N = k["adim"]
-    H = max(1, round(N * k["bas_u"] / 100))
+    # titreyen renk en az 3 adım: tek adımlık baş zamanla değişemez (hep yanık ya da hep sönük kalırdı)
+    H = max(3 if k.get("tit1", 0) > 0 else 1, round(N * k["bas_u"] / 100))
     G = max(0, round(N * k["govde_u"] / 100))
+    if G and k.get("tit2", 0) > 0:
+        G = max(3, G)
     T = max(1, round(N * k["kuyruk_u"] / 100))
     while H + G + T > N - 1 and (G > 0 or T > 1):
         if T >= G and T > 1:
@@ -832,29 +861,53 @@ def parcalar(k):
 
 def piksel_tablosu(k, n=1):
     """Adım adım (parlaklık 0-100, renk). n>1 ve rastgele: kuyrukta piksel başına değerler de döner.
-    Videodaki görüntü: kısa beyaz baş, arkasında düz parlak gövde (sarı/amber), sonra yerinde kalıp
-    kıvılcım gibi titreyerek sönen kuyruk (turuncudan kırmızıya koyulaşır)."""
+    Her renk (baş, gövde, kuyruk başı, kuyruk ucu) kendi titremesiyle titrer; Lineer / Sine geçişte renk başında öncekinden karışır.
+    Ayrıca adım -> renk no (1-4, karanlık 0) listesi: adım geçişi (Transition) o rengin geçiş şeklinden."""
     N, y = k["adim"], k["yog"]
     H, G, T = parcalar(k)
+    T3 = max(0, min(T, round(T * k.get("kuyruk_ort", 0.5))))
+    R = [None, k["renk1"], k["renk2"], k["renk3"], k["renk4"]]
+    rast = k["rastgele"]
+
+    def renk(no, u):
+        g = k.get(f"gec{no}", "snap")
+        if no == 1 or g == "snap":
+            return R[no]
+        t = min(1.0, u / 0.6)
+        if g == "sine":
+            t = 0.5 - 0.5 * math.cos(math.pi * t)
+        return _karisim(R[no - 1], R[no], t)
+
     kuyruk = list(range(H + G, H + G + T))
-    temel, ozel = [], {}
+    temel, ozel, nolar = [], {}, []
     for s_ in range(N):
         if s_ < H:
-            temel.append((y, k["renk1"]))
+            temel.append((tit_degeri(k, y, k["tit1"] / 100, 1, 0, s_, rast), renk(1, (s_ + 0.5) / H)))
+            nolar.append(1)
         elif s_ < H + G:
-            temel.append((round(y * (0.9 - 0.1 * (s_ - H + 1) / max(1, G))), k["renk2"]))
+            i = s_ - H
+            temel.append((tit_degeri(k, y * (0.9 - 0.1 * (i + 1) / max(1, G)), k["tit2"] / 100, 1, 0, s_, rast), renk(2, (i + 0.5) / G)))
+            nolar.append(2)
         elif s_ < H + G + T:
-            j = (s_ - H - G + 1) / (T + 1)
-            # rastgele: titreme adım adım rastgele (her piksel fazı yüzünden farklı adımda -> farklı titrer); pikseller tek tek yazılmaz
-            temel.append((kuyruk_degeri(k, j, 0, s_, k["rastgele"] and k["titreme"] > 0), _karisim(k["renk3"], k["renk4"], j)))
+            i = s_ - H - G
+            j = (i + 1) / (T + 1)
+            no = 3 if i < T3 else 4
+            u = (i + 0.5) / T3 if no == 3 else (i - T3 + 0.5) / (T - T3)
+            temel.append((tit_degeri(k, y * (0.95 - 0.35 * j), k[f"tit{no}"] / 100, j, 0, s_, rast), renk(no, u)))
+            nolar.append(no)
         else:
             # karanlık adım: renk de siyah. Dimmer'ı olmayan / algılanamayan piksellerde Dimmer 0 yetmiyor, başın rengi
             # (ör. yeşil) yanık kalıyordu. Baş preset rengiyse (ölçeklenemez) eskisi gibi preset kalır.
             temel.append((0, k["renk1"] if _preset(k["renk1"]) else "#000000"))
-    if k["rastgele"] and n > 1 and k["titreme"] > 0:
+            nolar.append(0)
+    if rast and n > 1:
         for p in range(n):
             for s_ in kuyruk:
-                ozel[(p, s_)] = kuyruk_degeri(k, (s_ - H - G + 1) / (T + 1), p, s_, True)
+                i = s_ - H - G
+                no = 3 if i < T3 else 4
+                if k[f"tit{no}"] > 0:
+                    ozel[(p, s_)] = tit_degeri(k, y * (0.95 - 0.35 * (i + 1) / (T + 1)), k[f"tit{no}"] / 100, (i + 1) / (T + 1), p, s_, True)
+    k["_nolar"] = nolar
     return temel, ozel, kuyruk
 
 
@@ -863,33 +916,37 @@ def piksel_tablosu(k, n=1):
 # kopyalanmaz; yalnız komut dizisi): adım başına Dimmer + RGB, Width, "Transition a Thru b" (Shuffle açıkken her fikstür
 # kendi geçişini bu aralıktan alır: kıvılcımlar farklı söner), Measure, Phase. Y fazı varsa MAtricks PhaseFrom/To X/Y.
 FW_PALET = {
-    "Golden Violet": ((100, 96, 87), (100, 53, 0), (67, 0, 100)), "Electric Blue": ((100, 96, 87), (0, 35, 100), (67, 0, 100)),
-    "Sunset Sky": ((100, 83, 58), (100, 32, 5), (70, 0, 90)), "Amber Teal": ((100, 92, 65), (100, 48, 0), (0, 75, 72)),
-    "Pink Ocean": ((100, 84, 92), (100, 4, 42), (0, 46, 100)), "Violet Gold": ((100, 90, 100), (55, 0, 100), (100, 63, 0)),
-    "Blue Gold": ((90, 96, 100), (0, 24, 100), (100, 62, 0)), "Red Ice": ((100, 93, 90), (100, 0, 8), (0, 85, 100)),
-    "Lime Purple": ((95, 100, 85), (55, 100, 0), (65, 0, 100)), "Cyan Coral": ((90, 100, 100), (0, 85, 100), (100, 25, 18)),
-    "Magenta Lime": ((100, 88, 98), (100, 0, 72), (55, 100, 0)), "Royal Gold": ((96, 90, 100), (30, 0, 100), (100, 75, 0)),
-    "Tropical": ((90, 100, 93), (0, 100, 50), (0, 35, 100)), "Fire Storm": ((100, 95, 75), (100, 48, 0), (100, 0, 3)),
-    "Aurora": ((85, 100, 95), (0, 100, 65), (34, 5, 100)), "Cherry Blossom": ((100, 94, 97), (100, 36, 62), (75, 4, 65)),
-    "Ocean Depths": ((88, 100, 100), (0, 75, 100), (0, 12, 85)), "Emerald Glow": ((90, 100, 90), (0, 100, 38), (0, 52, 50)),
-    "Rose Gold": ((100, 94, 82), (100, 42, 32), (80, 8, 35)), "Neon Party": ((100, 90, 100), (100, 0, 70), (0, 85, 100)),
-    "Citrus": ((100, 100, 82), (100, 65, 0), (55, 100, 0)), "Ice Fire": ((90, 100, 100), (0, 70, 100), (100, 25, 0)),
-    "Ruby Gold": ((100, 94, 82), (100, 3, 10), (100, 70, 0)), "Northern Lights": ((85, 100, 95), (0, 100, 65), (70, 0, 90)),
+    "Altın mor": ((100, 96, 87), (100, 53, 0), (67, 0, 100)), "Elektrik mavisi": ((100, 96, 87), (0, 35, 100), (67, 0, 100)),
+    "Gün batımı": ((100, 83, 58), (100, 32, 5), (70, 0, 90)), "Amber turkuaz": ((100, 92, 65), (100, 48, 0), (0, 75, 72)),
+    "Pembe okyanus": ((100, 84, 92), (100, 4, 42), (0, 46, 100)), "Mor altın": ((100, 90, 100), (55, 0, 100), (100, 63, 0)),
+    "Mavi altın": ((90, 96, 100), (0, 24, 100), (100, 62, 0)), "Kırmızı buz": ((100, 93, 90), (100, 0, 8), (0, 85, 100)),
+    "Limon mor": ((95, 100, 85), (55, 100, 0), (65, 0, 100)), "Camgöbeği mercan": ((90, 100, 100), (0, 85, 100), (100, 25, 18)),
+    "Magenta limon": ((100, 88, 98), (100, 0, 72), (55, 100, 0)), "Kraliyet altını": ((96, 90, 100), (30, 0, 100), (100, 75, 0)),
+    "Tropik": ((90, 100, 93), (0, 100, 50), (0, 35, 100)), "Ateş fırtınası": ((100, 95, 75), (100, 48, 0), (100, 0, 3)),
+    "Şafak": ((85, 100, 95), (0, 100, 65), (34, 5, 100)), "Kiraz çiçeği": ((100, 94, 97), (100, 36, 62), (75, 4, 65)),
+    "Derin okyanus": ((88, 100, 100), (0, 75, 100), (0, 12, 85)), "Zümrüt": ((90, 100, 90), (0, 100, 38), (0, 52, 50)),
+    "Gül altını": ((100, 94, 82), (100, 42, 32), (80, 8, 35)), "Neon parti": ((100, 90, 100), (100, 0, 70), (0, 85, 100)),
+    "Narenciye": ((100, 100, 82), (100, 65, 0), (55, 100, 0)), "Buz ateş": ((90, 100, 100), (0, 70, 100), (100, 25, 0)),
+    "Yakut altın": ((100, 94, 82), (100, 3, 10), (100, 70, 0)), "Kuzey ışıkları": ((85, 100, 95), (0, 100, 65), (70, 0, 90)),
 }
 # hazırlar: genişlik, geçiş başı, geçiş sonu, dimmer (3 adım), shuffle, X wings, Y wings, X faz sonu, Y faz sonu
 FW_HAZIR = {
-    "Firework Original": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 0, 0, 360, 0),
-    "Soft Spark": ((5, 8, 75), (0, 0, 0), (0, 35, 35), (60, 40, 0), True, 0, 0, 360, 0),
-    "Long Tail": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), True, 0, 0, 360, 0),
-    "Fast Spark": ((1, 4, 40), (0, 0, 0), (0, 25, 25), (60, 40, 0), True, 0, 0, 360, 0),
-    "Off Shuffle": ((1, 1, 40), (0, 10, 10), (0, 10, 10), (60, 40, 0), False, 0, 0, 360, 0),
-    "X Wings 2": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 360, 0),
-    "Y Wings 2": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 0, 2, 360, 360),
-    "XY Wings 2": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 2, 360, 360),
-    "X Wings 2 Shuffle": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 0, 360, 0),
-    "XY Wings 2 Shuffle": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 2, 360, 360),
-    "X Wings 2 0-180": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 180, 0),
+    "Klasik kıvılcım": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 0, 0, 360, 0),
+    "Yumuşak kıvılcım": ((5, 8, 75), (0, 0, 0), (0, 35, 35), (60, 40, 0), True, 0, 0, 360, 0),
+    "Uzun kuyruk": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), True, 0, 0, 360, 0),
+    "Hızlı kıvılcım": ((1, 4, 40), (0, 0, 0), (0, 25, 25), (60, 40, 0), True, 0, 0, 360, 0),
+    "Karışıksız sıra": ((1, 1, 40), (0, 10, 10), (0, 10, 10), (60, 40, 0), False, 0, 0, 360, 0),
+    "İki yana (X)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 360, 0),
+    "İki yana (Y)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 0, 2, 360, 360),
+    "Dört yana (XY)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 2, 360, 360),
+    "İki yana karışık (X)": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 0, 360, 0),
+    "Dört yana karışık (XY)": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 2, 360, 360),
+    "İki yana yarım tur (X)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 180, 0),
 }
+# eski (İngilizce) adlar: kayıtlı şovlar açılınca Türkçe karşılığına çevrilir
+FW_ESKI = {"Firework Original": "Klasik kıvılcım", "Soft Spark": "Yumuşak kıvılcım", "Long Tail": "Uzun kuyruk", "Fast Spark": "Hızlı kıvılcım", "Off Shuffle": "Karışıksız sıra", "X Wings 2": "İki yana (X)", "Y Wings 2": "İki yana (Y)", "XY Wings 2": "Dört yana (XY)", "X Wings 2 Shuffle": "İki yana karışık (X)", "XY Wings 2 Shuffle": "Dört yana karışık (XY)", "X Wings 2 0-180": "İki yana yarım tur (X)", "Golden Violet": "Altın mor", "Electric Blue": "Elektrik mavisi", "Sunset Sky": "Gün batımı", "Amber Teal": "Amber turkuaz", "Pink Ocean": "Pembe okyanus", "Violet Gold": "Mor altın", "Blue Gold": "Mavi altın", "Red Ice": "Kırmızı buz", "Lime Purple": "Limon mor", "Cyan Coral": "Camgöbeği mercan", "Magenta Lime": "Magenta limon", "Royal Gold": "Kraliyet altını", "Tropical": "Tropik", "Fire Storm": "Ateş fırtınası", "Aurora": "Şafak", "Cherry Blossom": "Kiraz çiçeği", "Ocean Depths": "Derin okyanus", "Emerald Glow": "Zümrüt", "Rose Gold": "Gül altını", "Neon Party": "Neon parti", "Citrus": "Narenciye", "Ice Fire": "Buz ateş", "Ruby Gold": "Yakut altın", "Northern Lights": "Kuzey ışıkları"}
+# hazır seçilince renkleri de gelir (Palet sonra değiştirilebilir)
+FW_HAZIR_PALET = {"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı"}
 FW_ATTR = ("Dimmer", "ColorRGB_R", "ColorRGB_G", "ColorRGB_B")
 
 
@@ -898,10 +955,11 @@ def _fw_hex(rgb):
 
 
 def firework_temizle(k):
-    h = FW_HAZIR.get(k.get("fw_hazir")) or FW_HAZIR["Firework Original"]
-    pal = FW_PALET.get(k.get("fw_palet")) or FW_PALET["Golden Violet"]
-    out = {"fw_hazir": k.get("fw_hazir") if k.get("fw_hazir") in FW_HAZIR else "Firework Original",
-           "fw_palet": k.get("fw_palet") if k.get("fw_palet") in FW_PALET else "Golden Violet",
+    k = dict(k, fw_hazir=FW_ESKI.get(k.get("fw_hazir"), k.get("fw_hazir")), fw_palet=FW_ESKI.get(k.get("fw_palet"), k.get("fw_palet")))
+    h = FW_HAZIR.get(k.get("fw_hazir")) or FW_HAZIR["Klasik kıvılcım"]
+    pal = FW_PALET.get(k.get("fw_palet")) or FW_PALET["Altın mor"]
+    out = {"fw_hazir": k.get("fw_hazir") if k.get("fw_hazir") in FW_HAZIR else "Klasik kıvılcım",
+           "fw_palet": k.get("fw_palet") if k.get("fw_palet") in FW_PALET else "Altın mor",
            "fw_shuffle": k.get("fw_shuffle", h[4]) is not False,
            "fw_ywings": int(_sayi(k.get("fw_ywings"), h[6], 0, 8)),
            "fw_yfaz": int(_sayi(k.get("fw_yfaz"), h[8], -1440, 1440)),
@@ -977,9 +1035,17 @@ def piksel_komutlari(k, bpm):
             continue
         out += ["ClearSelection", gk] + MX_SIFIR
         dimsiz = dimmersiz_mi(g)
+        nolar = k.get("_nolar") or []
+        yumusak = any(k.get(f"gec{no}") != "snap" for no in set(nolar) if no)
         for i, (v, r) in enumerate(temel, 1):
             out.append(_adim(i))
             out += _parlak_rgb(v, r, dimsiz)
+            if yumusak:  # renk başına geçiş: Snap keskin, Lineer adım boyunca geçer, Sine yumuşak (Accel / Decel -100)
+                ilk = nolar[i - 1] and (i == 1 or nolar[i - 2] != nolar[i - 1])  # geçiş yalnız rengin ilk adımında (titreme keskin kalsın)
+                g = k.get(f"gec{nolar[i - 1]}", "snap") if ilk else "snap"
+                out.append(f"At Transition {0 if g == 'snap' else 100}")
+                if g == "sine":
+                    out += ["At Acceleration -100", "At Deceleration -100"]
         if ozel:  # kuyruğu piksel piksel: Next ile seçimde tek tek
             for p in range(n):
                 out.append("Next")
@@ -1005,12 +1071,13 @@ def piksel_komutlari(k, bpm):
         if mx_faz:
             faz_katman = None
         if k.get("_hizyok"):
-            out += ["At Measure %g" % k["vurus"], "At Transition 0"]
+            out += ["At Measure %g" % k["vurus"]] + ([] if yumusak else ["At Transition 0"])
         elif k.get("_sm"):
             for a in ATTR["piksel"]:
                 out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}', f'Attribute "{a}" At Measure %g' % k["vurus"]]
-            out.append("At Transition 0")
+            if not yumusak:
+                out.append("At Transition 0")
         else:
-            out += ["At Speed Hz %.3f" % hz(DIMMER_BPM, k["vurus"]), "At Transition 0"]  # piksel = dimmer: sabit 60 BPM
+            out += ["At Speed Hz %.3f" % hz(DIMMER_BPM, k["vurus"])] + ([] if yumusak else ["At Transition 0"])  # piksel = dimmer: sabit 60 BPM
         out += ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
     return out

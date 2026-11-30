@@ -125,7 +125,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef .grp{cursor:pointer;padding:5px 6px;border-radius:3px;border-bottom:0;margin-bottom:2px;background:#151515}#ef .grp:hover{background:#1e1e1e}#ef .grp.on{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}
 #ef .row.efyeni{margin-top:0}#ef .row.efyeni>button{padding:6px 11px;background:#1f2c35;border-color:#3d6b85;color:#cfe8f7}#ef_liste{display:flex;flex-wrap:wrap;gap:4px}
 #ef_liste .kl{display:flex;gap:6px;align-items:center;padding:5px 10px;border-radius:3px;border:1px solid #333;background:#181818;cursor:pointer;font-size:12px}#ef_liste .note{margin:0}
-#ef .fwkartlar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}#ef .fwk{border:1px solid #333;border-radius:3px;padding:5px 7px;background:#151515}#ef .fwk b{color:#e9c46a}#ef .fwk input[type=color]{width:30px;height:22px;padding:0;border:1px solid #444}#ef .fwgizli{display:none!important}#ef_liste .kl b{flex:none!important;max-width:220px}#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
+#ef .fwkartlar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}#ef .cskartlar{grid-template-columns:repeat(4,1fr)}#ef .csw{margin-left:auto;width:26px;height:16px;border:1px solid #666}#ef .segb.csbar{height:28px}#ef .segb.csbar i:not(:last-child){border-right-width:5px}#ef .csbar i{position:relative}#ef .csbar .cst{position:absolute;left:4px;top:5px;white-space:nowrap;font:600 11px system-ui;color:#000;background:#fffc;border-radius:3px;padding:1px 4px;pointer-events:none}#ef .fwk{border:1px solid #333;border-radius:3px;padding:5px 7px;background:#151515}#ef .fwk b{color:#e9c46a}#ef .fwk input[type=color]{width:30px;height:22px;padding:0;border:1px solid #444}#ef .fwgizli{display:none!important}#ef_liste .kl b{flex:none!important;max-width:220px}#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
 #ef_a_gal .gtiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}#ef_a_gal .gt canvas{height:34px}
 #ef .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 #ef select,#ef input{font-size:12px;padding:3px 6px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:5px}
@@ -1510,7 +1510,8 @@ const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:
   pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan'},adim:{ozel:'Adım adım'},
   kombo:{ozel:'Kombine'},hazir:{},
   piksel:{kuyruklu:'Color shift (tek yöne akan renk)',havai_fisek:'Color shift random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki color shift'}};
-const PIKSEL_VARS={sablon:'ates',renk1:'beyaz',renk2:'amber',renk3:'turuncu',renk4:'kirmizi',yog:100,bas_u:5,govde_u:28,kuyruk_u:37,titreme:70,rastgele:true,tekrar:1,kayma:0,adim:24,vurus:4,tohum:7};
+const CS_SIFIR={tit1:null,tit2:null,tit3:null,tit4:null,gec1:null,gec2:null,gec3:null,gec4:null,kuyruk_ort:null};
+const PIKSEL_VARS={...CS_SIFIR,sablon:'ates',renk1:'beyaz',renk2:'amber',renk3:'turuncu',renk4:'kirmizi',yog:100,bas_u:5,govde_u:28,kuyruk_u:37,titreme:70,rastgele:true,tekrar:1,kayma:0,adim:24,vurus:4,tohum:7};
 // Hazır şablonlar (seçince alanları doldurur, sonra istediğin gibi değiştirirsin)
 const PIKSEL_SABLON={
   ates:['Ateş fırtınası (beyaz baş, amber gövde, turuncu→kırmızı kıvılcım)',{renk1:'beyaz',renk2:'amber',renk3:'turuncu',renk4:'kirmizi',bas_u:5,govde_u:28,kuyruk_u:37,titreme:70,vurus:4}],
@@ -1593,11 +1594,17 @@ function grupCipleri(k){if(!EF.rig.length)return '';const sec=grupListe(k);
 const NUM_IPUCU={faz1:'Comet: faz başından sonuna (ör. 0 thru 360). 720 = iki tur, ters yön için 360 thru 0',titreme:'Kuyruk ne kadar kıvılcım gibi titresin (0 = düz söner, 100 = çok titrer)',tekrar:'Döngüde aynı anda kaç comet aksın',
   kayma:'Comet\'in başlangıç yerini kaç piksel kaydırır (- sola, + sağa)',adim:'MA3\'e giden adım sayısı (6-48): çok = daha yumuşak akar ama konsolu yorar',
   tohum:'Titreme deseninin numarası: değiştir = başka desen, aynı sayı = hep aynı desen',vurus:'Bir tur kaç vuruşta biter (büyük = yavaş)'};
-function segBar(k){const [a,b,c]=segOf(k),d=Math.max(0,100-a-b-c),col=v=>rgbHex(v);
-  return `<div class="segw" style="width:100%"><div class="segb" title="Sarı çizgileri sürükle: baş sonu, gövde sonu, KUYRUK UCU (kuyruk ile karanlık arası)">
-    <i style="width:${a}%;background:${col(k.renk1)}"></i><i style="width:${b}%;background:${col(k.renk2)}"></i>
-    <i style="width:${c}%;background:linear-gradient(90deg,${col(k.renk3)},${col(k.renk4||'kirmizi')});background-size:100% 100%" class="kq"></i><i style="width:${d}%;background:#111"></i></div>
-    <div class="segl"><span>Baş ${Math.round(a)}%</span><span>Gövde ${Math.round(b)}%</span><span>Titreyen kuyruk ${Math.round(c)}%</span><span>Karanlık ${Math.round(d)}%</span></div></div>`}
+function segBar(k){const S=segDort(k),d=Math.max(0,100-S[0]-S[1]-S[2]-S[3]),C=[1,2,3,4].map(n=>rgbHex(n===4?(k.renk4||'kirmizi'):k['renk'+n]));
+  const bg=n=>{const g=gecOf(k,n),c=C[n-1],a=C[n-2];if(n===1||g==='snap')return c;return g==='sine'?`linear-gradient(in oklab 90deg,${a} 0%,${a} 6%,${c} 54%,${c} 100%)`:`linear-gradient(in oklab 90deg,${a} 0%,${c} 60%,${c} 100%)`};
+  const AD=['Baş','Gövde','Kuyruk başı','Kuyruk ucu'];
+  return `<div class="segw" style="width:100%"><div class="segb csbar" title="Siyah çizgiler renklerin sınırı: sağa sola çek (çizgiler efekte gitmez)">
+    ${S.map((w,j)=>`<i style="width:${w}%;background:${bg(j+1)}">${titOf(k,j+1)>0?`<span class="cst">⚡ ${titOf(k,j+1)}%</span>`:''}</i>`).join('')}<i style="width:${d}%;background:#111"></i></div>
+    <div class="segl" style="justify-content:flex-start;gap:18px">${S.map((w,j)=>`<span>${AD[j]} ${Math.round(w)}%</span>`).join('')}<span>Karanlık ${Math.round(d)}%</span><span style="margin-left:auto;color:#999">siyah çizgi = renklerin sınırı, sağa sola çek (efekte gitmez) · ⚡ = o renk titriyor</span></div></div>`}
+// Color shift renk başına titreme / geçiş. Eski kayıtlarda yoksa: baş ve gövde titremez, kuyruk eski "Titreme %" ile titrer;
+// kuyruk ucuna geçiş lineer (eskisi gibi kuyruk boyunca renk 3 -> 4 karışır).
+function titOf(k,n){const v=k['tit'+n];if(v!=null&&v!=='')return Math.max(0,Math.min(100,+v||0));return n<3?0:(k.titreme_acik===false?0:(k.titreme??60))}
+function gecOf(k,n){const v=k['gec'+n];return ['snap','lineer','sine'].includes(v)?v:(n===4?'lineer':'snap')}
+function segDort(k){const [a,b,c]=segOf(k),o=Math.max(.05,Math.min(.95,k.kuyruk_ort==null||k.kuyruk_ort===''?.5:+k.kuyruk_ort));return [a,b,c*o,c*(1-o)]}
 function efHedef(){const b=(D.bolumler||[]).find(x=>x.ad===$('#ef_bolum').value);if(!b){$('#ef_hedef').textContent='';return}
   const ana=D.seritler.find(s=>s.ad==='ANA'),e=ana&&ana.olaylar.find(e=>e.bas>=b.bas-0.1&&e.bas<b.bit);const sq=EF.seqler.ANA;
   $('#ef_hedef').innerHTML=e?`Bu bölümün cue'su: <b>Sequence ${sq||'?'} Cue ${e.cue}</b> (${e.ad}). Masada beğenince: <code>Store Sequence ${sq||'?'} Cue ${e.cue} /m</code>`:'Bu bölümde ANA cue yok.'}
@@ -1624,14 +1631,16 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     if(t==='firework'){const kart=(n,ad)=>`<div class="fwk"><div class="row" style="margin:0"><b>${n} · ${ad}</b><input type="color" class="f_fw_c${n}" value="${k['fw_c'+n]||'#ffffff'}" style="margin-left:auto"></div>`
         +`<div class="row">${num('fw_d'+n,'Dimmer',0,0,100)}${num('fw_w'+n,'Genişlik %',2,0,3200)}</div><div class="row">${num('fw_tf'+n,'Geçiş %',0,0,100)}${num('fw_tt'+n,'thru',0,0,100)}</div>`
         +`<div class="row"><label title="Bu renge geçiş: Snap keskin (Transition 0), Lineer düz, Sine yumuşak (Accel / Decel -100)">Geçiş şekli<select class="f_fw_g${n}">${[['lineer','Lineer'],['snap','Snap'],['sine','Sine']].map(([a,b])=>`<option value="${a}"${(k['fw_g'+n]||'lineer')===a?' selected':''}>${b}</option>`).join('')}</select></label></div></div>`;
-      p=`<label>Hazır<select class="f_fw_hazir">${Object.keys(FW_HAZIR).map(a=>`<option${a===k.fw_hazir?' selected':''}>${a}</option>`).join('')}</select></label>`
-        +`<label>Palet<select class="f_fw_palet">${Object.keys(FW_PALET).map(a=>`<option${a===k.fw_palet?' selected':''}>${a}</option>`).join('')}</select></label>`
+      p=`<label>Hazır<select class="f_fw_hazir">${Object.keys(FW_HAZIR).map(a=>`<option${a===(FW_ESKI[k.fw_hazir]||k.fw_hazir)?' selected':''}>${a}</option>`).join('')}</select></label>`
+        +`<label>Palet<select class="f_fw_palet">${Object.keys(FW_PALET).map(a=>`<option${a===(FW_ESKI[k.fw_palet]||k.fw_palet)?' selected':''}>${a}</option>`).join('')}</select></label>`
         +fwBar(k)+`<div class="fwkartlar">${kart(1,'Kıvılcım')}${kart(2,'Ana')}${kart(3,'Kuyruk')}</div>`
         +`<label title="Açık: her fikstür geçişini a..b arasından karışık alır (kıvılcımlar farklı söner)"><input type="checkbox" class="f_fw_shuffle"${k.fw_shuffle===false?'':' checked'}> Shuffle</label>${num('tohum','Tohum',7,1,9999)}<button class="f_fw_tohum" type="button">Yeni tohum</button>`
         +num('fw_ywings','Y wings',0,0,8)+num('fw_yfaz','Y faz°',0,-1440,1440,15)}
     if(t==='piksel')p=`<label>Şablon<select class="f_sablon">${Object.entries(PIKSEL_SABLON).map(([a,b])=>`<option value="${a}"${a===k.sablon?' selected':''}>${b[0]}</option>`).join('')}</select></label>`
       +`<label>Baş${rs('renk1')}</label><label>Gövde${rs('renk2')}</label><label>Kuyruk başı${rs('renk3')}</label><label>Kuyruk ucu${rs('renk4')}</label>`+num('yog','Parlaklık',100,0,100)
-      +segBar(k)+`<label title="Kapalı: kuyruk titremeden, düz söner"><input type="checkbox" class="f_titreme_acik"${k.titreme_acik===false?'':' checked'}> Titreme</label>`+num('titreme','Titreme %',60,0,100,5)
+      +segBar(k)+`<div class="fwkartlar cskartlar">${['Baş','Gövde','Kuyruk başı','Kuyruk ucu'].map((ad,j)=>{const n=j+1;return `<div class="fwk"><div class="row" style="margin:0"><b>${n} · ${ad}</b><span class="csw" style="background:${rgbHex(n===4?(k.renk4||'kirmizi'):k['renk'+n])}"></span></div>`
+        +`<div class="row"><label title="Bu renk ne kadar titresin: 0 = hiç titremez düz yanar, 100 = strob gibi yanıp söner">Titreme %<input class="f_tit${n}" type="number" value="${titOf(k,n)}" min="0" max="100" step="5"></label>`
+        +`<label title="Bu renge geçiş: Snap keskin (Transition 0), Lineer düz, Sine yumuşak (Accel / Decel -100)">Geçiş<select class="f_gec${n}">${[['snap','Snap'],['lineer','Lineer'],['sine','Sine']].map(([a,b])=>`<option value="${a}"${gecOf(k,n)===a?' selected':''}>${b}</option>`).join('')}</select></label></div></div>`}).join('')}</div>`
       +`<label title="Açık: kuyruktaki titreme adım adım rastgele (her piksel farklı anda kıvılcımlanır). Kapalı: düzenli yanıp sönme."><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Rastgele</label>`
       +num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',24,6,48)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
@@ -1656,7 +1665,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       const n=inp.className.replace('f_','');let v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
       // sayı kutusu sınırları: yazılan değer sessizce başka bir şeye dönmesin (ör. Adım 100 -> en çok 48), kutuda da görünsün
       if(inp.type==='number'&&inp.value!==''&&inp.max!==''&&inp.min!==''){const c=Math.max(+inp.min,Math.min(+inp.max,v));if(c!==v){v=c;inp.value=c;msg(`${n}: ${inp.min} ile ${inp.max} arası olabilir, ${c} yapıldı`,2500)}}
-      k[n]=v;if(/^fw_[cdwg]|^fw_t[ft]/.test(n)){const fw=b.querySelector('.fwbarw');if(fw){const y=document.createElement('div');y.innerHTML=fwBar(k);fw.querySelector('.fwbar').innerHTML=y.querySelector('.fwbar').innerHTML;fw.querySelector('.fwbarl').innerHTML=y.querySelector('.fwbarl').innerHTML}}if(n==='fw_hazir'){fwUygula(k,v);efCiz()}if(n==='fw_palet'){fwPalet(k,v);efCiz()}if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='firework')fwYeniK(k);if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
+      k[n]=v;if(/^(tit|gec)[1-4]$/.test(n)){const w=b.querySelector('.segw');if(w){const y=document.createElement('div');y.innerHTML=segBar(k);w.innerHTML=y.firstElementChild.innerHTML}}if(/^fw_[cdwg]|^fw_t[ft]/.test(n)){const fw=b.querySelector('.fwbarw');if(fw){const y=document.createElement('div');y.innerHTML=fwBar(k);fw.querySelector('.fwbar').innerHTML=y.querySelector('.fwbar').innerHTML;fw.querySelector('.fwbarl').innerHTML=y.querySelector('.fwbarl').innerHTML}}if(n==='fw_hazir'){fwUygula(k,v);efCiz()}if(n==='fw_palet'){fwPalet(k,v);efCiz()}if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='firework')fwYeniK(k);if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},CS_SIFIR,PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
     const ft=b.querySelector('.f_fw_tohum');if(ft)ft.onclick=()=>{k.tohum=1+Math.floor(Math.random()*9999);dirty=true;efCiz();efDegisti()};
     b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti(true)};
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
@@ -1671,13 +1680,13 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
         b.querySelector('.fwbarl').innerHTML=yeni.firstElementChild.querySelector('.fwbarl').innerHTML;dirty=true};
       const up=()=>{fb.removeEventListener('pointermove',mv);fb.removeEventListener('pointerup',up);efDegisti()};
       fb.addEventListener('pointermove',mv);fb.addEventListener('pointerup',up);mv(ev)});
-    const sb=b.querySelector('.segb');if(sb)sb.addEventListener('pointerdown',ev=>{ev.preventDefault();sb.setPointerCapture(ev.pointerId);
-      const r=sb.getBoundingClientRect(),pc=x=>Math.max(0,Math.min(100,(x-r.left)/r.width*100));let [a,bb,c]=segOf(k);
-      const sinir=[a,a+bb,a+bb+c],p0=pc(ev.clientX),hi=sinir.reduce((m,v,j)=>Math.abs(v-p0)<Math.abs(sinir[m]-p0)?j:m,0);
-      const mv=e=>{const p=pc(e.clientX);sinir[hi]=Math.max(hi?sinir[hi-1]:1,Math.min(hi<2?sinir[hi+1]:99,p));if(hi===0)sinir[0]=Math.max(1,sinir[0]);
-        k.bas_u=+sinir[0].toFixed(1);k.govde_u=+(sinir[1]-sinir[0]).toFixed(1);k.kuyruk_u=+Math.max(1,sinir[2]-sinir[1]).toFixed(1);
-        const w=sb.children;w[0].style.width=k.bas_u+'%';w[1].style.width=k.govde_u+'%';w[2].style.width=k.kuyruk_u+'%';w[3].style.width=Math.max(0,100-k.bas_u-k.govde_u-k.kuyruk_u)+'%';
-        const L2=b.querySelectorAll('.segl span');L2[0].textContent='Baş '+Math.round(k.bas_u)+'%';L2[1].textContent='Gövde '+Math.round(k.govde_u)+'%';L2[2].textContent='Titreyen kuyruk '+Math.round(k.kuyruk_u)+'%';L2[3].textContent='Karanlık '+Math.round(Math.max(0,100-k.bas_u-k.govde_u-k.kuyruk_u))+'%';dirty=true};
+    const sb=b.querySelector('.segb.csbar');if(sb)sb.addEventListener('pointerdown',ev=>{ev.preventDefault();sb.setPointerCapture(ev.pointerId);
+      const r=sb.getBoundingClientRect(),pc=x=>Math.max(0,Math.min(100,(x-r.left)/r.width*100)),S=segDort(k);
+      const sinir=[S[0],S[0]+S[1],S[0]+S[1]+S[2],S[0]+S[1]+S[2]+S[3]],p0=pc(ev.clientX),hi=sinir.reduce((m,v,j)=>Math.abs(v-p0)<Math.abs(sinir[m]-p0)?j:m,0);
+      const mv=e=>{const p=pc(e.clientX);sinir[hi]=Math.max(hi?sinir[hi-1]+.5:1,Math.min(hi<3?sinir[hi+1]-.5:99,p));
+        k.bas_u=+sinir[0].toFixed(1);k.govde_u=+(sinir[1]-sinir[0]).toFixed(1);const c3=Math.max(.5,sinir[2]-sinir[1]),c4=Math.max(.5,sinir[3]-sinir[2]);
+        k.kuyruk_u=+(c3+c4).toFixed(1);k.kuyruk_ort=+(c3/(c3+c4)).toFixed(3);
+        const y=document.createElement('div');y.innerHTML=segBar(k);sb.innerHTML=y.querySelector('.segb').innerHTML;b.querySelector('.segw .segl').innerHTML=y.querySelector('.segl').innerHTML;dirty=true};
       const up=()=>{sb.removeEventListener('pointermove',mv);sb.removeEventListener('pointerup',up);efDegisti()};
       sb.addEventListener('pointermove',mv);sb.addEventListener('pointerup',up);mv(ev)});
     b.querySelector('.f_yavas').onclick=()=>{k.vurus=Math.min(32,(+k.vurus||1)*2);dirty=true;efCiz();efDegisti()};
@@ -1714,19 +1723,19 @@ $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Kons
   const {ok,j}=await efPost('efekt',{islem:'oner',bolum:$('#ef_bolum').value,gruplar:EF.rig});if(!ok)return;
   D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti(true);msg(j.katmanlar.length+' katman önerildi')};
 // Tiki kapalı katmanda bir şey değiştirince katman kendiliğinden açılır (değişiklik konsola gitsin; tik yalnız elle kapatmak için)
-function efDegisti(tik){if(!tik){const k=efKatmanlar()[EF.aktif];if(k&&k.acik===false){k.acik=true;const b=document.querySelector(`#ef_katmanlar .box.k[data-i="${EF.aktif}"]`);
+function efDegisti(tik){EF.bos=false;if(!tik){const k=efKatmanlar()[EF.aktif];if(k&&k.acik===false){k.acik=true;const b=document.querySelector(`#ef_katmanlar .box.k[data-i="${EF.aktif}"]`);
     if(b){b.classList.remove('off');const c=b.querySelector('.f_acik');if(c)c.checked=true}efListe();msg("Katman açıldı: değişiklik konsola gidiyor",2500)}}
   if(!$('#ef_live').checked)return;clearTimeout(EF.t);EF.t=setTimeout(efGonder,250)}
 function efAdet(k){const g=EF.rig.find(g=>String(k.grup).split(',')[0].trim()===g.ad||String(k.grup).split(',')[0].trim()===String(g.no));return g?(g.fikstur||[]).length:0}
 // Gönderimler sıraya girer: biri giderken yeni değişiklik olursa (ör. renk) o bitince EN SON hâl bir kez daha gider.
 // (İki gönderim üst üste binince konsolda eski / yeni komutlar karışıp renkler yarım güncelleniyordu.)
 let EF_GIDIYOR=false,EF_BEKLE=false;
-async function efGonder(){if(EF_GIDIYOR){EF_BEKLE=true;return}EF_GIDIYOR=true;
+async function efGonder(){EF.bos=false;if(EF_GIDIYOR){EF_BEKLE=true;return}EF_GIDIYOR=true;
   try{do{EF_BEKLE=false;const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam()});
     if(!ok){efLog(j.hata||'gönderilemedi');break}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}while(EF_BEKLE)}finally{EF_GIDIYOR=false}}
 $('#ef_gonder').onclick=efGonder;
 $('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').checked);if($('#ef_live').checked)efGonder()};
-$('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});efLog(ok?'ClearAll gönderildi':(j.hata||'hata'))};
+$('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});if(ok)EF.bos=true;efLog(ok?'ClearAll gönderildi (önizleme de karardı; gönderince ya da bir şey değiştirince yeniden oynar)':(j.hata||'hata'))};
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
   efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};
 $('#ef_formpreset').onclick=async()=>{const ad=$('#ef_pad').value||$('#ef_bolum').value,no=+$('#ef_pno').value;
@@ -1820,27 +1829,35 @@ function rgbHex(v){return '#'+rgbOf(v).map(c=>Math.round(c*2.55).toString(16).pa
 const PM=2147483647;
 function rnd(t,p,s){let x=(t*1000003+p*7919+s*104729)%(PM-1)+1;for(let i=0;i<4;i++){x=x*16807%PM;x=(x^Math.floor(x/8192))%(PM-1)+1}return x/PM}
 function karisim(a,b,t){if(/^P/.test(a||'')||/^P/.test(b||''))return t<.5?a:b;const A=rgbOf(a),B=rgbOf(b);return '#'+A.map((x,i)=>Math.round((x+(B[i]-x)*t)*2.55).toString(16).padStart(2,'0')).join('')}
-function kuyrukDeger(k,j,p,s,rast){const y=k.yog??100,tit=k.titreme_acik===false?0:(k.titreme??60)/100,taban=y*(.95-.35*j);
-  if(!rast)return Math.round(taban*(1-tit*(s%2?.8:0)));const r=rnd(k.tohum||7,p,s),r2=rnd(k.tohum||7,p,s+500),yg=1-tit*(.35+.55*j);
+// titreyen adımın parlaklığı (efekt.py tit_degeri ile aynı). jg: titremenin gücü (kuyrukta uca doğru artar, baş / gövdede 1)
+function titDeger(k,taban,tit,jg,p,s,rast){if(tit<=0)return Math.round(taban);if(!rast)return Math.round(taban*(1-tit*(s%2?.8:0)));
+  const r=rnd(k.tohum||7,p,s),r2=rnd(k.tohum||7,p,s+500),yg=1-tit*(.35+.55*jg);
   return Math.max(0,Math.min(100,Math.round(r<yg?taban*(.55+.45*r2):taban*.08)))}
 // efekt.py piksel_tablosu ile aynı hesap
-function parcalarJS(k){const N=k.adim||24,[a,b,c]=segOf(k);let H=Math.max(1,Math.round(N*a/100)),G=Math.max(0,Math.round(N*b/100)),T=Math.max(1,Math.round(N*c/100));
+function parcalarJS(k){const N=k.adim||24,[a,b,c]=segOf(k);let H=Math.max(titOf(k,1)>0?3:1,Math.round(N*a/100)),G=Math.max(0,Math.round(N*b/100)),T=Math.max(1,Math.round(N*c/100));if(G&&titOf(k,2)>0)G=Math.max(3,G);
   while(H+G+T>N-1&&(G>0||T>1)){if(T>=G&&T>1)T--;else G--}return [H,G,T]}
 // efekt.py piksel_tablosu ile aynı hesap
-function pikselTablo(k){const N=k.adim||24,y=k.yog??100,[H,G,Tn]=parcalarJS(k),T=[];
-  for(let s=0;s<N;s++){if(s<H)T.push([y,k.renk1]);else if(s<H+G)T.push([Math.round(y*(.9-.1*(s-H+1)/Math.max(1,G))),k.renk2]);
-    else if(s<H+G+Tn){const j=(s-H-G+1)/(Tn+1);T.push([kuyrukDeger(k,j,0,s,k.rastgele!==false&&(k.titreme??60)>0),karisim(k.renk3,k.renk4||'kirmizi',j),j])}else T.push([0,k.renk1])}
+// Adım: [parlaklık, renk, kuyruk j, renk no 1-4 (0 karanlık)]. Renge geçiş: Snap düz renk; Lineer / Sine renk başında öncekinden karışır
+function pikselTablo(k){const N=k.adim||24,y=k.yog??100,[H,G,Tn]=parcalarJS(k),T=[],rast=k.rastgele!==false,o=segDort(k),T3=Math.max(0,Math.min(Tn,Math.round(Tn*o[2]/Math.max(.001,o[2]+o[3]))));
+  const R=[null,k.renk1,k.renk2,k.renk3,k.renk4||'kirmizi'];
+  const renk=(n,u)=>{const g=gecOf(k,n);if(n===1||g==='snap')return R[n];let t=Math.min(1,u/.6);if(g==='sine')t=.5-.5*Math.cos(Math.PI*t);return karisim(R[n-1],R[n],t)};
+  for(let s=0;s<N;s++){if(s<H)T.push([titDeger(k,y,titOf(k,1)/100,1,0,s,rast),renk(1,(s+.5)/H),0,1]);
+    else if(s<H+G){const i=s-H;T.push([titDeger(k,y*(.9-.1*(i+1)/Math.max(1,G)),titOf(k,2)/100,1,0,s,rast),renk(2,(i+.5)/G),0,2])}
+    else if(s<H+G+Tn){const i=s-H-G,j=(i+1)/(Tn+1),n=i<T3?3:4,u=n===3?(i+.5)/T3:(i-T3+.5)/(Tn-T3);T.push([titDeger(k,y*(.95-.35*j),titOf(k,n)/100,j,0,s,rast),renk(n,u),j,n])}
+    else T.push([0,k.renk1,0,0])}
   return {T,G:H+G-1,L:H+G+Tn}}
-function pikselDeger(k,tab,p,faz){const N=tab.T.length,s=Math.floor((((faz%1)+1)%1)*N),st=tab.T[s];let v=st[0];
-
-  return [v/100,rgbOf(st[1]).map(c=>c/100)]}
+function pikselDeger(k,tab,p,faz){const N=tab.T.length,f=(((faz%1)+1)%1)*N,s=Math.min(N-1,Math.floor(f)),st=tab.T[s];let v=st[0],c=rgbOf(st[1]);
+  const on=tab.T[(s+N-1)%N],g=st[3]&&on[3]!==st[3]?gecOf(k,st[3]):'snap';if(g!=='snap'){const c0=rgbOf(on[1]);let t=f-s;if(g==='sine')t=.5-.5*Math.cos(Math.PI*t);v=on[0]+(v-on[0])*t;c=c0.map((x,i)=>x+(c[i]-x)*t)}  // MA3 Transition 100: adım boyunca öncekinden geçer
+  return [v/100,c.map(x=>x/100)]}
 // Her fikstürün döngüdeki gecikmesi (0..faz/360). efekt.py yayilim_komutlari ile aynı mantık.
 // Firework (efekt.py FW_HAZIR / FW_PALET ile aynı)
-const FW_HAZIR={"Firework Original":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Soft Spark":{"w":[5,8,75],"tf":[0,0,0],"tt":[0,35,35],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Long Tail":{"w":[3,12,100],"tf":[0,0,0],"tt":[0,75,75],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Fast Spark":{"w":[1,4,40],"tf":[0,0,0],"tt":[0,25,25],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Off Shuffle":{"w":[1,1,40],"tf":[0,10,10],"tt":[0,10,10],"d":[60,40,0],"sh":false,"xw":0,"yw":0,"xf":360,"yf":0},"X Wings 2":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":0,"xf":360,"yf":0},"Y Wings 2":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":0,"yw":2,"xf":360,"yf":360},"XY Wings 2":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":2,"xf":360,"yf":360},"X Wings 2 Shuffle":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":2,"yw":0,"xf":360,"yf":0},"XY Wings 2 Shuffle":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":2,"yw":2,"xf":360,"yf":360},"X Wings 2 0-180":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":0,"xf":180,"yf":0}},FW_PALET={"Golden Violet":["#fff5de","#ff8700","#ab00ff"],"Electric Blue":["#fff5de","#0059ff","#ab00ff"],"Sunset Sky":["#ffd494","#ff520d","#b200e5"],"Amber Teal":["#ffeba6","#ff7a00","#00bfb8"],"Pink Ocean":["#ffd6eb","#ff0a6b","#0075ff"],"Violet Gold":["#ffe5ff","#8c00ff","#ffa100"],"Blue Gold":["#e5f5ff","#003dff","#ff9e00"],"Red Ice":["#ffede5","#ff0014","#00d9ff"],"Lime Purple":["#f2ffd9","#8cff00","#a600ff"],"Cyan Coral":["#e5ffff","#00d9ff","#ff402e"],"Magenta Lime":["#ffe0fa","#ff00b8","#8cff00"],"Royal Gold":["#f5e5ff","#4c00ff","#ffbf00"],"Tropical":["#e5ffed","#00ff7f","#0059ff"],"Fire Storm":["#fff2bf","#ff7a00","#ff0008"],"Aurora":["#d9fff2","#00ffa6","#570dff"],"Cherry Blossom":["#fff0f7","#ff5c9e","#bf0aa6"],"Ocean Depths":["#e0ffff","#00bfff","#001fd9"],"Emerald Glow":["#e5ffe5","#00ff61","#00857f"],"Rose Gold":["#fff0d1","#ff6b52","#cc1459"],"Neon Party":["#ffe5ff","#ff00b2","#00d9ff"],"Citrus":["#ffffd1","#ffa600","#8cff00"],"Ice Fire":["#e5ffff","#00b2ff","#ff4000"],"Ruby Gold":["#fff0d1","#ff081a","#ffb200"],"Northern Lights":["#d9fff2","#00ffa6","#b200e5"]};
-function fwUygula(k,ad){const h=FW_HAZIR[ad]||FW_HAZIR['Firework Original'];k.fw_hazir=ad;for(let n=1;n<=3;n++){k['fw_d'+n]=h.d[n-1];k['fw_w'+n]=h.w[n-1];k['fw_tf'+n]=h.tf[n-1];k['fw_tt'+n]=h.tt[n-1]}
+const FW_HAZIR={"Klasik kıvılcım":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Yumuşak kıvılcım":{"w":[5,8,75],"tf":[0,0,0],"tt":[0,35,35],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Uzun kuyruk":{"w":[3,12,100],"tf":[0,0,0],"tt":[0,75,75],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Hızlı kıvılcım":{"w":[1,4,40],"tf":[0,0,0],"tt":[0,25,25],"d":[60,40,0],"sh":true,"xw":0,"yw":0,"xf":360,"yf":0},"Karışıksız sıra":{"w":[1,1,40],"tf":[0,10,10],"tt":[0,10,10],"d":[60,40,0],"sh":false,"xw":0,"yw":0,"xf":360,"yf":0},"İki yana (X)":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":0,"xf":360,"yf":0},"İki yana (Y)":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":0,"yw":2,"xf":360,"yf":360},"Dört yana (XY)":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":2,"xf":360,"yf":360},"İki yana karışık (X)":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":2,"yw":0,"xf":360,"yf":0},"Dört yana karışık (XY)":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"d":[70,50,0],"sh":true,"xw":2,"yw":2,"xf":360,"yf":360},"İki yana yarım tur (X)":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,10,10],"d":[70,50,0],"sh":false,"xw":2,"yw":0,"xf":180,"yf":0}},FW_PALET={"Altın mor":["#fff5de","#ff8700","#ab00ff"],"Elektrik mavisi":["#fff5de","#0059ff","#ab00ff"],"Gün batımı":["#ffd494","#ff520d","#b200e5"],"Amber turkuaz":["#ffeba6","#ff7a00","#00bfb8"],"Pembe okyanus":["#ffd6eb","#ff0a6b","#0075ff"],"Mor altın":["#ffe5ff","#8c00ff","#ffa100"],"Mavi altın":["#e5f5ff","#003dff","#ff9e00"],"Kırmızı buz":["#ffede5","#ff0014","#00d9ff"],"Limon mor":["#f2ffd9","#8cff00","#a600ff"],"Camgöbeği mercan":["#e5ffff","#00d9ff","#ff402e"],"Magenta limon":["#ffe0fa","#ff00b8","#8cff00"],"Kraliyet altını":["#f5e5ff","#4c00ff","#ffbf00"],"Tropik":["#e5ffed","#00ff7f","#0059ff"],"Ateş fırtınası":["#fff2bf","#ff7a00","#ff0008"],"Şafak":["#d9fff2","#00ffa6","#570dff"],"Kiraz çiçeği":["#fff0f7","#ff5c9e","#bf0aa6"],"Derin okyanus":["#e0ffff","#00bfff","#001fd9"],"Zümrüt":["#e5ffe5","#00ff61","#00857f"],"Gül altını":["#fff0d1","#ff6b52","#cc1459"],"Neon parti":["#ffe5ff","#ff00b2","#00d9ff"],"Narenciye":["#ffffd1","#ffa600","#8cff00"],"Buz ateş":["#e5ffff","#00b2ff","#ff4000"],"Yakut altın":["#fff0d1","#ff081a","#ffb200"],"Kuzey ışıkları":["#d9fff2","#00ffa6","#b200e5"]};
+const FW_ESKI={"Firework Original": "Klasik kıvılcım", "Soft Spark": "Yumuşak kıvılcım", "Long Tail": "Uzun kuyruk", "Fast Spark": "Hızlı kıvılcım", "Off Shuffle": "Karışıksız sıra", "X Wings 2": "İki yana (X)", "Y Wings 2": "İki yana (Y)", "XY Wings 2": "Dört yana (XY)", "X Wings 2 Shuffle": "İki yana karışık (X)", "XY Wings 2 Shuffle": "Dört yana karışık (XY)", "X Wings 2 0-180": "İki yana yarım tur (X)", "Golden Violet": "Altın mor", "Electric Blue": "Elektrik mavisi", "Sunset Sky": "Gün batımı", "Amber Teal": "Amber turkuaz", "Pink Ocean": "Pembe okyanus", "Violet Gold": "Mor altın", "Blue Gold": "Mavi altın", "Red Ice": "Kırmızı buz", "Lime Purple": "Limon mor", "Cyan Coral": "Camgöbeği mercan", "Magenta Lime": "Magenta limon", "Royal Gold": "Kraliyet altını", "Tropical": "Tropik", "Fire Storm": "Ateş fırtınası", "Aurora": "Şafak", "Cherry Blossom": "Kiraz çiçeği", "Ocean Depths": "Derin okyanus", "Emerald Glow": "Zümrüt", "Rose Gold": "Gül altını", "Neon Party": "Neon parti", "Citrus": "Narenciye", "Ice Fire": "Buz ateş", "Ruby Gold": "Yakut altın", "Northern Lights": "Kuzey ışıkları"},FW_HAZIR_PALET={"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı"};
+// Hazır = paket: kıvılcım / ana / kuyruk ayarları, geçiş şekilleri ve renkleri birlikte gelir (öncekinden bir şey kalmaz)
+function fwUygula(k,ad){ad=FW_ESKI[ad]||ad;const h=FW_HAZIR[ad]||FW_HAZIR['Klasik kıvılcım'];k.fw_hazir=ad;for(let n=1;n<=3;n++)k['fw_g'+n]='lineer';if(FW_HAZIR_PALET[ad])fwPalet(k,FW_HAZIR_PALET[ad]);for(let n=1;n<=3;n++){k['fw_d'+n]=h.d[n-1];k['fw_w'+n]=h.w[n-1];k['fw_tf'+n]=h.tf[n-1];k['fw_tt'+n]=h.tt[n-1]}
   k.fw_shuffle=h.sh;k.wings=h.xw;k.fw_ywings=h.yw;k.faz0=0;k.faz=h.xf;k.fw_yfaz=h.yf;k.vurus=3}
-function fwPalet(k,ad){const p=FW_PALET[ad]||FW_PALET['Golden Violet'];k.fw_palet=ad;for(let n=1;n<=3;n++)k['fw_c'+n]=p[n-1]}
-function fwYeniK(k){fwUygula(k,'Firework Original');fwPalet(k,'Golden Violet');k.tohum=7}
+function fwPalet(k,ad){ad=FW_ESKI[ad]||ad;const p=FW_PALET[ad]||FW_PALET['Altın mor'];k.fw_palet=ad;for(let n=1;n<=3;n++)k['fw_c'+n]=p[n-1]}
+function fwYeniK(k){fwUygula(k,'Klasik kıvılcım');k.tohum=7}
 // önizleme (MA3 phaser gibi): adım süresinin Width %'si kadar etkin, dışında 0. Etkin kısmın başındaki "geçiş" kadarında
 // önceki adımın değerinden bu adımınkine kayar (kuyruk = ana'dan 0'a sönme). Shuffle: her fikstürün geçişi a..b arasından
 // Comet çubuğu: kıvılcım | ana | kuyruk | karanlık. Genişlikler Genişlik % kutularıyla aynı; geçiş şekli renklerin birleşmesinde görünür
@@ -1905,7 +1922,7 @@ function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar(
       +`<div class="gtiles">${liste.map(([a,f])=>`<div class="gt${k.sekil===a?' on':''}" data-s="${a}" data-y="${y}"><b>${f.ad}</b><span>${f.kat==='mix'?'mix':hazirVurus(a)+' vuruş'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
     el.querySelectorAll('.gf').forEach(b=>b.onclick=()=>{if(b.dataset.g!=null)EF.galSert=b.dataset.g;else{EF.galKat=b.dataset.k;EF.galSert=''}galeriCiz()});
     el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;k.sekil=d.dataset.s;k.vurus=hazirVurus(k.sekil);dirty=true;efCiz();efDegisti()});return}
-  if(t==='firework'){el.innerHTML=`<div class="row"><span class="mut">Comet hazırları (renkler katmandan)</span></div><div class="gtiles">${Object.keys(FW_HAZIR).map(a=>`<div class="gt${k.fw_hazir===a?' on':''}" data-s="${a}"><b>${a}</b><span>${FW_HAZIR[a].sh?'shuffle':'düz'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
+  if(t==='firework'){el.innerHTML=`<div class="row"><span class="mut">Comet hazırları (seçince ayarlar ve renkler birlikte gelir)</span></div><div class="gtiles">${Object.keys(FW_HAZIR).map(a=>`<div class="gt${k.fw_hazir===a?' on':''}" data-s="${a}"><b>${a}</b><span>${FW_HAZIR[a].sh?'shuffle':'düz'}</span><canvas width="160" height="26"></canvas></div>`).join('')}</div>`;
     el.querySelectorAll('.gt').forEach(d=>d.onclick=()=>{const k=efKatmanlar()[EF.aktif];if(!k)return;fwUygula(k,d.dataset.s);dirty=true;efCiz();efDegisti()});return}
   const chips=`<div class="row"><button class="gf${fil?'':' on'}" data-f="">Hepsi</button>${Object.entries(t==='kombo'?{}:SEK[t]).map(([a,b])=>`<button class="gf${a===fil?' on':''}" data-f="${a}">${b.split(' (')[0]}</button>`).join('')}</div>`;
   const kaynak=t==='kombo'?Object.fromEntries(Object.entries(KOMBO_SABLON).map(([a,b])=>[a,b[0]])):SEK[t];
@@ -1955,7 +1972,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     EF._iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
       for(let s=0;s<=N;s++){const o={};for(const [k,ph] of pk)katmanCikti(k,null,i,s/N*T/(+k.vurus||1),ph[i],o);if(o.pz)out.push(o.pz)}return out}):null;EF._izAll=(EF._iz||[]).flat()}
   fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};
-    for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);const {dim,col,pz}=o;
+    for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);if(EF.bos){o.dim=0;o.pz=null}const {dim,col,pz}=o;  // Programmer temizlendi: masadaki gibi karanlık
     const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
     if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
@@ -1964,7 +1981,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
       const kuy=(EF._kuy=EF._kuy||{})[i]=(EF._kuy[i]||[]).concat([pz]).slice(-14);
       kuy.forEach((q,j)=>{x.globalAlpha=(j+1)/kuy.length*.5;x.fillStyle='#ffd166';x.beginPath();x.arc(cx+PZK(q[0])*S,cy-PZK(q[1])*S,2,0,7);x.fill()});x.globalAlpha=1;
       const a=cx+PZK(pz[0])*S,b=cy-PZK(pz[1])*S;x.fillStyle=`rgb(${col.map(v=>Math.round(v*Math.max(dim,.3)*255)).join(',')})`;x.beginPath();x.arc(a,b,Math.max(4,cs*.09),0,7);x.fill();x.strokeStyle='#ffd166';x.lineWidth=2;x.stroke();x.lineWidth=1}
-    if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
+    if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}});if(EF.bos){x.fillStyle='#e9c46a';x.font='600 20px system-ui';x.textAlign='right';x.fillText('Programmer temizlendi',c.width-14,30);x.textAlign='left'}}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
 function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);
