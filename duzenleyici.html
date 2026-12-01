@@ -1759,7 +1759,6 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
         +`<div class="row" style="justify-content:flex-end;margin:2px 0"><span class="csyon" title="Bu renk, efekt hangi yöne akarsa aksın, çubuktaki boyu kadar kendi içinde bu yöne kayar">${[['','—'],['sol','←'],['sag','→'],['git','↔']].map(([a,b])=>`<button type="button" class="csy${(k['yon'+n]||'')===a?' on':''}" data-yn="${n}" data-y="${a}">${b}</button>`).join('')}</span></div><div class="row"><label title="Bu renk ne kadar titresin: 0 = hiç titremez düz yanar, 100 = strob gibi yanıp söner">Titreme %<input class="f_tit${n}" type="number" value="${titOf(k,n)}" min="0" max="100" step="5"></label>`
         +`<label title="Bu renge geçiş: Snap keskin (Transition 0), Lineer düz, Sine yumuşak (Accel / Decel -100)">Geçiş<select class="f_gec${n}">${[['snap','Snap'],['lineer','Lineer'],['sine','Sine']].map(([a,b])=>`<option value="${a}"${gecOf(k,n)===a?' selected':''}>${b}</option>`).join('')}</select></label></div>${n===4?`<div class="row"><label title="Kuyruğun en ucundaki parlaklık: düşük = uca doğru söner, 95 = hiç sönmez (60 eskisi gibi)">Uç parlaklığı %<input class="f_uc_parlak" type="number" value="${ucOf(k)}" min="0" max="95" step="5"></label></div>`:''}</div>`}).join('')}</div>`
       +`<label title="Açık: kuyruktaki titreme adım adım rastgele (her piksel farklı anda kıvılcımlanır). Kapalı: düzenli yanıp sönme."><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Rastgele</label>`
-      +`<label title="Comet şeridin ucuna gidince geri döner (ping-pong). Masaya kaydederken (preset / sequence) her piksel ayrı yazılır."><input type="checkbox" class="f_bounce"${k.bounce?' checked':''}> Bounce</label>`
       +num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',24,6,48)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
       <select class="f_tur">${['dimmer','renk','pozisyon','piksel','firework','kombo','hazir','adim'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x==='adim'?'adım adım':x==='piksel'?'color shift':x==='firework'?'comet':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
@@ -2045,8 +2044,16 @@ function pikselTablo(k){const N=k.adim||24,y=k.yog??100,[H,G,Tn]=parcalarJS(k),T
     else if(s<H+G){const i=s-H;T.push([titDeger(k,y*(.9-.1*(i+1)/Math.max(1,G)),titOf(k,2)/100,1,0,s,rast),renk(2,(i+.5)/G),0,2])}
     else if(s<H+G+Tn){const i=s-H-G,j=(i+1)/(Tn+1),n=i<T3?3:4,u=n===3?(i+.5)/T3:(i-T3+.5)/(Tn-T3);T.push([titDeger(k,y*(.95-(.95-ucOf(k)/100)*j),titOf(k,n)/100,j,0,s,rast),renk(n,u),j,n])}
     else T.push([0,k.renk1,0,0])}
-  return {T,G:H+G-1,L:H+G+Tn}}
-function pikselDeger(k,tab,p,faz){const N=tab.T.length,f=(((faz%1)+1)%1)*N,s=Math.min(N-1,Math.floor(f)),st=tab.T[s];let v=st[0],c=rgbOf(st[1]);
+  const M=hareketKare(k);if(M>1)return {T:pikselKare(k,T,M),G:H+G-1,L:H+G+Tn,M};
+  return {T,G:H+G-1,L:H+G+Tn,M:1}}
+// Yön oklu renkler (efekt.py hareket_genislet ile aynı): tablo M kare, her karede renk kendi boyu kadar kayar; faz / M, süre x M
+function hareketKare(k){if(![1,2,3,4].some(n=>k['yon'+n]))return 1;return Math.max(2,Math.min(8,Math.floor(192/Math.max(1,+k.adim||24))))}
+function pikselKare(k,T,M){const N=T.length,no=T.map(r=>r[3]),kar=T.find(r=>r[3]===0)||T[N-1],is=k.yayilim==='sol'?-1:1,out=[];
+  for(let m=0;m<M;m++){const kr=T.slice();for(const n of [1,2,3,4]){const y=k['yon'+n],ix=[];for(let i=0;i<N;i++)if(no[i]===n)ix.push(i);if(!y||!ix.length)continue;
+      const a=ix[0],b=ix[ix.length-1]+1,L=b-a;let o=y==='git'?Math.round(L*((1-Math.abs(2*m/M-1))-.5)):Math.round(L*m/M)*(y==='sol'?1:-1);o*=is;if(!o)continue;
+      const d=o>0&&a>0?T[a-1]:o<0&&b<N?T[b]:kar;for(let i=a;i<b;i++)kr[i]=d;for(let i=a;i<b;i++)if(i+o>=0&&i+o<N)kr[i+o]=T[i]}
+    out.push(...kr)}return out}
+function pikselDeger(k,tab,p,faz){faz/=(tab.M||1);const N=tab.T.length,f=(((faz%1)+1)%1)*N,s=Math.min(N-1,Math.floor(f)),st=tab.T[s];let v=st[0],c=rgbOf(st[1]);
   const on=tab.T[(s+N-1)%N],g=st[3]&&on[3]!==st[3]?gecOf(k,st[3]):'snap';if(g!=='snap'){const c0=rgbOf(on[1]);let t=f-s;if(g==='sine')t=.5-.5*Math.cos(Math.PI*t);v=on[0]+(v-on[0])*t;c=c0.map((x,i)=>x+(c[i]-x)*t)}  // MA3 Transition 100: adım boyunca öncekinden geçer
   return [v/100,c.map(x=>x/100)]}
 // Her fikstürün döngüdeki gecikmesi (0..faz/360). efekt.py yayilim_komutlari ile aynı mantık.

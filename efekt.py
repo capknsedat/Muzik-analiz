@@ -266,6 +266,8 @@ def temizle(k):
         "kuyruk_ort": _sayi(k.get("kuyruk_ort"), 0.5, 0.05, 0.95),
         # kuyruğun ucundaki parlaklık % (60 = eskisi gibi hafif söner; düşük = sönük uç, 95 = sönmez)
         "uc_parlak": _sayi(k.get("uc_parlak"), 60, 0, 95),
+        # renk başına yön (Color shift): "" yok, sol / sag (renk kendi boyu kadar o yöne kayar), git (gidip gelir)
+        **{f"yon{n}": k.get(f"yon{n}") if k.get(f"yon{n}") in ("sol", "sag", "git") else "" for n in (1, 2, 3, 4)},
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
@@ -1111,9 +1113,57 @@ def firework_komutlari(k):
     return out
 
 
+def hareket_kare(k):
+    """Renklerden biri yön oklu mu: kaç kare (1 = yok). Toplam adım ~192'yi geçmesin."""
+    if not any(k.get(f"yon{n}") for n in (1, 2, 3, 4)):
+        return 1
+    return max(2, min(8, 192 // max(1, int(k["adim"]))))
+
+
+def hareket_genislet(k, satirlar, M):
+    """Yön oklu renkler: adım tablosu M kare olarak yazılır, her karede o renk kendi boyu kadar kayar (sol / sag sürekli,
+    git gidip gelir). Faz M'ye bölünür, Measure M ile çarpılır: şerit bir kareyi gösterir, zamanla sıradaki kareye geçer.
+    satirlar: her adım için (değer..., renk_no) demeti listesi; renk_no son eleman. Önizlemedeki pikselKare ile aynı."""
+    N = len(satirlar)
+    no = [r[-1] for r in satirlar]
+    karanlik = next((r for r in satirlar if r[-1] == 0), None)
+    # adım sırası arttıkça comet'in arkası: soldan sağa akarken arkası sol. Sola akarken ters.
+    isaret = -1 if k.get("yayilim") == "sol" else 1
+    out = []
+    for m in range(M):
+        kare = list(satirlar)
+        for n in (1, 2, 3, 4):
+            y = k.get(f"yon{n}")
+            ix = [i for i in range(N) if no[i] == n]
+            if not y or not ix:
+                continue
+            a, b = ix[0], ix[-1] + 1
+            L = b - a
+            if y == "git":
+                o = math.floor(L * ((1 - abs(2 * m / M - 1)) - 0.5) + 0.5)  # JS Math.round ile aynı
+            else:
+                o = math.floor(L * m / M + 0.5) * (1 if y == "sol" else -1)
+            o *= isaret
+            if not o:
+                continue
+            dolgu = satirlar[a - 1] if o > 0 and a > 0 else satirlar[b] if o < 0 and b < N else karanlik or satirlar[-1]
+            for i in range(a, b):
+                kare[i] = dolgu
+            for i in range(a, b):
+                if 0 <= i + o < N:
+                    kare[i + o] = satirlar[i]
+        out += kare
+    return out
+
+
 def piksel_komutlari(k, bpm):
     out = []
     temel, ozel, kuyruk = piksel_tablosu(k, 0)  # rastgelelik adımlarda; Next ile piksel piksel yazım yok
+    M = hareket_kare(k)
+    if M > 1:  # yön oklu renkler: M kare
+        sat = hareket_genislet(k, [(t, tb, no) for t, tb, no in zip(temel, k.get("_taban") or [(0, 0)] * len(temel), k["_nolar"])], M)
+        temel, k["_taban"], k["_nolar"] = [x[0] for x in sat], [x[1] for x in sat], [x[2] for x in sat]
+        k = dict(k, vurus=k["vurus"] * M)
     n = 0
     for g in k["gruplar"]:
         gk = _grup_komutu(g)
@@ -1153,6 +1203,8 @@ def piksel_komutlari(k, bpm):
             out += ["ClearSelection", gk] + MX_SIFIR
         e = k["eksen"]
         faz = (k["faz1"] - k["faz0"]) if k.get("faz1") is not None else 360 * k["tekrar"]
+        if M > 1:
+            faz = faz / M
         if k["sekil"] == "cift_kuyruklu":
             k = dict(k, yayilim="dis" if k["yayilim"] != "merkez" else "merkez")
         elif k["sekil"] == "havai_fisek":
