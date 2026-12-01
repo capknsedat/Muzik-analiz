@@ -1114,10 +1114,11 @@ def firework_komutlari(k):
 
 
 def hareket_kare(k):
-    """Renklerden biri yön oklu mu: kaç kare (1 = yok). Toplam adım ~192'yi geçmesin."""
+    """Renklerden biri yön oklu mu: kaç kare (1 = yok). Toplam adım ~64'ü geçmesin: 192 adım x 320 piksellik
+    grupta (rgb pix 160x2) MA3 donuyordu, sonraki efekt de gitmiyordu."""
     if not any(k.get(f"yon{n}") for n in (1, 2, 3, 4)):
         return 1
-    return max(2, min(8, 192 // max(1, int(k["adim"]))))
+    return max(2, min(4, 64 // max(1, int(k["adim"]))))
 
 
 def hareket_genislet(k, satirlar, M):

@@ -2060,7 +2060,7 @@ function pikselTablo(k){const N=k.adim||24,y=k.yog??100,[H,G,Tn]=parcalarJS(k),T
   const M=hareketKare(k);if(M>1)return {T:pikselKare(k,T,M),G:H+G-1,L:H+G+Tn,M};
   return {T,G:H+G-1,L:H+G+Tn,M:1}}
 // Yön oklu renkler (efekt.py hareket_genislet ile aynı): tablo M kare, her karede renk kendi boyu kadar kayar; faz / M, süre x M
-function hareketKare(k){if(![1,2,3,4].some(n=>k['yon'+n]))return 1;return Math.max(2,Math.min(8,Math.floor(192/Math.max(1,+k.adim||24))))}
+function hareketKare(k){if(![1,2,3,4].some(n=>k['yon'+n]))return 1;return Math.max(2,Math.min(4,Math.floor(64/Math.max(1,+k.adim||24))))}/* efekt.py hareket_kare ile aynı (64 adım sınırı) */
 function pikselKare(k,T,M){const N=T.length,no=T.map(r=>r[3]),kar=T.find(r=>r[3]===0)||T[N-1],is=k.yayilim==='sol'?-1:1,out=[];
   for(let m=0;m<M;m++){const kr=T.slice();for(const n of [1,2,3,4]){const y=k['yon'+n],ix=[];for(let i=0;i<N;i++)if(no[i]===n)ix.push(i);if(!y||!ix.length)continue;
       const a=ix[0],b=ix[ix.length-1]+1,L=b-a;let o=y==='git'?Math.round(L*((1-Math.abs(2*m/M-1))-.5)):Math.round(L*m/M)*(y==='sol'?1:-1);o*=is;if(!o)continue;
