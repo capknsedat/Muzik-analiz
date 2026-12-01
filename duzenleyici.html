@@ -1885,7 +1885,8 @@ const apGruplar=()=>{const L=EF.rig||[];if(!AP.gr)return L[EF.onz]?[L[EF.onz]]:[
 // soldaki fikstür Center'a bakmak için pan'ı eksiye çeviriyorsa pan ters. Okunmadıysa "Masada ters" kutuları.
 function apYon(L){const cv=AP.cvRef&&AP.cvRef===AP.ref.C?AP.cv||{}:{};let n=0,ts=0,ps=0;for(const o of L){const v=cv[String(o.fid)];if(!v)continue;n++;ts+=v[1]-50;ps+=(v[0]-50)*(-o.t)}
   if(!n)return {oto:false,pt:!!AP.PT,tt:!!AP.TT};return {oto:true,n,tt:ts<0,pt:ps<0}}
-const apMasa=(aile,P)=>{const L=apListe(aile,P),y=apYon(L);return L.map(o=>({...o,pan:y.pt?-o.pan:o.pan,tilt:y.tt?-o.tilt:o.tilt}))};
+/* tilt yönü fikstür fikstür: aynalı truss'ta Center preset'i bir yarıyı 'pan+180, tilt ters' çözümüyle tutabiliyor; tek işaret bütün gruba uygulanınca bir yarı yukarı, öbür yarı yere bakıyordu (masada Kenar). Center okunmuş fikstürün kendi tilt işareti kullanılır. */
+const apMasa=(aile,P)=>{const L=apListe(aile,P),y=apYon(L),cv=AP.cvRef&&AP.cvRef===AP.ref.C?AP.cv||{}:{};return L.map(o=>{const v=cv[String(o.fid)],tt=v&&v[1]!==50?v[1]<50:y.tt;return {...o,pan:y.pt?-o.pan:o.pan,tilt:tt?-o.tilt:o.tilt}})};
 async function apCenterOku(){if(!AP.ref.C){msg('Önce Center kutusuna preset bırak',2500);return}const fid=[];for(const g of apGruplar())for(const o of apFix(g))fid.push(o.f.fid);
   if(!fid.length){msg('Önce grup seç',2500);return}msg('Center masadan okunuyor…',2000);
   try{const r=await efPost('efekt',{islem:'poz_oku',preset:AP.ref.C,fidler:fid});if(r.ok&&r.j.deger){AP.cv={...(AP.cv||{}),...r.j.deger};AP.cvRef=AP.ref.C;apKaydet();apCiz();msg('Center okundu: '+Object.keys(r.j.deger).length+' fikstür, yön otomatik',3500)}else msg('Center okunamadı: '+(r.j.hata||'cevap yok'),6000)}catch(e){msg('Center okunamadı: '+e,6000)}}
