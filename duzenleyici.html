@@ -1635,6 +1635,7 @@ function segBar(k){const S=segDort(k),d=Math.max(0,100-S[0]-S[1]-S[2]-S[3]),C=[1
 // Color shift renk başına titreme / geçiş. Eski kayıtlarda yoksa: baş ve gövde titremez, kuyruk eski "Titreme %" ile titrer;
 // kuyruk ucuna geçiş lineer (eskisi gibi kuyruk boyunca renk 3 -> 4 karışır).
 function titOf(k,n){const v=k['tit'+n];if(v!=null&&v!=='')return Math.max(0,Math.min(100,+v||0));return n<3?0:(k.titreme_acik===false?0:(k.titreme??60))}
+function ucOf(k){const v=k.uc_parlak;return v==null||v===''?60:Math.max(0,Math.min(95,+v||0))}
 function gecOf(k,n){const v=k['gec'+n];return ['snap','lineer','sine'].includes(v)?v:(n===4?'lineer':'snap')}
 function segDort(k){const [a,b,c]=segOf(k),o=Math.max(.05,Math.min(.95,k.kuyruk_ort==null||k.kuyruk_ort===''?.5:+k.kuyruk_ort));return [a,b,c*o,c*(1-o)]}
 function efHedef(){const b=(D.bolumler||[]).find(x=>x.ad===$('#ef_bolum').value);if(!b){$('#ef_hedef').textContent='';return}
@@ -1672,7 +1673,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       +`<label>Baş${rs('renk1')}</label><label>Gövde${rs('renk2')}</label><label>Kuyruk başı${rs('renk3')}</label><label>Kuyruk ucu${rs('renk4')}</label>`+num('yog','Parlaklık',100,0,100)
       +segBar(k)+`<div class="fwkartlar cskartlar">${['Baş','Gövde','Kuyruk başı','Kuyruk ucu'].map((ad,j)=>{const n=j+1;return `<div class="fwk" data-pr="renk${n}"><div class="row" style="margin:0"><b>${n} · ${ad}</b><span class="csw" style="background:${rgbHex(n===4?(k.renk4||'kirmizi'):k['renk'+n])}"></span></div>`
         +`<div class="row"><label title="Bu renk ne kadar titresin: 0 = hiç titremez düz yanar, 100 = strob gibi yanıp söner">Titreme %<input class="f_tit${n}" type="number" value="${titOf(k,n)}" min="0" max="100" step="5"></label>`
-        +`<label title="Bu renge geçiş: Snap keskin (Transition 0), Lineer düz, Sine yumuşak (Accel / Decel -100)">Geçiş<select class="f_gec${n}">${[['snap','Snap'],['lineer','Lineer'],['sine','Sine']].map(([a,b])=>`<option value="${a}"${gecOf(k,n)===a?' selected':''}>${b}</option>`).join('')}</select></label></div></div>`}).join('')}</div>`
+        +`<label title="Bu renge geçiş: Snap keskin (Transition 0), Lineer düz, Sine yumuşak (Accel / Decel -100)">Geçiş<select class="f_gec${n}">${[['snap','Snap'],['lineer','Lineer'],['sine','Sine']].map(([a,b])=>`<option value="${a}"${gecOf(k,n)===a?' selected':''}>${b}</option>`).join('')}</select></label></div>${n===4?`<div class="row"><label title="Kuyruğun en ucundaki parlaklık: düşük = uca doğru söner, 95 = hiç sönmez (60 eskisi gibi)">Uç parlaklığı %<input class="f_uc_parlak" type="number" value="${ucOf(k)}" min="0" max="95" step="5"></label></div>`:''}</div>`}).join('')}</div>`
       +`<label title="Açık: kuyruktaki titreme adım adım rastgele (her piksel farklı anda kıvılcımlanır). Kapalı: düzenli yanıp sönme."><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Rastgele</label>`
       +num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',24,6,48)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
@@ -1878,7 +1879,7 @@ function pikselTablo(k){const N=k.adim||24,y=k.yog??100,[H,G,Tn]=parcalarJS(k),T
   const renk=(n,u)=>{const g=gecOf(k,n);if(n===1||g==='snap'||/^P/.test(R[n]||'')||/^P/.test(R[n-1]||''))return R[n];let t=Math.min(1,u/.6);if(g==='sine')t=.5-.5*Math.cos(Math.PI*t);return karisim(R[n-1],R[n],t)};
   for(let s=0;s<N;s++){if(s<H)T.push([titDeger(k,y,titOf(k,1)/100,1,0,s,rast),renk(1,(s+.5)/H),0,1]);
     else if(s<H+G){const i=s-H;T.push([titDeger(k,y*(.9-.1*(i+1)/Math.max(1,G)),titOf(k,2)/100,1,0,s,rast),renk(2,(i+.5)/G),0,2])}
-    else if(s<H+G+Tn){const i=s-H-G,j=(i+1)/(Tn+1),n=i<T3?3:4,u=n===3?(i+.5)/T3:(i-T3+.5)/(Tn-T3);T.push([titDeger(k,y*(.95-.35*j),titOf(k,n)/100,j,0,s,rast),renk(n,u),j,n])}
+    else if(s<H+G+Tn){const i=s-H-G,j=(i+1)/(Tn+1),n=i<T3?3:4,u=n===3?(i+.5)/T3:(i-T3+.5)/(Tn-T3);T.push([titDeger(k,y*(.95-(.95-ucOf(k)/100)*j),titOf(k,n)/100,j,0,s,rast),renk(n,u),j,n])}
     else T.push([0,k.renk1,0,0])}
   return {T,G:H+G-1,L:H+G+Tn}}
 function pikselDeger(k,tab,p,faz){const N=tab.T.length,f=(((faz%1)+1)%1)*N,s=Math.min(N-1,Math.floor(f)),st=tab.T[s];let v=st[0],c=rgbOf(st[1]);

@@ -256,6 +256,8 @@ def temizle(k):
         **{f"tit{n}": _tit(k, n) for n in (1, 2, 3, 4)},
         **{f"gec{n}": k.get(f"gec{n}") if k.get(f"gec{n}") in ("snap", "lineer", "sine") else ("lineer" if n == 4 else "snap") for n in (1, 2, 3, 4)},
         "kuyruk_ort": _sayi(k.get("kuyruk_ort"), 0.5, 0.05, 0.95),
+        # kuyruğun ucundaki parlaklık % (60 = eskisi gibi hafif söner; düşük = sönük uç, 95 = sönmez)
+        "uc_parlak": _sayi(k.get("uc_parlak"), 60, 0, 95),
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
@@ -932,7 +934,7 @@ def piksel_tablosu(k, n=1):
             j = (i + 1) / (T + 1)
             no = 3 if i < T3 else 4
             u = (i + 0.5) / T3 if no == 3 else (i - T3 + 0.5) / (T - T3)
-            temel.append((tit_degeri(k, y * (0.95 - 0.35 * j), k[f"tit{no}"] / 100, j, 0, s_, rast), renk(no, u)))
+            temel.append((tit_degeri(k, y * (0.95 - (0.95 - k["uc_parlak"] / 100) * j), k[f"tit{no}"] / 100, j, 0, s_, rast), renk(no, u)))
             nolar.append(no)
         else:
             # karanlık adım: renk de siyah. Dimmer'ı olmayan / algılanamayan piksellerde Dimmer 0 yetmiyor, başın rengi
@@ -945,7 +947,7 @@ def piksel_tablosu(k, n=1):
                 i = s_ - H - G
                 no = 3 if i < T3 else 4
                 if k[f"tit{no}"] > 0:
-                    ozel[(p, s_)] = tit_degeri(k, y * (0.95 - 0.35 * (i + 1) / (T + 1)), k[f"tit{no}"] / 100, (i + 1) / (T + 1), p, s_, True)
+                    ozel[(p, s_)] = tit_degeri(k, y * (0.95 - (0.95 - k["uc_parlak"] / 100) * (i + 1) / (T + 1)), k[f"tit{no}"] / 100, (i + 1) / (T + 1), p, s_, True)
     k["_nolar"] = nolar
     return temel, ozel, kuyruk
 
