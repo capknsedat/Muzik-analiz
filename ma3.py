@@ -310,9 +310,9 @@ def macro_lines(spec, tc_files):
     main = spec["sequenceler"][0]
     for c in main["cues"]:
         if c["fade"] and c["fade"] > 0:
-            L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "CueInFade" {c["fade"]:.2f}')
+            L.append(f'Sequence {main["no"]} Cue {c["no"]} CueInFade {c["fade"]:.2f}')
         if c.get("gecikme"):
-            L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "CueInDelay" {c["gecikme"]:.2f}')
+            L.append(f'Sequence {main["no"]} Cue {c["no"]} CueInDelay {c["gecikme"]:.2f}')
         if c.get("not"):
             L.append(f'Set Sequence {main["no"]} Cue {c["no"]} Property "Note" "{not_temiz(c["not"])}"')
         if c.get("komut"):
@@ -442,10 +442,10 @@ local function komutlar(seq0, tc, sayfa, ex0)
     if i == 1 then
       for _, c in ipairs(s.cues) do
         if c.fade and c.fade > 0 then
-          o[#o + 1] = string.format('Set Sequence %d Cue %d Property "CueInFade" %.2f', n, c.no, c.fade)
+          o[#o + 1] = string.format('Sequence %d Cue %d CueInFade %.2f', n, c.no, c.fade)
         end
         if c.gecikme and c.gecikme > 0 then
-          o[#o + 1] = string.format('Set Sequence %d Cue %d Property "CueInDelay" %.2f', n, c.no, c.gecikme)
+          o[#o + 1] = string.format('Sequence %d Cue %d CueInDelay %.2f', n, c.no, c.gecikme)
         end
         if c.nt and c.nt ~= "" then
           o[#o + 1] = string.format('Set Sequence %d Cue %d Property "Note" "%s"', n, c.no, c.nt)

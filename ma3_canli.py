@@ -615,10 +615,11 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"] if not s.get("koru") or c.get("yeni")]
                         + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"]]
                            if s.get("komut_var") else [])
+                        # fade: CueInFade / CueOutFade anahtar kelimesiyle (Set ... Property "CueInFade" MA3'te Illegal property veriyordu)
                         # fade: exe'de verilen (ANA fade'i, kısa yazım <5> <4B> <TimeToNext>); konsoldan gelen sequence'te yalnız kısa yazımla verilen
-                        + [("Set ", f" Cue {c['no']} Property \034CueInFade\034 {float(c['fade']):.2f}") for c in s["cues"]
+                        + [("", f" Cue {c['no']} CueInFade {float(c['fade']):.2f}") for c in s["cues"]
                            if (c.get("fade") or 0) > 0 and (not s.get("koru") or c.get("kisa_fade"))]
-                        + [("Set ", f" Cue {c['no']} Property \034CueOutFade\034 {float(c['cikis']):.2f}") for c in s["cues"] if c.get("cikis")])  # cue adları da güncel kalsın
+                        + [("", f" Cue {c['no']} CueOutFade {float(c['cikis']):.2f}") for c in s["cues"] if c.get("cikis")])  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")
     try:
         _js.dump(yeni_kayit, open(yeni_yol, "w", encoding="utf-8"), ensure_ascii=False)

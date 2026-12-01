@@ -16,14 +16,14 @@ body.panel #ayarlar,body.ayar #panelk{display:none}
 td.tcc{white-space:nowrap}
 td.tcc input{font-family:Consolas,ui-monospace,monospace;width:104px}
 #slt{table-layout:fixed;width:100%}#slw .mb{overflow-x:auto}
-#slt td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#slt td.tcc{padding-left:3px;padding-right:2px}#slt td.tcc input{padding-left:3px;padding-right:2px}#slt td input[data-k="ad"]{width:100%}#slt tr.vid td input[data-k="ad"]{width:calc(100% - 20px);color:#8fd0ff!important}#slt tr.vid td:nth-child(2){box-shadow:inset 3px 0 0 #3a9be8}#slt .vk{font-size:11px;margin-right:2px}#slt td.tcc input[data-k="tc"]{width:calc(100% - 30px)}#slt td.tcc input[data-k="tc_in"]{width:calc(100% - 60px)}#slt td.tcc input[data-k="bpm"]{width:100%!important}
+#slt td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#slt td.tcc{padding-left:3px;padding-right:2px}#slt td.tcc input{padding-left:3px;padding-right:2px}#slt td input[data-k="ad"]{width:100%}#slt tr.vid td input[data-k="ad"]{width:calc(100% - 20px);color:#8fd0ff!important}#slt tr.vid td.ad{box-shadow:inset 3px 0 0 #3a9be8}#slt tr.vid .adm{color:#8fd0ff}#slt .vk{font-size:11px;margin-right:2px}#slt td.tcc input[data-k="tc"]{width:calc(100% - 30px)}#slt td.tcc input[data-k="tc_in"]{width:calc(100% - 60px)}#slt td.tcc input[data-k="bpm"]{width:100%!important}
 #slt td.no{width:auto}
 #sl td.tcc input[data-k="tc_in"]{color:#ff5a5a!important}#sl td.tcc input[data-k="tc_in"]::placeholder{color:#a05050}table.sheet th.inb{color:#ff5a5a!important}
 #dis_ayar{font:22px Consolas,ui-monospace,monospace;color:#ff5a5a;background:#000;border:1px solid #333;border-radius:4px;padding:8px 12px;margin:8px 0 4px;text-align:center}#dis_ayar small{display:block;font:11px 'Segoe UI',Arial,sans-serif;color:#999;margin-top:3px}#dis_ayar.yok{color:#666;font-size:14px}
 td input{width:100%;font:inherit;padding:2px 4px}
 td.btn{white-space:nowrap;text-align:right;width:1%}
 td.btn button{padding:1px 6px;font-size:11.5px}
-td.no{width:1%;text-align:center;color:#aaa;cursor:grab;user-select:none}td.no:hover{color:var(--ma-gold)}
+td.ad{cursor:grab;user-select:none}td.ad .tut{opacity:.4;margin-right:5px;letter-spacing:-2px}td.ad .sn{display:inline-block;min-width:1.4em;color:#999;margin-right:4px}td.ad:hover .tut{opacity:1;color:var(--ma-gold)}#slt td.ad input[data-k="ad"]{width:calc(100% - 50px)}#sl td.tcc input[data-k="tc_no"]{width:calc(100% - 12px);min-width:3.2em;color:#7fd0ff!important}#sl td.tcc input[data-k="tc_no"]::placeholder{color:#777}#sl .tcd{color:#7fd0ff;font-size:9px;margin-left:2px}table.sheet th.tcn{color:#7fd0ff!important}
 .sk_tut{opacity:.45}.sk_ust,.sk_ust>td{box-shadow:inset 0 2px 0 var(--ma-gold)!important}.sk_alt,.sk_alt>td{box-shadow:inset 0 -2px 0 var(--ma-gold)!important}
 
 .bos{color:#888;padding:14px;text-align:center}
@@ -63,7 +63,7 @@ body.ayar #ayarlar{height:100vh}
   <div class="mawin" id="slw"><div class="mt">Live setlist <small id="sl_ad"></small><span class="sp"></span>
     <button id="b_oto" class="oto" title="Auto play: açınca MA3'te o anki şarkının timecode'u seçilir, setlistteki diğer timecode'lar Off olur. Açıkken şarkı değişince önceki timecode Off, yenisi seçilir (sequence'ları timecode'un Playbacks Off ayarı kapatır).">Auto play</button><select id="sl_kayitli" title="Kayıtlı setlist aç"><option value="">Aç…</option></select><button id="b_kaydet" title="Setlisti adıyla kaydet">Kaydet</button><button id="b_sldisa" style="white-space:nowrap" title="Setlisti dışa aktar: sıra, Out / In TC ve müzik / video dosyaları tek dosyada (.setlist). Analiz ve cue'lar girmez. Başkasına verirsin, o da kendi exe'sinde açıp devam eder.">Dışa aktar</button><button id="b_slice" style="white-space:nowrap" title="Dışa aktarılmış setlisti (.setlist) aç">İçe al</button><input type="file" id="sl_dosya" accept=".setlist" hidden></div>
    <div class="mb">
-    <table class="sheet" id="slt"><thead><tr><th>#</th><th>Şarkı</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th class="inb" title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
+    <table class="sheet" id="slt"><thead><tr><th title="Şarkının adından tutup yukarı / aşağı sürükleyerek sırala. Adı değiştirmek için ada çift tıkla.">Şarkı</th><th class="tcn" title="MA3 timecode no. MA3'e gönderince kendisi yazılır, elle de yazılır. Auto play parça değişince bu timecode'u seçer. Boş (gri) = şarkının kendi no'su">TC no</th><th title="Bizim gönderdiğimiz timecode: LTC / Art-Net / MTC çıkışı ve MA3 timecode'u">Out TC</th><th class="inb" title="Dış senkronda bu şarkı için dışarıdan gelecek timecode (Ableton, klavyeci…). Boş = Out ile aynı">In TC</th><th>BPM</th><th>Süre</th><th></th></tr></thead><tbody id="sl"></tbody></table>
     <div class="ekle">
       <select id="analizler"><option value="">+ Analizden ekle…</option></select>
       <button id="b_dosya">+ Dosya</button>
@@ -146,7 +146,7 @@ body.ayar #ayarlar{height:100vh}
  </div>
 </div>
 <script src="/ekran.js"></script>
-<script>{const t=document.getElementById('slt'),th=t.querySelectorAll('th');oranliSutunlar(t,'setlist',[{def:28,min:22},{def:170,min:60},{def:112,min:70},{def:132,min:80},{def:44,min:34},{def:44,min:34},{def:52,min:40}]);
+<script>{const t=document.getElementById('slt'),th=t.querySelectorAll('th');oranliSutunlar(t,'setlist2',[{def:170,min:80},{def:66,min:54},{def:112,min:70},{def:132,min:80},{def:44,min:34},{def:44,min:34},{def:52,min:40}]);
  {const c=document.getElementById('calw'),v=document.getElementById('vidw');katla(c,'calan');katla(v,'video');yukseklik(c,'calan',0,true,false,{el:document.getElementById('slw'),esnek:true,min:170,minB:60,sabit:[{el:v,anahtar:'video'}]});yukseklik(v,'video',0,true,true,{el:c,anahtar:'calan',min:60,minB:60});c.querySelector('.mb').style.overflow='auto';v.querySelector('.mb').style.minHeight='0';
   const col=document.getElementById('panelk'),sig=()=>{v.style.maxHeight='';v.classList.remove('sigdi');const fazla=col.scrollHeight-col.clientHeight;
     if(fazla>1&&v.style.display!=='none'){const h=v.getBoundingClientRect().height;v.style.maxHeight=Math.max(70,Math.floor(h-fazla))+'px';v.classList.add('sigdi')}};
@@ -158,7 +158,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const fmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 const BOLUM=new URLSearchParams(location.search).get('bolum')||'tam';
 document.body.className=BOLUM;
-let A=null,SL={ad:'Setlist',parcalar:[]},CIH=[],D={};
+let A=null,SL={ad:'Setlist',parcalar:[]},CIH=[],D={},TCANA=[];
 async function api(yol,veri,ham){
   const o=veri===undefined?{}:{method:'POST',body:ham?veri:JSON.stringify(veri)};
   const r=await fetch('/api/canli/'+yol,o);const j=await r.json();
@@ -201,8 +201,9 @@ function slCiz(){
   $('#sl_ad').textContent='· '+SL.ad;
   const P=SL.parcalar;
   const VID=/\.(mp4|mov|mkv|webm|m4v)$/i;
-  $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}${VID.test(p.dosya||'')?' vid':''}"><td class="no" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider)">${i+1}</td>
-   <td>${VID.test(p.dosya||'')?'<span class="vk" title="Video (görüntü + ses)">🎬</span>':''}<input data-k="ad" value="${esc(p.ad)}" title="${esc(p.dosya)}"></td><td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
+  $('#sl').innerHTML=P.length?P.map((p,i)=>`<tr data-i="${i}" class="${i===D.indeks?'cur':''}${VID.test(p.dosya||'')?' vid':''}"><td class="ad" title="Tutup sürükleyerek sırala (TC şarkıyla birlikte gider) · adı değiştirmek için çift tıkla"><span class="tut">⋮⋮</span><span class="sn">${i+1}</span>${VID.test(p.dosya||'')?'<span class="vk" title="Video (görüntü + ses)">🎬</span>':''}<span class="adm" title="${esc(p.dosya)}">${esc(p.ad)}</span></td>
+   <td class="tcc"><input data-k="tc_no" inputmode="numeric" value="${p.tc_no||''}" placeholder="${TCANA[i]||'–'}" title="MA3 timecode no (Auto play bunu seçer). Boş: şarkının kendi no'su${TCANA[i]?' ('+TCANA[i]+')':''}">${p.tc_no?'<span class="tcd" title="Setliste yazılı (MA3\'e gönderince ya da elle)">●</span>':''}</td>
+   <td class="tcc"><input data-k="tc" value="${esc(p.tc)}"${p.kilit?' disabled title="Kilitli: TC sıralamada değişmez"':''}><button data-a="kilit" class="kilit${p.kilit?' on':''}" title="${p.kilit?'Kilidi aç':'TC\'yi kilitle: \'TC\'leri sırala\' bu şarkının TC\'sine dokunmaz'}">${p.kilit?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="tc_in" value="${esc(p.tc_in||'')}" placeholder="= Out"${p.kilit_in?' disabled title="Kilitli: değiştirmek için kilidi aç"':' title="Dış senkronda bu şarkı için gelecek timecode. Boş = Out ile aynı"'}><button data-a="al" class="al"${p.kilit_in?' disabled':''} title="Al: şu an dışarıdan gelen saati bu şarkının In TC'sine yaz (karşı taraf şarkının başında play'e basınca)">al</button><button data-a="kilit_in" class="kilit${p.kilit_in?' on':''}" title="${p.kilit_in?'Kilidi aç':'In TC\'yi kilitle'}">${p.kilit_in?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="bpm" value="${p.bpm?(+p.bpm).toFixed(1).replace(/\.0$/,''):''}" placeholder="–" style="width:4.5em"></td>
    <td>${p.sure?fmt(p.sure):'–'}</td>
@@ -211,7 +212,7 @@ function slCiz(){
 }
 async function slYolla(){try{goster(await api('setlist',SL))}catch(e){hata(e.message)}}
 $('#sl').addEventListener('change',e=>{const t=e.target,i=+t.closest('tr').dataset.i;if(!t.dataset.k)return;
-  let v=t.value;if(t.dataset.k==='tc')v=tcDuz(v);if(t.dataset.k==='tc_in')v=v.trim()?tcDuz(v):'';if(t.dataset.k==='bpm')v=parseFloat(v.replace(',','.'))||0;SL.parcalar[i][t.dataset.k]=v;slCiz();slYolla()});
+  let v=t.value;if(t.dataset.k==='tc')v=tcDuz(v);if(t.dataset.k==='tc_in')v=v.trim()?tcDuz(v):'';if(t.dataset.k==='bpm')v=parseFloat(v.replace(',','.'))||0;if(t.dataset.k==='tc_no'){v=parseInt(v);v=v>=1?v:''}if(t.dataset.k==='ad'){v=v.trim()||SL.parcalar[i].ad}SL.parcalar[i][t.dataset.k]=v;slCiz();slYolla()});
 // TC kutusuna girince hepsi seçili: yeni saat doğrudan yazılır (fare bırakınca seçim bozulmasın)
 let TC_SEC=null;const tcK=t=>t&&t.dataset&&(t.dataset.k==='tc'||t.dataset.k==='tc_in');
 $('#sl').addEventListener('focusin',e=>{if(tcK(e.target)){TC_SEC=e.target;e.target.select()}});
@@ -247,8 +248,13 @@ function surukle(kap,satirSec,tutSec,bitti){
       const to=ins>from?ins-1:ins;if(to!==from)bitti(from,to)};
     addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 }
-surukle($('#sl'),'tr[data-i]','td.no',(a,b)=>{const P=SL.parcalar;P.splice(b,0,P.splice(a,1)[0]);slCiz();slYolla()});
-$('#sl').addEventListener('dblclick',e=>{const tr=e.target.closest('tr[data-i]');if(tr&&e.target.tagName!=='INPUT')komut('git',+tr.dataset.i)});
+surukle($('#sl'),'tr[data-i]','td.ad',(a,b)=>{const P=SL.parcalar;P.splice(b,0,P.splice(a,1)[0]);slCiz();slYolla()});
+$('#sl').addEventListener('dblclick',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||e.target.tagName==='INPUT')return;
+  const td=e.target.closest('td.ad');if(td){/* ada çift tıkla: yerinde düzenle (Enter / dışarı tıkla = kaydet, Esc = vazgeç) */const i=+tr.dataset.i,m=td.querySelector('.adm');if(!m)return;window.SURUK=true;
+    const inp=document.createElement('input');inp.dataset.k='ad';inp.value=SL.parcalar[i].ad;m.replaceWith(inp);inp.focus();inp.select();
+    inp.onkeydown=ev=>{if(ev.key==='Enter')inp.blur();if(ev.key==='Escape'){inp.value=SL.parcalar[i].ad;inp.blur()}};
+    inp.onblur=()=>{window.SURUK=false;const v=inp.value.trim();if(v&&v!==SL.parcalar[i].ad){SL.parcalar[i].ad=v;slCiz();slYolla()}else slCiz()};return}
+  komut('git',+tr.dataset.i)});
 // TC yazımı soldan: "23" = 23:00:00:00, "2301" = 23:01:00:00; iki nokta yazmak gerekmez
 function tcDuz(v){const d=String(v).replace(/\D/g,'');const p=/[:;.]/.test(v)?String(v).split(/[:;.]/).map(x=>parseInt(x)||0):(d.match(/.{1,2}/g)||[]).map(x=>+x);
   while(p.length<4)p.push(0);return p.slice(0,4).map(x=>String(Math.min(99,x)).padStart(2,'0')).join(':')}
@@ -342,7 +348,7 @@ function goster(d){if(A&&A.ma3&&d&&'ma3_ip' in d){A.ma3.ip=d.ma3_ip;A.ma3.oto_pl
   else if(eskiI!==d.indeks)slCiz();
 }
 async function yukle(){
-  const j=await api('ayar');A=j.ayar;SL=j.setlist;
+  const j=await api('ayar');A=j.ayar;SL=j.setlist;TCANA=j.tc_ana||[];
   $('#sl_kayitli').innerHTML='<option value="">Aç…</option>'+j.setlistler.map(a=>`<option>${esc(a)}</option>`).join('');
   slCiz();
 }

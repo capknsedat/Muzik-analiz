@@ -296,6 +296,37 @@ class Parca:
         pass
 
 
+def _tc_no(v):
+    try:
+        n = int(float(str(v).strip()))
+        return n if n >= 1 else ""
+    except (TypeError, ValueError):
+        return ""
+
+
+def sarki_tc_no(kok, jid):
+    """Şarkının analizindeki MA3 timecode no'su (setlistte TC no boşsa bu kullanılır); okunamazsa None."""
+    if not jid:
+        return None
+    fp = os.path.join(os.path.dirname(kok), jid, "seritler.json")
+    if not os.path.isfile(fp):
+        return None
+    try:
+        mt = os.path.getmtime(fp)
+        k = _TC_ONB.get(fp)
+        if k and k[0] == mt:
+            return k[1]
+        with open(fp, encoding="utf-8") as f:
+            n = int(float((json.load(f).get("ma3") or {}).get("tc_no") or 101))
+        _TC_ONB[fp] = (mt, n)
+        return n
+    except Exception:
+        return None
+
+
+_TC_ONB = {}  # seritler.json -> (değişme zamanı, tc no): setlist her açılışta bütün şarkıları baştan okumasın
+
+
 class Motor:
     def __init__(self, kok):
         self.kok = kok
@@ -394,7 +425,8 @@ class Motor:
                           "analiz": p.get("analiz") or "", "db": float(p.get("db") or 0),
                           "ofset": max(0.0, float(p.get("ofset") or 0)),  # TIME SHIFT: müzik bu kadar sn geç başlar (TC şarkının başından akar)
                           "bpm": float(p.get("bpm") or 0), "kilit": bool(p.get("kilit")),
-                          "kilit_in": bool(p.get("kilit_in"))})
+                          "kilit_in": bool(p.get("kilit_in")),
+                          "tc_no": _tc_no(p.get("tc_no"))})  # MA3 timecode no (boş = şarkının kendi no'su); Auto play bunu seçer
         with self.kilit:
             # sıra değişince (sürükle bırak) çalan şarkı aynı kalsın: indeksi şarkının yeni yerine taşı
             eski = self.setlist["parcalar"][self.indeks] if 0 <= self.indeks < len(self.setlist.get("parcalar") or []) else None
@@ -739,17 +771,16 @@ class Motor:
         self.hata = " · ".join(x for x in (self.hata or "").split(" · ") if x and not x.startswith(onek))
 
     def _ma3_parca(self, it):
-        """Setlist öğesinin MA3'teki timecode ve sequence numaraları (şarkının analizinden, MA3'e gönderildiği haliyle)."""
+        """Setlist öğesinin MA3 timecode no'su: setlistteki TC no (MA3'e gönderilince yazılır, elle de girilir),
+        boşsa şarkının analizindeki no. Bütün tarif (ma3_spec) çözülmez: v6.9'da tarifte hata veren bir şarkı
+        yüzünden Select Timecode hiç gönderilmiyordu."""
         try:
-            jid = (it or {}).get("analiz") or ""
-            fp = os.path.join(os.path.dirname(self.kok), jid, "seritler.json")
-            if not jid or not os.path.isfile(fp):
+            if not it:
                 return None
-            import serit
-            # Yalnız timecode no okunur (MA3'e gönderilirken kullanılan no). Bütün tarif (ma3_spec) çözülmez: v6.9'da
-            # tarifte hata veren bir şarkı yüzünden Select Timecode hiç gönderilmiyordu.
-            tc = (serit.yukle(fp).get("ma3") or {}).get("tc_no") or self.ayar["ma3"].get("tc_no") or 101
-            return int(float(tc)), []
+            tc = _tc_no(it.get("tc_no")) or sarki_tc_no(self.kok, it.get("analiz") or "")
+            if not tc:
+                return None
+            return int(tc), []
         except Exception as e:
             self.hata = f"Auto play: şarkının timecode no'su okunamadı ({e})"
             return None

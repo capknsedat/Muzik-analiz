@@ -590,6 +590,21 @@ def _setlist_ofset(jid, mo):
 _DUZ = {"jid": "", "konum": 0.0, "cal": False, "video": "", "t": 0.0}
 
 
+def _setlist_tc_no(jid, tc):
+    """MA3'e gönderilen timecode no'su, o şarkının setlistteki satırlarına yazılır (Auto play bunu seçer)."""
+    m = _MOTOR
+    if m is None or not jid:
+        return
+    sl = json.loads(json.dumps(m.setlist))
+    deg = False
+    for p in sl.get("parcalar", []):
+        if p.get("analiz") == jid and str(p.get("tc_no") or "") != str(tc):
+            p["tc_no"] = int(tc)
+            deg = True
+    if deg:
+        m.setlist_ayarla(sl)
+
+
 def _setlist_tc(jid):
     """Şarkı setlistte ise Out TC'si (MA3 timecode'u bu saatten LTC ile başlasın); değilse None."""
     try:
@@ -632,7 +647,9 @@ def canli_get(h, ad):
         return h.send(200, bf.getvalue(), "audio/wav",
                       {"Content-Disposition": f'attachment; filename="ltc_test_01h_{fps}fps.wav"'})
     if ad == "ayar":
-        return h.send(200, json.dumps({"ayar": m.ayar, "setlist": m.setlist, "setlistler": m.setlistler()},
+        import canli
+        tc_ana = [canli.sarki_tc_no(m.kok, p.get("analiz") or "") for p in m.setlist.get("parcalar") or []]  # TC no boşsa gri görünen
+        return h.send(200, json.dumps({"ayar": m.ayar, "setlist": m.setlist, "setlistler": m.setlistler(), "tc_ana": tc_ana},
                                       ensure_ascii=False))
     return h.send(404, '{"hata":"yok"}')
 
@@ -769,6 +786,10 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                                      numara=j.get("numara") if isinstance(j.get("numara"), dict) else None,
                                                      setlist_tc=_setlist_tc(job["id"]) if j.get("oto", True) else None, tc_slot=int(c.get("tc_slot") or 1), ilk_kez=j.get("ilk_kez", True) is not False)
         bg.komutlar(kl, ara=0.03)
+        try:
+            _setlist_tc_no(job["id"], int(tc))
+        except Exception:
+            pass
         return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef,
                                        "sira": ma3_canli.SON_SIRA.get("seritler", {}), "ma3": ma3_canli.SON_SIRA.get("ma3", {})},
                                       ensure_ascii=False))
