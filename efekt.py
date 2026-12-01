@@ -60,6 +60,12 @@ SEKILLER = {
         "tilt": "Tilt (aşağı yukarı)",
         "pan": "Pan (sağa sola)",
         "fan": "Fan (açılır kapanır)",
+        "kare": "Kare",
+        "ucgen": "Üçgen",
+        "yay": "Yay (sarkaç gibi kavis)",
+        "dalga": "Dalga (sağa sola giderken iner çıkar)",
+        "spiral": "Spiral (büyüyüp küçülen daire)",
+        "rastgele": "Rastgele (tohuma göre noktalar)",
     },
 }
 
@@ -550,7 +556,27 @@ def _adimlar(k):
         "tilt": ([P(None, -b), P(None, b)], None, None),
         "pan": ([P(-b, None), P(b, None)], None, None),
         "fan": ([P(-b, None), P(b, None)], None, None),
-    }[s]
+    }.get(s) or ([P(px * b, py * b) for px, py in poz_noktalari(k)], None, None)
+
+
+# Yeni pozisyon şekilleri: (pan, tilt) noktaları, boyut (derece) ile çarpılır. Düzenleyicideki POZ_NOKTA aynı liste.
+# Konsol adımlar arasından eğriyle geçer: köşeli şekillerde kenar ortalarına da nokta konur (kare yuvarlak daire olmasın).
+POZ_NOKTA = {
+    "kare": [(-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0)],
+    "ucgen": [(0, 1), (0.5, 0), (1, -1), (0, -1), (-1, -1), (-0.5, 0)],
+    "yay": [(-1, -0.4), (-0.5, 0.3), (0, 0.5), (0.5, 0.3), (1, -0.4), (0.5, 0.3), (0, 0.5), (-0.5, 0.3)],
+    "dalga": [(-1, 0), (-0.5, 0.5), (0, 0), (0.5, -0.5), (1, 0), (0.5, 0.5), (0, 0), (-0.5, -0.5)],
+    "spiral": [(round(math.sin(i * math.pi / 4) * (0.25 + 0.75 * (i if i <= 8 else 16 - i) / 8), 3),
+                round(math.cos(i * math.pi / 4) * (0.25 + 0.75 * (i if i <= 8 else 16 - i) / 8), 3)) for i in range(16)],
+}
+
+
+def poz_noktalari(k):
+    """Şeklin (pan, tilt) noktaları -1..1 (rastgele: tohuma göre 8 nokta, önizlemedeki ile aynı rnd)."""
+    if k["sekil"] == "rastgele":
+        t = int(k.get("tohum") or 7)
+        return [(round(2 * rnd(t, i, 11) - 1, 3), round(2 * rnd(t, i, 13) - 1, 3)) for i in range(8)]
+    return POZ_NOKTA[k["sekil"]]
 
 
 ATTR = {"dimmer": ["Dimmer"], "renk": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"], "pozisyon": ["Pan", "Tilt"],

@@ -1600,7 +1600,7 @@ function fxBpm(k){const h=k.tur==='hazir'&&typeof HAZIR!=='undefined'&&HAZIR[k.s
 const EF={rig:[],presetler:[],seqler:{},tc:null,live:false,t:null,onz:0};
 const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit',dolma:'Dolma (bloklar kayıp dolar)'},
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
-  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan'},adim:{ozel:'Adım adım'},
+  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan',kare:'Kare',ucgen:'Üçgen',yay:'Yay (sarkaç)',dalga:'Dalga',spiral:'Spiral',rastgele:'Rastgele'},adim:{ozel:'Adım adım'},
   kombo:{ozel:'Kombine'},hazir:{},
   piksel:{kuyruklu:'Color shift (tek yöne akan renk)',havai_fisek:'Color shift random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki color shift',dolma:'Dolma (bloklar kayıp üst üste dolar)'}};
 const CS_SIFIR={tit1:null,tit2:null,tit3:null,tit4:null,gec1:null,gec2:null,gec3:null,gec4:null,kuyruk_ort:null};
@@ -2039,7 +2039,10 @@ $('#ef_onz').onchange=()=>efOnzSec(+$('#ef_onz').value);
 function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
   if(k.tur==='dimmer')return {dalga:[[a],[y]],chase:[[y],[a],[a],[a]],nabiz:[[y],[Math.max(a,y*.35)]],flas:[[y],[a]],havai:[[y],[Math.max(a,y*.4)],[a]],kuyruk:[[y],[a+(y-a)*.5],[a+(y-a)*.2],[a]],sabit:[[y]]}[k.sekil]||[[y]];
   if(k.tur==='renk'){const c=n=>rgbOf(k[n]).map(v=>v/100);return {iki_renk:[c('renk1'),c('renk2')],uc_renk:[c('renk1'),c('renk2'),c('renk3')],renk_chase:[c('renk1'),c('renk2'),c('renk2'),c('renk2')],sabit:[c('renk1')]}[k.sekil]}
-  const b=(k.boyut??30)/90;return {daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil]}
+  const b=(k.boyut??30)/90,ys={daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil];if(ys)return ys;
+  const nk=k.sekil==='rastgele'?[...Array(8)].map((_,i)=>[Math.round((2*rnd(k.tohum||7,i,11)-1)*1000)/1000,Math.round((2*rnd(k.tohum||7,i,13)-1)*1000)/1000]):POZ_NOKTA[k.sekil]||POZ_NOKTA.kare;return nk.map(([p,t])=>[p*b,t*b])}
+// efekt.py POZ_NOKTA ile aynı (pan, tilt -1..1)
+const POZ_NOKTA={"kare":[[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0]],"ucgen":[[0,1],[0.5,0],[1,-1],[0,-1],[-1,-1],[-0.5,0]],"yay":[[-1,-0.4],[-0.5,0.3],[0,0.5],[0.5,0.3],[1,-0.4],[0.5,0.3],[0,0.5],[-0.5,0.3]],"dalga":[[-1,0],[-0.5,0.5],[0,0],[0.5,-0.5],[1,0],[0.5,0.5],[0,0],[-0.5,-0.5]],"spiral":[[0.0,0.25],[0.243,0.243],[0.438,0.0],[0.376,-0.376],[0.0,-0.625],[-0.508,-0.508],[-0.812,-0.0],[-0.641,0.641],[-0.0,1.0],[0.641,0.641],[0.812,0.0],[0.508,-0.508],[0.0,-0.625],[-0.376,-0.376],[-0.438,-0.0],[-0.243,0.243]]};
 function efDeger(k,faz){const st=efAdim(k),n=st.length;if(n===1)return st[0];
   const sert=['chase','flas','renk_chase','havai'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
   let w=formAg(k.form,i,n,f);

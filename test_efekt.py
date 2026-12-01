@@ -115,6 +115,25 @@ def test_dolma():
     assert e.katman_komutlari(e.temizle({"tur": "dimmer", "sekil": "dolma", "grup": "pix"}), 120)
 
 
+
+def test_pozisyon_sekilleri():
+    import json, re
+    for sk in ("kare", "ucgen", "yay", "dalga", "spiral", "rastgele"):
+        k = e.temizle({"tur": "pozisyon", "sekil": sk, "grup": "Spot", "boyut": 40})
+        assert k["sekil"] == sk
+        c = e.katman_komutlari(k, 120)
+        adim = [x for x in c if x.startswith("Step ")]
+        assert len(adim) >= 6, (sk, len(adim))
+        vals = [int(m) for x in c for m in re.findall(r'"(?:Pan|Tilt)" At Relative (-?\d+)', x)]
+        assert vals and max(abs(v) for v in vals) <= 40, sk
+    assert e.poz_noktalari({"sekil": "rastgele", "tohum": 7}) == e.poz_noktalari({"sekil": "rastgele", "tohum": 7})
+    assert e.poz_noktalari({"sekil": "rastgele", "tohum": 7}) != e.poz_noktalari({"sekil": "rastgele", "tohum": 8})
+    s = open("duzenleyici.html", encoding="utf-8").read()
+    i = s.index("const POZ_NOKTA=") + len("const POZ_NOKTA=")
+    js = json.JSONDecoder().raw_decode(s[i:])[0]
+    assert {a: [tuple(x) for x in v] for a, v in js.items()} == {a: [tuple(x) for x in v] for a, v in e.POZ_NOKTA.items()}
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):
