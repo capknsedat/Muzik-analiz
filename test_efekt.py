@@ -302,6 +302,22 @@ def test_gradyan():
     assert any("PresetPools[4]" in x and '"x"' not in x for x in k)
     assert e.gradyan_komutlari([], 1)[1] == 0
 
+
+def test_bounce_vu():
+    k = e.temizle({"tur": "piksel", "sekil": "bounce", "grup": "Pix", "renk1": "kirmizi", "renk2": "mavi", "genis": 30, "yumus": 40, "yayilim": "dis"})
+    assert k["sekil"] == "bounce" and k["genis"] == 30 and k["yumus"] == 40
+    for t in (0, 0.13, 0.5, 0.77):
+        for x in (0.05, 0.2, 0.4):
+            assert abs(e.bounce_deger(k, x, t)[0] - e.bounce_deger(k, 1 - x, t)[0]) < 1e-9  # dis: aynalı
+    k2 = dict(k, yayilim="sag", yumus=0)
+    assert e.bounce_deger(k2, 0.1, 0)[0] == 1 and e.bounce_deger(k2, 0.9, 0)[0] == 0  # başta solda
+    assert e.bounce_deger(k2, 0.9, 0.5)[0] == 1 and e.bounce_deger(k2, 0.1, 0.5)[0] == 0  # yarıda sağda
+    assert e.bounce_deger(dict(k2, zemin=True), 0.9, 0)[0] == 1  # zemin: Renk 2 yanar
+    v = e.temizle({"tur": "piksel", "sekil": "vu", "grup": "Pix", "blok": 4})
+    assert e.vu_deger(v, 0.02, 0.1)[0] == 1 and e.vu_deger(v, 0.99, 0.24)[0] == 0
+    d = e.temizle({"tur": "dimmer", "sekil": "bounce", "grup": "Pix"})
+    assert d["sekil"] == "bounce" and e.temizle({"tur": "dimmer", "sekil": "vu"})["sekil"] == "vu"
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

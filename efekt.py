@@ -44,6 +44,8 @@ SEKILLER = {
         "rampa_yukari": "Rampa yukarı (yavaş açılır, birden söner)",
         "rampa_asagi": "Rampa aşağı (birden yanar, yavaş söner)",
         "strobe_patlama": "Strobe patlaması (üç hızlı flaş, bekle)",
+        "bounce": "Bounce (blok uçtan uca gider, geri seker)",
+        "vu": "VU (müzik göstergesi gibi dolar, düşer)",
     },
     "renk": {
         "iki_renk": "İki renk arasında",
@@ -61,6 +63,8 @@ SEKILLER = {
         "dolup_bosalma": "Dolup boşalma (renk dolar, sonra boşalır)",
         "gokkusagi": "Gökkuşağı akışı",
         "zemin_parilti": "Zemin + parıltı (Renk 1 zemin, Renk 2 rastgele parlar)",
+        "bounce": "Bounce (renk bloğu uçtan uca gider, geri seker)",
+        "vu": "VU (Renk 1 -> Renk 2 dolar, düşer, Renk 3 tepe noktası)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
     "firework": {"firework": "Comet (kıvılcım, ana, kuyruk)"},
@@ -293,6 +297,10 @@ def temizle(k):
         "gecis": k.get("gecis") is True,
         # Dolma efekti: şerit kaç bloğa bölünür (5 m piksel = 5 blok)
         "blok": int(_sayi(k.get("blok"), 4, 1, 16)),
+        # Bounce: blok genişliği (% şerit) ve kenar yumuşaklığı; zemin: blok dışı Renk 2 (yoksa karanlık)
+        "genis": int(_sayi(k.get("genis"), 25, 5, 100)),
+        "yumus": int(_sayi(k.get("yumus"), 30, 0, 100)),
+        "zemin": k.get("zemin") is True,
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
@@ -615,7 +623,7 @@ def katman_komutlari(k, bpm, tek_attr=False):
         k = dict(k, dimrel=True, yayilim="rastgele" if k["yayilim"] in ("sag", "sol") else k["yayilim"])
     if k["tur"] == "dimmer" and k["sekil"] == "parilti":
         k = dict(k, yayilim="rastgele", faz=k["faz"] or 360)
-    if k["tur"] == "dimmer" and k["sekil"] == "dolma":
+    if k["tur"] == "dimmer" and k["sekil"] in ("dolma", "bounce", "vu"):
         out = []
         for g in k["gruplar"]:
             out += dolma_komutlari(k, g, dimmer=True) or []
@@ -1459,7 +1467,51 @@ def dolup_bosalma_deger(k, x, t):
     return (1.0 if yan else 0.0), _karisim(k.get("renk1"), k.get("renk2"), x)
 
 
-KARE_SEKIL = {"dolma": dolma_deger, "gidip_donen": gidip_donen_deger, "bloklar": bloklar_deger, "dolup_bosalma": dolup_bosalma_deger}
+def _bas_yer(k, x):
+    """Bounce / VU: fikstürün başlangıçtan uzaklığı 0..1. sag: soldan başlar, sol: sağdan, dis: iki uçtan ortaya, merkez: ortadan uçlara."""
+    y = k.get("yayilim", "sag")
+    if y in ("dis", "merkez"):
+        h = x * 2 if x < 0.5 else (1 - x) * 2  # 0 uç, 1 orta
+        return h if y == "dis" else 1 - h
+    return 1 - x if y == "sol" else x
+
+
+def bounce_deger(k, x, t):
+    """Bounce: Genişlik kadar blok bir uçtan öbürüne gider, uçlarda yavaşlayıp geri seker (bir döngü = git + gel).
+    Yumuşak: blok kenarı söner gibi (0 = sert). Zemin işaretliyse blok dışı Renk 2."""
+    p = _bas_yer(k, x)
+    W = max(0.05, min(1.0, k.get("genis", 25) / 100))
+    s = max(0.0, min(1.0, k.get("yumus", 30) / 100))
+    t = t % 1
+    tri = 2 * t if t < 0.5 else 2 - 2 * t
+    e = (1 - math.cos(math.pi * tri)) / 2  # uçlarda yavaşlar: sekme hissi
+    c = W / 2 + e * (1 - W)
+    d, a = abs(p - c), W / 2
+    ic, dis = a * (1 - s), a * (1 + s)
+    v = 1.0 if d <= ic else 0.0 if d >= dis else (dis - d) / (dis - ic)
+    if k.get("zemin"):
+        return 1.0, _karisim(k.get("renk2"), k.get("renk1"), v)
+    return v, k.get("renk1")
+
+
+def vu_deger(k, x, t):
+    """VU: döngüde Blok kadar vuruş; her vuruşta seviye hızla bir tepeye çıkar (tepe her vuruşta farklı, Tohum), yavaş düşer.
+    Yanan kısım baştan (Renk 1) tepeye (Renk 2) renk geçişli; Renk 3 tepe noktası, yavaş düşer."""
+    p = _bas_yer(k, x)
+    N = max(1, int(k.get("blok") or 4))
+    z = (t % 1) * N
+    h, u = int(z) % N, z - int(z)
+    pk = 0.4 + 0.6 * rnd(int(k.get("tohum") or 7), h, 17)
+    L = pk * u / 0.12 if u < 0.12 else pk * (1 - (u - 0.12) / 0.88) ** 1.6
+    if p < L:
+        return 1.0, _karisim(k.get("renk1"), k.get("renk2"), p)
+    tepe = pk * (1 - max(0.0, u - 0.35) / 0.65 * 0.5)
+    if abs(p - tepe) < 0.04:
+        return 1.0, k.get("renk3")
+    return 0.0, k.get("renk1")
+
+
+KARE_SEKIL = {"bounce": bounce_deger, "vu": vu_deger, "dolma": dolma_deger, "gidip_donen": gidip_donen_deger, "bloklar": bloklar_deger, "dolup_bosalma": dolup_bosalma_deger}
 
 
 def kare_tablosu(k, K, fn):
@@ -1512,7 +1564,7 @@ def dolma_komutlari(k, g, dimmer=False, fn=None):
             return None
         tablo = tb[1]
     dimsiz = dimmersiz_mi(g)
-    ayna = fn is dolma_deger and k.get("yayilim") in ("dis", "merkez")
+    ayna = fn in (dolma_deger, bounce_deger, vu_deger) and k.get("yayilim") in ("dis", "merkez")
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2 if ayna else K):
         fx = hc[i] + (hc[K - 1 - i] if ayna and K - 1 - i != i else [])
@@ -1526,7 +1578,7 @@ def dolma_komutlari(k, g, dimmer=False, fn=None):
                 if not dimsiz:
                     out.append('Attribute "Dimmer" At 100')
                 out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
-    gec = 100 if fn is gidip_donen_deger else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
+    gec = 100 if fn in (gidip_donen_deger, bounce_deger) else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
     out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [f"At Transition {gec}", _adim(1)]
     return out
 
