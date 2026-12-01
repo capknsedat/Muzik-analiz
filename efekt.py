@@ -314,6 +314,8 @@ def temizle(k):
         # Step flyout: varyasyon (SF_VARS) ve dizilim (tek-çift / sol-sağ yarı)
         "sf_tip": k.get("sf_tip") if k.get("sf_tip") in SF_VARS else "yukari_asagi",
         "sf_dizi": "yarim" if k.get("sf_dizi") == "yarim" else "tekcift",
+        "sf_grup": int(_sayi(k.get("sf_grup"), 1, 1, 8)),     # kaç fikstür birlikte (Group): 2 = 1-2 / 3-4 / 5-6 ...
+        "sf_wings": int(_sayi(k.get("sf_wings"), 0, 0, 2)),   # 2: sağ yarı sol yarının aynası (1 ile 10, 2 ile 9 birlikte)
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
@@ -1679,7 +1681,13 @@ def step_flyout_gruplari(g, k):
     if k.get("sf_dizi") == "yarim":
         h = (len(fx) + 1) // 2
         return fx[:h], fx[h:]
-    return fx[0::2], fx[1::2]
+    return tuple([f for i, f in enumerate(fx) if sf_takim(i, len(fx), k) == t] for t in (0, 1))
+
+
+def sf_takim(i, n, k):
+    """Tek / çift dizilimde fikstürün takımı (0 = A, 1 = B): Grup kadar fikstür birlikte, Wings 2 ise sağ yarı ayna."""
+    j = min(i, n - 1 - i) if int(k.get("sf_wings") or 0) >= 2 else i
+    return (j // max(1, int(k.get("sf_grup") or 1))) % 2
 
 
 def step_flyout_komutlari(k, g):

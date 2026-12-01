@@ -362,6 +362,15 @@ def test_step_flyout():
     assert "Fixture 201 + 202 + 203 + 204 + 205" in y and any(x.startswith('Attribute "Pan" At Relative -30') for x in y)
     assert e.katman_komutlari(dict(k, grup="Yok", gruplar=["Yok"]), 120) is not None  # fikstür yoksa tilt'e düşer
 
+
+def test_step_flyout_grup_wings():
+    e.GRUP_FIX = {"spot": [{"fid": str(201 + i), "x": i, "y": 0, "sira": i} for i in range(10)]}
+    k = e.temizle({"tur": "pozisyon", "sekil": "step_flyout", "grup": "Spot", "boyut": 30, "sf_grup": 2})
+    a, b = e.step_flyout_gruplari("Spot", k)
+    assert [f["fid"] for f in a] == ["201", "202", "205", "206", "209", "210"]
+    a, b = e.step_flyout_gruplari("Spot", dict(k, sf_grup=1, sf_wings=2))
+    assert [f["fid"] for f in a] == ["201", "203", "205", "206", "208", "210"]  # 1 ile 10, 3 ile 8 aynı takım (ayna)
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):
