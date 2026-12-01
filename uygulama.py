@@ -782,6 +782,15 @@ def ma3_efekt_post(h, kind, job, fp, j):
                       ensure_ascii=False)
         return h.send(200 if gruplar else 502, json.dumps({"gruplar": gruplar, "presetler": presetler, "hata": hata},
                                                           ensure_ascii=False))
+    if islem == "oto_poz":  # otomatik pozisyon: programmer'a (ve istenirse Position preset'lerine)
+        kl, n = [], 0
+        for p in j.get("poz_paket") if isinstance(j.get("poz_paket"), list) else [{"liste": j.get("liste"), "kaydet": j.get("kaydet"), "ad": j.get("ad")}]:
+            k1, n = efekt.oto_poz_komutlari(p.get("liste") or [], p.get("kaydet"), str(p.get("ad") or ""))
+            kl += k1
+        if not n:
+            return h.send(400, json.dumps({"hata": "Grupta FID'si olan fikstür yok (MA3'ten al ile grupları yeniden çek)"}, ensure_ascii=False))
+        bg.komutlar(kl, ara=0.03)
+        return h.send(200, json.dumps({"adet": len(kl), "adres": hedef}, ensure_ascii=False))
     if islem == "cue_oku":  # Cue eşleştir: konsoldaki sequence'in cue'ları
         import serit
         sq = next((x for x in serit.ma3_spec(serit.yukle(fp))["sequenceler"] if x.get("id") == j.get("id")), None) or {}

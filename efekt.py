@@ -1134,3 +1134,38 @@ def piksel_komutlari(k, bpm):
             out += ["At Speed Hz %.3f" % hz(DIMMER_BPM, k["vurus"])] + ([] if yumusak else ["At Transition 0"])  # piksel = dimmer: sabit 60 BPM
         out += ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
     return out
+
+
+# ---------------- Otomatik pozisyon ----------------
+# Hesap düzenleyicide (önizlemeyle aynı formül); buraya fikstür başına sonuç gelir: {fid, baz (preset no / None), pan, tilt}.
+# baz varsa: önce o Position preset'i, üstüne göreli pan / tilt (At + / At -). Yoksa mutlak derece.
+def _poz_deger(v, goreli):
+    v = round(float(v or 0), 1)
+    if not goreli:
+        return f"At {v}"
+    return f"At + {v}" if v >= 0 else f"At - {abs(v)}"
+
+
+def oto_poz_komutlari(liste, kaydet=None, ad=""):
+    """liste: [{fid, baz, pan, tilt}]; kaydet: preset no (2.<no>'dan başlayarak ilk boş numaraya yazılır, üstüne yazılmaz)."""
+    out, fidler = ["ClearAll"], []
+    for x in liste or []:
+        fid = str(x.get("fid") or "").strip()
+        if not re.fullmatch(r"\d+(\.\d+)?", fid):
+            continue
+        fidler.append(fid)
+        baz = x.get("baz")
+        out.append(f"Fixture {fid}")
+        if baz:
+            out.append(f"At Preset 2.{int(baz)}")
+        out.append(f'Attribute "Pan" {_poz_deger(x.get("pan"), bool(baz))}')
+        out.append(f'Attribute "Tilt" {_poz_deger(x.get("tilt"), bool(baz))}')
+        out.append("ClearSelection")
+    if kaydet and fidler:
+        out.append("Fixture " + " + ".join(fidler))
+        a = _ad30(ad, 24)
+        out.append('Lua "local n=' + str(int(kaydet)) + ' local p=DataPool().PresetPools[2] while p[n] do n=n+1 end '
+                   "Cmd('Store Preset 2.'..n..' /nc') Cmd('Label Preset 2.'..n..' \\034" + a + "\\034') "
+                   "Printf('MuzikAnaliz: auto position preset 2.'..n..' " + a + "')\"")
+        out.append("ClearAll")
+    return out, len(fidler)
