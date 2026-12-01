@@ -1148,7 +1148,7 @@ function yeniCueYap(s,e){try{snapshot()}catch(_){return}
   dirty=true;insp();draw();msg('Ayrı cue oldu: '+(e.ek?e.ek.ad:e.ad),2000)}
 function gopAraCue(s,e){
     const nc=s.tur==='gop'?Math.max(1,+s.cue_sayisi||(s.cueler&&s.cueler.length)||4):1,bas=s.olaylar.filter(o=>o!==e&&o.bas<e.bas&&(!o.ek||o.ek.tus==='Go+'||o.ek.tus==='Top')).length;
-    const k=s.tur==='top'?1:(bas?((bas-1)%nc)+1:0),dolu=new Set(s.olaylar.filter(o=>o.ek&&o.ek.no).map(o=>+(+o.ek.no).toFixed(3)));
+    const onc=s.olaylar.filter(o=>o!==e&&o.bas<e.bas).pop(),k=s.tur==='top'?1:s.gop_mod==='dongu'?(onc?(onc.ek&&onc.ek.no?+onc.ek.no:+onc.cue||0):0):(bas?((bas-1)%nc)+1:0),dolu=new Set(s.olaylar.filter(o=>o.ek&&o.ek.no).map(o=>+(+o.ek.no).toFixed(3)));
     let no=null;for(const d of [.1,.2,.3,.4,.5,.6,.7,.8,.9,.15,.25,.35,.45,.55,.65,.75,.85,.95])/* MArkers gibi: 1 ile 2 arası 1.1, sonra 1.2 */{const n=+(k+d).toFixed(3);if(!dolu.has(n)){no=n;break}}
     if(no==null)no=+(k+.99).toFixed(3);const ad=(e.ek&&e.ek.ad&&!/ Y$/.test(e.ek.ad)?e.ek.ad:s.ad+' '+no);
     e.ek={...(e.ek||{}),g:'e',k:1,no,ad,tus:'Goto'};e.ad=ad;dirty=true;insp();draw();msg(`Ayrı cue oldu: ${ad} (cue ${no}, sonraki Go+ ${k+1>nc?1:k+1}'den devam)`,2600)}
@@ -2262,7 +2262,7 @@ const SKEY='≡ şerit sırası';/* şeritlerin yeri değişince: yalnız timeco
    Gönderim sonrası şeride yazılır (ma3_cue_son); Update'te şeritte artık olmayanlar "Tut / Sil" diye sorulur (MArkersPRO gibi). */
 function cueListe(L){if(L.ma3_ad||L.bulgu)return [];const m=new Map();for(const e of L.olaylar){if(e.haric)continue;
     if(e.ek){const t=e.ek.tus||'Goto';if(e.ek.no&&!['Go+','Top','Off'].includes(t))m.set(+(+e.ek.no).toFixed(3),e.ek.ad||e.ad||'')}
-    else if(L.tur==='go')m.set(+(+e.cue||0).toFixed(3),e.ad||'')}
+    else if(L.tur==='go')m.set(+(+e.cue||0).toFixed(3),e.ad||'');else if(L.gop_mod==='dongu'&&e.cue_sabit)m.set(+(+e.cue||0).toFixed(3),'ADIM '+e.cue)}/* döngüde: hiçbir vuruşun kullanmadığı ADIM sorulur */
   return [...m].filter(x=>x[0]>0)}
 function silinenCueler(L){const son=L.ma3_cue_son||[];if(!son.length)return [];const v=new Set(cueListe(L).map(x=>x[0]));return son.filter(x=>!v.has(x[0]))}
 /* Go+ şerit (exe'nin bulduklarından): MA3'e ilk gidişte sorulur: her vuruş kendi cue'su (Goto şeride döner, MArkers gibi) ya da ADIM döngüsü (Goto ile, atlanan vuruşta sıra kaymaz).
@@ -2277,7 +2277,7 @@ function gopSor(liste){const ms=D.seritler.filter(L=>L.tur==='gop'&&!L.ma3_ad&&!
       <div class="ud_b"><button id="gq_x">Vazgeç</button><button id="gq_ok" class="main">Gönder</button></div>`;
       w.querySelectorAll('.ts[data-i] button').forEach(b=>b.onclick=()=>{sec[+b.parentElement.dataset.i]=b.dataset.v;ciz()});
       $('#gq_x').onclick=()=>{w.style.display='none';res(false)};
-      $('#gq_ok').onclick=()=>{try{snapshot()}catch(_){}ms.forEach((L,i)=>{if(sec[i]==='kendi'){let n=0;L.olaylar.forEach(e=>{if(!e.ek){n++;e.cue=n;e.ad=L.ad+' '+n}});L.tur='go';L.gop_mod='kendi'}else L.gop_mod='dongu'});
+      $('#gq_ok').onclick=()=>{try{snapshot()}catch(_){}ms.forEach((L,i)=>{if(sec[i]==='kendi'){let n=0;L.olaylar.forEach(e=>{if(!e.ek){n++;e.cue=n;e.ad=L.ad+' '+n}});L.tur='go';L.gop_mod='kendi'}else{/* her vuruşun ADIM'ı bir kez yazılır, sabit: vuruş silinince sonrakiler kaymaz (3. sn silinirse 4. sn yine ADIM 4) */const n=nc(L);let i=0;L.olaylar.forEach(e=>{if(!e.ek){e.cue=(i%n)+1;e.cue_sabit=true;i++}});L.gop_mod='dongu'}});
         dirty=true;w.style.display='none';try{labels();draw()}catch(_){}res(liste)}};
     ciz();w.style.display='block'})}
 async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;{const r=await gopSor(liste);if(r===false)return false}const bolum=!liste||liste.includes(BKEY);/* Update'te bölümler değişmediyse marker'lara dokunulmaz */const sira=liste&&liste.includes(SKEY);if(liste)liste=liste.filter(a=>a!==BKEY&&a!==SKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':bolum?' (bölüm marker\'ları)':' (şerit sırası)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
@@ -2310,8 +2310,8 @@ function degisimAcikla(a){const es=CANLI.son&&CANLI.son[a],ys=seritImza()[a];if(
 $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.length){msg('Değişiklik yok: MA3 güncel',3000);return}
   let P={kayit_var:true,ilk_kez:[]};try{if(dirty)await save();const {ok,j}=await efPost('canli_tc',{plan:true});if(ok)P=j}catch(e){}
   const ilk=(P.ilk_kez||[]).filter(a=>!b.includes(a));let w=$('#ud');if(!w){w=document.createElement('div');w.id='ud';document.body.appendChild(w)}
-  /* Go+'tan gelen şeritte (her vuruş kendi cue'su) varsayılan Sil: tutulan cue Go+ sırasına girer; Goto şeritte (ANA) Tut */
-  const SIL=[];for(const L of D.seritler)if(b.includes(L.ad))for(const [no,ad] of silinenCueler(L))SIL.push({L,no,ad,sil:L.gop_mod==='kendi'||L.tur==='gop'});
+  /* varsayılan Tut: vuruşlar Goto ile kendi numarasına gider, tutulan cue sırayı bozmaz (sedat) */
+  const SIL=[];for(const L of D.seritler)if(b.includes(L.ad))for(const [no,ad] of silinenCueler(L))SIL.push({L,no,ad,sil:false});
   const sat=b.map(a=>`<div class="ud_s"><b>${esc(a===BKEY?'Bölümler (marker)':a===ZKEY?'Time shift':a===SKEY?'Şerit sırası':a)}</b><span>${esc(degisimAcikla(a))}</span></div>`).join('');
   w.innerHTML=`<h3>⟳ Update: bulunan değişiklikler</h3><div class="ud_l">${sat}</div>`
     +(ilk.length?`<label class="ud_ilk"><input type="checkbox" id="ud_ilk"${P.kayit_var?' checked':''}> Bunları da gönder: <b>${ilk.length} şerit</b> bu bilgisayardan hiç gönderilmemiş görünüyor (${esc(ilk.slice(0,6).join(', '))}${ilk.length>6?'…':''})<small>${P.kayit_var?'Yeni eklenmiş şeritler.':'Bu şarkının gönderim kaydı bu bilgisayarda yok (yeni klasör / açılan proje). Konsolda zaten varsa işaretleme: yalnız değişenler gider.'}</small></label>`:'')

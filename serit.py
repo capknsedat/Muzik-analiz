@@ -972,7 +972,13 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
             if L0.get("gop_mod") == "dongu" and not L0.get("ma3_ad"):
                 # ADIM döngüsü (sedat): her vuruş kendi ADIM'ına Goto ile (1,2,3,4,1,2..): müzikte atlanan vuruşta sıra kaymaz
                 srt = sorted(L["olaylar"], key=lambda e: e["bas"])
-                ev = [("goto", e["bas"], cues[i % len(cues)]["no"], cues[i % len(cues)]["ad"]) for i, e in enumerate(srt)]
+                # numara vuruşa bir kez yazılır (cue_sabit): vuruş silinince sonrakiler kaymaz
+                cno = {_no(c["no"]): c for c in cues}
+                ev = []
+                for i, e in enumerate(srt):
+                    c = cno.get(_no(e.get("cue"))) if e.get("cue_sabit") else None
+                    c = c or cues[i % len(cues)]
+                    ev.append(("goto", e["bas"], c["no"], c["ad"]))
             else:
                 ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
