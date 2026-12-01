@@ -2235,7 +2235,9 @@ function efLayout(c){if(!LAYSEC)return null;const l=(EF.layoutlar||[]).find(l=>S
   return {m:new Map(E.map(e=>[String(e.fid),e])),hepsi:E,yer,grup:new Set(((g&&g.fikstur)||[]).map(f=>String(f.fid)))}}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
-function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);o[SKEY]=JSON.stringify(D.seritler.filter(s=>!s.bulgu&&s.acik!==false).map(s=>s.ad));
+/* şeritte en ufak değişiklik de Update sayılır: şeridin bütün alanları imzaya girer (yalnız exe'nin kendi yazdığı / ekran alanları hariç) */
+const IMZA_HARIC_K=new Set(['ma3_sira','ma3_esles','karisik_tamam','aday','aciklama','acik']),IMZA_HARIC=(k,v)=>IMZA_HARIC_K.has(k)?undefined:v;
+function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]).concat([JSON.stringify(s,IMZA_HARIC)]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);o[SKEY]=JSON.stringify(D.seritler.filter(s=>!s.bulgu&&s.acik!==false).map(s=>s.ad));
   o[BKEY]=JSON.stringify([(D.bolumler||[]).map(b=>[b.bas,b.bit,b.ad,b.etiket,b.renk||SEC_COL[b.etiket]||SEC_COL[(b.etiket||'').split(' ')[0]]||'']),((D.reaper&&D.reaper.bolgeler)||[]).map(b=>[b.bas,b.bit,b.ad,b.renk])]);return o}  // renk / tip değişince de gönderilecek sayılır
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();
@@ -2269,7 +2271,7 @@ function degisimAcikla(a){const es=CANLI.son&&CANLI.son[a],ys=seritImza()[a];if(
   const L=[];if(E[0]!==Y[0])L.push('renk');if(E[1]!==Y[1])L.push('tür');if(JSON.stringify(E.slice(2,5))!==JSON.stringify(Y.slice(2,5)))L.push('cue adı / komutu');
   const eo=E[5]||[],yo=Y[5]||[],ek=new Set(eo.map(x=>JSON.stringify(x))),yk=new Set(yo.map(x=>JSON.stringify(x)));const eklenen=yo.filter(x=>!ek.has(JSON.stringify(x))).length,silinen=eo.filter(x=>!yk.has(JSON.stringify(x))).length;
   if(eklenen||silinen){const t=Math.min(eklenen,silinen);L.push([t?`${t} olay değişti / taşındı`:'',eklenen-t?`${eklenen-t} olay eklendi`:'',silinen-t?`${silinen-t} olay silindi`:''].filter(Boolean).join(', '))}
-  if(JSON.stringify(E[6])!==JSON.stringify(Y[6]))L.push('bölüm renkleri (cue renkleri)');return L.join(' · ')||'değişti'}
+  if(a==='ANA'&&JSON.stringify(E[6])!==JSON.stringify(Y[6]))L.push('bölüm renkleri (cue renkleri)');return L.join(' · ')||'şerit ayarı değişti'}
 $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.length){msg('Değişiklik yok: MA3 güncel',3000);return}
   let P={kayit_var:true,ilk_kez:[]};try{if(dirty)await save();const {ok,j}=await efPost('canli_tc',{plan:true});if(ok)P=j}catch(e){}
   const ilk=(P.ilk_kez||[]).filter(a=>!b.includes(a));let w=$('#ud');if(!w){w=document.createElement('div');w.id='ud';document.body.appendChild(w)}
