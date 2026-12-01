@@ -735,6 +735,7 @@ def _dimmersiz_yukle(efekt, gruplar=None):
         except Exception:
             gruplar = []
     efekt.DIMMERSIZ = {str(x).strip().lower() for g in gruplar if g.get("dimmersiz") for x in (g.get("no"), g.get("ad")) if x}
+    efekt.GRUP_FIX = {str(x).strip().lower(): g.get("fikstur") or [] for g in gruplar for x in (g.get("no"), g.get("ad")) if x}
 
 
 def ma3_efekt_post(h, kind, job, fp, j):

@@ -1580,6 +1580,19 @@ const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam'};let PR_SURU
 // Galeri aç / kapa (seçim bu bilgisayarda hatırlanır)
 function galDurum(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('galkapali',!ac);const t=$('#ef_galac');if(t)t.textContent=ac?'▾ Galeriyi kapat':'▸ Galeriyi aç';if(ac)galeriCiz()}
 {let ac=false;try{ac=localStorage.getItem('ef_gal')==='1'}catch(_){}setTimeout(()=>{galDurum(ac);const t=$('#ef_galac');if(t)t.onclick=()=>{ac=!$('#ef .body').classList.contains('galkapali')?false:true;try{localStorage.setItem('ef_gal',ac?'1':'0')}catch(_){}galDurum(ac)}},0)}
+// Mirror kutusu (onaylı taslak surum67/mirror_taslak.png): Pan / Tilt ters, ayna ekseni, küçük çizim
+function aynaKutu(k){const on=k.ayna_pan||k.ayna_tilt,e=k.ayna_eksen||'x',n=8,W=300,H=84;let svg=`<svg width="${W}" height="${H}" style="background:#0c0c0c;border:1px solid #333;border-radius:3px;flex:none">`;
+  if(e!=='tekcift')svg+=`<line x1="${W/2}" y1="4" x2="${W/2}" y2="${H-4}" stroke="#e9c46a" stroke-dasharray="4 3"/>`;
+  for(let i=0;i<n;i++){const x=22+i*(W-44)/(n-1),ters=e==='tekcift'?i%2===1:i<n/2,ang=(on&&k.ayna_pan&&ters?-1:1)*0.5,ty=on&&k.ayna_tilt&&ters?0.6:1;
+    const ex=x+Math.sin(ang)*36,ey=19+Math.cos(ang)*52*ty,c=on&&ters?'#4cc9f0':'#ffd166';
+    svg+=`<rect x="${x-5}" y="12" width="10" height="7" fill="#777"/><line x1="${x}" y1="19" x2="${ex}" y2="${ey}" stroke="${c}" stroke-width="3" opacity=".8"/><circle cx="${ex}" cy="${ey}" r="3.5" fill="${c}"/>`}
+  svg+=`</svg>`;
+  return `<div class="row aynak" style="width:100%;align-items:flex-start;gap:14px;border:1px dashed ${on?'#e9c46a':'#444'};border-radius:4px;padding:8px;margin:6px 0">
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:220px"><b style="color:#e9c46a">Mirror (ayna)</b>
+    <label title="Grubun bir yarısında Pan ters gider (sol yarı sağın aynası)"><input type="checkbox" class="f_ayna_pan"${k.ayna_pan?' checked':''}> Pan ters</label>
+    <label title="Grubun bir yarısında Tilt ters gider"><input type="checkbox" class="f_ayna_tilt"${k.ayna_tilt?' checked':''}> Tilt ters</label>
+    <label>Ayna ekseni <select class="f_ayna_eksen">${[['x','Grid ortası (sol | sağ)'],['y','Grid ortası (ön | arka)'],['tekcift','Tek / çift']].map(([a,b])=>`<option value="${a}"${e===a?' selected':''}>${b}</option>`).join('')}</select></label>
+    <span class="mut" style="font-size:11px">Exe fikstürlerin grid yerinden yarıları kendi ayırır; tek sayıda fikstürde ortadaki normal kalır. Önce "MA3'ten al" gerekir.</span></div>${svg}</div>`}
 function efPresetCiz(){const el=$('#ef_presetler');if(!el)return;const P=EF.presetler||[];if(!P.length){el.innerHTML='';return}
   const var_=Object.keys(PR_HAVUZ).filter(h=>P.some(p=>p.havuz===+h));if(!var_.includes(String(EF.prTab)))EF.prTab=var_.includes('4')?4:+var_[0];
   const L=P.filter(p=>p.havuz===+EF.prTab);
@@ -1638,7 +1651,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     let p='';
     if(t==='dimmer')p=num('yog','Üst',100,0,100)+num('alt','Alt',0,0,100);
     if(t==='renk')p=rs('renk1')+rs('renk2')+(k.sekil==='uc_renk'?rs('renk3'):'');
-    if(t==='pozisyon')p=num('boyut','Boyut°',30,1,90);
+    if(t==='pozisyon')p=num('boyut','Boyut°',30,1,90)+aynaKutu(k);
     if(t==='hazir'){const as=hazirAttr(k.sekil),f=HAZIR[k.sekil]||{};p=(as.includes('Dimmer')?num('yog','Üst',100,0,100)+num('alt','Alt',0,0,100):'')
       +(as.some(a=>!/Dimmer|ColorRGB/.test(a))?num('olcek','Büyüklük %',100,5,300,5):'')+`<span class="mut">${HKAT[f.kat]||''} · paketteki döngü ${hazirVurus(k.sekil)} vuruş</span>`}
     const ss=(n,tur)=>`<select class="f_${n}"><option value="">yok</option>${Object.entries(SEK[tur]).map(([a,b])=>`<option value="${a}"${a===k[n]?' selected':''}>${b.split(' (')[0]}</option>`).join('')}</select>`;
@@ -1684,7 +1697,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       const n=inp.className.replace('f_','');let v=inp.type==='checkbox'?inp.checked:inp.type==='number'?+inp.value:inp.value;
       // sayı kutusu sınırları: yazılan değer sessizce başka bir şeye dönmesin (ör. Adım 100 -> en çok 48), kutuda da görünsün
       if(inp.type==='number'&&inp.value!==''&&inp.max!==''&&inp.min!==''){const c=Math.max(+inp.min,Math.min(+inp.max,v));if(c!==v){v=c;inp.value=c;msg(`${n}: ${inp.min} ile ${inp.max} arası olabilir, ${c} yapıldı`,2500)}}
-      k[n]=v;if(/^(tit|gec)[1-4]$/.test(n)){const w=b.querySelector('.segw');if(w){const y=document.createElement('div');y.innerHTML=segBar(k);w.innerHTML=y.firstElementChild.innerHTML}}if(/^fw_[cdwg]|^fw_t[ft]/.test(n)){const fw=b.querySelector('.fwbarw');if(fw){const y=document.createElement('div');y.innerHTML=fwBar(k);fw.querySelector('.fwbar').innerHTML=y.querySelector('.fwbar').innerHTML;fw.querySelector('.fwbarl').innerHTML=y.querySelector('.fwbarl').innerHTML}}if(n==='fw_hazir'){fwUygula(k,v);efCiz()}if(n==='fw_palet'){fwPalet(k,v);efCiz()}if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='firework')fwYeniK(k);if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},CS_SIFIR,PIKSEL_SABLON[v][1]);dirty=true;if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
+      k[n]=v;if(/^(tit|gec)[1-4]$/.test(n)){const w=b.querySelector('.segw');if(w){const y=document.createElement('div');y.innerHTML=segBar(k);w.innerHTML=y.firstElementChild.innerHTML}}if(/^fw_[cdwg]|^fw_t[ft]/.test(n)){const fw=b.querySelector('.fwbarw');if(fw){const y=document.createElement('div');y.innerHTML=fwBar(k);fw.querySelector('.fwbar').innerHTML=y.querySelector('.fwbar').innerHTML;fw.querySelector('.fwbarl').innerHTML=y.querySelector('.fwbarl').innerHTML}}if(n==='fw_hazir'){fwUygula(k,v);efCiz()}if(n==='fw_palet'){fwPalet(k,v);efCiz()}if(n==='tur'){k.sekil=Object.keys(SEK[v])[0];if(v==='firework')fwYeniK(k);if(v==='piksel')Object.assign(k,PIKSEL_VARS);if(v==='kombo')Object.assign(k,KOMBO_VARS,{sekil:'ozel'});if(v==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}if(v==='adim'&&!(k.adimlar||[]).length){k.adimlar=ADIM_VARS.map(x=>({...x}));k.vurus=4}}if(n==='sekil'&&k.tur==='hazir')k.vurus=hazirVurus(v);if(n==='adsablon'&&ADIM_SABLON[v]){k.adimlar=ADIM_SABLON[v][1].map(x=>({...x}));Object.assign(k,ADIM_SABLON[v][2])}if(n==='ksablon'&&KOMBO_SABLON[v])Object.assign(k,KOMBO_SABLON[v][1]);if(n==='sablon'&&PIKSEL_SABLON[v])Object.assign(k,{sekil:'kuyruklu',tekrar:1,rastgele:true},CS_SIFIR,PIKSEL_SABLON[v][1]);dirty=true;if(/^ayna_/.test(n))efCiz();if(['tur','sekil','acik','sablon','ksablon','adsablon','dim_sekil','renk_sekil','poz_sekil'].includes(n)||inp.type==='color')efCiz();efDegisti(n==='acik')}));
     const ft=b.querySelector('.f_fw_tohum');if(ft)ft.onclick=()=>{k.tohum=1+Math.floor(Math.random()*9999);dirty=true;efCiz();efDegisti()};
     b.querySelector('.f_sil').onclick=()=>{L.splice(+b.dataset.i,1);dirty=true;efCiz();efDegisti(true)};
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
@@ -1897,7 +1910,15 @@ function fwDeger(k,i,cyc){const f=((cyc%1)+1)%1,s=Math.min(2,Math.floor(f*3)),u=
   const c1=rgbOf(k['fw_c'+n]||'#ffffff'),c0=rgbOf(k['fw_c'+pn]||'#ffffff'),d1=(+k['fw_d'+n]||0)/100,d0=(+k['fw_d'+pn]||0)/100;
   const gs=k['fw_g'+n]||'lineer';if(u>=w)return [0,c1.map(c=>c/100)];const t=u/w;let g=gs!=='snap'&&tr>0&&t<tr?t/tr:1;if(gs==='sine'&&g<1)g=0.5-0.5*Math.cos(Math.PI*g);
   return [d0+(d1-d0)*g,c1.map((c,j)=>(c0[j]+(c-c0[j])*g)/100)]}
-function fazlar(k,fx){let F=+k.faz||0,y=yayOf(k);
+// Pozisyon mirror (efekt.py ayna_yarilar ile aynı): iki yarı ortadan dışa sıralanır, her yarıya faz ayrı dağılır; ters yarının
+// fazı Number nesnesi olarak .ters=true taşır (katmanCikti pan / tilt'i eksi yapar)
+function aynaYari(fx,e){if(fx.length<2)return null;if(e==='tekcift'){const s=fx.map((f,j)=>j);return [s.filter(j=>j%2===0),s.filter(j=>j%2===1)]}
+  const a=e==='y'?'y':'x',vs=fx.map(f=>+f[a]||0),o=(Math.min(...vs)+Math.max(...vs))/2,ix=fx.map((f,j)=>j);
+  const n=ix.filter(j=>vs[j]>=o).sort((p,q)=>vs[p]-vs[q]),t=ix.filter(j=>vs[j]<o).sort((p,q)=>vs[q]-vs[p]);return t.length?[n,t]:null}
+function fazlar(k,fx){if(k.tur==='pozisyon'&&(k.ayna_pan||k.ayna_tilt)){const Y=aynaYari(fx,k.ayna_eksen||'x');
+    if(Y){const out=new Array(fx.length);Y.forEach((h,hi)=>{const ph=fazlar0(k,h.map((j,r)=>({...fx[j],x:r,y:0})));h.forEach((j,r)=>{const v=new Number(ph[r]);if(hi)v.ters=true;out[j]=v})});return out}}
+  return fazlar0(k,fx)}
+function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
   if(k.tur==='firework'){y='sag';if(+k.fw_yfaz){const xs=fx.map(f=>f.x),ys=fx.map(f=>f.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
     return fx.map(f=>((x1>x0?(f.x-x0)/(x1-x0):0)*F+(y1>y0?(f.y-y0)/(y1-y0):0)*(+k.fw_yfaz))/360+(+k.faz0||0)/360)}}
   if(k.tur==='piksel'){F=(k.faz1!=null&&String(k.faz1).trim()!=='')?(+k.faz1)-(+k.faz0||0):360*(k.tekrar||1);if(k.sekil==='cift_kuyruklu')y=y==='merkez'?'merkez':'dis';if(k.sekil==='havai_fisek')y='rastgele'}
@@ -1927,7 +1948,7 @@ function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of kom
   if(k.tur==='hazir'){const qs=hazirAc(k);if(qs.length===1&&qs[0]===k)hazirDeger(k,cycB-ph,out);else for(const q of qs)katmanCikti(q,null,i,cycB*(+k.vurus||1)/(+q.vurus||1),ph,out);return}
   if(k.tur==='adim'){adimDeger(k,cycB-ph,out,i);return}
   const cyc=cycB-ph;if(k.tur==='firework'){const pv=fwDeger(k,i,cyc);out.dim=pv[0];out.col=pv[1];return}if(k.tur==='piksel'){const pv=pikselDeger(k,tab||pikselTablo(k),i,cyc);out.dim=pv[0];out.col=pv[1];return}
-  const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=v}
+  const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=ph&&ph.ters?[k.ayna_pan?-v[0]:v[0],k.ayna_tilt?-v[1]:v[1]]:v}
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----
 const GAL_YAY=['sag','sol','merkez','dis','rastgele'];
 // Galeride keskinlik: adım geçişleri hep yumuşaksa Soft, hep sertse Hard, karışıksa Mid; Basepack = sedat'ın phaser paketi

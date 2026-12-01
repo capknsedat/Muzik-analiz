@@ -167,6 +167,33 @@ def renk_degeri(ad):
 DIMMERSIZ = set()
 
 
+# Konsoldan çekilen grupların fikstürleri (mirror için): {grup no / ad (küçük harf): [{x, y, fid, sira}]}
+GRUP_FIX = {}
+
+
+def ayna_yarilar(g, eksen):
+    """Grubu iki yarıya ayırır: (normal, ters). Her yarı ortadan dışa doğru sıralı (faz iki yanda aynı gitsin).
+    Tek sayıda fikstürde ortadaki normal yarıya girer. Fikstür bilgisi yoksa None."""
+    fx = [f for f in GRUP_FIX.get(str(g).strip().replace('"', "").lower(), []) if str(f.get("fid") or "").strip()]
+    if len(fx) < 2:
+        return None
+    if eksen == "tekcift":
+        sira = sorted(fx, key=lambda f: int(f.get("sira") or 0))
+        return [f for i, f in enumerate(sira) if i % 2 == 0], [f for i, f in enumerate(sira) if i % 2 == 1]
+    a = "y" if eksen == "y" else "x"
+    vs = [float(f.get(a) or 0) for f in fx]
+    orta = (min(vs) + max(vs)) / 2
+    normal = sorted([f for f in fx if float(f.get(a) or 0) >= orta], key=lambda f: float(f.get(a) or 0))
+    ters = sorted([f for f in fx if float(f.get(a) or 0) < orta], key=lambda f: -float(f.get(a) or 0))
+    if not ters:
+        return None
+    return normal, ters
+
+
+def _fixture_komutu(fx):
+    return "Fixture " + " + ".join(str(f["fid"]).strip() for f in fx)
+
+
 def dimmersiz_mi(g):
     return str(g).strip().replace('"', "").lower() in DIMMERSIZ
 
@@ -238,6 +265,9 @@ def temizle(k):
         "form": k.get("form") if k.get("form") in FORMLAR else "",
         # pozisyon efektleri varsayılan göreli (At Relative): pozisyon preset'i / cue neredeyse onun etrafında döner
         "rel": k.get("rel") is not False,
+        # pozisyon mirror: grubun bir yarısı ters döner (exe fikstürlerin grid yerinden ayırır)
+        "ayna_pan": k.get("ayna_pan") is True, "ayna_tilt": k.get("ayna_tilt") is True,
+        "ayna_eksen": k.get("ayna_eksen") if k.get("ayna_eksen") in ("x", "y", "tekcift") else "x",
         # dimmer göreli (varsayılan kapalı): Üst -> Relative (üst-100), Alt -> Relative (alt-100).
         # Üst 100 / Alt 0 = Relative 0 ... -100: efekt cue'daki (absolute) değer ile 0 arasında gider.
         "dimrel": k.get("dimrel") is True,
@@ -493,8 +523,9 @@ def _adimlar(k):
         }[s]
     b = k["boyut"]
     r = "Relative " if k.get("rel", True) else ""
-    P = lambda p, tl: ([f'Attribute "Pan" At {r}{int(p)}'] if p is not None else []) + \
-                      ([f'Attribute "Tilt" At {r}{int(tl)}'] if tl is not None else [])
+    sp, st = (-1 if k.get("_ters_pan") else 1), (-1 if k.get("_ters_tilt") else 1)  # mirror: ters yarı
+    P = lambda p, tl: ([f'Attribute "Pan" At {r}{int(p) * sp}'] if p is not None else []) + \
+                      ([f'Attribute "Tilt" At {r}{int(tl) * st}'] if tl is not None else [])
     return {
         "daire": ([P(0, b), P(b, 0), P(0, -b), P(-b, 0)], None, None),
         "sekiz": ([P(-b, b / 2), P(0, -b / 2), P(b, b / 2), P(0, -b / 2)], None, None),
@@ -516,12 +547,20 @@ def katman_komutlari(k, bpm, tek_attr=False):
         return piksel_komutlari(k, bpm)
     if k["tur"] == "firework":
         return firework_komutlari(k)
-    adimlar, gecis, genislik = _adimlar(k)
+    adimlar0, gecis0, genislik0 = _adimlar(k)
     out = []
+    secimler = []
     for g in k["gruplar"]:
         gk = _grup_komutu(g)
         if not gk:
             continue
+        yari = ayna_yarilar(g, k["ayna_eksen"]) if k["tur"] == "pozisyon" and (k["ayna_pan"] or k["ayna_tilt"]) else None
+        if yari:  # mirror: iki yarı ayrı seçilir, ters yarıya Pan / Tilt eksi yazılır
+            secimler.append((_fixture_komutu(yari[0]), (adimlar0, gecis0, genislik0)))
+            secimler.append((_fixture_komutu(yari[1]), _adimlar(dict(k, _ters_pan=k["ayna_pan"], _ters_tilt=k["ayna_tilt"]))))
+        else:
+            secimler.append((gk, (adimlar0, gecis0, genislik0)))
+    for gk, (adimlar, gecis, genislik) in secimler:
         out += ["ClearSelection", gk] + MX_SIFIR
         e = k["eksen"]
         ym, faz_katman = yayilim_komutlari(k, k["faz"], e)
