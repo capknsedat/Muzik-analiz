@@ -188,6 +188,107 @@ def test_yeni_color_shift():
     assert any("Shuffle" in x and not x.endswith(" 0") for x in e.katman_komutlari(e.temizle(dict(base, sekil="zemin_parilti")), 120))
 
 
+
+def test_sahte_konsol_lua():
+    """Bütün yeni efektlerin komutları Lua paketine çevrilip (konsola giden biçim) Lua'da çalıştırılır: Cmd() ile geri
+    gelen komutlar birebir aynı olmalı (tırnak / kaçış bozulmasın), paket boyu sınırı aşılmamalı."""
+    try:
+        import lupa
+    except ImportError:
+        print("lupa yok: sahte konsol testi atlandı")
+        return
+    import re
+    import ma3_canli
+    e.GRUP_FIX = {"pix": [{"fid": f"101.{i + 1}", "x": i, "y": 0, "sira": i} for i in range(32)]}
+    e.DIMMERSIZ = {"pix"}
+    L = lupa.LuaRuntime()
+    gelen = []
+    L.globals().Cmd = lambda c: gelen.append(c)
+    katmanlar = [
+        {"tur": "piksel", "sekil": "cift_kuyruklu", "gecis": True},
+        {"tur": "firework", "fw_hazir": "İçinden geçen (X)", "gecis": True, "wings": 2},
+        {"tur": "firework", "fw_hazir": "Ortadan dışa", "faz": -360, "wings": 2},
+        {"tur": "piksel", "sekil": "dolma", "blok": 5},
+        {"tur": "dimmer", "sekil": "dolma", "blok": 4, "yayilim": "dis"},
+        {"tur": "dimmer", "sekil": "titreme"},
+        {"tur": "pozisyon", "sekil": "spiral"},
+        {"tur": "piksel", "sekil": "gidip_donen"},
+        {"tur": "piksel", "sekil": "gokkusagi"},
+        {"tur": "piksel", "sekil": "zemin_parilti"},
+    ]
+    for kk in katmanlar:
+        k = e.temizle(dict({"grup": "pix", "renk1": "kirmizi", "renk2": "mavi", "renk3": "yesil", "renk4": "sari"}, **kk))
+        k["tohum"] = 7
+        kl = e.katman_komutlari(k, 120)
+        pk = ma3_canli.lua_paketle(kl)
+        gelen.clear()
+        for p_ in pk:
+            assert len(p_) <= 1400, len(p_)
+            m = re.fullmatch(r'Lua "(.*)"', p_, re.S)
+            assert m and '"' not in m.group(1)
+            # MA3 komut satırı \034'ü tırnağa çevirmez; Lua çevirir
+            L.execute(m.group(1))
+        assert gelen == kl, (kk, next((i, a, b) for i, (a, b) in enumerate(zip(gelen, kl)) if a != b) if len(gelen) == len(kl) else (len(gelen), len(kl)))
+
+
+
+MZK_SAHTE = r"""
+local function mk(name) local o={Name=name,kids={}} setmetatable(o,{__index=function(t,k)
+  if type(k)=='number' then return rawget(t,'kids')[k] end
+  for _,c in ipairs(rawget(t,'kids')) do if c.Name==k then return c end end end})
+  function o:Append(cls) local c=mk('') c.cls=cls c.valid=true table.insert(self.kids,c) return c end
+  function o:Count() return #self.kids end
+  function o:Ptr(i) return self.kids[i] end
+  function o:Remove(i) self.kids[i].valid=false table.remove(self.kids,i) end
+  return o end
+Obj={Delete=function(p,i) p:Remove(i) end}
+local function D(w,h) local d=mk('d') d.W='('..w..')' d.H=tostring(h) local fs=d:Append('x') fs.Name='FullScreen' fs.W=w fs.H=h
+  local so=d:Append('x') so.Name='ScreenOverlay' local mo=d:Append('x') mo.Name='ModalOverlay' return d,fs end
+local d1,fs1=D(1366,680) local d8,fs8=D(1920,120) FS1=fs1 FS8=fs8
+local cg=mk('cg') local glob=cg:Append('x') glob.Name='Global' glob:Append('x').Name='Transparent' CG=cg
+ROOT={ColorTheme={ColorGroups=cg},GraphicsRoot={PultCollect=mk('p')}}
+local pc=ROOT.GraphicsRoot.PultCollect:Append('p') pc.DisplayCollect=mk('dc') table.insert(pc.DisplayCollect.kids,d1) table.insert(pc.DisplayCollect.kids,d8)
+function Root() return ROOT end function HostType() return 'onPC' end
+function IsObjectValid(o) return o and o.valid end
+TICK=nil function Timer(f,dt,n) TICK=f TDT=dt end
+function Printf(s) end
+"""
+
+
+def test_ma3_uyari_kutusu():
+    try:
+        import lupa
+    except ImportError:
+        return
+    import re
+    import ma3_canli as m
+    L = lupa.LuaRuntime()
+    L.execute(MZK_SAHTE)
+
+    class B:
+        hedef = ("127.0.0.1", 8000)
+
+        def komut(self, k):
+            L.execute(re.fullmatch(r'Lua "(.*)"', k, re.S).group(1))
+    b, g = B(), L.globals()
+    m.ma3_bagli_uyari(b, True, "sedat")
+    assert g.TDT == 1.5 and g.FS1.Count(g.FS1) == 1 and g.FS8.Count(g.FS8) == 1
+    assert g.MZK.t1 == "SEDAT BAGLI" and "MuzikAnaliz" not in str(g.MZK.t3)
+    renk = g.MZK.B[1].bg.BackColor.Name
+    g.TICK()
+    assert g.MZK.B[1].bg.BackColor.Name != renk  # yanıp söner
+    m._ma3_cubuk(b, "ac", top=40)
+    m._ma3_cubuk(b, "n", n=12)
+    assert g.MZK.t1 == "DATA GONDERILIYOR" and g.MZK.t3 == "12 / 40"
+    L.execute("FS1.kids={} MZK.B[1].bg.valid=false")  # MA menüsü kutuyu sildi
+    g.TICK()
+    assert g.FS1.Count(g.FS1) == 1  # yeniden çizildi
+    m._ma3_cubuk(b, "kapat")
+    assert g.MZK.t1 == "SEDAT BAGLI"
+    m.ma3_bagli_uyari(b, False)
+    assert g.FS1.Count(g.FS1) == 0 and g.FS8.Count(g.FS8) == 0 and g.CG.Count(g.CG) == 1  # renk grubu da silindi
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

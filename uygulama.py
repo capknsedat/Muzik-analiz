@@ -871,8 +871,13 @@ def ma3_efekt_post(h, kind, job, fp, j):
     # piksel piksel efektlerde yüzlerce satır olabiliyor: varsayılan tek tek değil, Lua paketleriyle (konsol kendi içinde çalıştırır)
     with _EFEKT_KILIT:  # aynı anda iki gönderim konsolda karışmasın (Live'da hızlı değişiklik)
         if j.get("paket", True):
-            _, npk = bg.paket(kl)
-            hedef += f" ({npk} Lua paketi)"
+            pk = ma3_canli.lua_paketle(kl)
+            if len(pk) > 8:  # kare kare efektler (dolma, içinden geçen...) yüzlerce satır: onaylı, MA3'te "DATA GONDERILIYOR" kutusu
+                _, uyari = ma3_canli.komutlar_onayli(bg, pk, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.02, grup=4)
+                hedef += f" ({len(pk)} Lua paketi, onaylı)" + (f" — {uyari}" if uyari else "")
+            else:
+                _, npk = bg.paket(kl)
+                hedef += f" ({npk} Lua paketi)"
         else:
             bg.komutlar(kl, ara=0.006)
     return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef}, ensure_ascii=False))
