@@ -1710,9 +1710,9 @@ const NUM_IPUCU={faz1:'Comet: faz başından sonuna (ör. 0 thru 360). 720 = iki
 function segBar(k){const S=segDort(k),d=Math.max(0,100-S[0]-S[1]-S[2]-S[3]),C=[1,2,3,4].map(n=>rgbHex(n===4?(k.renk4||'kirmizi'):k['renk'+n]));
   const bg=n=>{const g=gecOf(k,n),c=C[n-1],a=C[n-2];if(n===1||g==='snap')return c;return g==='sine'?`linear-gradient(in oklab 90deg,${a} 0%,${a} 6%,${c} 54%,${c} 100%)`:`linear-gradient(in oklab 90deg,${a} 0%,${c} 60%,${c} 100%)`};
   const AD=['Baş','Gövde','Kuyruk başı','Kuyruk ucu'];
-  return `<div class="segw" style="width:100%"><div class="segb csbar" title="Siyah çizgiler renklerin sınırı: sağa sola çek (çizgiler efekte gitmez)">
+  return `<div class="segw" style="width:100%"><div class="segb csbar" title="Renklerin arasındaki çizgiyi çek: yalnız renklerin payı değişir, comet'in boyu aynı kalır. Kuyruk ucu ile karanlık arasındaki çizgi comet'in boyunu değiştirir (çizgiler efekte gitmez).">
     ${S.map((w,j)=>`<i style="width:${w}%;background:${bg(j+1)}">${titOf(k,j+1)>0?`<span class="cst">⚡ ${titOf(k,j+1)}%</span>`:''}</i>`).join('')}<i style="width:${d}%;background:#111"></i></div>
-    <div class="segl" style="justify-content:flex-start;gap:18px">${S.map((w,j)=>`<span>${AD[j]} ${Math.round(w)}%</span>`).join('')}<span>Karanlık ${Math.round(d)}%</span><span style="margin-left:auto;color:#999">siyah çizgi = renklerin sınırı, sağa sola çek (efekte gitmez) · ⚡ = o renk titriyor</span></div></div>`}
+    <div class="segl" style="justify-content:flex-start;gap:18px"><span style="color:#ddd">Comet boyu ${Math.round(100-d)}%</span>${S.map((w,j)=>`<span>${AD[j]} ${Math.round(w)}%</span>`).join('')}<span>Karanlık ${Math.round(d)}%</span><span style="margin-left:auto;color:#999">⚡ = o renk titriyor</span></div></div>`}
 // Color shift renk başına titreme / geçiş. Eski kayıtlarda yoksa: baş ve gövde titremez, kuyruk eski "Titreme %" ile titrer;
 // kuyruk ucuna geçiş lineer (eskisi gibi kuyruk boyunca renk 3 -> 4 karışır).
 function titOf(k,n){const v=k['tit'+n];if(v!=null&&v!=='')return Math.max(0,Math.min(100,+v||0));return n<3?0:(k.titreme_acik===false?0:(k.titreme??60))}

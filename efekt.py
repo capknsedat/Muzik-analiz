@@ -208,6 +208,14 @@ def _parlak_rgb(v, ad, dimsiz):
             f'Attribute "ColorRGB_B" At {round(b * f)}']
 
 
+def _parlak_aralik(alt, ust, ad, dimsiz):
+    """Dimmer + renk, parlaklık seçime "alt Thru ust" dağılır (titreme). Dimmer yoksa renk ölçeklenip dağılır."""
+    if not dimsiz or _preset(ad):
+        return [f'Attribute "Dimmer" At {alt} Thru {ust}'] + _rgb(ad)
+    r, g, b = renk_degeri(ad)
+    return [f'Attribute "ColorRGB_{c}" At {round(v * alt / 100)} Thru {round(v * ust / 100)}' for c, v in zip("RGB", (r, g, b))]
+
+
 def _rgb(ad):
     if _preset(ad):
         return [f"At Preset {ad[1:]}"]
@@ -920,15 +928,17 @@ def piksel_tablosu(k, n=1):
         return _karisim(R[no - 1], R[no], t)
 
     kuyruk = list(range(H + G, H + G + T))
-    temel, ozel, nolar = [], {}, []
+    temel, ozel, nolar, taban = [], {}, [], []
     for s_ in range(N):
         if s_ < H:
             temel.append((tit_degeri(k, y, k["tit1"] / 100, 1, 0, s_, rast), renk(1, (s_ + 0.5) / H)))
             nolar.append(1)
+            taban.append((y, 1))
         elif s_ < H + G:
             i = s_ - H
             temel.append((tit_degeri(k, y * (0.9 - 0.1 * (i + 1) / max(1, G)), k["tit2"] / 100, 1, 0, s_, rast), renk(2, (i + 0.5) / G)))
             nolar.append(2)
+            taban.append((y * (0.9 - 0.1 * (i + 1) / max(1, G)), 1))
         elif s_ < H + G + T:
             i = s_ - H - G
             j = (i + 1) / (T + 1)
@@ -936,11 +946,13 @@ def piksel_tablosu(k, n=1):
             u = (i + 0.5) / T3 if no == 3 else (i - T3 + 0.5) / (T - T3)
             temel.append((tit_degeri(k, y * (0.95 - (0.95 - k["uc_parlak"] / 100) * j), k[f"tit{no}"] / 100, j, 0, s_, rast), renk(no, u)))
             nolar.append(no)
+            taban.append((y * (0.95 - (0.95 - k["uc_parlak"] / 100) * j), j))
         else:
             # karanlık adım: renk de siyah. Dimmer'ı olmayan / algılanamayan piksellerde Dimmer 0 yetmiyor, başın rengi
             # (ör. yeşil) yanık kalıyordu. Baş preset rengiyse (ölçeklenemez) eskisi gibi preset kalır.
             temel.append((0, k["renk1"] if _preset(k["renk1"]) else "#000000"))
             nolar.append(0)
+            taban.append((0, 0))
     if rast and n > 1:
         for p in range(n):
             for s_ in kuyruk:
@@ -949,6 +961,7 @@ def piksel_tablosu(k, n=1):
                 if k[f"tit{no}"] > 0:
                     ozel[(p, s_)] = tit_degeri(k, y * (0.95 - (0.95 - k["uc_parlak"] / 100) * (i + 1) / (T + 1)), k[f"tit{no}"] / 100, (i + 1) / (T + 1), p, s_, True)
     k["_nolar"] = nolar
+    k["_taban"] = taban
     return temel, ozel, kuyruk
 
 
@@ -1110,9 +1123,22 @@ def piksel_komutlari(k, bpm):
         dimsiz = dimmersiz_mi(g)
         nolar = k.get("_nolar") or []
         yumusak = any(k.get(f"gec{no}") != "snap" for no in set(nolar) if no)
+        tabanlar = k.get("_taban") or []
         for i, (v, r) in enumerate(temel, 1):
             out.append(_adim(i))
-            out += _parlak_rgb(v, r, dimsiz)
+            no = nolar[i - 1] if i - 1 < len(nolar) else 0
+            tit = k.get(f"tit{no}", 0) / 100 if no else 0
+            if tit > 0 and k["rastgele"] and i - 1 < len(tabanlar):
+                # Titreme: adımın parlaklığı fikstürlere "a Thru b" ile karışık dağılır (MAtricks Shuffle, her adımda başka tohum).
+                # Böylece her piksel her adımda başka parlaklıkta: kıvılcım gibi titrer. Eskiden bütün piksellere aynı değer
+                # gidiyordu; desen comet'le birlikte kaydığı için masada titreme görünmüyordu (yalnız kesik çizgi gibi).
+                tb, jg = tabanlar[i - 1]
+                alt = round(tb * max(0.0, 1 - tit * (0.6 + 0.35 * jg)))
+                out.append(f'Set Selection MAtricks "XShuffle" {(k["tohum"] * 31 + i * 97) % 9973 + 1}')
+                out += _parlak_aralik(alt, round(tb), r, dimsiz)
+                out.append('Set Selection MAtricks "XShuffle" 0')
+            else:
+                out += _parlak_rgb(v, r, dimsiz)
             if yumusak:  # renk başına geçiş: Snap keskin, Lineer adım boyunca geçer, Sine yumuşak (Accel / Decel -100)
                 ilk = nolar[i - 1] and (i == 1 or nolar[i - 2] != nolar[i - 1])  # geçiş yalnız rengin ilk adımında (titreme keskin kalsın)
                 g = k.get(f"gec{nolar[i - 1]}", "snap") if ilk else "snap"
