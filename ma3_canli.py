@@ -317,7 +317,7 @@ def ma3_bagli_uyari(baglanti, ac, ad=""):
     ad = _re.sub(r"[^A-Za-z0-9 _.-]", "", str(ad or ""))[:24].upper() or "KULLANICI"
     if ac:
         _mzk_kur(baglanti)
-        _mzk(baglanti, f"MZK.lt={{'{ad} BAGLI','Konsola dokunmayin','LIVE - programmer kullaniliyor'}} MZKgoster()")
+        _mzk(baglanti, f"MZK.lt={{'{ad} BAGLI','Konsola dokunmayin','LIVE - konsola anlik data gidiyor'}} MZKgoster()")
         baglanti.komut(_lua(f"Printf('{ad} bagli (LIVE), konsola dokunmayin')"))
     else:
         _mzk(baglanti, "MZK.lt=nil MZKgoster()")

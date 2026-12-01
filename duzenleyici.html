@@ -1678,7 +1678,7 @@ async function efAc(){$('#ef').style.display='flex';
   const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
   efGrupCiz();efPresetCiz();efCiz();efAnim()}
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
-$('#efx').onclick=()=>{$('#ef').style.display='none';if($('#ef_live')&&$('#ef_live').checked){$('#ef_live').checked=false;$('#ef_livel').classList.remove('on');efUyari(false)}};
+$('#efx').onclick=()=>{$('#ef').style.display='none';if($('#ef_live')&&$('#ef_live').checked){$('#ef_live').checked=false;$('#ef_livel').classList.remove('on');efUyari()}};
 // Konsoldaki presetler (MA3'ten al ile gelir): havuz sekmeleri; üstünden tutup renk kartına / renk kutusuna bırakılır
 const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam'};let PR_SURUK=null;
 // Galeri aç / kapa (seçim bu bilgisayarda hatırlanır)
@@ -1960,9 +1960,10 @@ async function efGonder(){EF.bos=false;if(EF_GIDIYOR){EF_BEKLE=true;return}EF_GI
     if(!ok){efLog(j.hata||'gönderilemedi');break}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}while(EF_BEKLE)}finally{EF_GIDIYOR=false}}
 $('#ef_gonder').onclick=efGonder;
 /* LIVE açıkken MA3 ekranında '<kullanıcı> bağlı, konsola dokunmayın' çubuğu; LIVE kapanınca / ekran kapanınca / sayfa kapanınca kalkar */
-const efUyari=ac=>{efPost('efekt',{islem:'uyari',ac}).catch(()=>{})};
-$('#ef_live').onchange=()=>{const on=$('#ef_live').checked;$('#ef_livel').classList.toggle('on',on);efUyari(on);if(on)efGonder()};
-window.addEventListener('beforeunload',()=>{if($('#ef_live')&&$('#ef_live').checked)try{fetch('/api/efekt/'+JID,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({islem:'uyari',ac:false})})}catch(_){}});
+let UYARI_SON=false;/* efekt LIVE ya da timecode Live açıksa kutu durur, ikisi de kapanınca kalkar */
+const efUyari=()=>{const ac=!!(($('#ef_live')&&$('#ef_live').checked)||($('#canli')&&$('#canli').checked));if(ac===UYARI_SON)return;UYARI_SON=ac;efPost('efekt',{islem:'uyari',ac}).catch(()=>{})};
+$('#ef_live').onchange=()=>{const on=$('#ef_live').checked;$('#ef_livel').classList.toggle('on',on);efUyari();if(on)efGonder()};
+window.addEventListener('beforeunload',()=>{if(UYARI_SON)try{fetch('/api/efekt/'+JID,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({islem:'uyari',ac:false})})}catch(_){}});
 $('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});if(ok)EF.bos=true;efLog(ok?'ClearAll gönderildi (önizleme de karardı; gönderince ya da bir şey değiştirince yeniden oynar)':(j.hata||'hata'))};
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
   efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};
@@ -2255,7 +2256,7 @@ const CANLI={son:null,mesgul:false};
 const IMZA_HARIC_K=new Set(['ma3_sira','ma3_esles','karisik_tamam','aday','aciklama','acik','ma3_cue_son']),IMZA_HARIC=(k,v)=>IMZA_HARIC_K.has(k)?undefined:v;
 function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]).concat([JSON.stringify(s,IMZA_HARIC)]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);o[SKEY]=JSON.stringify(D.seritler.filter(s=>!s.bulgu&&s.acik!==false).map(s=>s.ad));
   o[BKEY]=JSON.stringify([(D.bolumler||[]).map(b=>[b.bas,b.bit,b.ad,b.etiket,b.renk||SEC_COL[b.etiket]||SEC_COL[(b.etiket||'').split(' ')[0]]||'']),((D.reaper&&D.reaper.bolgeler)||[]).map(b=>[b.bas,b.bit,b.ad,b.renk])]);return o}  // renk / tip değişince de gönderilecek sayılır
-$('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
+$('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);efUyari();const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();
   // silinen şerit de değişiklik: Update'te konsoldaki track'i timecode'dan kalkar
   return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a]).concat(Object.keys(CANLI.son).filter(a=>!(a in yeni)&&CANLI.son[a]!==undefined))}
@@ -2442,9 +2443,9 @@ $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').che
     if(JSON.stringify(ks)!==ek){D.ma3={...(D.ma3||{}),kisa:ks};if(!Object.keys(ks).length)delete D.ma3.kisa;dirty=true;yeni.kisa_degisti=true}}
   const degisti=yeni.tc_no!==(m.tc_no||101)||yeni.seq_base!==(m.seq_base||101)||yeni.app_base!==(m.app_base||901)||gof!==(Number.isInteger(m.ofset_kare)?m.ofset_kare:'')||!!yeni.kisa_degisti;delete yeni.kisa_degisti;
   $('#gd').style.display='none';if(degisti&&!KILIT){D.ma3={...(D.ma3||{}),...yeni};dirty=true}
-  const b=bekleyen();const ok=await ma3Gonder(b.length&&!degisti&&!$('#gd_hep').checked?b:null,yeni);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on')}};
+  const b=bekleyen();const ok=await ma3Gonder(b.length&&!degisti&&!$('#gd_hep').checked?b:null,yeni);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}};
 setInterval(async()=>{if(!D)return;if(!CANLI.mesgul)bekleyenCiz();if(!$('#canli').checked||CANLI.mesgul||drag)return;
-  const b=bekleyen();if(!b.length)return;const ok=await ma3Gonder(b);if(!ok){$('#canli').checked=false;$('#canlil').classList.remove('on')}},700);
+  const b=bekleyen();if(!b.length)return;const ok=await ma3Gonder(b);if(!ok){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}},700);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 load();
 
