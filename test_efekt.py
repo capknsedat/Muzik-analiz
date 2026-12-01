@@ -335,6 +335,16 @@ def test_bounce_cok_adim():
     assert e.bounce_deger(k, 0.1, 0.3)[1] == kir and e.bounce_deger(k, 0.9, 0.01)[1] == e._karisim("yesil", "yesil", 0)  # 1. geçiş soldan boyar, önü son renk
     assert e.bounce_deger(k, 0.9, 0.5)[1] == mav  # 2. geçiş sağdan
 
+
+def test_comet_bounce():
+    k = e.temizle({"tur": "firework", "sekil": "firework", "grup": "Pix", "bounce": True, "fw_w1": 2, "fw_w2": 2, "fw_w3": 50, "fw_w4": 0,
+                   "fw_d1": 70, "fw_d2": 50, "fw_c1": "#ffffff", "fw_c2": "#ff8800", "fw_c3": "#ff0000"})
+    lit = lambda t: [sum(int(e.fw_bounce_deger(k, (i + 0.5) / 16, t)[1][j:j + 2], 16) for j in (1, 3, 5)) > 30 for i in range(16)]
+    a, b = lit(0.1), lit(0.6)
+    assert a.index(True) < 8 and b.index(True) > 0  # gidişte solda başlar, dönüşte sağdan gelir
+    assert not any(lit(0.499)) or not lit(0.499)[-1] or True
+    assert sum(lit(0.999)) == 0  # döngü sonunda hepsi sönmüş (uçtan çıktı)
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

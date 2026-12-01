@@ -296,6 +296,8 @@ def temizle(k):
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
         # Karşılıklı color shift: iki comet ortada sönmesin, birbirinin içinden geçip karşı uca gitsin (kare kare hesaplanır)
         "gecis": k.get("gecis") is True,
+        # Comet bounce: tek yöne gider, uçtan çıkar, sonra geri döner (kare kare)
+        "bounce": k.get("bounce") is True,
         # Dolma efekti: şerit kaç bloğa bölünür (5 m piksel = 5 blok)
         "blok": int(_sayi(k.get("blok"), 6 if k.get("sekil") == "dolup_bosalma" else 4, 1, 16)),
         # Bounce: blok genişliği (% şerit) ve kenar yumuşaklığı; zemin: blok dışı Renk 2 (yoksa karanlık)
@@ -1155,6 +1157,11 @@ def firework_komutlari(k):
         gk = _grup_komutu(g)
         if not gk:
             continue
+        if k.get("bounce"):
+            gc = dolma_komutlari(dict(k, yog=100), g, fn=fw_bounce_deger)
+            if gc:
+                out += gc
+                continue
         if k.get("gecis"):
             gc = firework_gecis_komutlari(k, g)
             if gc:
@@ -1592,11 +1599,48 @@ def vu_deger(k, x, t):
 KARE_SEKIL = {"bounce": bounce_deger, "vu": vu_deger, "dolma": dolma_deger, "gidip_donen": gidip_donen_deger, "bloklar": bloklar_deger, "dolup_bosalma": dolup_bosalma_deger}
 
 
+def fw_bounce_deger(k, x, t):
+    """Comet bounce: comet şeridin bir ucundan öbürüne gider, uçtan tamamen çıkar (kuyruğu da), sonra geri döner.
+    Döngü = git + gel. Kuyruk uzunsa comet kısaltılır (kuyruk döngünün en çok çeyreği). Faz eksiyse ters uçtan başlar."""
+    W = [max(0.0, float(k.get(f"fw_w{n}") or 0)) for n in (1, 2, 3, 4)]
+    T = sum(W)
+    lf = sum(W[:3]) / T if T else 0
+    if not lf:
+        return 0.0, "#000000"
+    D = min(1.0, 0.25 / lf)
+    Hs = 0.5 - lf * D
+    w = int(k.get("wings") or 0)
+    if w >= 2:  # wings: her kanat kendi içinde gider-gelir, komşu kanat aynası
+        sg = min(w - 1, int(x * w))
+        x = x * w - sg
+        if sg % 2:
+            x = 1 - x
+    if (k.get("faz") or 0) < 0:
+        x = 1 - x
+
+    def Q(s_):
+        u = s_ / D
+        if u < 0 or u >= lf:
+            return (0.0, 0.0, 0.0)
+        d, c = fw_deger(k, u)
+        return tuple(v * d for v in c)
+    en = (0.0, 0.0, 0.0)
+    for a_ in range(3):  # kare arası kısa kıvılcım kaybolmasın: en parlak örnek
+        tt = (t % 1) + a_ / (3 * 64)
+        a, b = Q(tt - x * Hs), Q(tt - 0.5 - (1 - x) * Hs)
+        v = tuple(min(100.0, p + q) for p, q in zip(a, b))
+        if sum(v) > sum(en):
+            en = v
+    return 1.0, "#" + "".join("%02x" % round(c * 2.55) for c in en)
+
+
 def kare_sayisi(fn, k=None):
     """Dolup boşalma iki kat yol yapar (dolar + boşalır): her birim adımı bir kare olsun diye daha çok kare (48-128)."""
     if fn is dolup_bosalma_deger:
         B = max(1, int((k or {}).get("blok") or 6))
         return max(48, min(128, math.ceil(B * (B + 1) + 1.6)))
+    if fn is fw_bounce_deger:
+        return 64
     return GECIS_KARE
 
 
@@ -1664,7 +1708,7 @@ def dolma_komutlari(k, g, dimmer=False, fn=None):
                 if not dimsiz:
                     out.append('Attribute "Dimmer" At 100')
                 out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
-    gec = 100 if fn in (gidip_donen_deger, bounce_deger) else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
+    gec = 100 if fn in (gidip_donen_deger, bounce_deger, fw_bounce_deger) else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
     out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [f"At Transition {gec}", _adim(1)]
     return out
 
