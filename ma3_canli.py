@@ -237,7 +237,7 @@ def _yerel_mi(baglanti):
 # sonra MZK.gt (gönderim) / MZK.lt (LIVE) metinleri verilip MZKgoster() çağrılır. Timer 1.5 sn'de bir
 # rengi parlak/koyu değiştirir; MA bir menüyle kutuyu silerse aynı tikte yeniden çizer. İkisi de boşsa kutu ve renk grubu silinir.
 _MZK_KUR = [
-    "MZK=MZK or {} MZK.TAG='MUZIKANALIZ' MZK.B=MZK.B or {} "
+    "MZK=MZK or {} MZK.TAG='MZKUYARI' MZK.B=MZK.B or {} "
     "function MZKn(v) if type(v)=='number' then return v end return tonumber((string.gsub(tostring(v or ''),'[()]',''))) or 0 end "
     "function MZKdisp(i) local okh,ht=pcall(HostType) local onpc=okh and tostring(ht):lower():find('onpc')~=nil "
     "if not onpc and GetDisplayByIndex then local ok,d=pcall(GetDisplayByIndex,i) if ok then return d end end "
@@ -255,7 +255,7 @@ _MZK_KUR = [
     "if not c then c=grp:Append('Color') c.Name=nm end c.RGBA=MZKh(r)..MZKh(g)..MZKh(b)..'FF' end) MZK.cc[nm]=c return c end "
     "function MZKsil() for _,d in ipairs(MZKekr()) do for _,ln in ipairs({'FullScreen','ScreenOverlay','ModalOverlay'}) do "
     "local ok,l=pcall(function() return d[ln] end) if ok and l then for i=l:Count(),1,-1 do local ch=l[i] "
-    "local n=ch and tostring(ch.Name or '') or '' if n:sub(1,11)==MZK.TAG then "
+    "local n=ch and tostring(ch.Name or '') or '' if n:sub(1,#MZK.TAG)==MZK.TAG then "
     "if not pcall(function() Obj.Delete(l,i) end) then if not pcall(function() l:Remove(i) end) then pcall(function() ch.Visible='No' end) end end "
     "end end end end end MZK.B={} end",
 
@@ -303,25 +303,25 @@ def _ma3_cubuk(baglanti, ne, top=0, n=0):
     """MA3 ekranında yanıp sönen kutu: 'MUZIKANALIZ GONDERIYOR / Lutfen konsola dokunmayin / n / top'."""
     if ne == "ac":
         _mzk_kur(baglanti)
-        _mzk(baglanti, f"MZK.gn={int(top)} MZK.gt={{'MUZIKANALIZ GONDERIYOR','Lutfen konsola dokunmayin','0 / {int(top)}'}} MZKgoster()")
+        _mzk(baglanti, f"MZK.gn={int(top)} MZK.gt={{'DATA GONDERILIYOR','Lutfen konsola dokunmayin','0 / {int(top)}'}} MZKgoster()")
     elif ne == "n":
         _mzk(baglanti, f"if MZK.gt then MZK.gt[3]='{int(n)} / '..(MZK.gn or '?') MZKgoster() end")
     else:
         _mzk(baglanti, "MZK.gt=nil MZKgoster()")
-        baglanti.komut(_lua("Printf('MuzikAnaliz: gonderim bitti')"))
+        baglanti.komut(_lua("Printf('Data gonderimi bitti')"))
 
 
 def ma3_bagli_uyari(baglanti, ac, ad=""):
     """LIVE açıkken MA3 ekranında yanıp sönen kutu: '<AD> BAGLI / Konsola dokunmayin'. LIVE kapanınca kalkar."""
     import re as _re
-    ad = _re.sub(r"[^A-Za-z0-9 _.-]", "", str(ad or ""))[:24].upper() or "MUZIKANALIZ"
+    ad = _re.sub(r"[^A-Za-z0-9 _.-]", "", str(ad or ""))[:24].upper() or "KULLANICI"
     if ac:
         _mzk_kur(baglanti)
-        _mzk(baglanti, f"MZK.lt={{'{ad} BAGLI','Konsola dokunmayin','MuzikAnaliz LIVE - programmer kullaniliyor'}} MZKgoster()")
-        baglanti.komut(_lua(f"Printf('MuzikAnaliz: {ad} bagli (LIVE), konsola dokunmayin')"))
+        _mzk(baglanti, f"MZK.lt={{'{ad} BAGLI','Konsola dokunmayin','LIVE - programmer kullaniliyor'}} MZKgoster()")
+        baglanti.komut(_lua(f"Printf('{ad} bagli (LIVE), konsola dokunmayin')"))
     else:
         _mzk(baglanti, "MZK.lt=nil MZKgoster()")
-        baglanti.komut(_lua("Printf('MuzikAnaliz: LIVE kapandi')"))
+        baglanti.komut(_lua("Printf('LIVE kapandi')"))
 
 
 def baglanti_testi(baglanti, dinle_port=8001, osc_satir=2, sure=3.0):
