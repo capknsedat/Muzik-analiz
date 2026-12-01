@@ -166,6 +166,10 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #ce{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:880px;max-width:calc(100vw - 28px);max-height:calc(100vh - 90px);overflow:auto;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:10;box-shadow:0 6px 24px #000a}
 #ce h3{margin:0 0 8px;font-size:14px}#ce table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}#ce th{font-weight:400;color:var(--mut);text-align:left;padding:3px 4px}#ce td{padding:3px 4px}#ce td select{width:100%;margin:0}
 #ce .zt{color:var(--acc);text-decoration:underline;cursor:pointer}#ce .ceb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#ce .ceb input{width:54px;margin:0 4px}
+
+#labels .krs{font-size:10.5px;padding:0 6px;height:18px;line-height:16px;margin-left:4px;background:#3a2a10;border:1px solid #e9c46a;color:#ffd166;border-radius:4px;flex:none}
+#krp{position:fixed;z-index:12;width:520px;max-width:calc(100vw - 24px);background:#2a2410;border:1px solid #e9c46a;border-radius:8px;padding:10px 12px;box-shadow:0 6px 24px #000a;font-size:12.5px}
+#krp b.t{color:#ffd166;display:block;margin-bottom:4px}#krp .r{display:flex;gap:8px;margin-top:9px;justify-content:flex-end}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -617,8 +621,9 @@ function labels(){
         if(e.shiftKey&&LSON&&M.includes(LSON)){const a=M.indexOf(LSON),b=M.indexOf(s);M.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>LSEC.add(x))}
         else{LSEC.has(s)?LSEC.delete(s):LSEC.add(s);LSON=s}
         labels();if(LSEC.size)msg(`${LSEC.size} şerit seçili · Delete: sil · Esc: seçimi bırak`,4000)},true);
-      d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span><button class="vek" title="Çalma çizgisinin olduğu yere vuruş ekle (Q da ekler; şeritte boş yere çift tık da)">+</button>`;
+      d.innerHTML=`<input type="checkbox" ${s.acik!==false?'checked':''} title="grandMA3'e yazılsın mı"><span class="sw" style="background:${s.renk}"></span><b>${s.ad}</b><span class="ty">${TY[s.tur]} ${s.olaylar.length}</span>${karisik(s)?'<button class="krs" title="Bu şeritte Goto ile Temp/Flash aynı sequence\'te: tıkla">⚠ karışık</button>':''}<button class="vek" title="Çalma çizgisinin olduğu yere vuruş ekle (Q da ekler; şeritte boş yere çift tık da)">+</button>`;
       d.querySelector('.vek').onclick=e=>{e.stopPropagation();canliEkle(s)};
+      {const k=d.querySelector('.krs');if(k)k.onclick=e=>{e.stopPropagation();karisikPencere(s,k)}}
       d.querySelector('input').onchange=e=>{snapshot();s.acik=e.target.checked;draw()};
       // renk karesine tıkla: şeridin rengini seç (MA3'te sequence ve track rengi olur)
       const sw=d.querySelector('.sw');sw.style.cursor='pointer';sw.title='Tıkla: rengi değiştir (MA3\'e gönderince sequence ve track rengi olur)';
@@ -876,11 +881,34 @@ function ekCiz(s,e,a,ly,off,et,nx){const LH=s.bulgu?H.bul:H.lane,g=off||e.haric?
     else if(tus==='Go+'){ctx.beginPath();ctx.moveTo(a+2,ly+3);ctx.lineTo(a+10,ly+7.5);ctx.lineTo(a+2,ly+12);ctx.fill()}
     else{ctx.beginPath();ctx.moveTo(a,ly+3);ctx.lineTo(a+9,ly+3);ctx.lineTo(a,ly+12);ctx.fill()}
     lx=a+12;lim=(nx?X(nx.bas):w)-lx-4}
-  else{const b=X(e.bit),uw=Math.max(4,b-a);ctx.globalAlpha=g*.18;ctx.fillRect(a,ly+4,uw,LH-9);ctx.globalAlpha=g*.45;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+LH-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,LH-9);
+  else{const b=X(e.bit),uw=Math.max(4,b-a);ctx.globalAlpha=g*(tus==='Flash'?.6:tus==='Temp'?.32:.18);ctx.fillRect(a,ly+4,uw,LH-9);ctx.globalAlpha=g*.45;ctx.fillRect(a,ly+4,uw,1);ctx.fillRect(a,ly+LH-6,uw,1);ctx.fillRect(a+uw-1,ly+4,1,LH-9);
     ctx.globalAlpha=g;ctx.fillRect(a,ly+3,4,LH-7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(a,ly+3,1,LH-7);lx=a+7;lim=uw-9}
   if(lim>14){const yaz=(tus!=='Off'&&et&&!e.ek.no?et:(e.ek.no?'('+e.ek.no+') ':'')+(e.ek.ad||''))+(ekNokta(e)?(tus==='Goto'?'':' · '+tus):' · '+tus);ctx.save();ctx.beginPath();ctx.rect(lx,ly,lim,LH);ctx.clip();
     ctx.globalAlpha=g;ctx.fillStyle='#e8eaed';ctx.textBaseline='middle';ctx.fillText(yaz,lx,ly+LH/2);ctx.restore()}
+  if(!ekNokta(e)&&ANLIK.has(tus)){const b=X(e.bit);if(b-a>70){ctx.save();ctx.globalAlpha=g*.8;ctx.fillStyle='#e8eaed';ctx.font='10px sans-serif';ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText('Off',b-4,ly+LH-6);ctx.restore()}}
   ctx.globalAlpha=1}
+// Karışık şerit: tek sequence'te kalıcı (Goto / Go+ / Top) ile anlık (Temp / Flash / Swap / Toggle) birlikte -> Off bütün sequence'i söndürür
+const ANLIK=new Set(['Temp','Flash','Swap','Toggle']),SERIT_TUS={go:'Goto',gop:'Go+',top:'Top',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle',cuecue:'Temp'};
+const olayTus=(L,e)=>e.ek?(e.ek.tus||'Goto'):(SERIT_TUS[L.tur]||'Goto');
+function karisik(L){if(!L||L.bulgu||L.karisik_tamam)return false;let k=false,a=false;for(const e of L.olaylar){if(e.haric)continue;const t=olayTus(L,e);if(t==='Off')continue;if(ANLIK.has(t))a=true;else k=true;if(k&&a)return true}return false}
+function karisikPencere(L,el){let p=$('#krp');if(p)p.remove();p=document.createElement('div');p.id='krp';
+  const n=L.olaylar.filter(e=>!e.haric&&ANLIK.has(olayTus(L,e))).length;
+  p.innerHTML=`<b class="t">⚠ ${esc(L.ad)}: Goto ile Temp/Flash aynı sequence'te</b>Tek sequence aynı anda tek cue gösterir: Flash alttaki cue'nun yerine geçer, Temp bitince Off bütün sequence'i söndürür (önceki cue'ya dönmez). En sağlıklısı Temp/Flash'ları ayrı sequence'e almak.
+    <div class="r"><button id="krp_k">Bu şeritte kalsın</button><button id="krp_x">Kapat</button><button id="krp_a" class="main">Temp/Flash'ları ayrı şeride al (${n})</button></div>`;
+  document.body.appendChild(p);const r=el.getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left))+'px';p.style.top=Math.min(innerHeight-p.offsetHeight-8,r.bottom+6)+'px';
+  $('#krp_x').onclick=()=>p.remove();
+  $('#krp_k').onclick=()=>{if(KILIT)return;snapshot();L.karisik_tamam=true;dirty=true;p.remove();labels();msg(L.ad+': uyarı kapatıldı (şerit ayarından geri açılmaz; Geri al ile döner)',3000)};
+  $('#krp_a').onclick=()=>{p.remove();karisikAyir(L)}}
+function karisikAyir(L){if(KILIT){msg('Şarkı kilitli',2500);return}const giden=L.olaylar.filter(e=>!e.haric&&ANLIK.has(olayTus(L,e)));if(!giden.length)return;snapshot();
+  const tus0=olayTus(L,giden[0]),tur=({Temp:'temp',Flash:'flash',Swap:'swap',Toggle:'toggle'})[tus0]||'temp';
+  // yeni şeritte cue'lar 1'den: aynı cue'yu kullananlar yine aynı numarayı alır, adları korunur
+  const nm=new Map();let c=0;const anah=e=>e.ek?(e.ek.no!=null?'#'+e.ek.no:(e.ek.g||'')+'/'+(e.ek.k||1)):'s'+(e.cue||1);
+  const yeni=giden.slice().sort((a,b)=>a.bas-b.bas).map(e=>{const k=anah(e);if(!nm.has(k))nm.set(k,++c);const no=nm.get(k),t=olayTus(L,e),ad=(e.ek&&e.ek.ad)||e.ad||(L.ad+' '+no);
+    return {...JSON.parse(JSON.stringify(e)),id:Math.random().toString(16).slice(2,12),cue:no,ad,ek:{g:'e',no,ad,tus:t}}});
+  let ad=L.ad+' FX',i=2;while(D.seritler.some(x=>x.ad===ad))ad=L.ad+' FX '+(i++);
+  const Y={id:Math.random().toString(16).slice(2,12),ad,tur,renk:L.renk,acik:true,bulgu:false,cue_sayisi:c,olaylar:yeni};
+  L.olaylar=L.olaylar.filter(e=>!giden.includes(e));D.seritler.splice(D.seritler.indexOf(L)+1,0,Y);
+  dirty=true;afterLanes();draw();msg(`${giden.length} Temp/Flash olayı "${ad}" şeridine alındı: masada ayrı sequence olur · Geri al ile döner`,4500)}
 function hit(x,y){const o=XOFF;XOFF=DE();try{return hit0(x,y)}finally{XOFF=o}}
 function hit0(x,y){
   const li=rowAt(y);if(li<0)return null;const s=D.seritler[li];if(!s)return null;
