@@ -304,3 +304,4 @@ v4-v6.1 özellikleri (TIME SHIFT, video boyutu, sütun genişlikleri, akıcı sa
 - Program zaten açıksa ikinci kopya açılmıyor.
 - Setlist sütunları panele sığıyor.
 - v4–v5'in timecode, pencere ve sahne (exe kiosk) iyileştirmeleri yerinde.
+| Karşılıklı color shift ortada bitmesin, içinden geçip karşı tarafa devam etsin | v7.0 | Yapıldı (sonraki derleme): "İçinden geçsin" kutusu. Piksel başına dimmer gerekmez (Jolt Bar FX, Color STRIKE M, JDC1 plate'leri yalnız RGB): iki comet kare kare hesaplanır, şerit en çok 16 parça, en çok 32 adım; simetrik parçalar birlikte yazılır. Üst üste binen yerde renkler toplanır. Konsoldan grup çekilmiş olmalı (fikstür sırası). test_efekt.py |

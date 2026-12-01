@@ -1,0 +1,48 @@
+"""Efekt komut testleri: python3 test_efekt.py (hata yoksa 'tamam' yazar)."""
+import efekt as e
+
+
+def _k(**o):
+    k = e.temizle({"tur": "piksel", "sekil": "cift_kuyruklu", "grup": "pix", "renk1": "kirmizi", "renk2": "kirmizi",
+                   "renk3": "mavi", "renk4": "mavi", "titreme_acik": False, "bas_u": 8, "govde_u": 10, "kuyruk_u": 20,
+                   "vurus": 4, **o})
+    k["tohum"] = 7
+    return k
+
+
+def test_gecis():
+    e.GRUP_FIX = {"pix": [{"fid": f"101.{i + 1}", "x": i, "y": 0, "sira": i} for i in range(32)]}
+    e.DIMMERSIZ = {"pix"}
+    k = _k(gecis=True)
+    F, t = e.gecis_tablosu(k, 16)
+    assert len(t) == 16 and all(len(r) == F for r in t) and F <= e.GECIS_KARE
+    # simetri: baştan i. ile sondan i. hücre aynı
+    for i in range(8):
+        assert t[i] == t[15 - i], i
+    # her hücre döngüde iki kez yanar (iki comet geçer): ortadan uzak hücrede iki ayrı parlak bölge
+    _, t2 = e.gecis_tablosu(_k(gecis=True, bas_u=4, govde_u=4, kuyruk_u=10), 16)
+    yan = [1 if sum(c) > 0 else 0 for c in t2[2]]
+    gecis_sayisi = sum(1 for a, b in zip(yan, yan[1:] + yan[:1]) if a == 0 and b == 1)
+    assert gecis_sayisi == 2, yan
+    # değerler 0-100
+    assert all(0 <= v <= 100 for r in t for c in r for v in c)
+    c = e.piksel_komutlari(k, 120)
+    assert sum(1 for x in c if x.startswith("Fixture ")) == 8  # 16 hücre, simetrik çiftler
+    assert c[-1] == "Step 1" and "At Phase 0" in c and "At Transition 100" in c
+    assert not any('"Dimmer"' in x for x in c)  # dimmersiz grupta Dimmer yazılmaz
+    e.DIMMERSIZ = set()
+    assert any('"Dimmer" At 100' in x for x in e.piksel_komutlari(k, 120))
+    # fikstür bilgisi yoksa ya da renk preset ise normal karşılıklı yazım
+    e.GRUP_FIX = {}
+    assert not any(x.startswith("Fixture ") for x in e.piksel_komutlari(k, 120))
+    e.GRUP_FIX = {"pix": [{"fid": f"101.{i + 1}", "x": i, "y": 0, "sira": i} for i in range(32)]}
+    assert e.gecis_tablosu(_k(gecis=True, renk3="P4.12"), 16) is None
+    # kapalıyken eskisi gibi
+    assert not any(x.startswith("Fixture ") for x in e.piksel_komutlari(_k(), 120))
+
+
+if __name__ == "__main__":
+    for ad, f in list(globals().items()):
+        if ad.startswith("test_"):
+            f()
+    print("tamam")

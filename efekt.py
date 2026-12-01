@@ -46,7 +46,7 @@ SEKILLER = {
     "piksel": {
         "kuyruklu": "Color shift (baş, gövde, titreyen kuyruk)",
         "havai_fisek": "Color shift random (piksel line: rastgele yerlerde parlar, kıvılcımla söner)",
-        "cift_kuyruklu": "Karşılıklı iki color shift (ortada buluşur)",
+        "cift_kuyruklu": "Karşılıklı iki color shift (ortada buluşur ya da içinden geçer)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
     "firework": {"firework": "Comet (kıvılcım, ana, kuyruk)"},
@@ -269,6 +269,8 @@ def temizle(k):
         # renk başına yön (Color shift): "" yok, sol / sag (renk kendi boyu kadar o yöne kayar), git (gidip gelir)
         **{f"yon{n}": k.get(f"yon{n}") if k.get(f"yon{n}") in ("sol", "sag", "git") else "" for n in (1, 2, 3, 4)},
         "tekrar": int(_sayi(k.get("tekrar"), 1, 1, 8)),
+        # Karşılıklı color shift: iki comet ortada sönmesin, birbirinin içinden geçip karşı uca gitsin (kare kare hesaplanır)
+        "gecis": k.get("gecis") is True,
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
@@ -1157,6 +1159,87 @@ def hareket_genislet(k, satirlar, M):
     return out
 
 
+GECIS_HUCRE = 16   # içinden geçen color shift: şerit en çok kaç parçaya bölünür
+GECIS_KARE = 32    # en çok kaç adım (64'ü geçince rgb pix'te MA3 donuyordu)
+
+
+def _hiz_satirlari(k, yumusak):
+    if k.get("_hizyok"):
+        return ["At Measure %g" % k["vurus"]] + ([] if yumusak else ["At Transition 0"])
+    if k.get("_sm"):
+        out = []
+        for a in ATTR["piksel"]:
+            out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}', f'Attribute "{a}" At Measure %g' % k["vurus"]]
+        return out + ([] if yumusak else ["At Transition 0"])
+    return ["At Speed Hz %.3f" % hz(DIMMER_BPM, k["vurus"])] + ([] if yumusak else ["At Transition 0"])
+
+
+def gecis_hucreleri(g, eksen):
+    """Grubun fikstürleri sırayla (X ya da Y'ye göre) en çok GECIS_HUCRE parçaya: [[fikstür...], ...]. Bilgi yoksa None."""
+    fx = [f for f in GRUP_FIX.get(str(g).strip().replace('"', "").lower(), []) if str(f.get("fid") or "").strip()]
+    if len(fx) < 2:
+        return None
+    a = "y" if eksen == "Y" else "x"
+    if len({float(f.get(a) or 0) for f in fx}) < 2:  # grid bilgisi yok: grup sırası
+        fx = sorted(fx, key=lambda f: int(f.get("sira") or 0))
+    else:
+        fx = sorted(fx, key=lambda f: (float(f.get(a) or 0), int(f.get("sira") or 0)))
+    K = min(GECIS_HUCRE, len(fx))
+    return [fx[round(i * len(fx) / K):round((i + 1) * len(fx) / K)] for i in range(K)]
+
+
+def gecis_tablosu(k, K):
+    """İçinden geçen iki comet: hücre başına kare kare (R, G, B) 0-100. Soldaki comet sağa, sağdaki sola, şeridin sonuna
+    kadar gider; üst üste binen yerde renkler toplanır (100'de kesilir). Şeridin tamamını faz kadar sürede geçer (360 = bir döngüde bir uçtan öbür uca).
+    Dönen: (F, [[(r,g,b) x F] x K]); renklerden biri preset ise None (preset karıştırılamaz)."""
+    temel, _, _ = piksel_tablosu(k, 0)
+    if any(_preset(r) for _, r in temel):
+        return None
+    N = len(temel)
+    renk = [tuple(c * max(0, min(100, float(v))) / 100 for c in renk_degeri(r)) for v, r in temel]
+    faz = (k["faz1"] - k["faz0"]) if k.get("faz1") is not None else 360 * k["tekrar"]
+    s = abs(faz) / 360 or 1
+    F = max(8, min(GECIS_KARE, max(N, 2 * K)))
+    P = lambda u: renk[int(math.floor((u % 1) * N)) % N]
+    out = []
+    for i in range(K):
+        x = (i + 0.5) / K
+        sat = []
+        for f in range(F):
+            t = f / F
+            a, b = P(t - x * s), P(t - (1 - x) * s)
+            sat.append(tuple(min(100, round(p + q)) for p, q in zip(a, b)))
+        out.append(sat)
+    return F, out
+
+
+def piksel_gecis_komutlari(k, g):
+    """Karşılıklı color shift, içinden geçen: her hücreye kendi adım değerleri (Phase 0, hepsi aynı adımda).
+    Baştan i. ve sondan i. hücre aynı değeri aldığı için birlikte seçilir. Olmazsa None (normal yazım)."""
+    gk = _grup_komutu(g)
+    hc = gecis_hucreleri(g, k["eksen"]) if gk else None
+    if not hc:
+        return None
+    tb = gecis_tablosu(k, len(hc))
+    if not tb:
+        return None
+    F, tablo = tb
+    dimsiz = dimmersiz_mi(g)
+    K = len(hc)
+    out = ["ClearSelection", gk] + MX_SIFIR
+    for i in range((K + 1) // 2):
+        fx = hc[i] + (hc[K - 1 - i] if K - 1 - i != i else [])
+        out += ["ClearSelection", _fixture_komutu(fx)]
+        for f, (r, g_, b) in enumerate(tablo[i], 1):
+            out.append(_adim(f))
+            if not dimsiz:
+                out.append('Attribute "Dimmer" At 100')
+            out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
+    out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"]
+    out += _hiz_satirlari(k, True) + ["At Transition 100", _adim(1)]
+    return out
+
+
 def piksel_komutlari(k, bpm):
     out = []
     temel, ozel, kuyruk = piksel_tablosu(k, 0)  # rastgelelik adımlarda; Next ile piksel piksel yazım yok
@@ -1170,6 +1253,11 @@ def piksel_komutlari(k, bpm):
         gk = _grup_komutu(g)
         if not gk:
             continue
+        if k["sekil"] == "cift_kuyruklu" and k.get("gecis"):
+            gc = piksel_gecis_komutlari(k, g)
+            if gc:
+                out += gc
+                continue
         out += ["ClearSelection", gk] + MX_SIFIR
         dimsiz = dimmersiz_mi(g)
         nolar = k.get("_nolar") or []
