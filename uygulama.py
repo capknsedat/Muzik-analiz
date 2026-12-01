@@ -713,7 +713,9 @@ def canli_post(h, ad, q, body):
             kl, spec = ma3_canli.sarki_komutlari(job["outdir"])
             kl = ["ClearAll"] + kl  # programmer'da açık kalan değer (preset vb.) cue'lara yazılmasın
             ozet = f"{len(spec['sequenceler'])} sequence gönderildi"
-        n = bg.komutlar(kl)
+        n, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.06)
+        if gnot:
+            ozet += " · ⚠ " + gnot
         return h.send(200, json.dumps({"ozet": ozet, "adet": n, "komutlar": kl, "adres": f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"},
                                       ensure_ascii=False))
     elif ad == "analiz":  # analiz edilmiş şarkıyı setliste ekle
@@ -789,7 +791,9 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                                      bolum=j.get("bolum", True) is not False)
         if kl and kl[0] != "ClearAll":
             kl = ["ClearAll"] + kl  # MA3'e gönder / Update / Live: programmer'da açık kalan değer (preset vb.) cue'lara yazılmasın
-        bg.komutlar(kl, ara=0.03)
+        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        if gnot:
+            ozet = list(ozet) + ["⚠ " + gnot]
         try:
             _setlist_tc_no(job["id"], int(tc))
         except Exception:

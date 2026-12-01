@@ -78,6 +78,60 @@ class Baglanti:
         return len(liste)
 
 
+def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, grup=12, bekle=15.0, log=None):
+    """Uzak konsola (başka bilgisayar / gerçek konsol) UDP komutları kaybolmadan gider: her `grup` komuttan sonra konsola
+    'SendOSC ... /muzik/ack,s,N' yollanır, cevap gelmeden sonraki gruba geçilmez (konsol meşgulken, ör. müzik içe alırken,
+    art arda gelen paketler Windows'un UDP tamponunda taşıp kayboluyordu: Alienware'de LEAD sequence'i boş kaldı).
+    Cevap `bekle` sn gelmezse o grup bir kez daha gider. Konsol bu bilgisayardaysa (onPC) eski yol: paket kaybolmuyor.
+    Dönüş: (gönderilen komut sayısı, not)"""
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    if yerel or not liste:
+        return baglanti.komutlar(liste, ara=ara, log=log), ""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError:
+        s.close()
+        return baglanti.komutlar(liste, ara=max(ara, 0.12), log=log), f"{dinle_port} portu dinlenemedi: onaysız ve yavaş gönderildi"
+    s.settimeout(0.25)
+    sayac = [0]
+
+    def onay(sure):
+        sayac[0] += 1
+        n = str(sayac[0])
+        baglanti.komut(f'SendOSC {int(osc_satir)} "/muzik/ack,s,{n}"')
+        bitis = time.monotonic() + sure
+        while time.monotonic() < bitis:
+            try:
+                p, _ = s.recvfrom(65535)
+                adres, args = osc_coz(p)
+            except socket.timeout:
+                continue
+            except Exception:
+                continue
+            if adres.endswith("/muzik/ack") and args and str(args[0]) == n:
+                return True
+        return False
+
+    try:
+        if not onay(3.0):  # MA3'te geri OSC satırı (Send açık, bu bilgisayarın IP'si, 8001) yoksa onay hiç gelmez
+            return baglanti.komutlar(liste, ara=max(ara, 0.12), log=log), \
+                "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send açık satır yok?): onaysız ve yavaş gönderildi, eksik cue olabilir"
+        eksik = 0
+        for i in range(0, len(liste), grup):
+            parca = liste[i:i + grup]
+            for deneme in range(2):
+                baglanti.komutlar(parca, ara=ara, log=log if deneme == 0 else None)
+                if onay(bekle):
+                    break
+            else:
+                eksik += 1
+        return len(liste), (f"{eksik} komut grubunun onayı gelmedi, konsolda eksik olabilir" if eksik else "")
+    finally:
+        s.close()
+
+
 def _lua_cmd(k):
     """Tek komut -> Lua Cmd('...'). Çift tırnak \\034 olur (3 hane: ardından rakam gelse de bozulmaz) (dıştaki Lua "..." bozulmasın)."""
     return "Cmd('" + str(k).replace("\\", "\\\\").replace("'", "\\'").replace('"', "\\034") + "')"
