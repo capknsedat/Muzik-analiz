@@ -293,6 +293,15 @@ def test_ma3_uyari_kutusu():
     assert g.FS1.Count(g.FS1) == 0 and g.FS8.Count(g.FS8) == 0 and g.CG.Count(g.CG) == 1  # renk grubu da silindi
 
 
+
+def test_gradyan():
+    k, n = e.gradyan_komutlari([{"fid": "1.1", "r": 100, "g": 0, "b": 0}, {"fid": "1.2", "r": 100, "g": 0, "b": 0},
+                                    {"fid": "bad"}, {"fid": "2", "r": 150, "g": -5, "b": 3}], 7, 'Grad "x"')
+    assert n == 3
+    assert "Fixture 1.1 + 1.2" in k and 'Attribute "ColorRGB_R" At 100' in k and 'Attribute "ColorRGB_G" At 0' in k
+    assert any("PresetPools[4]" in x and '"x"' not in x for x in k)
+    assert e.gradyan_komutlari([], 1)[1] == 0
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

@@ -1660,6 +1660,34 @@ def _poz_deger(v, goreli):
     return f"At + {v}" if v >= 0 else f"At - {abs(v)}"
 
 
+def gradyan_komutlari(liste, kaydet=None, ad=""):
+    """Gradient renk: liste [{fid, r, g, b}] (0-100). Aynı renkli fikstürler tek seçimde yazılır; kaydet: Color preset 4.<no>'dan ilk boş."""
+    gr, fidler = {}, []
+    for x in liste or []:
+        fid = str(x.get("fid") or "").strip()
+        if not re.fullmatch(r"\d+(\.\d+)?", fid):
+            continue
+        try:
+            c = tuple(round(max(0.0, min(100.0, float(x.get(k) or 0))), 1) for k in "rgb")
+        except (TypeError, ValueError):
+            continue
+        fidler.append(fid)
+        gr.setdefault(c, []).append(fid)
+    out = ["ClearAll"]
+    for (r, g, b), fl in gr.items():
+        out.append("Fixture " + " + ".join(fl))
+        out += [f'Attribute "ColorRGB_R" At {r:g}', f'Attribute "ColorRGB_G" At {g:g}', f'Attribute "ColorRGB_B" At {b:g}']
+        out.append("ClearSelection")
+    if kaydet and fidler:
+        out.append("Fixture " + " + ".join(fidler))
+        a = _ad30(ad, 24)
+        out.append('Lua "local n=' + str(int(kaydet)) + ' local p=DataPool().PresetPools[4] while p[n] do n=n+1 end '
+                   "Cmd('Store Preset 4.'..n..' /nc') Cmd('Label Preset 4.'..n..' \\034" + a + "\\034') "
+                   "Printf('MuzikAnaliz: gradient color preset 4.'..n..' " + a + "')\"")
+        out.append("ClearAll")
+    return out, len(fidler)
+
+
 def oto_poz_komutlari(liste, kaydet=None, ad=""):
     """liste: [{fid, baz, pan, tilt}]; kaydet: preset no (2.<no>'dan başlayarak ilk boş numaraya yazılır, üstüne yazılmaz)."""
     out, fidler = ["ClearAll"], []
