@@ -1839,6 +1839,7 @@ const AP_AILE=[['yelpaze','Yelpaze'],['capraz','Çapraz X'],['paralel','Paralel'
 const AP_REF=[['C','Center'],['U','Upstage'],['D','Downstage'],['L','Pan sol'],['R','Pan sağ'],['Z','Zemin'],['G','Gökyüzü']];
 const AP={gr:null,aile:'yelpaze',W:60,T:20,O:0,K:10,Y:1,V:'A',ref:{},no:101};
 try{Object.assign(AP,JSON.parse(localStorage.getItem('ef_apoz')||'{}'))}catch(_){}
+AP.T=Math.max(-20,Math.min(60,+AP.T||0));AP.O=Math.max(-20,Math.min(30,+AP.O||0));  // eski kayıtta sınır dışı kalan değerler
 const apKaydet=()=>{try{localStorage.setItem('ef_apoz',JSON.stringify({...AP,gr:AP.gr?[...AP.gr]:null}))}catch(_){}};
 // bir grubun fikstürleri soldan sağa (grid X, sonra Y); t: -1 (en sol) .. +1 (en sağ), j: kenardan sıra (aynalı tek/çift)
 function apFix(g){const F=[...(g.fikstur||[])].sort((a,b)=>(a.x-b.x)||(a.y-b.y)||(a.sira-b.sira)),n=F.length;return F.map((f,i)=>({f,i,n,t:n>1?(i-(n-1)/2)/((n-1)/2):0,j:Math.min(i,n-1-i)}))}
@@ -1851,7 +1852,7 @@ function apHesap(aile,P,o){const {t,j}=o,W=P.W,Y=P.Y,K=P.K;let pan=0,tilt=P.T+P.
     case'kenar':baz=t<0?'L':t>0?'R':'C';pan=Y*t*W*.2;tilt=P.O+K*ab*.5;break;case'merkez':pan=-Y*t*W*.15;tilt=P.O;break;
     case'yildiz':pan=tek?Y*t*W:-Y*t*W*.5;tilt+=tek?K:-K;break}
   if(P.V==='B')tilt+=tek?10:-10;else if(P.V==='C')pan=-pan*1.5;
-  pan=Math.max(-170,Math.min(170,pan));tilt=Math.max(-120,Math.min(120,tilt));
+  pan=Math.max(-80,Math.min(80,pan));tilt=Math.max(-25,Math.min(75,tilt));  // seyirci tarafında kalsın: arkaya (sahnenin gerisine, truss'un tepesine) dönmesin
   const ref=P.ref||{};let b=ref[baz]||null;if(!b)b=ref.C||ref.D||ref.U||null;  // referansı yoksa Center, o da yoksa Downstage / Upstage'den (hiç yoksa mutlak gider: Pan 0'ın nereye baktığı bilinmez)
   return {pan:+pan.toFixed(1),tilt:+tilt.toFixed(1),baz:b,bazAd:baz}}
 const apGruplar=()=>{const L=EF.rig||[];if(!AP.gr)return L[EF.onz]?[L[EF.onz]]:[];return L.filter(g=>AP.gr.includes(String(g.no)))};
@@ -1871,7 +1872,7 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span class="mut" style="font-size:11px" title="Soldan Position preset sürükle. Boş olan referansın yerine Center, o da yoksa Downstage / Upstage kullanılır; hiçbiri yoksa mutlak derece.">Referans (soldan preset sürükle):</span>${AP_REF.map(([k,ad])=>`<span class="aps${AP.ref[k]?' dolu':''}" data-ref="${k}" title="${AP.ref[k]?prAd(AP.ref[k])+' · çift tık: boşalt':'Position preset bırak'}">${ad} <b>${AP.ref[k]?'2.'+AP.ref[k]:'bırak'}</b></span>`).join('')}${!(AP.ref.C||AP.ref.D||AP.ref.U)?'<span style="color:#ff8a65;font-size:11px">⚠ Center (ya da Downstage / Upstage) boş: değerler mutlak gider, fikstürün Pan 0 yönü bilinmediği için şekil masada kayabilir</span>':''}</div>
     <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
       <div style="width:280px;flex:none"><div class="mut" style="font-size:11px;margin-bottom:4px">Aile (14) · her biri ayarlarla çeşitlenir</div><div class="apa">${AP_AILE.map(([k,ad])=>`<div class="${k===AP.aile?'on':''}" data-a="${k}">${ad}</div>`).join('')}</div></div>
-      <div style="width:240px;flex:none"><div class="mut" style="font-size:11px;margin-bottom:4px">Ayarlar</div>${sl('W','Genişlik',0,90,'°')}${sl('T','Tilt (yükseklik)',-60,60,'°')}${sl('O','Odak U ↔ D',-30,30,'°')}${sl('K','Kademe',0,30,'°')}
+      <div style="width:240px;flex:none"><div class="mut" style="font-size:11px;margin-bottom:4px">Ayarlar</div>${sl('W','Genişlik',0,90,'°')}${sl('T','Tilt (yükseklik)',-20,60,'°')}${sl('O','Odak U ↔ D',-20,30,'°')}${sl('K','Kademe',0,30,'°')}
         <div class="apl"><span class="mut">Yön</span><select data-ap="Y" style="margin:0"><option value="1"${AP.Y==1?' selected':''}>Dışa</option><option value="-1"${AP.Y==-1?' selected':''}>İçe</option></select><span></span></div>
         <div class="apl" title="Masada ters gidiyorsa işaretle (fikstür asılı / ters takılı ya da layout sırası seyirciden bakınca ters). Önizleme değişmez, masaya giden değer ters çevrilir."><span class="mut">Masada ters</span><span style="display:flex;gap:14px;white-space:nowrap"><label><input type="checkbox" data-apt="PT"${AP.PT?' checked':''}> Pan</label><label><input type="checkbox" data-apt="TT"${AP.TT?' checked':''}> Tilt</label></span><span></span></div>
         <div class="apv" style="display:flex;gap:5px;margin-top:6px">${['A','B','C'].map(v=>`<span class="${v===AP.V?'on':''}" data-v="${v}">Varyasyon ${v}</span>`).join('')}</div></div>
