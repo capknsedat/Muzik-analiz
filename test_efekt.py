@@ -318,6 +318,15 @@ def test_bounce_vu():
     d = e.temizle({"tur": "dimmer", "sekil": "bounce", "grup": "Pix"})
     assert d["sekil"] == "bounce" and e.temizle({"tur": "dimmer", "sekil": "vu"})["sekil"] == "vu"
 
+
+def test_bounce_cok_adim():
+    k = e.temizle({"tur": "piksel", "sekil": "bounce", "grup": "Pix", "renk1": "kirmizi", "renk2": "mavi", "renk3": "yesil",
+                   "radim": 3, "zemin": True, "yumus": 0, "yayilim": "sag"})
+    assert k["radim"] == 3
+    kir, mav = e._karisim("kirmizi", "kirmizi", 0), e._karisim("mavi", "mavi", 0)
+    assert e.bounce_deger(k, 0.1, 0.3)[1] == kir and e.bounce_deger(k, 0.9, 0.01)[1] == e._karisim("yesil", "yesil", 0)  # 1. geçiş soldan boyar, önü son renk
+    assert e.bounce_deger(k, 0.9, 0.5)[1] == mav  # 2. geçiş sağdan
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

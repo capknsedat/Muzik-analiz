@@ -301,6 +301,8 @@ def temizle(k):
         "genis": int(_sayi(k.get("genis"), 25, 5, 100)),
         "yumus": int(_sayi(k.get("yumus"), 30, 0, 100)),
         "zemin": k.get("zemin") is True,
+        # Bounce renk adımı: 2-4 ise döngü o kadar geçişe bölünür, her geçiş sıradaki renkle (Renk 1-4), yön her geçişte döner
+        "radim": int(_sayi(k.get("radim"), 1, 1, 4)),
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
@@ -1483,6 +1485,23 @@ def bounce_deger(k, x, t):
     W = max(0.05, min(1.0, k.get("genis", 25) / 100))
     s = max(0.0, min(1.0, k.get("yumus", 30) / 100))
     t = t % 1
+    N = int(k.get("radim") or 1)
+    if N > 1:  # çok adımlı renk bounce: her geçiş bir renk, yön her geçişte döner; Zemin: renk arkasında kalır (boyar)
+        R = [k.get("renk1"), k.get("renk2"), k.get("renk3"), k.get("renk4")]
+        z = t * N
+        j, u = int(z) % N, z - int(z)
+        e = (1 - math.cos(math.pi * u)) / 2
+        q = p if j % 2 == 0 else 1 - p
+        sk = max(0.02, W * s)
+        if k.get("zemin"):  # silme: baş geçtiği yeri bu rengin boyar, önü önceki renk
+            c = -sk + e * (1 + 2 * sk)
+            v = 1.0 if q <= c - sk else 0.0 if q >= c + sk else (c + sk - q) / (2 * sk)
+            return 1.0, _karisim(R[(j - 1) % N], R[j], v)
+        c = -W / 2 + e * (1 + W)
+        d, a = abs(q - c), W / 2
+        ic, dis = a * (1 - s), a * (1 + s)
+        v = 1.0 if d <= ic else 0.0 if d >= dis else (dis - d) / (dis - ic)
+        return v, R[j]
     tri = 2 * t if t < 0.5 else 2 - 2 * t
     e = (1 - math.cos(math.pi * tri)) / 2  # uçlarda yavaşlar: sekme hissi
     c = W / 2 + e * (1 - W)
