@@ -303,6 +303,8 @@ def temizle(k):
         "zemin": k.get("zemin") is True,
         # Bounce renk adımı: 2-4 ise döngü o kadar geçişe bölünür, her geçiş sıradaki renkle (Renk 1-4), yön her geçişte döner
         "radim": int(_sayi(k.get("radim"), 1, 1, 4)),
+        # Bounce / VU: uçtan çıksın (son fikstürde tamamen söner, sonra geri döner); kapalıysa sondakinde sönmeden seker
+        "cik": k.get("cik") is not False,
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
@@ -1504,7 +1506,11 @@ def bounce_deger(k, x, t):
         return v, R[j]
     tri = 2 * t if t < 0.5 else 2 - 2 * t
     e = (1 - math.cos(math.pi * tri)) / 2  # uçlarda yavaşlar: sekme hissi
-    c = W / 2 + e * (1 - W)
+    if k.get("cik", True):  # blok son fikstürden tamamen çıkar (söner), sonra geri gelir
+        m = W / 2 * (1 + s)
+        c = -m + e * (1 + 2 * m)
+    else:
+        c = W / 2 + e * (1 - W)
     d, a = abs(p - c), W / 2
     ic, dis = a * (1 - s), a * (1 + s)
     v = 1.0 if d <= ic else 0.0 if d >= dis else (dis - d) / (dis - ic)
@@ -1521,7 +1527,8 @@ def vu_deger(k, x, t):
     z = (t % 1) * N
     h, u = int(z) % N, z - int(z)
     pk = 0.4 + 0.6 * rnd(int(k.get("tohum") or 7), h, 17)
-    L = pk * u / 0.12 if u < 0.12 else pk * (1 - (u - 0.12) / 0.88) ** 1.6
+    son = 0.8 if k.get("cik", True) else 1.0  # uçtan çıksın: vuruşun sonunda tamamen söner, kısa karanlık
+    L = pk * u / 0.12 if u < 0.12 else pk * max(0.0, 1 - (u - 0.12) / (son - 0.12)) ** 1.6
     if p < L:
         return 1.0, _karisim(k.get("renk1"), k.get("renk2"), p)
     tepe = pk * (1 - max(0.0, u - 0.35) / 0.65 * 0.5)

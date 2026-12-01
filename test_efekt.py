@@ -309,7 +309,10 @@ def test_bounce_vu():
     for t in (0, 0.13, 0.5, 0.77):
         for x in (0.05, 0.2, 0.4):
             assert abs(e.bounce_deger(k, x, t)[0] - e.bounce_deger(k, 1 - x, t)[0]) < 1e-9  # dis: aynalı
-    k2 = dict(k, yayilim="sag", yumus=0)
+    k2 = dict(k, yayilim="sag", yumus=0, cik=False)
+    k3 = dict(k2, cik=True, genis=10)  # uçtan çıksın: dönüşte hepsi söner, son fikstür de bir an yanar
+    assert all(e.bounce_deger(k3, (i + 0.5) / 10, 0.5)[0] == 0 for i in range(10))
+    assert any(e.bounce_deger(k3, 0.95, f / 64)[0] == 1 for f in range(64))
     assert e.bounce_deger(k2, 0.1, 0)[0] == 1 and e.bounce_deger(k2, 0.9, 0)[0] == 0  # başta solda
     assert e.bounce_deger(k2, 0.9, 0.5)[0] == 1 and e.bounce_deger(k2, 0.1, 0.5)[0] == 0  # yarıda sağda
     assert e.bounce_deger(dict(k2, zemin=True), 0.9, 0)[0] == 1  # zemin: Renk 2 yanar
