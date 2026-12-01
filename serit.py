@@ -815,6 +815,102 @@ def _sayi(v):
         return None
 
 
+KISA_TUS = {"temp": "Temp", "flash": "Flash", "swap": "Swap", "toggle": "Toggle", "go+": "Go+", "go": "Go+", "goto": "Goto", "off": "Off", "top": "Top"}
+_KISA_RE = {
+    "no": re.compile(r"\((\d+(?:\.\d+)?)\)"),
+    "tus": re.compile(r"\[(temp|flash|swap|toggle|go\+?|goto|off|top)\]", re.I),
+    "fade": re.compile(r"<\s*(timetonext(?::\s*\d*\.?\d+)?|\d*\.?\d+\s*b?(?:\s*/\s*\d*\.?\d+\s*b?)?)\s*>", re.I),
+    "komut": re.compile(r"\{([^{}]*)\}"),
+}
+
+
+def kisa_coz(ad, bpm=120.0, sonraki=None, acik=None):
+    """Cue adında kısa yazım (MArkers gibi): 'Drop (100) [Temp] <4B> {Go+ Exec 201}'.
+    (100) cue no · [Temp] tuş · <5> fade sn · <4B> fade vuruş · <4/2> giriş/çıkış · <TimeToNext> / <TimeToNext:0.5> sonraki olaya kadar
+    · {komut} cue komutu. acik: {"no","tus","fade","komut"} -> bool (kapalı olan işlenmez, adda kalır). Dönüş (temiz ad, {..})."""
+    ad = str(ad or "")
+    acik = acik or {}
+    per = 60.0 / float(bpm or 120)
+    out = {}
+
+    def sn(x):
+        x = x.strip().lower()
+        return float(x[:-1]) * per if x.endswith("b") else float(x)
+    for k, rx in _KISA_RE.items():
+        if acik.get(k, True) is False:
+            continue
+        m = rx.search(ad)
+        if not m:
+            continue
+        v = m.group(1).strip()
+        try:
+            if k == "no":
+                f = float(v)
+                out["no"] = int(f) if f == int(f) else f
+            elif k == "tus":
+                out["tus"] = KISA_TUS[v.lower()]
+            elif k == "fade":
+                if v.lower().startswith("timetonext"):
+                    if sonraki is None:
+                        raise ValueError
+                    c = float(v.split(":", 1)[1]) if ":" in v else 1.0
+                    out["fade"] = round(max(0.0, sonraki) * c, 3)
+                else:
+                    gir, _, cik = v.partition("/")
+                    out["fade"] = round(sn(gir), 3)
+                    if cik.strip():
+                        out["cikis"] = round(sn(cik), 3)
+            elif k == "komut":
+                out["komut"] = v
+        except (ValueError, KeyError, IndexError):
+            continue
+        ad = (ad[:m.start()] + ad[m.end():])
+    return re.sub(r"\s+", " ", ad).strip(), out
+
+
+def _kisa_uygula(data, L, acik):
+    """Şeridin olaylarında kısa yazımı çözer (kopyalar üstünde: kaydedilen şarkı değişmez). Dönüş: [(olay, bilgi)]."""
+    sira = sorted(L["olaylar"], key=lambda e: e["bas"])
+    bpm = float(data.get("bpm") or 120)
+    yeni, bilgi = [], []
+    tus0 = {"gop": "Goto", "go": "Goto", "temp": "Temp", "flash": "Flash", "swap": "Swap", "toggle": "Toggle", "cuecue": "Goto", "top": "Top"}.get(L["tur"], "Goto")
+    for i, e in enumerate(sira):
+        ek = e.get("ek") if isinstance(e.get("ek"), dict) else None
+        ad0 = (ek.get("ad") if ek else None) or e.get("ad") or ""
+        if not any(ch in ad0 for ch in "([<{"):
+            yeni.append(e)
+            continue
+        sonraki = sira[i + 1]["bas"] - e["bas"] if i + 1 < len(sira) else None
+        ad, k = kisa_coz(ad0, bpm, sonraki, acik)
+        if not k:
+            yeni.append(e)
+            continue
+        e = dict(e, ad=ad)
+        if ek:
+            ek = dict(ek, ad=ad)
+        if L["tur"] == "go" and not ek:
+            if "no" in k:
+                e["cue"] = k["no"]
+            if "fade" in k:
+                e["fade"] = k["fade"]
+            if "komut" in k:
+                e["komut"] = k["komut"]
+        elif "no" in k or "tus" in k:  # numara / tuş verilmiş vuruş kendi cue'suna gider (seçimle cue verilmiş gibi)
+            ek = dict(ek or {"g": "kisa", "k": 1, "ad": ad, "tus": tus0})
+            if "no" in k:
+                ek["no"] = k["no"]
+            if "tus" in k:
+                ek["tus"] = k["tus"]
+            if not ek.get("no") and ek["tus"] not in ("Go+", "Top", "Off"):
+                ek["g"] = "kisa " + ad
+        if ek:
+            e["ek"] = ek
+        bilgi.append((e, k))
+        yeni.append(e)
+    L["olaylar"] = yeni
+    return bilgi
+
+
 def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
     """ma3.py yazıcılarının beklediği tarif. Olay türleri:
     ("goto", t, cue, ad), ("go+", t, None, None), ("flash", t, 1, ad, "On"|"Off"), ("temp", ...)"""
@@ -834,6 +930,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
         og = _sayi(L0.get("off_gec"))
         if og and og > 0 and L["tur"] in ("temp", "flash", "swap", "toggle", "cuecue"):
             L["olaylar"] = [dict(e, bit=round(e["bas"] + og, 3)) for e in L["olaylar"]]
+        kisa = _kisa_uygula(data, L, (data.get("ma3") or {}).get("kisa") or {})
         # Seçimle cue verilmiş vuruşlar (e["ek"] = {g: grup, k: grup içi sıra, ad, tus}): aynı sequence'ta şeridin kendi
         # cue'larından sonra yeni cue'lar olur (seçim yeni şerit açmaz). Geri kalanlar şeridin yapısıyla gider.
         ek_ev = [e for e in L["olaylar"] if isinstance(e.get("ek"), dict)]
@@ -974,6 +1071,24 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
             cues, ev = _ek_cueler(data, L, cues, ev, ek_ev)
             if L0.get("ma3_ad") and any(q[0] == "go+" for q in ev):
                 ev = _go_hizala(ev, cues, ek_ev)
+        kisa_komut = False
+        for e, k in kisa:  # kısa yazımdaki fade / komut, olayın gittiği cue'ya (numarayla, yoksa adıyla)
+            if not ("fade" in k or "komut" in k):
+                continue
+            ek = e.get("ek") or {}
+            no = ek.get("no") if ek else (e.get("cue") if L["tur"] in ("go", "cuecue") else None)
+            ad = ma3.clean(e.get("ad") or "", 48)
+            c = next((c for c in cues if no is not None and _sayi(c["no"]) == _sayi(no)), None) or next((c for c in cues if c["ad"] == ad and ad), None)
+            if not c:
+                continue
+            if "fade" in k:
+                c["fade"] = k["fade"]
+                c["kisa_fade"] = True
+                if "cikis" in k:
+                    c["cikis"] = k["cikis"]
+            if "komut" in k:
+                c["komut"] = ma3.komut_temiz(k["komut"])
+                kisa_komut = True
         ova = L0.get("cue_adlari") or {}  # kullanıcının şerit ayarında verdiği cue adları (cue no -> ad)
         kom = L0.get("cue_komut") or {}  # cue no -> MA komutu (cue'nun Command özelliği)
         for c in cues:
@@ -1000,7 +1115,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
             no = int(sn)
         seqs.append({"no": no, "sira": sira, "kare": int(_sayi(L0.get("ma3_kare")) or 0), "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
                      "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart"),
-                     "komut_var": bool(L0.get("cue_komut") or L0.get("cueler")),
+                     "komut_var": bool(L0.get("cue_komut") or L0.get("cueler") or kisa_komut),
                      "koru": bool(L0.get("ma3_ad")),  # konsoldan gelen sequence: fazla cue silinmez, cue adları ezilmez
                      "cue_sil": [c for c in (L0.get("cue_sil") or []) if isinstance(c, (int, float))],
                      "duzenlenebilir": L["tur"] not in ("go", "cuecue", "top") and (bool(L0.get("ma3_ad")) or (not (L["tur"] == "temp" and L["ad"] in COK_CUE)
