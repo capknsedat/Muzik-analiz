@@ -15,6 +15,7 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v6.4 | `2c4deaa` | v6.4-gpu-20261129-0050-2c4deaa |
 | v6.5 | `2c4deaa`+ | GPU derlemesi: setlist Auto play, cue başına mod, kat sırası, analiz çökmesi düzeltmesi |
 | v6.6 | `d7d097a` | [v6.6-gpu-20261129-2219-d7d097a](https://github.com/capknsedat/Muzik-analiz/releases/tag/v6.6-gpu-20261129-2219-d7d097a): MA3 müzik içe alma, MA3'ten TC al, yeniden analiz, kılavuz (G), dimmer 60 BPM, comet faz başı/sonu |
+| v7.0 | `a41c2de` | [v7.0-gpu-20261201-1819-a41c2de](https://github.com/capknsedat/Muzik-analiz/releases/tag/v7.0-gpu-20261201-1819-a41c2de) |
 
 ## İstek ve hata takibi (sedat'ın bildirdikleri, sürüm sürüm)
 
