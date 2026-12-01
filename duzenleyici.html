@@ -1598,7 +1598,7 @@ $('#ma3al').onclick=async()=>{if(KILIT)return kilitUyar();
 // dimmer / piksel efektleri MA3'e sabit 60 BPM gider (efekt.DIMMER_BPM); önizleme de öyle
 function fxBpm(k){const h=k.tur==='hazir'&&typeof HAZIR!=='undefined'&&HAZIR[k.sekil];return (k.tur==='dimmer'||k.tur==='piksel'||k.tur==='firework'||(h&&h.kat==='dim'))?60:(D.bpm||120)}
 const EF={rig:[],presetler:[],seqler:{},tc:null,live:false,t:null,onz:0};
-const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit',dolma:'Dolma (bloklar kayıp dolar)'},
+const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit',dolma:'Dolma (bloklar kayıp dolar)',titreme:'Titreme (relative, ayrı sequence)',parilti:'Rastgele parıltı',nefes:'Nefes',cift_vurus:'Çift vuruş',rampa_yukari:'Rampa yukarı',rampa_asagi:'Rampa aşağı',strobe_patlama:'Strobe patlaması'},
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
   pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan',kare:'Kare',ucgen:'Üçgen',yay:'Yay (sarkaç)',dalga:'Dalga',spiral:'Spiral',rastgele:'Rastgele'},adim:{ozel:'Adım adım'},
   kombo:{ozel:'Kombine'},hazir:{},
@@ -2037,14 +2037,14 @@ $('#ef_hiz').onchange=$('#ef_smno').onchange=()=>efDegisti(true);
 $('#ef_onz').onchange=()=>efOnzSec(+$('#ef_onz').value);
 // Önizleme: konsoldaki grid konumlarıyla, MA phaser'a benzer şekilde (adımlar, faz, wings, yön)
 function efAdim(k){const y=(k.yog??100)/100,a=(k.alt??0)/100;
-  if(k.tur==='dimmer')return {dalga:[[a],[y]],chase:[[y],[a],[a],[a]],nabiz:[[y],[Math.max(a,y*.35)]],flas:[[y],[a]],havai:[[y],[Math.max(a,y*.4)],[a]],kuyruk:[[y],[a+(y-a)*.5],[a+(y-a)*.2],[a]],sabit:[[y]]}[k.sekil]||[[y]];
+  if(k.tur==='dimmer')return {dalga:[[a],[y]],chase:[[y],[a],[a],[a]],nabiz:[[y],[Math.max(a,y*.35)]],flas:[[y],[a]],havai:[[y],[Math.max(a,y*.4)],[a]],kuyruk:[[y],[a+(y-a)*.5],[a+(y-a)*.2],[a]],sabit:[[y]],titreme:[[y],[a],[y],[(a+y)/2],[a],[y],[a+(y-a)*.2],[y]],parilti:[[y],[a],[a],[a],[a],[a]],nefes:[[a],[a+(y-a)*.5],[y],[y],[a+(y-a)*.5],[a]],cift_vurus:[[y],[a],[y],[a],[a],[a],[a],[a]],rampa_yukari:[...Array(8)].map((_,i)=>[a+(y-a)*i/7]),rampa_asagi:[...Array(8)].map((_,i)=>[y-(y-a)*i/7]),strobe_patlama:[[y],[a],[y],[a],[y],[a],[a],[a],[a],[a],[a],[a]]}[k.sekil]||[[y]];
   if(k.tur==='renk'){const c=n=>rgbOf(k[n]).map(v=>v/100);return {iki_renk:[c('renk1'),c('renk2')],uc_renk:[c('renk1'),c('renk2'),c('renk3')],renk_chase:[c('renk1'),c('renk2'),c('renk2'),c('renk2')],sabit:[c('renk1')]}[k.sekil]}
   const b=(k.boyut??30)/90,ys={daire:[[0,b],[b,0],[0,-b],[-b,0]],sekiz:[[-b,b/2],[0,-b/2],[b,b/2],[0,-b/2]],tilt:[[0,-b],[0,b]],pan:[[-b,0],[b,0]],fan:[[-b,0],[b,0]]}[k.sekil];if(ys)return ys;
   const nk=k.sekil==='rastgele'?[...Array(8)].map((_,i)=>[Math.round((2*rnd(k.tohum||7,i,11)-1)*1000)/1000,Math.round((2*rnd(k.tohum||7,i,13)-1)*1000)/1000]):POZ_NOKTA[k.sekil]||POZ_NOKTA.kare;return nk.map(([p,t])=>[p*b,t*b])}
 // efekt.py POZ_NOKTA ile aynı (pan, tilt -1..1)
 const POZ_NOKTA={"kare":[[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0]],"ucgen":[[0,1],[0.5,0],[1,-1],[0,-1],[-1,-1],[-0.5,0]],"yay":[[-1,-0.4],[-0.5,0.3],[0,0.5],[0.5,0.3],[1,-0.4],[0.5,0.3],[0,0.5],[-0.5,0.3]],"dalga":[[-1,0],[-0.5,0.5],[0,0],[0.5,-0.5],[1,0],[0.5,0.5],[0,0],[-0.5,-0.5]],"spiral":[[0.0,0.25],[0.243,0.243],[0.438,0.0],[0.376,-0.376],[0.0,-0.625],[-0.508,-0.508],[-0.812,-0.0],[-0.641,0.641],[-0.0,1.0],[0.641,0.641],[0.812,0.0],[0.508,-0.508],[0.0,-0.625],[-0.376,-0.376],[-0.438,-0.0],[-0.243,0.243]]};
 function efDeger(k,faz){const st=efAdim(k),n=st.length;if(n===1)return st[0];
-  const sert=['chase','flas','renk_chase','havai'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
+  const sert=['chase','flas','renk_chase','havai','titreme','parilti','cift_vurus','strobe_patlama'].includes(k.sekil);let p=((faz%1)+1)%1*n;const i=Math.floor(p),f=p-i,A=st[i],B=st[(i+1)%n];
   let w=formAg(k.form,i,n,f);
   if(k.px_Transition!=null&&String(k.px_Transition).trim()!==''){const tt=Math.max(0,Math.min(1,+k.px_Transition/100)),q=tt<=0||f<1-tt?0:(f-(1-tt))/tt;
     const ac=(+k.px_Accel||0)+(+k.px_Decel||0);w=ac>0?0.5-0.5*Math.cos(Math.PI*q):q}
@@ -2140,6 +2140,7 @@ function fazlar(k,fx){if(k.tur==='pozisyon'&&(k.ayna_pan||k.ayna_tilt)){const Y=
     if(Y){const out=new Array(fx.length);Y.forEach((h,hi)=>{const ph=fazlar0(k,h.map((j,r)=>({...fx[j],x:r,y:0})));h.forEach((j,r)=>{const v=new Number(ph[r]);if(hi)v.ters=true;out[j]=v})});return out}}
   return fazlar0(k,fx)}
 function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
+  if(k.tur==='dimmer'&&(k.sekil==='parilti'||(k.sekil==='titreme'&&['sag','sol'].includes(y)))){y='rastgele';F=F||360}  // efekt.py katman_komutlari ile aynı
   if(k.sekil==='dolma'&&(k.tur==='piksel'||k.tur==='dimmer')&&fx.length){/* dolma: fikstürün şeritteki yeri (efekt.py dolma_deger) */
     const ax=k.eksen==='Y'?'y':'x',vs=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b);
     return fx.map((f,j)=>{const v=new Number(0);v.dx=vs.length>1?(vs.indexOf(f[ax])+.5)/vs.length:(j+.5)/fx.length;return v})}

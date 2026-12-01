@@ -134,6 +134,27 @@ def test_pozisyon_sekilleri():
     assert {a: [tuple(x) for x in v] for a, v in js.items()} == {a: [tuple(x) for x in v] for a, v in e.POZ_NOKTA.items()}
 
 
+
+def test_dimmer_sekilleri():
+    import re
+    for sk in ("titreme", "parilti", "nefes", "cift_vurus", "rampa_yukari", "rampa_asagi", "strobe_patlama"):
+        k = e.temizle({"tur": "dimmer", "sekil": sk, "grup": "Wash", "yog": 80, "alt": 10})
+        assert k["sekil"] == sk
+        c = e.katman_komutlari(k, 120)
+        d = [x for x in c if '"Dimmer" At' in x]
+        assert len(d) >= 6, sk
+        if sk == "titreme":  # hep relative: Üst 80 -> -20, Alt 10 -> -90
+            assert all("Relative" in x for x in d)
+            v = [int(re.search(r"Relative (-?\d+)", x).group(1)) for x in d]
+            assert max(v) == -20 and min(v) == -90
+            assert any("Shuffle" in x and not x.endswith(" 0") for x in c)
+        else:
+            v = [int(re.search(r"At (\d+)", x).group(1)) for x in d]
+            assert max(v) == 80 and min(v) == 10, (sk, v)
+    r = [int(re.search(r"At (\d+)", x).group(1)) for x in e.katman_komutlari(e.temizle({"tur": "dimmer", "sekil": "rampa_yukari", "grup": "W"}), 120) if '"Dimmer" At' in x]
+    assert r == sorted(r)
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

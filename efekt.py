@@ -37,6 +37,13 @@ SEKILLER = {
         "kuyruk": "Uzun kuyruk (yavaş söner)",
         "sabit": "Sabit (efekt yok)",
         "dolma": "Dolma (bloklar kayıp üst üste dolar)",
+        "titreme": "Titreme (relative -100 ↔ 0, ayrı sequence'a: altındaki dimmer'ı titretir)",
+        "parilti": "Rastgele parıltı (fikstürler karışık sırayla parlar)",
+        "nefes": "Nefes (yavaş açılır, tepede bekler, söner)",
+        "cift_vurus": "Çift vuruş (iki kısa flaş, bekle)",
+        "rampa_yukari": "Rampa yukarı (yavaş açılır, birden söner)",
+        "rampa_asagi": "Rampa aşağı (birden yanar, yavaş söner)",
+        "strobe_patlama": "Strobe patlaması (üç hızlı flaş, bekle)",
     },
     "renk": {
         "iki_renk": "İki renk arasında",
@@ -536,6 +543,14 @@ def _adimlar(k):
             "havai": ([D(y), D(max(a, y * 0.4)), D(a)], None, None),
             "kuyruk": ([D(y), D(a + (y - a) * 0.5), D(a + (y - a) * 0.2), D(a)], None, None),
             "sabit": ([D(y)], None, None),
+            # titreme: hep relative (Üst 100 = Relative 0, Alt 0 = Relative -100); karışık sıra yayılımdan (rastgele)
+            "titreme": ([D(y), D(a), D(y), D((a + y) / 2), D(a), D(y), D(a + (y - a) * 0.2), D(y)], 0, None),
+            "parilti": ([D(y)] + [D(a)] * 5, 0, None),
+            "nefes": ([D(a), D(a + (y - a) * 0.5), D(y), D(y), D(a + (y - a) * 0.5), D(a)], None, None),
+            "cift_vurus": ([D(y), D(a), D(y), D(a), D(a), D(a), D(a), D(a)], 0, None),
+            "rampa_yukari": ([D(a + (y - a) * i / 7) for i in range(8)], None, None),
+            "rampa_asagi": ([D(y - (y - a) * i / 7) for i in range(8)], None, None),
+            "strobe_patlama": ([D(y), D(a), D(y), D(a), D(y), D(a)] + [D(a)] * 6, 0, None),
         }[s]
     if t == "renk":
         r1, r2, r3 = _rgb(k["renk1"]), _rgb(k["renk2"]), _rgb(k["renk3"])
@@ -591,6 +606,10 @@ def katman_komutlari(k, bpm, tek_attr=False):
         return piksel_komutlari(k, bpm)
     if k["tur"] == "firework":
         return firework_komutlari(k)
+    if k["tur"] == "dimmer" and k["sekil"] == "titreme":
+        k = dict(k, dimrel=True, yayilim="rastgele" if k["yayilim"] in ("sag", "sol") else k["yayilim"])
+    if k["tur"] == "dimmer" and k["sekil"] == "parilti":
+        k = dict(k, yayilim="rastgele", faz=k["faz"] or 360)
     if k["tur"] == "dimmer" and k["sekil"] == "dolma":
         out = []
         for g in k["gruplar"]:
