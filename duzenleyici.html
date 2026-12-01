@@ -283,7 +283,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 <div id="gd"><h3>MA3'e gönder</h3>
   <div class="note" id="gd_ust"></div>
   <div class="gdf"><label>Timecode no<input id="gd_tc" type="number" min="1" step="1"></label><label>İlk sequence no<input id="gd_seq" type="number" min="1" step="1"></label><label>İlk appearance no<input id="gd_app" type="number" min="1" step="1"></label><label title="Bütün şeritler bu kadar kare (30 fps) kayar. Eksi: erken. Boş: Ayarlar'daki">Global ofset (kare)<input id="gd_gof" type="number" step="1" placeholder="0"></label></div>
-  <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><button id="gd_kont" type="button" title="Gönderilmiş bütün sequence'lerin cue'larını konsoldan okur, exe'dekilerle karşılaştırır">Hepsini kontrol et</button><span id="gd_ktoz" style="font-size:12px"></span></div>
+  <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><button id="gd_kont" type="button" title="Gönderilmiş bütün sequence'lerin cue'larını konsoldan okur, exe'dekilerle karşılaştırır">Hepsini eşleştir</button><span id="gd_ktoz" style="font-size:12px"></span></div>
   <table id="gd_tab"></table>
   <div id="gd_kisa" style="margin-top:8px;padding:7px 9px;border:1px solid #444;border-radius:6px;font-size:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><b style="color:var(--fg)">Cue adında kısa yazım:</b>
     <label style="display:flex;gap:5px;align-items:center;color:var(--fg)"><input type="checkbox" data-kk="no" style="width:auto;margin:0"><code>(100)</code> <span class="mut">cue no</span></label>
@@ -1137,6 +1137,14 @@ function elleEkle(c){const L=c.L;if(!D.seritler.includes(L))return;try{snapshot(
   msg(`${kutu?e.ek.tus+' kutusu':'Go çizgisi'} · cue ${no} · ${fmt(a)}`+(kutu?' – '+fmt(b):'')+' · üstüne tıkla: tür / cue / ad',2500)}
 // olayın cue'sunu ayır: kendi yeni cue'su olur (bağlı kopyalardan kopar)
 function yeniCueYap(s,e){try{snapshot()}catch(_){return}
+  /* Go+ / Top şeridi: vuruş o anda Go+'ların vardığı ADIM ile sonraki arasına ara numaralı kendi cue'sunu alır (ADIM 2 ile 3 arası 2.5), Goto ile gider;
+     sonraki Go+ sırayla 3'ten devam eder (eskiden ek.tus 'Go+' kalıyordu, cue açılmıyordu: şeritte "Go+ · Go+" yazıyordu) */
+  if(s.tur==='gop'||s.tur==='top'||(e.ek&&(e.ek.tus==='Go+'||e.ek.tus==='Top'))){
+    const nc=s.tur==='gop'?Math.max(1,+s.cue_sayisi||(s.cueler&&s.cueler.length)||4):1,bas=s.olaylar.filter(o=>o!==e&&o.bas<e.bas&&(!o.ek||o.ek.tus==='Go+'||o.ek.tus==='Top')).length;
+    const k=s.tur==='top'?1:(bas?((bas-1)%nc)+1:0),dolu=new Set(s.olaylar.filter(o=>o.ek&&o.ek.no).map(o=>+(+o.ek.no).toFixed(3)));
+    let no=null;for(const d of [.5,.6,.7,.8,.9,.4,.3,.2,.1,.55,.65,.75,.85,.95]){const n=+(k+d).toFixed(3);if(!dolu.has(n)){no=n;break}}
+    if(no==null)no=+(k+.99).toFixed(3);const ad=(e.ek&&e.ek.ad&&!/ Y$/.test(e.ek.ad)?e.ek.ad:s.ad+' '+no);
+    e.ek={...(e.ek||{}),g:'e',k:1,no,ad,tus:'Goto'};e.ad=ad;dirty=true;insp();draw();msg(`Ayrı cue oldu: ${ad} (cue ${no}, sonraki Go+ ${k+1>nc?1:k+1}'den devam)`,2600);return}
   if(e.ek&&(e.ek.no||s.elle)){const no=elleNo(s,e.bas);e.ek={...e.ek,g:'e',no,ad:s.ad+' '+no};e.ad=e.ek.ad;e.cue=no}
   else if(e.ek){const g=Math.random().toString(16).slice(2,10);e.ek={...e.ek,g,k:1,ad:e.ek.ad+' Y'};e.ad=e.ek.ad}
   else if(s.tur==='cuecue'){const no=elleNo(s,e.bas);e.cue=no;e.ad=s.ad+' '+no}
@@ -2295,7 +2303,7 @@ function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_go
       <td>${L.tur==='gop'?`<input data-k="bc" type="number" min="0" step="any" placeholder="Go+" value="${L.ma3_bas_cue||''}">`:'<span class="yok">—</span>'}</td>
       <td>${GD_TUS[L.tur]?`<select data-k="tus">${Object.entries(GD_TUS).map(([k,v])=>`<option value="${k}"${k===L.tur?' selected':''}>${v}</option>`).join('')}</select>`:`<span class="yok">${GD_SABIT[L.tur]||L.tur}</span>`}</td>
       <td>${off?`<input data-k="og" type="number" min="0" step="0.05" placeholder="çizilen" value="${L.off_gec||''}">`:'<span class="yok">—</span>'}</td>
-      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>`:(GD_ILK&&GD_ILK.has(L.ad)&&!L.ma3_ad?'<span class="yok">yeni sequence</span>':`<button class="ces" data-kt="${i}" title="Konsoldaki cue'ları okuyup exe'nin gönderdikleriyle karşılaştırır (hiçbir şey değiştirmez)">Kontrol</button>`)}<span class="cdr kts" data-kr="${i}">${gdKtYaz(L.id)}${!GD_KT[L.id]&&es&&ce?`<span class="${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}</span></td></tr>`}).join('');
+      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>`:(GD_ILK&&GD_ILK.has(L.ad)&&!L.ma3_ad?'<span class="yok">yeni sequence</span>':`<button class="ces" data-kt="${i}" title="Konsoldaki cue'ları okuyup exe'nin gönderdikleriyle karşılaştırır (hiçbir şey değiştirmez)">Cue eşleştir</button>`)}<span class="cdr kts" data-kr="${i}">${gdKtYaz(L.id)}${!GD_KT[L.id]&&es&&ce?`<span class="${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}</span></td></tr>`}).join('');
   const top=()=>T.querySelectorAll('tr[data-i]').forEach(r=>{const k=parseInt(r.querySelector('[data-k=kare]').value)||0;r.querySelector('[data-k=top]').textContent=(g()+k)+' f'});top();
   T.oninput=e=>{if(e.target.dataset.k==='seq'){delete e.target.dataset.oto;gdNot()}top()};$('#gd_gof').oninput=top;
   // tuş değişince Başlangıç cue / Off gecikme sütunları da değişsin: önce yazılanlar saklanır
@@ -2315,8 +2323,8 @@ async function gdKontrol(L){GD_KT[L.id]={y:1};const ciz=()=>{const ms=gdSeritler
   E.forEach(e=>{const c=C.find(c=>+c.no===+e.no);if(!c)eksik.push(e.no);else if(e.ad&&!ceAyni(c,e))fark.push([e.no,e.ad,c.ad])});
   GD_KT[L.id]={n:E.length,eksik,fark,fazla:C.filter(c=>!E.some(e=>+e.no===+c.no)).length};ciz();return GD_KT[L.id]}
 async function gdHepsiKontrol(){const b=$('#gd_kont'),ms=gdSeritler().filter(L=>!(GD_ILK&&GD_ILK.has(L.ad)&&!L.ma3_ad));b.disabled=true;let k=0,iyi=0;
-  for(const L of ms){b.textContent=`Kontrol ediliyor… ${++k}/${ms.length}`;const r=await gdKontrol(L);if(r&&!r.h&&!r.eksik.length&&!r.fark.length)iyi++}
-  b.disabled=false;b.textContent='Hepsini kontrol et';$('#gd_ktoz').innerHTML=ms.length?`<span class="${iyi===ms.length?'cd_y':'cd_k'}">● ${iyi}/${ms.length} sequence tutuyor</span>`:''}
+  for(const L of ms){b.textContent=`Eşleştiriliyor… ${++k}/${ms.length}`;const r=await gdKontrol(L);if(r&&!r.h&&!r.eksik.length&&!r.fark.length)iyi++}
+  b.disabled=false;b.textContent='Hepsini eşleştir';$('#gd_ktoz').innerHTML=ms.length?`<span class="${iyi===ms.length?'cd_y':'cd_k'}">● ${iyi}/${ms.length} sequence tutuyor</span>`:''}
 // pencereden şeritlere yaz (gecici: tablo yeniden çizilirken yazılanlar kaybolmasın)
 function gdOku(gecici){const ms=gdSeritler();let deg=false;
   $('#gd_tab').querySelectorAll('tr[data-i]').forEach(r=>{const i=+r.dataset.i,L=ms[i];if(!L)return;const v=k=>{const x=r.querySelector(`[data-k=${k}]`);return x?x.value:null};
