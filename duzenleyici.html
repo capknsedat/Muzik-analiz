@@ -2260,7 +2260,11 @@ function ceSatirlar(L){const m=new Map();
     if(e.ek&&e.ek.no!=null){no=+e.ek.no;ad=e.ek.ad||e.ad||''}else if(!e.ek&&(L.tur==='go'||L.tur==='cuecue')){no=+(e.cue||1);ad=e.ad||''}
     if(no==null||isNaN(no))continue;if(!m.has(no))m.set(no,{t:e.bas,no,ad,evs:[]});m.get(no).evs.push(e)}
   return [...m.values()].sort((a,b)=>a.t-b.t)}
-const ceNorm=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+const CE_TR={'ç':'c','ğ':'g','ı':'i','i̇':'i','ö':'o','ş':'s','ü':'u','â':'a','î':'i','û':'u'};
+// ad karşılaştırma: konsola giden ad Türkçe harfsiz ve parantezsiz gidiyor ("build-up 1 (intro) (ölçü 1)" = "build-up 1 intro olcu 1")
+const ceNorm=t=>String(t||'').toLocaleLowerCase('tr').replace(/i̇|[çğıöşüâîû]/g,c=>CE_TR[c]||c).replace(/[^a-z0-9]+/g,' ').trim();
+// aynı adlı cue'lar konsola sonuna cue no eklenerek gider ("rampa", "rampa 3", "rampa 17")
+const ceAyni=(c,r)=>{const a=ceNorm(c.ad),b=ceNorm(r.ad);return a===b||a===b+' '+ceNorm(c.no)||a===b+' '+ceNorm(r.no)};
 let CE=null;
 async function ceAc(L){const w=$('#ce');CE={L,R:ceSatirlar(L),Q:null};$('#ce_bas').textContent='Cue eşleştir · '+L.ad+' (konsoldan okunuyor…)';$('#ce_l').innerHTML='';$('#ce_dur').textContent='';w.style.display='block';
   let q=window.CE_TEST||null,hata='';if(!q){try{const {ok,j}=await efPost('efekt',{islem:'cue_oku',id:L.id,ad:L.ma3_ad||L.ad});if(ok)q=j.seq;else hata=j.hata||'okunamadı'}catch(e){hata=String(e)}}
@@ -2268,7 +2272,7 @@ async function ceAc(L){const w=$('#ce');CE={L,R:ceSatirlar(L),Q:null};$('#ce_bas
   CE.Q=q;$('#ce_bas').textContent=`Cue eşleştir · ${L.ad} (Seq ${q.no}, konsolda ${q.cueler.length} cue)`;
   CE.R.forEach(r=>{r.sec=q.cueler.some(c=>c.no===r.no)?String(r.no):'y'});ceCiz()}
 function ceDurum(r){if(r.sec==='y')return['cd_m','yeni cue'+(r.kopya?' ('+r.kopya+' kopyası)':'')];const c=CE.Q.cueler.find(c=>String(c.no)===r.sec);if(!c)return['cd_k','?'];
-  const ta=ceNorm(c.ad)===ceNorm(r.ad)||!r.ad,ys=+r.sec!==r.no?` · cue ${r.no} → ${c.no}`:'';return ta?['cd_y','adı tutuyor'+ys]:['cd_k',`adı tutmuyor (konsolda "${c.ad}")`+ys]}
+  const ta=ceAyni(c,r)||!r.ad,ys=+r.sec!==r.no?` · cue ${r.no} → ${c.no}`:'';return ta?['cd_y','adı tutuyor'+ys]:['cd_k',`adı tutmuyor (konsolda "${c.ad}")`+ys]}
 function ceCiz(){const q=CE.Q;$('#ce_l').innerHTML=CE.R.map((r,i)=>{const [k,t]=ceDurum(r);
     return `<tr><td><span class="zt" data-t="${r.t}">${fmt(r.t)}</span></td><td><b>${esc(r.ad||('Cue '+r.no))}</b></td>
     <td><select data-i="${i}">${q.cueler.map(c=>`<option value="${c.no}"${String(c.no)===r.sec?' selected':''}>Cue ${c.no} · ${esc(c.ad)}</option>`).join('')}${q.cueler.some(c=>c.no===r.no)?'':`<option value="y"${r.sec==='y'?' selected':''}>Yeni cue ${r.no}</option>`}</select></td>
@@ -2276,13 +2280,13 @@ function ceCiz(){const q=CE.Q;$('#ce_l').innerHTML=CE.R.map((r,i)=>{const [k,t]=
   const y=CE.R.filter(r=>ceDurum(r)[0]==='cd_y').length;$('#ce_dur').textContent=`${y}/${CE.R.length} tutuyor`;
   $('#ce_l').querySelectorAll('select').forEach(sl=>sl.onchange=()=>{CE.R[+sl.dataset.i].sec=sl.value;ceCiz()});
   $('#ce_l').querySelectorAll('.zt').forEach(z=>z.onclick=()=>{au.currentTime=Math.max(0,+z.dataset.t);syncCh(true);draw()})}
-$('#ce_ad').onclick=()=>{if(!CE||!CE.Q)return;CE.R.forEach(r=>{const c=CE.Q.cueler.find(c=>ceNorm(c.ad)===ceNorm(r.ad));if(c)r.sec=String(c.no)});ceCiz()};
+$('#ce_ad').onclick=()=>{if(!CE||!CE.Q)return;const kul=new Set();CE.R.forEach(r=>{const C=CE.Q.cueler.filter(c=>!kul.has(c.no)&&ceAyni(c,r)),c=C.find(c=>c.no===r.no)||C.find(c=>ceNorm(c.ad)===ceNorm(r.ad)+' '+ceNorm(r.no))||C[0];if(c){r.sec=String(c.no);kul.add(c.no)}});ceCiz()};
 $('#ce_sira').onclick=()=>{if(!CE||!CE.Q)return;const n=+$('#ce_n').value||0,C=CE.Q.cueler.filter(c=>c.no>=n);CE.R.forEach((r,i)=>{r.sec=C[i]?String(C[i].no):(CE.Q.cueler.some(c=>c.no===r.no)?String(r.no):'y')});ceCiz()};
 $('#ce_x').onclick=()=>{$('#ce').style.display='none';CE=null};
 $('#ce_ok').onclick=()=>{if(!CE||!CE.Q){$('#ce').style.display='none';return}if(KILIT){msg('Şarkı kilitli',2500);return}snapshot();let n=0;
   for(const r of CE.R){if(r.sec==='y')continue;const c=CE.Q.cueler.find(c=>String(c.no)===r.sec);if(!c)continue;
-    if(c.no===r.no&&ceNorm(c.ad)===ceNorm(r.ad))continue;n++;
-    for(const e of r.evs){if(e.ek){e.ek.no=c.no;e.ek.ad=c.ad;e.ad=c.ad}else{e.cue=c.no;e.ad=c.ad}}}
+    const ayni=ceAyni(c,r);if(c.no===r.no&&ayni)continue;n++;
+    for(const e of r.evs){const ad=ayni?(e.ek?e.ek.ad:e.ad):c.ad;/* ad aynıysa exe'deki (Türkçe harfli) ad kalır */if(e.ek){e.ek.no=c.no;e.ek.ad=ad;e.ad=ad}else{e.cue=c.no;e.ad=ad}}}
   const y=CE.R.filter(r=>r.sec!=='y').length;CE.L.ma3_esles={y,n:CE.R.length,z:Date.now()};
   dirty=true;$('#ce').style.display='none';draw();if($('#gd').style.display==='block'){gdOku(true);gdTablo()}msg(`${CE.L.ad}: ${n} cue eşleşmesi değişti · konsola "MA3'e gönder" ile gider`,3500);CE=null};
 $('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;$('#gd_gof').value=Number.isInteger(m.ofset_kare)?m.ofset_kare:'';gdTablo();$('#gd_kisa').querySelectorAll('[data-kk]').forEach(c=>c.checked=((m.kisa||{})[c.dataset.kk])!==false);
