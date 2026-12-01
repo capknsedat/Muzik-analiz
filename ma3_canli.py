@@ -728,6 +728,7 @@ def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "for _,pr in ipairs(DataPool().PresetPools[pn]:Children()) do m=m+1 if m>250 then break end "
         "local pno=N(pr) "
         "if pno then S('p',pn..';'..pno..';'..T(pr.name)) end end end) end "
+
         "local gs=DataPool().Groups:Children() local n=0 "
         "for _,g in ipairs(gs) do "
         f"if n>={int(en_cok)} then break end "
@@ -834,6 +835,27 @@ def seq_cue_coz(satirlar):
     return q, ""
 
 
+def layout_oku_lua(osc_satir=2, osc_dene=True):
+    """Layout havuzu: her elemanın fikstürü (FID), yeri ve boyu. Ayrı Lua satırı (rig okuma satırı MA3'ün ~2000 karakter sınırına yakın)."""
+    return _lua(
+        "local Q=string.char(34) "
+        "local function T(s) return (tostring(s or ''):gsub('[,;|%c]',' '):gsub(Q,'')) end "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
+        # layoutlar: her elemanın fikstürü (FID) ve yeri / boyu (efekt önizlemesi sahnedeki yerleşimle çizilsin)
+        "pcall(function() local m=0 for _,ly in ipairs(DataPool().Layouts:Children()) do m=m+1 if m>20 then break end "
+        "local lno=N(ly) if lno then S('l',lno..';'..T(ly.name)) local k=0 "
+        "for _,el in ipairs(ly:Children()) do k=k+1 if k>600 then break end "
+        "local o=F(el,'object') or P(function() return el:Get('Object') end) "
+        "local fid=o and (F(o,'fid') or P(function() return o:Get('FID') end)) or nil "
+        "local function V(a,b) return tonumber(F(el,a) or P(function() return el:Get(b) end)) or 0 end "
+        "if fid and tostring(fid)~='' then S('e',lno..';'..T(fid)..';'..V('posx','PosX')..';'..V('posy','PosY')..';'..V('positionw','PositionW')..';'..V('positionh','PositionH')) end "
+        "end end end end) "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_lay.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
 ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
 
 
@@ -865,6 +887,9 @@ def _yerel_ipler():
         return set()
 
 
+SON_LAYOUT = []  # son okumada gelen layoutlar [{no, ad, eleman: [{fid, x, y, w, h}]}]
+
+
 def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     """Komutu yollar, cevapları bekler. Dönüş: gruplar [{no, ad, rol, fikstur: [{sira, x, y, z, fid, tip, ad}]}], hata,
     presetler [{havuz (1 dimmer, 2 position, 3 gobo, 4 renk, 5 beam), no, ad}]."""
@@ -878,11 +903,12 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     # konsol bu bilgisayardaysa (onPC) geri bilgi dosyadan okunur, SendOSC hiç denenmez (bazı kurulumlar
     # "Illegal property: SendOSC" diye kırmızı satır basıyordu). Uzak konsolda OSC denenir.
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    baglanti.komut(layout_oku_lua(osc_satir, osc_dene=not yerel))  # önce layoutlar (mesajları rig'in 'son'undan önce gelir)
     baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_rig.txt")
     t0 = time.time()
-    gruplar, son, bitis, presetler = {}, None, time.monotonic() + sure, []
+    gruplar, son, bitis, presetler, layoutlar = {}, None, time.monotonic() + sure, [], {}
 
     def mesajlar():
         nonlocal bitis
@@ -894,6 +920,15 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                 try:
                     if os.path.getmtime(dosya) >= t0 - 1:
                         time.sleep(0.3)
+                        try:
+                            ld = os.path.join(os.path.dirname(dosya), "muzik_lay.txt")
+                            if os.path.getmtime(ld) >= t0 - 1:
+                                with open(ld, encoding="utf-8", errors="replace") as f:
+                                    for ln in f.read().splitlines():
+                                        a, _, v = ln.partition("|")
+                                        yield "/muzik/" + a, v
+                        except OSError:
+                            pass
                         with open(dosya, encoding="utf-8", errors="replace") as f:
                             for ln in f.read().splitlines():
                                 a, _, v = ln.partition("|")
@@ -927,10 +962,22 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
             if p3[0].strip().isdigit() and p3[1].strip().isdigit():
                 presetler.append({"havuz": int(p3[0]), "no": int(p3[1]), "ad": p3[2].strip()})
             bitis = max(bitis, time.monotonic() + 2)
+        elif adres.endswith("/muzik/l"):
+            no, _, ad = v.partition(";")
+            layoutlar[no] = {"no": no, "ad": ad.strip(), "eleman": []}
+            bitis = max(bitis, time.monotonic() + 2)
+        elif adres.endswith("/muzik/e"):
+            p6 = (v.split(";") + [""] * 6)[:6]
+            try:
+                layoutlar.setdefault(p6[0], {"no": p6[0], "ad": p6[0], "eleman": []})["eleman"].append(
+                    {"fid": p6[1].strip(), "x": float(p6[2]), "y": float(p6[3]), "w": float(p6[4] or 0), "h": float(p6[5] or 0)})
+            except ValueError:
+                pass
         elif adres.endswith("/muzik/son"):
             son = v
             break
     s.close()
+    SON_LAYOUT[:] = [x for x in layoutlar.values() if x["eleman"]]
     out = []
     for g in gruplar.values():
         g["rol"] = rol_tahmin(g["ad"], sorted({f["tip"] for f in g["fikstur"]}))

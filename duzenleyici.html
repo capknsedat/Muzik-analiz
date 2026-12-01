@@ -251,7 +251,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div class="body">
     <div class="box" id="ef_a_grp"><h4>GRUPLAR <button id="ef_oku" style="margin-left:auto">MA3'ten al</button></h4>
       <div id="ef_gruplar" class="note">Henüz okunmadı. "MA3'ten al" grupları, grid dizilimini ve fikstür tiplerini getirir.</div><div id="ef_presetler"></div></div>
-    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select></h4><canvas id="ef_cv" width="900" height="300"></canvas>
+    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select></h4><canvas id="ef_cv" width="900" height="300"></canvas>
       <div class="note">Seçili grup, konsoldaki selection grid dizilimiyle; bu bölümdeki katmanlar canlı oynar (faz, wings, yön).</div></div>
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
@@ -1648,7 +1648,7 @@ const efLog=(t)=>{const p=$('#ef_log');p.style.display='block';p.textContent=t};
 function efBolumler(){return (D.bolumler||[]).map(b=>b.ad)}
 function efKatmanlar(){D.efektler=D.efektler||{};const b=$('#ef_bolum').value;return D.efektler[b]=D.efektler[b]||[]}
 async function efAc(){$('#ef').style.display='flex';
-  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.presetler=j.presetler||[];const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm)$('#ef_smno').value=bm[1];EF.seqler=j.seqler||{};setTimeout(seqSecDoldur,0);EF.tc=j.tc_no;HAZIR=j.hazir||{};Object.assign(RENK,j.renk_cs||{});SEK.hazir=Object.fromEntries(Object.entries(HAZIR).map(([a,b])=>[a,b.ad]));if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
+  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm)$('#ef_smno').value=bm[1];EF.seqler=j.seqler||{};setTimeout(seqSecDoldur,0);EF.tc=j.tc_no;HAZIR=j.hazir||{};Object.assign(RENK,j.renk_cs||{});SEK.hazir=Object.fromEntries(Object.entries(HAZIR).map(([a,b])=>[a,b.ad]));if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
   const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
   efGrupCiz();efPresetCiz();efCiz();efAnim()}
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
@@ -1694,7 +1694,7 @@ function efOnzSec(i){EF.onz=i;setTimeout(apCiz,0);const g=EF.rig[i];if($('#ef_on
   $('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}`}
 $('#ef_oku').onclick=async()=>{$('#ef_gruplar').textContent='Konsoldan okunuyor… (birkaç saniye)';
   const {ok,j}=await efPost('efekt',{islem:'oku'});if(!ok){$('#ef_gruplar').textContent=j.hata||'Okunamadı';return}
-  EF.rig=j.gruplar;EF.presetler=j.presetler||[];efGrupCiz();efPresetCiz();efCiz();if(j.hata)msg(j.hata,6000);else msg(EF.rig.length+' grup okundu')};
+  EF.rig=j.gruplar;EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();efGrupCiz();efPresetCiz();efCiz();if(j.hata)msg(j.hata,6000);else msg(EF.rig.length+' grup okundu')};
 function efGrupSec(v){const ops=EF.rig.length?EF.rig.map(g=>g.ad):[];if(v&&!ops.includes(v))ops.unshift(v);
   return `<input class="f_grup" list="ef_gl" value="${v||''}" placeholder="grup adı ya da no" style="width:120px">`}
 function grupListe(k){return String(k.grup||'').split(',').map(x=>x.trim()).filter(Boolean)}
@@ -2152,9 +2152,11 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
   const izA=JSON.stringify([L,EF.onz]);if(EF._izA!==izA){EF._izA=izA;EF._kuy={};const pk=pos.filter(([k])=>pozVar(k));
     EF._iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
       for(let s=0;s<=N;s++){const o={};for(const [k,ph] of pk)katmanCikti(k,null,i,s/N*T/(+k.vurus||1),ph[i],o);if(o.pz)out.push(o.pz)}return out}):null;EF._izAll=(EF._iz||[]).flat()}
-  fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};
+  const LYT=efLayout(c),csG=cs;
+  if(LYT)for(const e of LYT.hepsi)if(!LYT.grup.has(e.fid)){const q=LYT.yer(e);x.fillStyle='#1d1d1d';x.strokeStyle='#333';x.fillRect(q.cx-q.r,q.cy-q.r,2*q.r,2*q.r);x.strokeRect(q.cx-q.r,q.cy-q.r,2*q.r,2*q.r)}  // gruptaki olmayanlar sönük
+  fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};const le=LYT&&LYT.m.get(String(f.fid)),lq=le&&LYT.yer(le),cs=lq?lq.r/.4:csG;
     for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);if(EF.bos){o.dim=0;o.pz=null}const {dim,col,pz}=o;  // Programmer temizlendi: masadaki gibi karanlık
-    const cx=10+(f.x-x0+.5)*cs,cy=10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
+    const cx=lq?lq.cx:10+(f.x-x0+.5)*cs,cy=lq?lq.cy:10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
     if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
       const R2=cs*.44,S=R2*.85*izOlcek(EF._izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
@@ -2163,6 +2165,17 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
       kuy.forEach((q,j)=>{x.globalAlpha=(j+1)/kuy.length*.5;x.fillStyle='#ffd166';x.beginPath();x.arc(cx+PZK(q[0])*S,cy-PZK(q[1])*S,2,0,7);x.fill()});x.globalAlpha=1;
       const a=cx+PZK(pz[0])*S,b=cy-PZK(pz[1])*S;x.fillStyle=`rgb(${col.map(v=>Math.round(v*Math.max(dim,.3)*255)).join(',')})`;x.beginPath();x.arc(a,b,Math.max(4,cs*.09),0,7);x.fill();x.strokeStyle='#ffd166';x.lineWidth=2;x.stroke();x.lineWidth=1}
     if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}});if(EF.bos){x.fillStyle='#e9c46a';x.font='600 20px system-ui';x.textAlign='right';x.fillText('Programmer temizlendi',c.width-14,30);x.textAlign='left'}}
+// ---- Layout önizlemesi (onaylı taslak): masadaki layout (MA3'ten al ile gelir); seçilmezse grid ----
+let LAYSEC=(()=>{try{return localStorage.getItem('ef_lay')||''}catch(_){return ''}})();
+function layDol(){const s=$('#ef_lay');if(!s)return;const L=EF.layoutlar||[];s.style.display=L.length?'':'none';
+  s.innerHTML='<option value="">Grid</option>'+L.map(l=>`<option value="${esc(l.no)}">Layout ${esc(l.no)} · ${esc(l.ad)}</option>`).join('');if(!L.some(l=>String(l.no)===LAYSEC))LAYSEC='';s.value=LAYSEC;
+  s.onchange=()=>{LAYSEC=s.value;try{localStorage.setItem('ef_lay',LAYSEC)}catch(_){}EF._izA=null}}
+function efLayout(c){if(!LAYSEC)return null;const l=(EF.layoutlar||[]).find(l=>String(l.no)===LAYSEC);if(!l||!l.eleman.length)return null;const g=EF.rig[EF.onz];
+  const E=l.eleman,ws=E.map(e=>e.w||1),hs=E.map(e=>e.h||1),x0=Math.min(...E.map((e,i)=>e.x-ws[i]/2)),x1=Math.max(...E.map((e,i)=>e.x+ws[i]/2)),y0=Math.min(...E.map((e,i)=>e.y-hs[i]/2)),y1=Math.max(...E.map((e,i)=>e.y+hs[i]/2));
+  const s=Math.min((c.width-24)/Math.max(1e-6,x1-x0),(c.height-24)/Math.max(1e-6,y1-y0)),ox=(c.width-(x1-x0)*s)/2,oy=(c.height-(y1-y0)*s)/2;
+  // MA3 layout'unda Y yukarı doğru büyür: ekranda ters çevrilir
+  const yer=e=>({cx:ox+(e.x-x0)*s,cy:oy+(y1-e.y)*s,r:Math.max(5,Math.min(60,Math.min(e.w||1,e.h||1)*s*.42))});
+  return {m:new Map(E.map(e=>[String(e.fid),e])),hepsi:E,yer,grup:new Set(((g&&g.fikstur)||[]).map(f=>String(f.fid)))}}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
 function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);
