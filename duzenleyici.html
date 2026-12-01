@@ -283,6 +283,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 <div id="gd"><h3>MA3'e gönder</h3>
   <div class="note" id="gd_ust"></div>
   <div class="gdf"><label>Timecode no<input id="gd_tc" type="number" min="1" step="1"></label><label>İlk sequence no<input id="gd_seq" type="number" min="1" step="1"></label><label>İlk appearance no<input id="gd_app" type="number" min="1" step="1"></label><label title="Bütün şeritler bu kadar kare (30 fps) kayar. Eksi: erken. Boş: Ayarlar'daki">Global ofset (kare)<input id="gd_gof" type="number" step="1" placeholder="0"></label></div>
+  <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><button id="gd_kont" type="button" title="Gönderilmiş bütün sequence'lerin cue'larını konsoldan okur, exe'dekilerle karşılaştırır">Hepsini kontrol et</button><span id="gd_ktoz" style="font-size:12px"></span></div>
   <table id="gd_tab"></table>
   <div id="gd_kisa" style="margin-top:8px;padding:7px 9px;border:1px solid #444;border-radius:6px;font-size:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><b style="color:var(--fg)">Cue adında kısa yazım:</b>
     <label style="display:flex;gap:5px;align-items:center;color:var(--fg)"><input type="checkbox" data-kk="no" style="width:auto;margin:0"><code>(100)</code> <span class="mut">cue no</span></label>
@@ -2294,12 +2295,28 @@ function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_go
       <td>${L.tur==='gop'?`<input data-k="bc" type="number" min="0" step="any" placeholder="Go+" value="${L.ma3_bas_cue||''}">`:'<span class="yok">—</span>'}</td>
       <td>${GD_TUS[L.tur]?`<select data-k="tus">${Object.entries(GD_TUS).map(([k,v])=>`<option value="${k}"${k===L.tur?' selected':''}>${v}</option>`).join('')}</select>`:`<span class="yok">${GD_SABIT[L.tur]||L.tur}</span>`}</td>
       <td>${off?`<input data-k="og" type="number" min="0" step="0.05" placeholder="çizilen" value="${L.off_gec||''}">`:'<span class="yok">—</span>'}</td>
-      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>${es?`<span class="cdr ${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}`:`<span class="yok">${L.ma3_ad?'konsoldan':!GD_ILK?'':GD_ILK.has(L.ad)?'yeni sequence':'gönderildi · güncellenir'}</span>`}</td></tr>`}).join('');
+      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>`:(GD_ILK&&GD_ILK.has(L.ad)&&!L.ma3_ad?'<span class="yok">yeni sequence</span>':`<button class="ces" data-kt="${i}" title="Konsoldaki cue'ları okuyup exe'nin gönderdikleriyle karşılaştırır (hiçbir şey değiştirmez)">Kontrol</button>`)}<span class="cdr kts" data-kr="${i}">${gdKtYaz(L.id)}${!GD_KT[L.id]&&es&&ce?`<span class="${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}</span></td></tr>`}).join('');
   const top=()=>T.querySelectorAll('tr[data-i]').forEach(r=>{const k=parseInt(r.querySelector('[data-k=kare]').value)||0;r.querySelector('[data-k=top]').textContent=(g()+k)+' f'});top();
   T.oninput=e=>{if(e.target.dataset.k==='seq'){delete e.target.dataset.oto;gdNot()}top()};$('#gd_gof').oninput=top;
   // tuş değişince Başlangıç cue / Off gecikme sütunları da değişsin: önce yazılanlar saklanır
   T.querySelectorAll('select[data-k=tus]').forEach(sl=>sl.onchange=()=>{const r=sl.closest('tr'),L=ms[+r.dataset.i];gdOku(true);const v=sl.value;const o=L.tur;L.tur=v;gdTablo();L.tur=o});
-  T.querySelectorAll('[data-ce]').forEach(b=>b.onclick=()=>ceAc(ms[+b.dataset.ce]))}
+  T.querySelectorAll('[data-ce]').forEach(b=>b.onclick=()=>ceAc(ms[+b.dataset.ce]));
+  T.querySelectorAll('[data-kt]').forEach(b=>b.onclick=()=>gdKontrol(ms[+b.dataset.kt]))}
+/* Kontrol: konsoldaki sequence'in cue'ları exe'nin göndereceği cue'larla (numara + ad) karşılaştırılır; hiçbir şey değiştirmez */
+const GD_KT={};
+function gdKtYaz(id){const k=GD_KT[id];if(!k)return '';if(k.y)return '<span class="mut">okunuyor…</span>';if(k.h)return `<span class="cd_k" title="${esc(k.h)}">● okunamadı</span>`;
+  const ok=!k.eksik.length&&!k.fark.length;const d=[k.eksik.length?k.eksik.length+' eksik':'',k.fark.length?k.fark.length+' adı farklı':'',k.fazla?k.fazla+' fazla':''].filter(Boolean).join(' · ');
+  const t=[k.eksik.length?'Konsolda yok: cue '+k.eksik.join(', '):'',k.fark.length?'Adı farklı: '+k.fark.map(x=>`cue ${x[0]} (exe "${x[1]}", konsol "${x[2]}")`).join(', '):'',k.fazla?k.fazla+' cue konsolda fazla (exe göndermiyor)':''].filter(Boolean).join('\n');
+  return `<span class="${ok?'cd_y':'cd_k'}" title="${esc(t)}">● ${k.n-k.eksik.length-k.fark.length}/${k.n} tutuyor${d&&!ok?' · '+d:''}${ok&&k.fazla?' <span class="mut">· '+k.fazla+' fazla</span>':''}</span>`}
+async function gdKontrol(L){GD_KT[L.id]={y:1};const ciz=()=>{const ms=gdSeritler(),i=ms.indexOf(L),c=$('#gd_tab').querySelector(`[data-kr="${i}"]`);if(c)c.innerHTML=gdKtYaz(L.id)};ciz();
+  let q=null,h='';try{const {ok,j}=await efPost('efekt',{islem:'cue_oku',id:L.id,ad:L.ma3_ad||L.ad});if(ok)q=j.seq;else h=j.hata||'okunamadı'}catch(e){h=String(e)}
+  if(!q){GD_KT[L.id]={h};ciz();return GD_KT[L.id]}
+  const E=q.exe||[],C=q.cueler||[],eksik=[],fark=[];
+  E.forEach(e=>{const c=C.find(c=>+c.no===+e.no);if(!c)eksik.push(e.no);else if(e.ad&&!ceAyni(c,e))fark.push([e.no,e.ad,c.ad])});
+  GD_KT[L.id]={n:E.length,eksik,fark,fazla:C.filter(c=>!E.some(e=>+e.no===+c.no)).length};ciz();return GD_KT[L.id]}
+async function gdHepsiKontrol(){const b=$('#gd_kont'),ms=gdSeritler().filter(L=>!(GD_ILK&&GD_ILK.has(L.ad)&&!L.ma3_ad));b.disabled=true;let k=0,iyi=0;
+  for(const L of ms){b.textContent=`Kontrol ediliyor… ${++k}/${ms.length}`;const r=await gdKontrol(L);if(r&&!r.h&&!r.eksik.length&&!r.fark.length)iyi++}
+  b.disabled=false;b.textContent='Hepsini kontrol et';$('#gd_ktoz').innerHTML=ms.length?`<span class="${iyi===ms.length?'cd_y':'cd_k'}">● ${iyi}/${ms.length} sequence tutuyor</span>`:''}
 // pencereden şeritlere yaz (gecici: tablo yeniden çizilirken yazılanlar kaybolmasın)
 function gdOku(gecici){const ms=gdSeritler();let deg=false;
   $('#gd_tab').querySelectorAll('tr[data-i]').forEach(r=>{const i=+r.dataset.i,L=ms[i];if(!L)return;const v=k=>{const x=r.querySelector(`[data-k=${k}]`);return x?x.value:null};
@@ -2349,7 +2366,7 @@ $('#ce_ok').onclick=()=>{if(!CE||!CE.Q){$('#ce').style.display='none';return}if(
 $('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;$('#gd_gof').value=Number.isInteger(m.ofset_kare)?m.ofset_kare:'';gdTablo();GD_ILK=null;efPost('canli_tc',{plan:true}).then(({ok,j})=>{if(ok&&$('#gd').style.display==='block'){GD_ILK=new Set(j.ilk_kez||[]);gdOku(true);gdTablo()}}).catch(()=>{});$('#gd_kisa').querySelectorAll('[data-kk]').forEach(c=>c.checked=((m.kisa||{})[c.dataset.kk])!==false);
   const b=bekleyen();$('#gd_ust').textContent=b.length?`Değişen ${b.length} şerit gidecek: ${b.slice(0,6).join(', ')}${b.length>6?'…':''}`:'Bekleyen değişiklik yok: bütün şeritler (sequence + timecode track) gidecek.';
   $('#gd_hep').checked=true;$('#gd_oto').checked=false;/* Auto play hep kapalı gelir, istenirse açılır */gdNot();$('#gd').style.display='block'};
-$('#gd_x').onclick=()=>{$('#gd').style.display='none'};
+$('#gd_x').onclick=()=>{$('#gd').style.display='none'};$('#gd_kont').onclick=gdHepsiKontrol;
 $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').checked?'1':'0')}catch(e){}const m=D.ma3||{},yeni={tc_no:Math.max(1,parseInt($('#gd_tc').value)||101),seq_base:Math.max(1,parseInt($('#gd_seq').value)||101),app_base:Math.max(1,parseInt($('#gd_app').value)||901)};
   const gof=$('#gd_gof').value.trim()===''?'':parseInt($('#gd_gof').value)||0;yeni.ofset_kare=gof;
   if(!KILIT){snapshot();if(gdOku(false))dirty=true;const ks={};$('#gd_kisa').querySelectorAll('[data-kk]').forEach(c=>{if(!c.checked)ks[c.dataset.kk]=false});const ek=JSON.stringify((D.ma3||{}).kisa||{});
