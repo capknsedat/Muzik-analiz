@@ -808,6 +808,84 @@ def seq_cue_oku(baglanti, dinle_port, ad, no=None, osc_satir=2, sure=5.0):
     return seq_cue_coz(satirlar)
 
 
+def poz_oku_lua(preset, fidler, osc_satir=2, osc_dene=True):
+    """Position preset'in her fikstürdeki Pan / Tilt değeri (yüzde, 50 = orta): preset programmer'a alınır, GetProgPhaser ile okunur."""
+    fl = " + ".join(str(f) for f in fidler if re.fullmatch(r"\d+(\.\d+)?", str(f)))
+    return _lua(
+        "local Q=string.char(34) local function TX(s) return (tostring(s or ''):gsub('[;|%c]',' '):gsub(Q,'')) end "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        f"local ok,e=pcall(function() Cmd('ClearAll') Cmd('Fixture {fl}') Cmd('At Preset 2.{int(preset)}') "
+        "local PA=GetAttributeIndex('Pan') local TA=GetAttributeIndex('Tilt') local i=SelectionFirst() "
+        "while i do local function V(a) local u=GetUIChannelIndex(i,a) local r=u and GetProgPhaser(u,false) return r and r[1] and (r[1].absolute or r[1].abs) end "
+        "S('v',tostring(GetSubfixture(i).fid)..';'..tostring(V(PA))..';'..tostring(V(TA))) i=SelectionNext(i) end Cmd('ClearAll') S('son','ok') end) "
+        "if not ok then S('son','hata '..TX(e)) end "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_poz.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
+def poz_oku(baglanti, dinle_port, preset, fidler, osc_satir=2, sure=5.0):
+    """Dönüş: ({fid: [pan%, tilt%]}, hata)."""
+    import os
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError as e:
+        return {}, f"{dinle_port} portu dinlenemedi: {e}"
+    s.settimeout(0.4)
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_poz.txt")
+    t0 = time.time()
+    baglanti.komut(poz_oku_lua(preset, fidler, osc_satir, osc_dene=not yerel))
+    satirlar, bitis = [], time.monotonic() + sure
+    try:
+        while time.monotonic() < bitis:
+            try:
+                p, _ = s.recvfrom(65535)
+                adres, args = osc_coz(p)
+                a = adres.rsplit("/", 1)[-1]
+                satirlar.append((a, str(args[0]) if args else ""))
+                if a == "son":
+                    break
+                continue
+            except socket.timeout:
+                pass
+            except Exception:
+                continue
+            try:
+                if os.path.getmtime(dosya) >= t0 - 1:
+                    time.sleep(0.2)
+                    with open(dosya, encoding="utf-8", errors="replace") as f:
+                        satirlar = [tuple(x.partition("|")[::2]) for x in f.read().splitlines()]
+                    break
+            except OSError:
+                pass
+    finally:
+        s.close()
+    return poz_coz(satirlar)
+
+
+def poz_coz(satirlar):
+    out, son = {}, None
+    for a, v in satirlar:
+        if a == "v":
+            f, p, t = (v.split(";") + ["", ""])[:3]
+            try:
+                out[f.strip()] = [round(float(p), 3), round(float(t), 3)]
+            except ValueError:
+                pass
+        elif a == "son":
+            son = v
+    if son is None and not out:
+        return {}, "Konsoldan cevap gelmedi (OSC geri bilgi ayarı: Ayarlar > grandMA3 canlı bağlantı)."
+    if son and son.startswith("hata"):
+        return out, "Konsolda hata: " + son[5:]
+    if not out:
+        return {}, "Preset'te bu fikstürlerin Pan / Tilt değeri yok."
+    return out, ""
+
+
 def seq_cue_coz(satirlar):
     q, cueler, son = None, [], None
     for a, v in satirlar:

@@ -813,6 +813,10 @@ def ma3_efekt_post(h, kind, job, fp, j):
             return h.send(400, json.dumps({"hata": "Grupta FID'si olan fikstür yok (MA3'ten al ile grupları yeniden çek)"}, ensure_ascii=False))
         bg.komutlar(kl, ara=0.03)
         return h.send(200, json.dumps({"adet": len(kl), "adres": hedef}, ensure_ascii=False))
+    if islem == "poz_oku":  # Auto position: Center preset'in her fikstürdeki Pan / Tilt değeri (yön kendiliğinden bulunur)
+        v, hata = ma3_canli.poz_oku(bg, int(c.get("dinle_port") or 8001), int(j.get("preset") or 0), [str(x) for x in j.get("fidler") or []],
+                                    int(c.get("osc_satir") or 2))
+        return h.send(200 if v else 502, json.dumps({"deger": v, "hata": hata}, ensure_ascii=False))
     if islem == "cue_oku":  # Cue eşleştir: konsoldaki sequence'in cue'ları
         import serit
         sq = next((x for x in serit.ma3_spec(serit.yukle(fp))["sequenceler"] if x.get("id") == j.get("id")), None) or {}
