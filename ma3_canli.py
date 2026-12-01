@@ -92,15 +92,29 @@ def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, gru
     Dönüş: (gönderilen komut sayısı, not)"""
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     ILERLEME.update(n=0, top=len(liste), onayli=False, bitti=False)
+    if liste:
+        _ma3_cubuk(baglanti, "ac", top=len(liste))  # MA3 ekranında da: gönderiliyor, dokunmayın
     try:
         return _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, bekle, log)
     finally:
         ILERLEME["bitti"] = True
+        if liste:
+            try:
+                _ma3_cubuk(baglanti, "kapat")
+            except Exception:
+                pass
 
 
 def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, bekle, log):
-    if yerel or not liste:
-        return baglanti.komutlar(liste, ara=ara, log=log), ""
+    if not liste:
+        return 0, ""
+    if yerel:  # aynı bilgisayar: paket kaybolmuyor, onaysız; MA3 çubuğu her grupta ilerler
+        for i in range(0, len(liste), grup):
+            baglanti.komutlar(liste[i:i + grup], ara=ara, log=log)
+            ILERLEME["n"] = min(len(liste), i + grup)
+            _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
+        return len(liste), ""
+    osc_hazirla(baglanti, dinle_port)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -114,7 +128,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
     def onay(sure):
         sayac[0] += 1
         n = str(sayac[0])
-        baglanti.komut(f'SendOSC {int(osc_satir)} "/muzik/ack,s,{n}"')
+        baglanti.komut(_lua(f"Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,{n}\\034')"))
         bitis = time.monotonic() + sure
         while time.monotonic() < bitis:
             try:
@@ -143,6 +157,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
             else:
                 eksik += 1
             ILERLEME["n"] = min(len(liste), i + grup)
+            _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
         return len(liste), (f"{eksik} komut grubunun onayı gelmedi, konsolda eksik olabilir" if eksik else "")
     finally:
         s.close()
@@ -173,6 +188,61 @@ def _lua(kod):
     return f'Lua "{kod}"'
 
 
+
+def _bu_ip(hedef_ip):
+    """Konsola giden yoldaki bu bilgisayarın IP'si (paket yollamaz)."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect((hedef_ip, 9))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def osc_hazirla_lua(ip, port):
+    """MA3 In & Out > OSC: bu bilgisayara (ip:port) Send açık satırı bulur; yoksa ilk Send satırının IP'sini düzeltir,
+    o da yoksa yeni satır açar. Satır numarası MZO (Lua global) olur: SendOSC'ler elle girilen numaraya değil ona gider.
+    (Masada: 1. satır Send 127.0.0.1:8001, 2. satır Receive 8000 gma3; eski varsayılan 2 Receive satırıydı.)"""
+    return _lua(
+        "pcall(function() local o=ShowData().OSCBase "
+        "local function G(x,a) local ok,v=pcall(function() return x:Get(a) end) if ok then return tostring(v) end return '' end "
+        "local function A(v) v=v:lower() return v=='true' or v=='yes' or v=='1' or v=='on' end "
+        "local function W(x,a,vs) for _,v in ipairs(vs) do pcall(function() x:Set(a,v) end) if G(x,a):lower()==tostring(v):lower() or (v==true and A(G(x,a))) then return end end end "
+        f"local ip,pt='{ip}','{int(port)}' local bul,ilk=nil,nil "
+        "for i,x in ipairs(o:Children()) do if A(G(x,'send')) and G(x,'port')==pt then "
+        "if G(x,'destinationip')==ip then bul=i break end ilk=ilk or i end end "
+        "if not bul and ilk then W(o:Children()[ilk],'destinationip',{ip}) bul=ilk end "
+        "if not bul then local x=nil pcall(function() x=o:Append() end) if not x then pcall(function() x=o:Acquire() end) end "
+        "if x then W(x,'destinationip',{ip}) W(x,'port',{tonumber(pt),pt}) W(x,'send',{true,'Yes','1'}) W(x,'receive',{false,'No','0'}) "
+        "pcall(function() o:Set('enableoutput','Yes') end) "
+        "for i,y in ipairs(o:Children()) do if y==x then bul=i end end end end "
+        "if bul then MZO=bul Printf('MuzikAnaliz: OSC geri satiri '..bul..' -> '..ip..':'..pt) end end)")
+
+
+def osc_hazirla(baglanti, dinle_port):
+    """Uzak konsolda geri OSC satırını kur (aynı bilgisayardaki onPC dosyadan okunur, gerekmez)."""
+    if not _yerel_mi(baglanti):
+        baglanti.komut(osc_hazirla_lua(_bu_ip(baglanti.hedef[0]), dinle_port))
+        time.sleep(0.15)
+
+
+def _yerel_mi(baglanti):
+    return baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+
+
+def _ma3_cubuk(baglanti, ne, top=0, n=0):
+    """MA3 ekranında ilerleme çubuğu: 'MuzikAnaliz gönderiyor, dokunmayın' (StartProgress; yoksa sessizce geçer)."""
+    if ne == "ac":
+        k = ("pcall(function() if MZP then StopProgress(MZP) end MZP=StartProgress('MuzikAnaliz gonderiyor - lutfen dokunmayin') "
+             f"SetProgressRange(MZP,0,{int(top)}) SetProgressText(MZP,'MuzikAnaliz gonderiyor, bitene kadar dokunmayin') end)")
+    elif ne == "n":
+        k = f"pcall(function() if MZP then SetProgress(MZP,{int(n)}) end end)"
+    else:
+        k = "pcall(function() if MZP then StopProgress(MZP) MZP=nil end end) Printf('MuzikAnaliz: gonderim bitti')"
+    baglanti.komut(_lua(k))
+
 def baglanti_testi(baglanti, dinle_port=8001, osc_satir=2, sure=3.0):
     """Bağlantı testi (sequence / timecode yazmadan): konsoldan cevap istenir (uzakta SendOSC, aynı bilgisayarda
     %TEMP% dosyası), sonra MA3 ekranının ortasında 'MuzikAnaliz bağlantısı tamam' kutusu açılır.
@@ -192,7 +262,8 @@ def baglanti_testi(baglanti, dinle_port=8001, osc_satir=2, sure=3.0):
     if yerel:
         baglanti.komut(_lua(f"pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_test.txt','w') f:write('{jeton}') f:close() end)"))
     else:
-        baglanti.komut(f'SendOSC {int(osc_satir)} "/muzik/ack,s,t{jeton}"')
+        osc_hazirla(baglanti, dinle_port)
+        baglanti.komut(_lua(f"Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,t{jeton}\\034')"))
     geldi, bitis = False, time.monotonic() + sure
     try:
         while time.monotonic() < bitis and not geldi:
@@ -842,7 +913,7 @@ def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         # SendOSC bazı kurulumlarda reddediliyor (2.5.1 onPC: Illegal object): ilk ret sonrası OSC denenmez, satırlar
         # %TEMP%\\muzik_rig.txt dosyasına da yazılır; exe aynı bilgisayardaysa oradan okur
         f"local B={{}} local OK={'true' if osc_dene else 'false'} "
-        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
         "if tostring(r):lower():find('illegal') then OK=false end end end "
                 "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
         "local DI=P(function() return GetAttributeIndex('Dimmer') end) "
@@ -877,7 +948,7 @@ def seq_cue_lua(ad, no=None, osc_satir=2, osc_dene=True):
     return _lua(
         "local Q=string.char(34) local function T(s) return (tostring(s or ''):gsub('[;|%c]',' '):gsub(Q,'')) end "
         f"local B={{}} local OK={'true' if osc_dene else 'false'} "
-        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
         "if tostring(r):lower():find('illegal') then OK=false end end end "
         + _K_TANIM + _QA +
         f"local ok,e=pcall(function() local q=QA('{a}') " + (f"if not q then q=DataPool().Sequences[{int(no)}] end " if no else "") +
@@ -901,6 +972,7 @@ def seq_cue_oku(baglanti, dinle_port, ad, no=None, osc_satir=2, sure=5.0):
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_seq.txt")
     t0 = time.time()
+    osc_hazirla(baglanti, dinle_port)
     baglanti.komut(seq_cue_lua(ad, no, osc_satir, osc_dene=not yerel))
     satirlar, bitis = [], time.monotonic() + sure
     try:
@@ -936,7 +1008,7 @@ def poz_oku_lua(preset, fidler, osc_satir=2, osc_dene=True):
     return _lua(
         "local Q=string.char(34) local function TX(s) return (tostring(s or ''):gsub('[;|%c]',' '):gsub(Q,'')) end "
         f"local B={{}} local OK={'true' if osc_dene else 'false'} "
-        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
         "if tostring(r):lower():find('illegal') then OK=false end end end "
         f"local ok,e=pcall(function() Cmd('ClearAll') Cmd('Fixture {fl}') Cmd('At Preset 2.{int(preset)}') "
         "local PA=GetAttributeIndex('Pan') local TA=GetAttributeIndex('Tilt') local i=SelectionFirst() "
@@ -959,6 +1031,7 @@ def poz_oku(baglanti, dinle_port, preset, fidler, osc_satir=2, sure=5.0):
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_poz.txt")
     t0 = time.time()
+    osc_hazirla(baglanti, dinle_port)
     baglanti.komut(poz_oku_lua(preset, fidler, osc_satir, osc_dene=not yerel))
     satirlar, bitis = [], time.monotonic() + sure
     try:
@@ -1042,7 +1115,7 @@ def layout_oku_lua(osc_satir=2, osc_dene=True):
         "local Q=string.char(34) "
         "local function T(s) return (tostring(s or ''):gsub('[,;|%c]',' '):gsub(Q,'')) end "
         f"local B={{}} local OK={'true' if osc_dene else 'false'} "
-        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
         "if tostring(r):lower():find('illegal') then OK=false end end end "
         "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
         # layoutlar: her elemanın fikstürü (FID) ve yeri / boyu (efekt önizlemesi sahnedeki yerleşimle çizilsin)
@@ -1104,6 +1177,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     # konsol bu bilgisayardaysa (onPC) geri bilgi dosyadan okunur, SendOSC hiç denenmez (bazı kurulumlar
     # "Illegal property: SendOSC" diye kırmızı satır basıyordu). Uzak konsolda OSC denenir.
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    osc_hazirla(baglanti, dinle_port)
     baglanti.komut(layout_oku_lua(osc_satir, osc_dene=not yerel))  # önce layoutlar (mesajları rig'in 'son'undan önce gelir)
     baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
