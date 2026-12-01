@@ -232,16 +232,17 @@ def _yerel_mi(baglanti):
     return baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
 
 
-# MA3 ekranında yanıp sönen kırmızı uyarı kutusu (ScreenOverlay/FullScreen katmanına UIObject; TEXTER/KutuYazi yöntemi).
+# MA3'ün tüm ekranlarında (1-10; letterbox'ta tek satır) yanıp sönen kırmızı uyarı kutusu (ScreenOverlay/FullScreen katmanına UIObject; TEXTER/KutuYazi yöntemi).
 # Kod Lua global fonksiyonları olarak birkaç parça halinde kurulur (tek Lua komutu çok uzun olmasın),
 # sonra MZK.gt (gönderim) / MZK.lt (LIVE) metinleri verilip MZKgoster() çağrılır. Timer 1.5 sn'de bir
 # rengi parlak/koyu değiştirir; MA bir menüyle kutuyu silerse aynı tikte yeniden çizer. İkisi de boşsa kutu ve renk grubu silinir.
 _MZK_KUR = [
-    "MZK=MZK or {} MZK.TAG='MUZIKANALIZ' "
+    "MZK=MZK or {} MZK.TAG='MUZIKANALIZ' MZK.B=MZK.B or {} "
     "function MZKn(v) if type(v)=='number' then return v end return tonumber((string.gsub(tostring(v or ''),'[()]',''))) or 0 end "
-    "function MZKdisp() local okh,ht=pcall(HostType) local onpc=okh and tostring(ht):lower():find('onpc')~=nil "
-    "if not onpc and GetDisplayByIndex then local ok,d=pcall(GetDisplayByIndex,1) if ok and d then return d end end "
-    "local ok,d=pcall(function() return Root().GraphicsRoot.PultCollect:Ptr(1).DisplayCollect:Ptr(1) end) if ok then return d end end "
+    "function MZKdisp(i) local okh,ht=pcall(HostType) local onpc=okh and tostring(ht):lower():find('onpc')~=nil "
+    "if not onpc and GetDisplayByIndex then local ok,d=pcall(GetDisplayByIndex,i) if ok then return d end end "
+    "local ok,d=pcall(function() return Root().GraphicsRoot.PultCollect:Ptr(1).DisplayCollect:Ptr(i) end) if ok then return d end end "
+    "function MZKekr() local r,g={},{} for i=1,10 do local d=MZKdisp(i) if d and not g[d] then g[d]=true table.insert(r,d) end end return r end "
     "function MZKlayer(d) local first for _,ln in ipairs({'FullScreen','ScreenOverlay'}) do local ok,l=pcall(function() return d[ln] end) "
     "if ok and l then first=first or l if MZKn(l.W)>100 and MZKn(l.H)>40 then return l end end end return first end "
     "function MZKh(x) local s='0123456789ABCDEF' local a=math.floor(x/16) local b=x-16*a return s:sub(a+1,a+1)..s:sub(b+1,b+1) end",
@@ -252,31 +253,39 @@ _MZK_KUR = [
     "if not grp then grp=gs:Append('ColorGroup') grp.Name=MZK.TAG end "
     "for i=1,grp:Count() do if grp[i] and grp[i].Name==nm then c=grp[i] end end "
     "if not c then c=grp:Append('Color') c.Name=nm end c.RGBA=MZKh(r)..MZKh(g)..MZKh(b)..'FF' end) MZK.cc[nm]=c return c end "
-    "function MZKsil() local d=MZKdisp() if not d then return end for _,ln in ipairs({'FullScreen','ScreenOverlay','ModalOverlay'}) do "
+    "function MZKsil() for _,d in ipairs(MZKekr()) do for _,ln in ipairs({'FullScreen','ScreenOverlay','ModalOverlay'}) do "
     "local ok,l=pcall(function() return d[ln] end) if ok and l then for i=l:Count(),1,-1 do local ch=l[i] "
     "local n=ch and tostring(ch.Name or '') or '' if n:sub(1,11)==MZK.TAG then "
     "if not pcall(function() Obj.Delete(l,i) end) then if not pcall(function() l:Remove(i) end) then pcall(function() ch.Visible='No' end) end end "
-    "end end end end end",
+    "end end end end end MZK.B={} end",
 
     "function MZKlbl(p,w,y,h,t,f,c) local o=p:Append('UIObject') o.X=0 o.Y=y o.W=w o.H=h o.HasHover='No' "
     "pcall(function() o.BackColor=Root().ColorTheme.ColorGroups.Global.Transparent end) o.Text=t o.Font=f o.TextalignmentH='Centre' "
     "pcall(function() o.Textshadow=1 end) local cc=MZKc(c[1],c[2],c[3]) if cc then pcall(function() o.TextColor=cc end) end return o end "
-    "function MZKrenk() if MZK.bg and IsObjectValid(MZK.bg) then local c=MZK.yan and MZKc(225,0,0) or MZKc(105,0,0) "
-    "if c then pcall(function() MZK.bg.BackColor=c end) end end end "
-    "function MZKciz() MZKsil() MZK.bg=nil local d=MZKdisp() if not d then return end local l=MZKlayer(d) if not l then return end "
-    "local W,H=MZKn(d.W),MZKn(d.H) local lw,lh=MZKn(l.W),MZKn(l.H) if lw>100 and lw<W then W=lw end if lh>40 and lh<H then H=lh end "
-    "local bw,bh=math.min(640,W-40),170 local b=l:Append('UIObject') b.Name=MZK.TAG b.X=math.floor((W-bw)/2) b.Y=math.floor((H-bh)/2) "
-    "b.W=bw b.H=bh b.HasHover='No' pcall(function() b.ClipChildren='Yes' end) MZK.bg=b MZK.yan=true "
-    "MZK.l1=MZKlbl(b,bw,16,52,MZK.t1 or '','Regular32',{255,255,255}) MZK.l2=MZKlbl(b,bw,72,38,MZK.t2 or '','Medium20',{255,255,255}) "
-    "MZK.l3=MZKlbl(b,bw,116,38,MZK.t3 or '','Medium20',{255,215,215}) MZKrenk() end",
+    "function MZKrenk() local c=MZK.yan and MZKc(225,0,0) or MZKc(105,0,0) if not c then return end "
+    "for _,k in ipairs(MZK.B) do if IsObjectValid(k.bg) then pcall(function() k.bg.BackColor=c end) end end end "
+    "function MZKyaz(k) if k.ince then k.l[1].Text=(MZK.t1 or '')..'  -  '..(MZK.t2 or '')..'   '..(MZK.t3 or '') "
+    "else k.l[1].Text=MZK.t1 or '' k.l[2].Text=MZK.t2 or '' k.l[3].Text=MZK.t3 or '' end end",
 
-    "function MZKkapat() MZK.gt=nil MZK.lt=nil MZKsil() MZK.bg=nil MZK.cc={} pcall(function() local gs=Root().ColorTheme.ColorGroups "
+    "function MZKciz1(d) local l=MZKlayer(d) if not l then return end "
+    "local W,H=MZKn(d.W),MZKn(d.H) local lw,lh=MZKn(l.W),MZKn(l.H) if lw>100 and (W<100 or lw<W) then W=lw end if lh>40 and (H<40 or lh<H) then H=lh end "
+    "if W<100 or H<40 then return end local ince=H<220 local bw=math.min(640,W-40) local bh=170 if ince then bw=W-20 bh=math.min(60,H-10) end "
+    "local b=l:Append('UIObject') b.Name=MZK.TAG b.X=math.floor((W-bw)/2) b.Y=math.floor((H-bh)/2) b.W=bw b.H=bh b.HasHover='No' "
+    "pcall(function() b.ClipChildren='Yes' end) local k={bg=b,ince=ince,l={}} "
+    "if ince then k.l[1]=MZKlbl(b,bw,0,bh,'','Regular32',{255,255,255}) else "
+    "k.l[1]=MZKlbl(b,bw,16,52,'','Regular32',{255,255,255}) k.l[2]=MZKlbl(b,bw,72,38,'','Medium20',{255,255,255}) "
+    "k.l[3]=MZKlbl(b,bw,116,38,'','Medium20',{255,215,215}) end MZKyaz(k) table.insert(MZK.B,k) end "
+    "function MZKciz() MZKsil() MZK.yan=true for _,d in ipairs(MZKekr()) do pcall(MZKciz1,d) end MZKrenk() end "
+    "function MZKsag() if #MZK.B==0 then return false end for _,k in ipairs(MZK.B) do if not IsObjectValid(k.bg) then return false end "
+    "for _,o in ipairs(k.l) do if not IsObjectValid(o) then return false end end end return true end",
+
+    "function MZKkapat() MZK.gt=nil MZK.lt=nil MZKsil() MZK.cc={} pcall(function() local gs=Root().ColorTheme.ColorGroups "
     "for i=gs:Count(),1,-1 do if gs[i] and gs[i].Name==MZK.TAG then if not pcall(function() Obj.Delete(gs,i) end) then pcall(function() gs:Remove(i) end) end end end end) end "
     "function MZKtik() if not (MZK.gt or MZK.lt) then return end MZK.yan=not MZK.yan "
-    "if not (MZK.bg and IsObjectValid(MZK.bg)) then MZKciz() else MZKrenk() end end "
+    "if not MZKsag() then MZKciz() else MZKrenk() end end "
     "function MZKgoster() local t=MZK.gt or MZK.lt if not t then MZKkapat() return end MZK.t1,MZK.t2,MZK.t3=t[1],t[2],t[3] "
-    "if MZK.bg and IsObjectValid(MZK.bg) and MZK.l1 and IsObjectValid(MZK.l1) then MZK.l1.Text=t[1] MZK.l2.Text=t[2] MZK.l3.Text=t[3] "
-    "else MZKciz() end if not MZK.tm then MZK.tm=true pcall(function() Timer(MZKtik,1.5,500000) end) end end",
+    "if MZKsag() then for _,k in ipairs(MZK.B) do MZKyaz(k) end else MZKciz() end "
+    "if not MZK.tm then MZK.tm=true pcall(function() Timer(MZKtik,1.5,500000) end) end end",
 ]
 
 
