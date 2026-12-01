@@ -1068,6 +1068,11 @@ def firework_komutlari(k):
         gk = _grup_komutu(g)
         if not gk:
             continue
+        if k.get("gecis"):
+            gc = firework_gecis_komutlari(k, g)
+            if gc:
+                out += gc
+                continue
         out += ["ClearSelection", gk] + MX_SIFIR
         dimsiz = dimmersiz_mi(g)
         for n in (1, 2, 3):
@@ -1188,39 +1193,80 @@ def gecis_hucreleri(g, eksen):
     return [fx[round(i * len(fx) / K):round((i + 1) * len(fx) / K)] for i in range(K)]
 
 
+def gecis_kareleri(P, K, S, alt=1):
+    """İçinden geçen iki comet: P(u) -> (r,g,b) 0-100 (u döngüde 0..1, comet'in bir fikstürdeki zamanı).
+    Soldaki comet sağa, sağdaki sola, şeridin sonuna kadar gider (S: şeridin tamamı kaç döngü, 1 = bir döngüde
+    bir uçtan öbür uca); üst üste binen yerde renkler toplanır (100'de kesilir). alt>1: her karede birkaç örnek alınıp en
+    parlağı tutulur (kısa kıvılcım kareler arasında kaybolmasın). Dönen (F, [[(r,g,b) x F] x K])."""
+    F = GECIS_KARE
+    out = []
+    for i in range(K):
+        x = (i + 0.5) / K
+        sat = []
+        for f in range(F):
+            en = None
+            for a_ in range(alt):
+                t = (f + a_ / alt) / F
+                a, b = P(t - x * S), P(t - (1 - x) * S)
+                v = tuple(min(100, round(p + q)) for p, q in zip(a, b))
+                if en is None or sum(v) > sum(en):
+                    en = v
+            sat.append(en)
+        out.append(sat)
+    return F, out
+
+
 def gecis_tablosu(k, K):
-    """İçinden geçen iki comet: hücre başına kare kare (R, G, B) 0-100. Soldaki comet sağa, sağdaki sola, şeridin sonuna
-    kadar gider; üst üste binen yerde renkler toplanır (100'de kesilir). Şeridin tamamını faz kadar sürede geçer (360 = bir döngüde bir uçtan öbür uca).
-    Dönen: (F, [[(r,g,b) x F] x K]); renklerden biri preset ise None (preset karıştırılamaz)."""
+    """Color shift için: adım tablosundan P(u); renklerden biri preset ise None (preset karıştırılamaz)."""
     temel, _, _ = piksel_tablosu(k, 0)
     if any(_preset(r) for _, r in temel):
         return None
     N = len(temel)
     renk = [tuple(c * max(0, min(100, float(v))) / 100 for c in renk_degeri(r)) for v, r in temel]
     faz = (k["faz1"] - k["faz0"]) if k.get("faz1") is not None else 360 * k["tekrar"]
-    s = abs(faz) / 360 or 1
-    F = max(8, min(GECIS_KARE, max(N, 2 * K)))
-    P = lambda u: renk[int(math.floor((u % 1) * N)) % N]
-    out = []
-    for i in range(K):
-        x = (i + 0.5) / K
-        sat = []
-        for f in range(F):
-            t = f / F
-            a, b = P(t - x * s), P(t - (1 - x) * s)
-            sat.append(tuple(min(100, round(p + q)) for p, q in zip(a, b)))
-        out.append(sat)
-    return F, out
+    F0, t = gecis_kareleri(lambda u: renk[int(math.floor((u % 1) * N)) % N], K, abs(faz) / 360 or 1)
+    return F0, t
 
 
-def piksel_gecis_komutlari(k, g):
-    """Karşılıklı color shift, içinden geçen: her hücreye kendi adım değerleri (Phase 0, hepsi aynı adımda).
-    Baştan i. ve sondan i. hücre aynı değeri aldığı için birlikte seçilir. Olmazsa None (normal yazım)."""
+def fw_deger(k, cyc):
+    """Comet'in bir fikstürdeki değeri (önizlemedeki fwDeger ile aynı, Shuffle'sız orta geçiş): (dimmer 0-1, (r,g,b) 0-100)."""
+    W = [max(0.0, float(k.get(f"fw_w{n}") or 0)) for n in (1, 2, 3, 4)]
+    T = sum(W)
+    if not T:
+        return 0.0, (0, 0, 0)
+    u, s_ = (cyc % 1) * T, 0
+    while s_ < 3 and u >= W[s_]:
+        u -= W[s_]
+        s_ += 1
+    n = s_ + 1
+    pn = s_
+    while pn > 0 and not W[pn - 1]:
+        pn -= 1
+    if not pn:
+        pn = 4
+        while pn > 1 and not W[pn - 1]:
+            pn -= 1
+    D = lambda m: 0.0 if m == 4 else float(k.get(f"fw_d{m}") or 0) / 100
+    C = lambda m: renk_degeri(k.get(f"fw_c{3 if m == 4 else m}") or "#ffffff")
+    a = 0 if n == 4 else float(k.get(f"fw_tf{n}") or 0) / 100
+    b = 0 if n == 4 else float(k.get(f"fw_tt{n}") or 0) / 100
+    tr = a + (b - a) * 0.5
+    gs = "snap" if n == 4 else k.get(f"fw_g{n}") or "lineer"
+    t = u / W[s_] if W[s_] else 1
+    g = t / tr if gs != "snap" and tr > 0 and t < tr else 1
+    if gs == "sine" and g < 1:
+        g = 0.5 - 0.5 * math.cos(math.pi * g)
+    c1, c0, d1, d0 = C(n), C(pn), D(n), D(pn)
+    return d0 + (d1 - d0) * g, tuple(c0[j] + (c1[j] - c0[j]) * g for j in range(3))
+
+
+def _gecis_yaz(k, g, tablo_fn, faz_satiri):
+    """Hücrelere kare kare RGB yazar (Phase 0). tablo_fn(K) -> (F, tablo) ya da None. Olmazsa None."""
     gk = _grup_komutu(g)
     hc = gecis_hucreleri(g, k["eksen"]) if gk else None
     if not hc:
         return None
-    tb = gecis_tablosu(k, len(hc))
+    tb = tablo_fn(len(hc))
     if not tb:
         return None
     F, tablo = tb
@@ -1235,9 +1281,35 @@ def piksel_gecis_komutlari(k, g):
             if not dimsiz:
                 out.append('Attribute "Dimmer" At 100')
             out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
-    out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"]
-    out += _hiz_satirlari(k, True) + ["At Transition 100", _adim(1)]
+    out += ["ClearSelection", gk] + MX_SIFIR + faz_satiri
     return out
+
+
+def firework_gecis_komutlari(k, g):
+    """Comet, içinden geçen: iki yandan gelen comet'ler ortada bitmez, karşı uca kadar gider (kare kare RGB)."""
+    def P(u):
+        d, c = fw_deger(k, u)
+        return tuple(x * d for x in c)
+    S = abs(int(k.get("faz") or 0)) / 360 or 1
+    out = _gecis_yaz(k, g, lambda K: gecis_kareleri(P, K, S, alt=4), [f'Attribute "{a}" At Phase 0' for a in ATTR["piksel"]])
+    if out is None:
+        return None
+    if k.get("_hizyok"):
+        out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in ATTR["piksel"]]
+    elif k.get("_sm"):
+        out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}' for a in ATTR["piksel"]] + [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in ATTR["piksel"]]
+    else:
+        out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in ATTR["piksel"]] + [f'Attribute "{a}" At Speed BPM {DIMMER_BPM}' for a in ATTR["piksel"]]
+    return out + ["At Transition 100", _adim(1)]
+
+
+def piksel_gecis_komutlari(k, g):
+    """Karşılıklı color shift, içinden geçen: her hücreye kendi adım değerleri (Phase 0, hepsi aynı adımda).
+    Baştan i. ve sondan i. hücre aynı değeri aldığı için birlikte seçilir. Olmazsa None (normal yazım)."""
+    out = _gecis_yaz(k, g, lambda K: gecis_tablosu(k, K), ["At Phase 0"])
+    if out is None:
+        return None
+    return out + _hiz_satirlari(k, True) + ["At Transition 100", _adim(1)]
 
 
 def piksel_komutlari(k, bpm):

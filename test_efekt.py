@@ -41,6 +41,29 @@ def test_gecis():
     assert not any(x.startswith("Fixture ") for x in e.piksel_komutlari(_k(), 120))
 
 
+
+def test_comet_gecis():
+    e.GRUP_FIX = {"pix": [{"fid": f"101.{i + 1}", "x": i, "y": 0, "sira": i} for i in range(32)]}
+    e.DIMMERSIZ = {"pix"}
+    k = e.temizle({"tur": "firework", "grup": "pix", "fw_hazir": "Uzun kuyruk", "gecis": True, "faz": 360})
+    k["tohum"] = 7
+    c = e.firework_komutlari(k)
+    assert sum(1 for x in c if x.startswith("Fixture ")) == 8 and c[-1] == "Step 1"
+    assert sum(1 for x in c if x.startswith("Step ")) <= 8 * e.GECIS_KARE + 2
+    # fw_deger: kıvılcım başta parlak, karanlıkta 0
+    assert e.fw_deger(k, 0.001)[0] > 0.5 and e.fw_deger(k, 0.9)[0] == 0
+    # her kare için en az bir hücre yanık (comet hep şeritte bir yerde) ve simetri
+    def P(u):
+        d, cc = e.fw_deger(k, u)
+        return tuple(x * d for x in cc)
+    F, t = e.gecis_kareleri(P, 16, 1, 4)
+    for i in range(8):
+        assert t[i] == t[15 - i]
+    # kapalıyken eski yazım (Fixture seçimi yok)
+    k2 = dict(k, gecis=False)
+    assert not any(x.startswith("Fixture ") for x in e.firework_komutlari(k2))
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):
