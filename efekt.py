@@ -582,10 +582,10 @@ def _adimlar(k):
 # Yeni pozisyon şekilleri: (pan, tilt) noktaları, boyut (derece) ile çarpılır. Düzenleyicideki POZ_NOKTA aynı liste.
 # Konsol adımlar arasından eğriyle geçer: köşeli şekillerde kenar ortalarına da nokta konur (kare yuvarlak daire olmasın).
 POZ_NOKTA = {
-    "kare": [(-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0)],
-    "ucgen": [(0, 1), (0.5, 0), (1, -1), (0, -1), (-1, -1), (-0.5, 0)],
+    "kare": [(-1, 1), (-0.33, 1), (0.33, 1), (1, 1), (1, 0.33), (1, -0.33), (1, -1), (0.33, -1), (-0.33, -1), (-1, -1), (-1, -0.33), (-1, 0.33)],
+    "ucgen": [(0, 1), (0.33, 0.33), (0.67, -0.33), (1, -1), (0.33, -1), (-0.33, -1), (-1, -1), (-0.67, -0.33), (-0.33, 0.33)],
     "yay": [(-1, -0.4), (-0.5, 0.3), (0, 0.5), (0.5, 0.3), (1, -0.4), (0.5, 0.3), (0, 0.5), (-0.5, 0.3)],
-    "dalga": [(-1, 0), (-0.5, 0.5), (0, 0), (0.5, -0.5), (1, 0), (0.5, 0.5), (0, 0), (-0.5, -0.5)],
+    "dalga": [(-1, 0), (-0.5, 0.5), (0, 0), (0.5, -0.5), (1, 0), (0.5, -0.5), (0, 0), (-0.5, 0.5)],
     "spiral": [(round(math.sin(i * math.pi / 4) * (0.25 + 0.75 * (i if i <= 8 else 16 - i) / 8), 3),
                 round(math.cos(i * math.pi / 4) * (0.25 + 0.75 * (i if i <= 8 else 16 - i) / 8), 3)) for i in range(16)],
 }
