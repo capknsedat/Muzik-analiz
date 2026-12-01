@@ -1148,7 +1148,7 @@ function yeniCueYap(s,e){try{snapshot()}catch(_){return}
 function gopAraCue(s,e){
     const nc=s.tur==='gop'?Math.max(1,+s.cue_sayisi||(s.cueler&&s.cueler.length)||4):1,bas=s.olaylar.filter(o=>o!==e&&o.bas<e.bas&&(!o.ek||o.ek.tus==='Go+'||o.ek.tus==='Top')).length;
     const k=s.tur==='top'?1:(bas?((bas-1)%nc)+1:0),dolu=new Set(s.olaylar.filter(o=>o.ek&&o.ek.no).map(o=>+(+o.ek.no).toFixed(3)));
-    let no=null;for(const d of [.5,.6,.7,.8,.9,.4,.3,.2,.1,.55,.65,.75,.85,.95]){const n=+(k+d).toFixed(3);if(!dolu.has(n)){no=n;break}}
+    let no=null;for(const d of [.1,.2,.3,.4,.5,.6,.7,.8,.9,.15,.25,.35,.45,.55,.65,.75,.85,.95])/* MArkers gibi: 1 ile 2 arası 1.1, sonra 1.2 */{const n=+(k+d).toFixed(3);if(!dolu.has(n)){no=n;break}}
     if(no==null)no=+(k+.99).toFixed(3);const ad=(e.ek&&e.ek.ad&&!/ Y$/.test(e.ek.ad)?e.ek.ad:s.ad+' '+no);
     e.ek={...(e.ek||{}),g:'e',k:1,no,ad,tus:'Goto'};e.ad=ad;dirty=true;insp();draw();msg(`Ayrı cue oldu: ${ad} (cue ${no}, sonraki Go+ ${k+1>nc?1:k+1}'den devam)`,2600)}
 function addAt(ln,t,secili){if(ln.elle){elleEkle({L:ln,t0:+t.toFixed(3),t1:null});return ln.olaylar.find(o=>o.bas===+t.toFixed(3))}snapshot();const per=60/D.bpm;t=+t.toFixed(3);
@@ -1168,7 +1168,7 @@ function addAt(ln,t,secili){if(ln.elle){elleEkle({L:ln,t0:+t.toFixed(3),t1:null}
     if(ln.tur==='gop'){if(ln.olaylar.some(o=>o!==e&&o.bas>t))gopAraCue(ln,e)}
     else if(ln.tur==='go'){ln.olaylar.forEach(o=>{if(o!==e)o.cue_sabit=true});const V=new Set(ln.olaylar.filter(o=>o!==e).map(o=>+(+o.cue||0).toFixed(3))),
       onc=ln.olaylar.filter(o=>o!==e&&o.bas<=t).pop(),snr=ln.olaylar.find(o=>o!==e&&o.bas>t),a=onc?+onc.cue||0:0,b=snr?+snr.cue||Infinity:Infinity;let no=null;
-      if(b>a&&b!==Infinity)for(const st of [0.5,0.1,0.01,0.001]){for(let v=+(a+st).toFixed(3);v<b-1e-9;v=+(v+st).toFixed(3))if(!V.has(v)){no=v;break}if(no!=null)break}
+      if(b>a&&b!==Infinity)for(const st of [0.1,0.01,0.001]){for(let v=+(a+st).toFixed(3);v<b-1e-9;v=+(v+st).toFixed(3))if(!V.has(v)){no=v;break}if(no!=null)break}
       if(no==null)no=Math.floor(Math.max(0,...V))+1;e.cue=no;e.cue_sabit=true;e.ad=ln.ad+' '+no}}
   renumber();dirty=true;if(secili){sel={s:ln,e};insp()}labels();draw();return e}
 cv.addEventListener('contextmenu',ev=>{const r=cv.getBoundingClientRect(),y=LY(ev.clientY-r.top);if(bolumSatiri(y)){ev.preventDefault();bolumPencere(ev,T(ev.clientX-r.left));return}
