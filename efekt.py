@@ -56,6 +56,11 @@ SEKILLER = {
         "havai_fisek": "Color shift random (piksel line: rastgele yerlerde parlar, kıvılcımla söner)",
         "cift_kuyruklu": "Karşılıklı iki color shift (ortada buluşur ya da içinden geçer)",
         "dolma": "Dolma (bloklar kayıp üst üste dolar)",
+        "gidip_donen": "Gidip dönen (comet uca gider, geri döner)",
+        "bloklar": "Bloklar (renk blokları kayar)",
+        "dolup_bosalma": "Dolup boşalma (renk dolar, sonra boşalır)",
+        "gokkusagi": "Gökkuşağı akışı",
+        "zemin_parilti": "Zemin + parıltı (Renk 1 zemin, Renk 2 rastgele parlar)",
     },
     "kombo": {"ozel": "Kombine (dimmer + renk + pozisyon)"},
     "firework": {"firework": "Comet (kıvılcım, ana, kuyruk)"},
@@ -1420,8 +1425,45 @@ def dolma_deger(k, x, t):
     return 0.0, R[j % 4]
 
 
-def dolma_tablosu(k, K):
-    """Hücre başına kare kare (r,g,b) 0-100 (renk x parlaklık); preset renk varsa None."""
+def gidip_donen_deger(k, x, t):
+    """Gidip dönen comet: baş şeridin bir ucundan öbürüne gider, döner; kuyruk hep arkasında (yön değişince kuyruk da döner)."""
+    temel, _, _ = piksel_tablosu(k, 0)
+    H, G, T = parcalar(k)
+    Nc = max(1, H + G + T)
+    Lc = max(0.05, min(0.9, (k["bas_u"] + k["govde_u"] + k["kuyruk_u"]) / 100))
+    t = t % 1
+    hp, yon = (2 * t, 1) if t < 0.5 else (2 - 2 * t, -1)
+    hp = -Lc * 0 + hp * (1 + Lc) - (Lc if yon < 0 else 0)  # baş uçtan tamamen çıkıp girsin
+    d = (hp - x) * yon
+    if d < 0 or d >= Lc:
+        return 0.0, "#000000"
+    v, r = temel[min(Nc - 1, int(d / Lc * Nc))]
+    return v / 100, r
+
+
+def bloklar_deger(k, x, t):
+    """Bloklar: şerit blok sayısı kadar parçaya bölünür, bloklar Renk 1-4 sırayla, döngüde bir tur kayar (yön Yayılım)."""
+    B = max(1, int(k.get("blok") or 4))
+    R = [k.get("renk1"), k.get("renk2"), k.get("renk3"), k.get("renk4")]
+    yon = -1 if k.get("yayilim") == "sol" else 1
+    j = int(math.floor((x - yon * (t % 1)) * B)) % B
+    return 1.0, R[j % 4]
+
+
+def dolup_bosalma_deger(k, x, t):
+    """Dolup boşalma: renk bir uçtan öbürüne dolar (Renk 1 -> Renk 2 geçişli), sonra aynı yönde boşalır."""
+    if k.get("yayilim") == "sol":
+        x = 1 - x
+    t = t % 1
+    yan = x < 2 * t if t < 0.5 else x >= 2 * t - 1
+    return (1.0 if yan else 0.0), _karisim(k.get("renk1"), k.get("renk2"), x)
+
+
+KARE_SEKIL = {"dolma": dolma_deger, "gidip_donen": gidip_donen_deger, "bloklar": bloklar_deger, "dolup_bosalma": dolup_bosalma_deger}
+
+
+def kare_tablosu(k, K, fn):
+    """Hücre başına kare kare (r,g,b) 0-100 (renk x parlaklık x Parlaklık %); preset renk varsa None."""
     if any(_preset(k.get(f"renk{n}")) for n in (1, 2, 3, 4)):
         return None
     F = GECIS_KARE
@@ -1431,14 +1473,18 @@ def dolma_tablosu(k, K):
         x = (i + 0.5) / K
         sat = []
         for f in range(F):
-            v, r = dolma_deger(k, x, f / F)
+            v, r = fn(k, x, f / F)
             sat.append(tuple(round(c * v * y) for c in renk_degeri(r)))
         out.append(sat)
     return F, out
 
 
+def dolma_tablosu(k, K):
+    return kare_tablosu(k, K, dolma_deger)
+
+
 def dolma_hucreleri(g, k):
-    """Dolma için hücreler: blok sayısının katı (her blok eşit sayıda hücre), en çok GECIS_HUCRE."""
+    """Hücreler: blok sayısının katı (her blok eşit sayıda hücre), en çok GECIS_HUCRE."""
     hc = gecis_hucreleri(g, k["eksen"])
     if not hc:
         return None
@@ -1448,24 +1494,25 @@ def dolma_hucreleri(g, k):
     return [fx[round(i * len(fx) / K):round((i + 1) * len(fx) / K)] for i in range(K)]
 
 
-def dolma_komutlari(k, g, dimmer=False):
-    """Dolma efekti: her hücreye kendi adım değerleri (Phase 0). dimmer=True: yalnız Dimmer (parlaklık), renk yok."""
+def dolma_komutlari(k, g, dimmer=False, fn=None):
+    """Kare kare piksel efektleri (dolma, gidip dönen, bloklar, dolup boşalma): her hücreye kendi adım değerleri (Phase 0).
+    dimmer=True: yalnız Dimmer (parlaklık, Üst / Alt), renk yok."""
+    fn = fn or KARE_SEKIL.get(k["sekil"], dolma_deger)
     gk = _grup_komutu(g)
-    hc = dolma_hucreleri(g, k) if gk else None
+    hc = (dolma_hucreleri(g, k) if fn in (dolma_deger, bloklar_deger) else gecis_hucreleri(g, k["eksen"])) if gk else None
     if not hc:
         return None
     K = len(hc)
     F = GECIS_KARE
     if dimmer:
-        tablo = [[round(dolma_deger(dict(k, renk1="beyaz", renk2="beyaz", renk3="beyaz", renk4="beyaz"), (i + 0.5) / K, f / F)[0]
-                        * (k["yog"] - k["alt"]) + k["alt"]) for f in range(F)] for i in range(K)]
+        tablo = [[round(fn(k, (i + 0.5) / K, f / F)[0] * (k["yog"] - k["alt"]) + k["alt"]) for f in range(F)] for i in range(K)]
     else:
-        tb = dolma_tablosu(k, K)
+        tb = kare_tablosu(k, K, fn)
         if not tb:
             return None
         tablo = tb[1]
     dimsiz = dimmersiz_mi(g)
-    ayna = k.get("yayilim") in ("dis", "merkez")
+    ayna = fn is dolma_deger and k.get("yayilim") in ("dis", "merkez")
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2 if ayna else K):
         fx = hc[i] + (hc[K - 1 - i] if ayna and K - 1 - i != i else [])
@@ -1479,7 +1526,34 @@ def dolma_komutlari(k, g, dimmer=False):
                 if not dimsiz:
                     out.append('Attribute "Dimmer" At 100')
                 out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
-    out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + ["At Transition 0", _adim(1)]
+    gec = 100 if fn is gidip_donen_deger else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
+    out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [f"At Transition {gec}", _adim(1)]
+    return out
+
+
+def ozel_piksel_komutlari(k, g):
+    """Kare gerektirmeyen yeni color shift'ler (normal phaser): gökkuşağı akışı, zemin + parıltı."""
+    gk = _grup_komutu(g)
+    if not gk:
+        return None
+    y = k["yog"] / 100
+    dimsiz = dimmersiz_mi(g)
+    if k["sekil"] == "gokkusagi":
+        renkler = [(100, 0, 0), (100, 100, 0), (0, 100, 0), (0, 100, 100), (0, 0, 100), (100, 0, 100)]
+        gec, yay = 100, k["yayilim"] if k["yayilim"] != "rastgele" else "sag"
+    else:  # zemin_parilti: Renk 1 zemin (Parlaklık'ın %35'i), Renk 2 parıltı; fikstürler karışık sırayla
+        z, p_ = renk_degeri(k["renk1"]), renk_degeri(k["renk2"])
+        renkler = [p_] + [tuple(c * 0.35 for c in z)] * 7
+        gec, yay = 0, "rastgele"
+    out = ["ClearSelection", gk] + MX_SIFIR
+    for i, c in enumerate(renkler, 1):
+        out.append(_adim(i))
+        if not dimsiz:
+            out.append('Attribute "Dimmer" At 100')
+        out += [f'Attribute "ColorRGB_{n}" At {round(v * y)}' for n, v in zip("RGB", c)]
+    faz = 360 * k["tekrar"]
+    ym, faz_katman = yayilim_komutlari(dict(k, yayilim=yay), faz, k["eksen"])
+    out += ym + _hiz_satirlari(k, True) + [f"At Transition {gec}"] + ([f"At {faz_katman}"] if faz_katman else []) + [_adim(1)]
     return out
 
 
@@ -1496,7 +1570,12 @@ def piksel_komutlari(k, bpm):
         gk = _grup_komutu(g)
         if not gk:
             continue
-        if k["sekil"] == "dolma":
+        if k["sekil"] in ("gokkusagi", "zemin_parilti"):
+            gc = ozel_piksel_komutlari(k, g)
+            if gc:
+                out += gc
+                continue
+        if k["sekil"] in KARE_SEKIL:
             gc = dolma_komutlari(k, g)
             if gc:
                 out += gc

@@ -1602,7 +1602,7 @@ const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
   pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan',kare:'Kare',ucgen:'Üçgen',yay:'Yay (sarkaç)',dalga:'Dalga',spiral:'Spiral',rastgele:'Rastgele'},adim:{ozel:'Adım adım'},
   kombo:{ozel:'Kombine'},hazir:{},
-  piksel:{kuyruklu:'Color shift (tek yöne akan renk)',havai_fisek:'Color shift random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki color shift',dolma:'Dolma (bloklar kayıp üst üste dolar)'}};
+  piksel:{kuyruklu:'Color shift (tek yöne akan renk)',havai_fisek:'Color shift random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki color shift',dolma:'Dolma (bloklar kayıp üst üste dolar)',gidip_donen:'Gidip dönen',bloklar:'Bloklar (renk blokları kayar)',dolup_bosalma:'Dolup boşalma',gokkusagi:'Gökkuşağı akışı',zemin_parilti:'Zemin + parıltı'}};
 const CS_SIFIR={tit1:null,tit2:null,tit3:null,tit4:null,gec1:null,gec2:null,gec3:null,gec4:null,kuyruk_ort:null};
 const PIKSEL_VARS={...CS_SIFIR,sablon:'ates',renk1:'beyaz',renk2:'amber',renk3:'turuncu',renk4:'kirmizi',yog:100,bas_u:5,govde_u:28,kuyruk_u:37,titreme:70,rastgele:true,tekrar:1,kayma:0,adim:24,vurus:4,tohum:7};
 // Hazır şablonlar (seçince alanları doldurur, sonra istediğin gibi değiştirirsin)
@@ -1785,7 +1785,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
         +`<label title="Bu renge geçiş: Snap keskin (Transition 0), Lineer düz, Sine yumuşak (Accel / Decel -100)">Geçiş<select class="f_gec${n}">${[['snap','Snap'],['lineer','Lineer'],['sine','Sine']].map(([a,b])=>`<option value="${a}"${gecOf(k,n)===a?' selected':''}>${b}</option>`).join('')}</select></label></div>${n===4?`<div class="row"><label title="Kuyruğun en ucundaki parlaklık: düşük = uca doğru söner, 95 = hiç sönmez (60 eskisi gibi)">Uç parlaklığı %<input class="f_uc_parlak" type="number" value="${ucOf(k)}" min="0" max="95" step="5"></label></div>`:''}</div>`}).join('')}</div>`
       +`<label title="Açık: kuyruktaki titreme adım adım rastgele (her piksel farklı anda kıvılcımlanır). Kapalı: düzenli yanıp sönme."><input type="checkbox" class="f_rastgele"${k.rastgele===false?'':' checked'}> Rastgele</label>`
       +(k.sekil==='cift_kuyruklu'?`<label title="Açık: iki color shift ortada sönmez, birbirinin içinden geçip karşı uca kadar gider; üst üste bindikleri yerde renkler toplanır. Masaya kare kare hesaplanıp yazılır (şerit en çok 16 parça, 32 adım). Konsoldan grup çekilmiş olmalı (fikstür sırası lazım)."><input type="checkbox" class="f_gecis"${k.gecis===true?' checked':''}> İçinden geçsin</label>`:'')
-      +(k.sekil==='dolma'?num('blok','Blok',4,1,16):'')+num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',24,6,48)+num('tohum','Tohum',7,1,9999);
+      +(['dolma','bloklar'].includes(k.sekil)?num('blok','Blok',4,1,16):'')+num('tekrar','Kaç tane',1,1,8)+num('kayma','Shift',0,-16,16)+num('adim','Adım',24,6,48)+num('tohum','Tohum',7,1,9999);
     return `<div class="box k${k.acik===false?' off':''}" data-i="${i}"><div class="row"><input type="checkbox" class="f_acik"${k.acik===false?'':' checked'}>${efGrupSec(k.grup)}${grupCipleri(k)}
       <select class="f_tur">${['dimmer','renk','pozisyon','piksel','firework','kombo','hazir','adim'].map(x=>`<option value="${x}"${x===t?' selected':''}>${x==='hazir'?'hazır efekt':x==='adim'?'adım adım':x==='piksel'?'color shift':x==='firework'?'comet':x}</option>`).join('')}</select><select class="f_sekil">${so}</select>
       <button class="f_sil" style="margin-left:auto">Sil</button></div>
@@ -2093,6 +2093,12 @@ function dolmaDeger(k,x,t){const B=Math.max(1,Math.round(+k.blok||4));let y=k.ya
   if(y==='sag')x=1-x;const U=B*(B+1)/2,BEK=1,SON=.6,L=U+BEK+SON,z=(((t%1)+1)%1)*L,R=[k.renk1,k.renk2,k.renk3,k.renk4],p=x*B,yer=Math.min(B-1,Math.floor(p));
   if(z>=U+BEK)return [0,R[0]];if(z>=U)return [1,R[yer%4]];let j=0,kal=z;while(j<B&&kal>=B-j){kal-=B-j;j++}
   if(yer<j||j>=B)return [1,R[yer%4]];const bas=B-kal;return [bas<=p&&p<bas+1?1:0,R[j%4]]}
+// efekt.py gidip_donen_deger / bloklar_deger / dolup_bosalma_deger ile aynı
+function gidipDonenDeger(k,x,t){const T=pikselTablo(k).T,[H,G,Tn]=parcalarJS(k),Nc=Math.max(1,H+G+Tn),Lc=Math.max(.05,Math.min(.9,((+k.bas_u||5)+(+k.govde_u||0)+(+k.kuyruk_u||0))/100));
+  t=((t%1)+1)%1;const yon=t<.5?1:-1,hp=t<.5?2*t*(1+Lc):(2-2*t)*(1+Lc)-Lc,d=(hp-x)*yon;if(d<0||d>=Lc)return [0,'#000000'];const st=T[Math.min(Nc-1,Math.floor(d/Lc*Nc))];return [st[0]/100,st[1]]}
+function bloklarDeger(k,x,t){const B=Math.max(1,Math.round(+k.blok||4)),R=[k.renk1,k.renk2,k.renk3,k.renk4],yon=k.yayilim==='sol'?-1:1,j=(((Math.floor((x-yon*(((t%1)+1)%1))*B))%B)+B)%B;return [1,R[j%4]]}
+function dolupBosalmaDeger(k,x,t){if(k.yayilim==='sol')x=1-x;t=((t%1)+1)%1;const yan=t<.5?x<2*t:x>=2*t-1,a=rgbOf(k.renk1),b=rgbOf(k.renk2);return [yan?1:0,'#'+a.map((v,j)=>Math.round((v+(b[j]-v)*x)*2.55).toString(16).padStart(2,'0')).join('')]}
+const KARE_JS={dolma:(k,x,t)=>dolmaDeger(k,x,t),gidip_donen:gidipDonenDeger,bloklar:bloklarDeger,dolup_bosalma:dolupBosalmaDeger};
 function pikselDeger(k,tab,p,faz){faz/=(tab.M||1);const N=tab.T.length,f=(((faz%1)+1)%1)*N,s=Math.min(N-1,Math.floor(f)),st=tab.T[s];let v=st[0],c=rgbOf(st[1]);
   const on=tab.T[(s+N-1)%N],g=st[3]&&on[3]!==st[3]?gecOf(k,st[3]):'snap';if(g!=='snap'){const c0=rgbOf(on[1]);let t=f-s;if(g==='sine')t=.5-.5*Math.cos(Math.PI*t);v=on[0]+(v-on[0])*t;c=c0.map((x,i)=>x+(c[i]-x)*t)}  // MA3 Transition 100: adım boyunca öncekinden geçer
   return [v/100,c.map(x=>x/100)]}
@@ -2140,8 +2146,9 @@ function fazlar(k,fx){if(k.tur==='pozisyon'&&(k.ayna_pan||k.ayna_tilt)){const Y=
     if(Y){const out=new Array(fx.length);Y.forEach((h,hi)=>{const ph=fazlar0(k,h.map((j,r)=>({...fx[j],x:r,y:0})));h.forEach((j,r)=>{const v=new Number(ph[r]);if(hi)v.ters=true;out[j]=v})});return out}}
   return fazlar0(k,fx)}
 function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
-  if(k.tur==='dimmer'&&(k.sekil==='parilti'||(k.sekil==='titreme'&&['sag','sol'].includes(y)))){y='rastgele';F=F||360}  // efekt.py katman_komutlari ile aynı
-  if(k.sekil==='dolma'&&(k.tur==='piksel'||k.tur==='dimmer')&&fx.length){/* dolma: fikstürün şeritteki yeri (efekt.py dolma_deger) */
+  if(k.tur==='dimmer'&&(k.sekil==='parilti'||(k.sekil==='titreme'&&['sag','sol'].includes(y)))){y='rastgele';F=F||360}
+  if(k.tur==='piksel'&&k.sekil==='zemin_parilti')y='rastgele';  // efekt.py katman_komutlari ile aynı
+  if(((k.sekil==='dolma'&&(k.tur==='piksel'||k.tur==='dimmer'))||(k.tur==='piksel'&&KARE_JS[k.sekil]))&&fx.length){/* dolma: fikstürün şeritteki yeri (efekt.py dolma_deger) */
     const ax=k.eksen==='Y'?'y':'x',vs=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b);
     return fx.map((f,j)=>{const v=new Number(0);v.dx=vs.length>1?(vs.indexOf(f[ax])+.5)/vs.length:(j+.5)/fx.length;return v})}
   if(k.tur==='firework'&&k.gecis===true&&fx.length>1){/* içinden geçen comet (efekt.py firework_gecis_komutlari ile aynı) */
@@ -2178,7 +2185,9 @@ function efPoz(k,g){return fazlar(k,g.fikstur||[])}
 function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
   if(k.tur==='hazir'){const qs=hazirAc(k);if(qs.length===1&&qs[0]===k)hazirDeger(k,cycB-ph,out);else for(const q of qs)katmanCikti(q,null,i,cycB*(+k.vurus||1)/(+q.vurus||1),ph,out);return}
   if(k.tur==='adim'){adimDeger(k,cycB-ph,out,i);return}
-  if(k.sekil==='dolma'&&ph&&ph.dx!=null){const [v,r]=dolmaDeger(k,ph.dx,cycB);if(k.tur==='dimmer')out.dim=((+k.alt||0)+((k.yog??100)-(+k.alt||0))*v)/100;else{out.dim=v*(k.yog??100)/100;out.col=rgbOf(r).map(x=>x/100)}return}
+  if(k.tur==='piksel'&&k.sekil==='gokkusagi'){const h6=((((cycB-ph)%1)+1)%1)*6,i=Math.floor(h6),f=h6-i,C=[[1,0,0],[1,1,0],[0,1,0],[0,1,1],[0,0,1],[1,0,1]],a=C[i%6],b=C[(i+1)%6];out.dim=(k.yog??100)/100;out.col=a.map((v,j)=>v+(b[j]-v)*f);return}
+  if(k.tur==='piksel'&&k.sekil==='zemin_parilti'){const s=Math.floor(((((cycB-ph)%1)+1)%1)*8);out.dim=(k.yog??100)/100;out.col=s===0?rgbOf(k.renk2).map(x=>x/100):rgbOf(k.renk1).map(x=>x*.0035);return}
+  if(ph&&ph.dx!=null&&(k.sekil==='dolma'||(k.tur==='piksel'&&KARE_JS[k.sekil]))){const [v,r]=(KARE_JS[k.sekil]||dolmaDeger)(k,ph.dx,cycB);if(k.tur==='dimmer')out.dim=((+k.alt||0)+((k.yog??100)-(+k.alt||0))*v)/100;else{out.dim=v*(k.yog??100)/100;out.col=rgbOf(r).map(x=>x/100)}return}
   const cyc=cycB-ph;if(k.tur==='firework'&&ph&&ph.g2!=null){const a=fwDeger(k,i,cyc),b=fwDeger(k,i,cycB-ph.g2);out.dim=1;out.col=[0,1,2].map(j=>Math.min(1,a[0]*a[1][j]+b[0]*b[1][j]));return}if(k.tur==='firework'){const pv=fwDeger(k,i,cyc);out.dim=pv[0];out.col=pv[1];return}if(k.tur==='piksel'){if(ph&&ph.g2!=null){const T=tab||pikselTablo(k),a=pikselDeger(k,T,i,cyc),b=pikselDeger(k,T,i,cycB-ph.g2);out.dim=1;out.col=[0,1,2].map(j=>Math.min(1,a[0]*a[1][j]+b[0]*b[1][j]));return}const pv=pikselDeger(k,tab||pikselTablo(k),i,cyc);out.dim=pv[0];out.col=pv[1];return}
   const v=efDeger(k,cyc);if(k.tur==='dimmer')out.dim=v[0];else if(k.tur==='renk')out.col=v;else out.pz=ph&&ph.ters?[k.ayna_pan?-v[0]:v[0],k.ayna_tilt?-v[1]:v[1]]:v}
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----

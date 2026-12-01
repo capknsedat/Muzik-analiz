@@ -155,6 +155,39 @@ def test_dimmer_sekilleri():
     assert r == sorted(r)
 
 
+
+def test_yeni_color_shift():
+    e.GRUP_FIX = {"pix": [{"fid": f"101.{i + 1}", "x": i, "y": 0, "sira": i} for i in range(32)]}
+    e.DIMMERSIZ = {"pix"}
+    base = {"tur": "piksel", "grup": "pix", "renk1": "kirmizi", "renk2": "mavi", "renk3": "yesil", "renk4": "sari", "blok": 4, "titreme_acik": False}
+    for sk in ("gidip_donen", "bloklar", "dolup_bosalma"):
+        k = e.temizle(dict(base, sekil=sk))
+        k["tohum"] = 7
+        c = e.katman_komutlari(k, 120)
+        assert sum(1 for x in c if x.startswith("Fixture ")) == 16 and c[-1] == "Step 1", sk
+        F, t = e.kare_tablosu(k, 16, e.KARE_SEKIL[sk])
+        assert all(0 <= v <= 100 for r in t for cc in r for v in cc)
+    # dolup boşalma: ilk çeyrekte sol yarı dolu sağ boş; son çeyrekte sol boş sağ dolu
+    k = e.temizle(dict(base, sekil="dolup_bosalma"))
+    assert e.dolup_bosalma_deger(k, 0.1, 0.2)[0] == 1 and e.dolup_bosalma_deger(k, 0.9, 0.2)[0] == 0
+    assert e.dolup_bosalma_deger(k, 0.1, 0.8)[0] == 0 and e.dolup_bosalma_deger(k, 0.9, 0.8)[0] == 1
+    # gidip dönen: gidişte kuyruk solda, dönüşte sağda
+    k = e.temizle(dict(base, sekil="gidip_donen", bas_u=5, govde_u=5, kuyruk_u=10))
+    k["tohum"] = 7
+    git = [e.gidip_donen_deger(k, x / 50, 0.25)[0] > 0 for x in range(50)]
+    don = [e.gidip_donen_deger(k, x / 50, 0.75)[0] > 0 for x in range(50)]
+    assert any(git) and any(don)
+    # bloklar: 4 renk sırayla, bir döngüde bir tur
+    k = e.temizle(dict(base, sekil="bloklar"))
+    assert [e.bloklar_deger(k, (i + 0.5) / 4, 0)[1] for i in range(4)] == ["kirmizi", "mavi", "yesil", "sari"]
+    assert e.bloklar_deger(k, 0.1, 0) == e.bloklar_deger(k, 0.1, 1.0)
+    for sk in ("gokkusagi", "zemin_parilti"):
+        c = e.katman_komutlari(e.temizle(dict(base, sekil=sk)), 120)
+        assert not any(x.startswith("Fixture ") for x in c) and c[-1] == "Step 1"
+        assert sum(1 for x in c if x.startswith("Step ")) in (7, 9)
+    assert any("Shuffle" in x and not x.endswith(" 0") for x in e.katman_komutlari(e.temizle(dict(base, sekil="zemin_parilti")), 120))
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):
