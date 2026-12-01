@@ -969,7 +969,12 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
                     [{"no": i, "ad": f"ADIM {i}", "fade": 0.0} for i in range(1, ncue + 1)])
             if _cue_listesi(L):  # şerit ayarında elle düzenlenmiş cue listesi (ekle / sil / ad / komut)
                 cues = _cue_listesi(L)
-            ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
+            if L0.get("gop_mod") == "dongu" and not L0.get("ma3_ad"):
+                # ADIM döngüsü (sedat): her vuruş kendi ADIM'ına Goto ile (1,2,3,4,1,2..): müzikte atlanan vuruşta sıra kaymaz
+                srt = sorted(L["olaylar"], key=lambda e: e["bas"])
+                ev = [("goto", e["bas"], cues[i % len(cues)]["no"], cues[i % len(cues)]["ad"]) for i, e in enumerate(srt)]
+            else:
+                ev = [("go+", e["bas"], None, None) for e in L["olaylar"]]
             tur = "adim"
         elif L["tur"] == "temp" and L["ad"] in COK_CUE and not L0.get("ma3_ad"):
             # Birden çok cue'lu temp: Goto 1 (başta), Goto 2 (ortada), Goto 3 (son çeyrek), Off (sonda).
