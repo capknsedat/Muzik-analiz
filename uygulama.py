@@ -711,6 +711,7 @@ def canli_post(h, ad, q, body):
             if not job:
                 return h.send(404, '{"hata":"analiz bulunamadı"}')
             kl, spec = ma3_canli.sarki_komutlari(job["outdir"])
+            kl = ["ClearAll"] + kl  # programmer'da açık kalan değer (preset vb.) cue'lara yazılmasın
             ozet = f"{len(spec['sequenceler'])} sequence gönderildi"
         n = bg.komutlar(kl)
         return h.send(200, json.dumps({"ozet": ozet, "adet": n, "komutlar": kl, "adres": f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"},
@@ -786,6 +787,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                                      numara=j.get("numara") if isinstance(j.get("numara"), dict) else None,
                                                      setlist_tc=_setlist_tc(job["id"]) if j.get("oto", True) else None, tc_slot=int(c.get("tc_slot") or 1), ilk_kez=j.get("ilk_kez", True) is not False,
                                                      bolum=j.get("bolum", True) is not False)
+        if kl and kl[0] != "ClearAll":
+            kl = ["ClearAll"] + kl  # MA3'e gönder / Update / Live: programmer'da açık kalan değer (preset vb.) cue'lara yazılmasın
         bg.komutlar(kl, ara=0.03)
         try:
             _setlist_tc_no(job["id"], int(tc))
