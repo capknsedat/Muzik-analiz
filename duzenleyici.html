@@ -2226,6 +2226,7 @@ function gdNot(){const ms=D.seritler.filter(x=>!x.bulgu&&x.acik!==false),n=Math.
 $('#gd_seq').addEventListener('input',()=>{const ms=gdSeritler();$('#gd_tab').querySelectorAll('tr[data-i]').forEach(r=>{const x=r.querySelector('[data-k=seq][data-oto]'),L=ms[+r.dataset.i];if(x&&L)x.value=gdSeqVars(L,+r.dataset.i)});gdNot()});
 // MA3'e gönder: şerit başına satır (sequence no, ofset kare, başlangıç cue, tuş, Off gecikme, Cue eşleştir)
 const GD_TUS={gop:'Go+',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle'},GD_SABIT={go:'Goto (ANA)',top:'Top',cuecue:'Cue-cue'};
+let GD_ILK=null;/* bu bilgisayardan hiç gönderilmemiş şeritler (sunucudaki gönderim kaydından) */
 const gdSeritler=()=>D.seritler.filter(x=>!x.bulgu&&x.acik!==false);
 const gdSeqVars=(L,i)=>(+$('#gd_seq').value||101)+(L.ma3_sira??i);
 function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_gof').value)||0;
@@ -2237,7 +2238,7 @@ function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_go
       <td>${L.tur==='gop'?`<input data-k="bc" type="number" min="0" step="any" placeholder="Go+" value="${L.ma3_bas_cue||''}">`:'<span class="yok">—</span>'}</td>
       <td>${GD_TUS[L.tur]?`<select data-k="tus">${Object.entries(GD_TUS).map(([k,v])=>`<option value="${k}"${k===L.tur?' selected':''}>${v}</option>`).join('')}</select>`:`<span class="yok">${GD_SABIT[L.tur]||L.tur}</span>`}</td>
       <td>${off?`<input data-k="og" type="number" min="0" step="0.05" placeholder="çizilen" value="${L.off_gec||''}">`:'<span class="yok">—</span>'}</td>
-      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>${es?`<span class="cdr ${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}`:`<span class="yok">${L.ma3_ad?'konsoldan':'yeni sequence'}</span>`}</td></tr>`}).join('');
+      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>${es?`<span class="cdr ${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}`:`<span class="yok">${L.ma3_ad?'konsoldan':!GD_ILK?'':GD_ILK.has(L.ad)?'yeni sequence':'gönderildi · güncellenir'}</span>`}</td></tr>`}).join('');
   const top=()=>T.querySelectorAll('tr[data-i]').forEach(r=>{const k=parseInt(r.querySelector('[data-k=kare]').value)||0;r.querySelector('[data-k=top]').textContent=(g()+k)+' f'});top();
   T.oninput=e=>{if(e.target.dataset.k==='seq'){delete e.target.dataset.oto;gdNot()}top()};$('#gd_gof').oninput=top;
   // tuş değişince Başlangıç cue / Off gecikme sütunları da değişsin: önce yazılanlar saklanır
@@ -2289,7 +2290,7 @@ $('#ce_ok').onclick=()=>{if(!CE||!CE.Q){$('#ce').style.display='none';return}if(
     for(const e of r.evs){const ad=ayni?(e.ek?e.ek.ad:e.ad):c.ad;/* ad aynıysa exe'deki (Türkçe harfli) ad kalır */if(e.ek){e.ek.no=c.no;e.ek.ad=ad;e.ad=ad}else{e.cue=c.no;e.ad=ad}}}
   const y=CE.R.filter(r=>r.sec!=='y').length;CE.L.ma3_esles={y,n:CE.R.length,z:Date.now()};
   dirty=true;$('#ce').style.display='none';draw();if($('#gd').style.display==='block'){gdOku(true);gdTablo()}msg(`${CE.L.ad}: ${n} cue eşleşmesi değişti · konsola "MA3'e gönder" ile gider`,3500);CE=null};
-$('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;$('#gd_gof').value=Number.isInteger(m.ofset_kare)?m.ofset_kare:'';gdTablo();$('#gd_kisa').querySelectorAll('[data-kk]').forEach(c=>c.checked=((m.kisa||{})[c.dataset.kk])!==false);
+$('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;$('#gd_gof').value=Number.isInteger(m.ofset_kare)?m.ofset_kare:'';gdTablo();GD_ILK=null;efPost('canli_tc',{plan:true}).then(({ok,j})=>{if(ok&&$('#gd').style.display==='block'){GD_ILK=new Set(j.ilk_kez||[]);gdOku(true);gdTablo()}}).catch(()=>{});$('#gd_kisa').querySelectorAll('[data-kk]').forEach(c=>c.checked=((m.kisa||{})[c.dataset.kk])!==false);
   const b=bekleyen();$('#gd_ust').textContent=b.length?`Değişen ${b.length} şerit gidecek: ${b.slice(0,6).join(', ')}${b.length>6?'…':''}`:'Bekleyen değişiklik yok: bütün şeritler (sequence + timecode track) gidecek.';
   $('#gd_hep').checked=true;$('#gd_oto').checked=false;/* Auto play hep kapalı gelir, istenirse açılır */gdNot();$('#gd').style.display='block'};
 $('#gd_x').onclick=()=>{$('#gd').style.display='none'};
