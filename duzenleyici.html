@@ -2186,8 +2186,8 @@ function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yen
   return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a]).concat(Object.keys(CANLI.son).filter(a=>!(a in yeni)&&CANLI.son[a]!==undefined))}
 const ZKEY='⏱ müzik / olay kaydırma';
 const BKEY='▭ bölümler (marker)';  // bölüm adı / rengi / sınırı değişince yalnız marker'lar gider (şerit gitmez)  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
-async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
-  try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false});
+async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;const bolum=!liste||liste.includes(BKEY);/* Update'te bölümler değişmediyse marker'lara dokunulmaz */if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
+  try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false,bolum});
     if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}

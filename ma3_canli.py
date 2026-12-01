@@ -498,7 +498,7 @@ def gonderim_plani(outdir, tc_no=None):
 
 
 def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None,
-                       setlist_tc=None, tc_slot=1, ilk_kez=True):
+                       setlist_tc=None, tc_slot=1, ilk_kez=True, bolum=True):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
@@ -632,7 +632,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             sk, notu = [], f"müzik eklenemedi: {e}"
         out += sk
         ozet.append(notu)
-    if spec.get("bolumler"):  # bölüm marker'ları her gönderimde (Live'da tek şerit gitse de) tazelenir; az komut bölüm marker'ları da (renkli, bölüm bölüm)
+    if spec.get("bolumler") and (bolum or seritler is None):  # Update'te yalnız bölümler değiştiyse (bolum=False: dokunulmaz); bölüm marker'ları her gönderimde (Live'da tek şerit gitse de) tazelenir; az komut bölüm marker'ları da (renkli, bölüm bölüm)
         out += _marker_komutlari(tc, spec["bolumler"], bolum_app, ofs)
         ozet.append(f"{len(spec['bolumler'])} bölüm marker")
     # satır sırası her gönderimde: en üstte bölümler (marker), hemen altında müzik, sonra şeritler exe'deki sırayla
