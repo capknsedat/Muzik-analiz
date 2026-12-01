@@ -2235,20 +2235,20 @@ function efLayout(c){if(!LAYSEC)return null;const l=(EF.layoutlar||[]).find(l=>S
   return {m:new Map(E.map(e=>[String(e.fid),e])),hepsi:E,yer,grup:new Set(((g&&g.fikstur)||[]).map(f=>String(f.fid)))}}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
-function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);
+function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);o[SKEY]=JSON.stringify(D.seritler.filter(s=>!s.bulgu&&s.acik!==false).map(s=>s.ad));
   o[BKEY]=JSON.stringify([(D.bolumler||[]).map(b=>[b.bas,b.bit,b.ad,b.etiket,b.renk||SEC_COL[b.etiket]||SEC_COL[(b.etiket||'').split(' ')[0]]||'']),((D.reaper&&D.reaper.bolgeler)||[]).map(b=>[b.bas,b.bit,b.ad,b.renk])]);return o}  // renk / tip değişince de gönderilecek sayılır
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();
   // silinen şerit de değişiklik: Update'te konsoldaki track'i timecode'dan kalkar
   return Object.keys(yeni).filter(a=>yeni[a]!==CANLI.son[a]).concat(Object.keys(CANLI.son).filter(a=>!(a in yeni)&&CANLI.son[a]!==undefined))}
 const ZKEY='⏱ müzik / olay kaydırma';
-const BKEY='▭ bölümler (marker)';  // bölüm adı / rengi / sınırı değişince yalnız marker'lar gider (şerit gitmez)  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
-async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;const bolum=!liste||liste.includes(BKEY);/* Update'te bölümler değişmediyse marker'lara dokunulmaz */if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
+const SKEY='≡ şerit sırası';/* şeritlerin yeri değişince: yalnız timecode satırları yeniden dizilir (şerit gitmez) */const BKEY='▭ bölümler (marker)';  // bölüm adı / rengi / sınırı değişince yalnız marker'lar gider (şerit gitmez)  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
+async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;const bolum=!liste||liste.includes(BKEY);/* Update'te bölümler değişmediyse marker'lara dokunulmaz */const sira=liste&&liste.includes(SKEY);if(liste)liste=liste.filter(a=>a!==BKEY&&a!==SKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':bolum?' (bölüm marker\'ları)':' (şerit sırası)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
   try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const gy=!$('#canli').checked||!liste;/* Live'daki küçük otomatik gönderimlerde pencere çıkmaz */if(gy)gyAc(liste);let dur=false;
     (async()=>{while(!dur){await new Promise(r=>setTimeout(r,300));if(dur)break;try{const r=await fetch('/api/canli_tc/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"ilerleme":true}'});const p=await r.json();if(gy&&p.top&&!dur)gyCiz(p.n,p.top,p.onayli)}catch(_){}}})();
     let ok,j;try{({ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false,bolum}))}catch(e){ok=false;j={hata:'exe cevap vermedi'}}finally{dur=true}
     if(gy)gyBitir(ok,j);
-    if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
+    if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY];CANLI.son[SKEY]=im[SKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
 /* MA3'e gönder ilerleme penceresi: konsola giden (uzak konsolda konsolun onayladığı) komut sayısıyla dolar, bitince kendisi kapanır */
@@ -2262,6 +2262,7 @@ const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 /* Update: önce bulunan değişiklikleri gösterir, onaylanınca gönderir (hiçbir şey kendiliğinden gitmez) */
 function degisimAcikla(a){const es=CANLI.son&&CANLI.son[a],ys=seritImza()[a];if(es===undefined)return 'yeni şerit';if(ys===undefined)return 'silindi: track timecode\'dan kalkar';let E,Y;try{E=JSON.parse(es);Y=JSON.parse(ys)}catch(e){return 'değişti'}
   if(a===ZKEY)return 'Time shift değişti: bütün timecode yeniden gider';
+  if(a===SKEY)return 'sıra değişti: konsolda timecode satırları yeni sıraya dizilir';
   if(a===BKEY){const eb=E[0]||[],yb=Y[0]||[],L=[];if(eb.length!==yb.length)L.push(`bölüm sayısı ${eb.length} → ${yb.length}`);
     for(let i=0;i<Math.min(eb.length,yb.length);i++){const x=eb[i],y=yb[i],ne=[];if(x[0]!==y[0]||x[1]!==y[1])ne.push('sınır');if(x[2]!==y[2]||x[3]!==y[3])ne.push('ad');if(x[4]!==y[4])ne.push('renk');if(ne.length)L.push(`${y[3]||y[2]||('bölüm '+(i+1))}: ${ne.join(', ')}`)}
     if(JSON.stringify(E[1])!==JSON.stringify(Y[1]))L.push('Reaper bölgeleri');return L.length?L.slice(0,6).join(' · ')+(L.length>6?` · +${L.length-6}`:''):'bölüm marker\'ları'}
@@ -2272,7 +2273,7 @@ function degisimAcikla(a){const es=CANLI.son&&CANLI.son[a],ys=seritImza()[a];if(
 $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.length){msg('Değişiklik yok: MA3 güncel',3000);return}
   let P={kayit_var:true,ilk_kez:[]};try{if(dirty)await save();const {ok,j}=await efPost('canli_tc',{plan:true});if(ok)P=j}catch(e){}
   const ilk=(P.ilk_kez||[]).filter(a=>!b.includes(a));let w=$('#ud');if(!w){w=document.createElement('div');w.id='ud';document.body.appendChild(w)}
-  const sat=b.map(a=>`<div class="ud_s"><b>${esc(a===BKEY?'Bölümler (marker)':a===ZKEY?'Time shift':a)}</b><span>${esc(degisimAcikla(a))}</span></div>`).join('');
+  const sat=b.map(a=>`<div class="ud_s"><b>${esc(a===BKEY?'Bölümler (marker)':a===ZKEY?'Time shift':a===SKEY?'Şerit sırası':a)}</b><span>${esc(degisimAcikla(a))}</span></div>`).join('');
   w.innerHTML=`<h3>⟳ Update: bulunan değişiklikler</h3><div class="ud_l">${sat}</div>`
     +(ilk.length?`<label class="ud_ilk"><input type="checkbox" id="ud_ilk"${P.kayit_var?' checked':''}> Bunları da gönder: <b>${ilk.length} şerit</b> bu bilgisayardan hiç gönderilmemiş görünüyor (${esc(ilk.slice(0,6).join(', '))}${ilk.length>6?'…':''})<small>${P.kayit_var?'Yeni eklenmiş şeritler.':'Bu şarkının gönderim kaydı bu bilgisayarda yok (yeni klasör / açılan proje). Konsolda zaten varsa işaretleme: yalnız değişenler gider.'}</small></label>`:'')
     +`<div class="ud_b"><button id="ud_x">Vazgeç</button><button id="ud_ok" class="main">Gönder</button></div>`;
