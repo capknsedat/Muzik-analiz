@@ -776,6 +776,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
+    if kind == "canli_tc" and j.get("ilerleme"):  # gönderim çubuğu: kaç komut gitti / onaylandı
+        return h.send(200, json.dumps(ma3_canli.ILERLEME))
     if kind == "canli_tc" and j.get("plan"):  # Update onay penceresi: hiçbir şey göndermeden ne gideceğini söyler
         return h.send(200, json.dumps(ma3_canli.gonderim_plani(job["outdir"], c.get("tc_no") or None), ensure_ascii=False))
     if not c.get("ip"):

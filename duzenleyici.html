@@ -164,6 +164,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #gd_tab{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}#gd_tab th{font-weight:400;color:var(--mut);text-align:left;padding:3px 4px;white-space:nowrap}
 #gd_tab td{padding:2px 4px;vertical-align:middle;white-space:nowrap}#gd_tab td input,#gd_tab td select{width:70px;margin:0;padding:2px 4px;font-size:12px}#gd_tab td select{width:78px}
 #gd_tab .sw{display:inline-block;width:10px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:6px}#gd_tab .ad b{max-width:170px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}#gd_tab .ad span{color:var(--mut);margin-left:5px}
+#gy{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);width:440px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:16px 18px;z-index:20;box-shadow:0 8px 30px #000c;display:none}#gy b{display:block;font-size:15px;margin-bottom:10px}#gy_c{height:12px;border-radius:6px;background:#2a2a2a;overflow:hidden}#gy_c i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}#gy.tamam #gy_c i{background:#46c46a}#gy.hata #gy_c i{background:#ff5a5a}#gy_s{display:block;margin-top:8px;font-size:12.5px;color:var(--mut);min-height:16px}#gy.hata #gy_s{color:#ff7a7a}#gy_x{display:none;margin-top:10px}#gy.hata #gy_x,#gy.uyari #gy_x{display:inline-block}#gy.uyari #gy_s{color:#ffc04d}
 #gd_tab .yok{color:var(--mut)}#gd_tab .ces{padding:2px 8px;font-size:11.5px}#gd_tab .cdr{font-size:11.5px;margin-left:5px}.cd_y{color:#46c46a}.cd_k{color:#ff5a5a}.cd_m{color:#4fb7ff}
 #ce{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:880px;max-width:calc(100vw - 28px);max-height:calc(100vh - 90px);overflow:auto;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:10;box-shadow:0 6px 24px #000a}
 #ce h3{margin:0 0 8px;font-size:14px}#ce table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}#ce th{font-weight:400;color:var(--mut);text-align:left;padding:3px 4px}#ce td{padding:3px 4px}#ce td select{width:100%;margin:0}
@@ -278,6 +279,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   </div></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
+<div id="gy"><b id="gy_b">MA3'e gönderiliyor…</b><div id="gy_c"><i></i></div><span id="gy_s"></span><button id="gy_x" type="button">Kapat</button></div>
 <div id="gd"><h3>MA3'e gönder</h3>
   <div class="note" id="gd_ust"></div>
   <div class="gdf"><label>Timecode no<input id="gd_tc" type="number" min="1" step="1"></label><label>İlk sequence no<input id="gd_seq" type="number" min="1" step="1"></label><label>İlk appearance no<input id="gd_app" type="number" min="1" step="1"></label><label title="Bütün şeritler bu kadar kare (30 fps) kayar. Eksi: erken. Boş: Ayarlar'daki">Global ofset (kare)<input id="gd_gof" type="number" step="1" placeholder="0"></label></div>
@@ -2232,10 +2234,19 @@ function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yen
 const ZKEY='⏱ müzik / olay kaydırma';
 const BKEY='▭ bölümler (marker)';  // bölüm adı / rengi / sınırı değişince yalnız marker'lar gider (şerit gitmez)  // TIME SHIFT değişince bütün timecode (müzik, marker, bütün şeritler) yeniden gider
 async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=null;const bolum=!liste||liste.includes(BKEY);/* Update'te bölümler değişmediyse marker'lara dokunulmaz */if(liste)liste=liste.filter(a=>a!==BKEY);CANLI.mesgul=true;msg('MA3\'e gönderiliyor'+(liste?(liste.length?' ('+liste.length+' şerit)':' (bölüm marker\'ları)'):' (bütün şeritler, ~30 sn sürebilir)')+'…',60000);
-  try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const {ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false,bolum});
+  try{if(!await save())return false;let oto=false;try{oto=localStorage.getItem('ed_oto')==='1'}catch(e){}/* Update de son gönderimdeki seçimi kullanır */const gy=!$('#canli').checked||!liste;/* Live'daki küçük otomatik gönderimlerde pencere çıkmaz */if(gy)gyAc(liste);let dur=false;
+    (async()=>{while(!dur){await new Promise(r=>setTimeout(r,300));if(dur)break;try{const r=await fetch('/api/canli_tc/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"ilerleme":true}'});const p=await r.json();if(gy&&p.top&&!dur)gyCiz(p.n,p.top,p.onayli)}catch(_){}}})();
+    let ok,j;try{({ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false,bolum}))}catch(e){ok=false;j={hata:'exe cevap vermedi'}}finally{dur=true}
+    if(gy)gyBitir(ok,j);
     if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
+/* MA3'e gönder ilerleme penceresi: konsola giden (uzak konsolda konsolun onayladığı) komut sayısıyla dolar, bitince kendisi kapanır */
+function gyAc(liste){const g=$('#gy');clearTimeout(g._t);g.className='';g.style.display='block';$('#gy_b').textContent='MA3\'e gönderiliyor…';$('#gy_c i').style.width='3%';$('#gy_s').textContent=liste?(liste.length?liste.length+' şerit':'bölüm marker\'ları'):'bütün şeritler hazırlanıyor'}
+function gyCiz(n,top,onayli){$('#gy_c i').style.width=Math.max(3,Math.round(100*n/top))+'%';$('#gy_s').textContent=`${n} / ${top} komut`+(onayli?' · konsol onayladı':'')}
+function gyBitir(ok,j){const g=$('#gy');clearTimeout(g._t);if(ok){const uy=/⚠/.test(j.ozet||'');g.className=uy?'uyari':'tamam';$('#gy_c i').style.width='100%';$('#gy_b').textContent=uy?'Gönderildi, uyarı var':'Tamamlandı ✓';$('#gy_s').textContent=(j.adet?j.adet+' komut · ':'')+(j.ozet||'');if(!uy)g._t=setTimeout(()=>{g.style.display='none'},1800)}
+  else{g.className='hata';$('#gy_b').textContent='Gönderilemedi';$('#gy_s').textContent=j&&j.hata||'MA3 cevap vermedi'}}
+$('#gy_x').onclick=()=>{$('#gy').style.display='none'};
 function bekleyenCiz(){const n=bekleyen().length;$('#upd').textContent=n?`⟳ Update (${n})`:'⟳ Update';$('#upd').classList.toggle('var',n>0)}
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* Update: önce bulunan değişiklikleri gösterir, onaylanınca gönderir (hiçbir şey kendiliğinden gitmez) */

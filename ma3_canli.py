@@ -49,6 +49,10 @@ def osc_coz(p):
     return adres, out
 
 
+# MA3'e gönder ilerlemesi (düzenleyicideki çubuk bunu okur): n = konsola giden (uzakta: konsolun onayladığı) komut sayısı
+ILERLEME = {"n": 0, "top": 0, "onayli": False, "bitti": True}
+
+
 class Baglanti:
     def __init__(self, ip, port=8000, prefix="gma3"):
         self.hedef = (ip, int(port))
@@ -71,6 +75,8 @@ class Baglanti:
     def komutlar(self, liste, ara=0.06, log=None):
         for k in liste:
             self.komut(k)
+            if ILERLEME["top"] and not ILERLEME["onayli"]:
+                ILERLEME["n"] += 1
             if log:
                 log(k)
             # konsol komutları sırayla işlesin; uzun Lua satırlarında onPC'ye nefes payı (hızlı gelince kayboluyordu)
@@ -85,6 +91,14 @@ def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, gru
     Cevap `bekle` sn gelmezse o grup bir kez daha gider. Konsol bu bilgisayardaysa (onPC) eski yol: paket kaybolmuyor.
     Dönüş: (gönderilen komut sayısı, not)"""
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    ILERLEME.update(n=0, top=len(liste), onayli=False, bitti=False)
+    try:
+        return _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, bekle, log)
+    finally:
+        ILERLEME["bitti"] = True
+
+
+def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, bekle, log):
     if yerel or not liste:
         return baglanti.komutlar(liste, ara=ara, log=log), ""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -119,6 +133,7 @@ def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, gru
             return baglanti.komutlar(liste, ara=max(ara, 0.12), log=log), \
                 "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send açık satır yok?): onaysız ve yavaş gönderildi, eksik cue olabilir"
         eksik = 0
+        ILERLEME["onayli"] = True
         for i in range(0, len(liste), grup):
             parca = liste[i:i + grup]
             for deneme in range(2):
@@ -127,6 +142,7 @@ def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, gru
                     break
             else:
                 eksik += 1
+            ILERLEME["n"] = min(len(liste), i + grup)
         return len(liste), (f"{eksik} komut grubunun onayı gelmedi, konsolda eksik olabilir" if eksik else "")
     finally:
         s.close()
