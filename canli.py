@@ -63,6 +63,10 @@ def midi_yazi(e):
     return f"{'CC' if e.get('tip') == 'cc' else 'Program'} {no} · K{e.get('kanal')}"
 
 
+def midi_kisa(e):
+    return f"{ {'nota': 'N', 'cc': 'CC'}.get(e.get('tip'), 'PC') }{int(e.get('no') or 0)}" + (f" K{e.get('kanal')}" if int(e.get("kanal") or 1) != 1 else "")
+
+
 def _sd():
     import sounddevice as sd
     return sd
@@ -377,6 +381,7 @@ class Motor:
         self._kontrol_ad = ""
         self.midi_ogren = None  # "Al" basıldı: gelen ilk pad / tuş bu aksiyona atanır
         self.midi_son = ""  # en son gelen MIDI (ekranda görünür)
+        self.midi_sc = False  # Map modu (Ayarlar > MIDI kontrol): panelde atanabilen düğmeler mor olur
         self._midi_t = {}
         _oncelik_ver(surec=True)
         threading.Thread(target=self._isit, daemon=True).start()
@@ -631,6 +636,18 @@ class Motor:
             self.komut("duraklat" if self.durum == "caliyor" else "oynat")
         elif aks in ("oynat", "duraklat", "dur", "sonraki", "onceki"):
             self.komut(aks)
+        elif aks.startswith("sarki:"):  # setlistteki şarkının play'i
+            dosya = aks[6:]
+            P = self.setlist.get("parcalar") or []
+            i = next((k for k, p in enumerate(P) if p["dosya"] == dosya), None)
+            if i is None:
+                return
+            if i == self.indeks and self.durum in ("caliyor", "yukleniyor"):
+                return  # o şarkı zaten çalıyor: baştan başlatmaz, olduğu yerden devam eder
+            if i == self.indeks and self.durum == "duraklat":
+                self.komut("oynat")  # duraklatılmışsa kaldığı yerden
+            else:
+                self.komut("git", i)  # başka şarkı çalıyorsa ya da durmuşsa: bu şarkıya geç, baştan çal
 
     def mtc_ac(self):
         """MTC çıkış portunu ayara göre açar / kapatır."""
@@ -967,7 +984,13 @@ class Motor:
 
     def komut(self, k, deger=None):
         if k == "midi_ogren":  # "Al": sıradaki pad / tuş bu aksiyona (boş = vazgeç)
-            self.midi_ogren = str(deger) if deger in MIDI_AKSIYON else None
+            d = str(deger or "")
+            self.midi_ogren = d if d in MIDI_AKSIYON or d.startswith("sarki:") else None
+            return
+        if k == "midi_sc":
+            self.midi_sc = bool(deger)
+            if not self.midi_sc:
+                self.midi_ogren = None
             return
         if k == "midi_sil":
             self.ayar["midi_kontrol"].setdefault("esle", {}).pop(str(deger), None)
@@ -1058,8 +1081,9 @@ class Motor:
              "ma3_ip": self.ayar["ma3"].get("ip") or "", "oto_play": bool(self.ayar["ma3"].get("oto_play")),  # panel Ayarlar'da değişeni hemen görsün
              "analiz": (it or {}).get("analiz") or "",
              "midi": {"port": self.ayar["midi_kontrol"].get("port") or "", "acik": self.kontrol_giris is not None or bool(self._kontrol_ortak() and self.midi_giris),
-                      "ogren": self.midi_ogren, "son": self.midi_son,
-                      "esle": {k: midi_yazi(v) for k, v in (self.ayar["midi_kontrol"].get("esle") or {}).items()}}}  # düzenleyici çalan şarkıyı açıp çizgiyi setlistle yürütür
+                      "ogren": self.midi_ogren, "son": self.midi_son, "sc": self.midi_sc,
+                      "esle": {k: midi_yazi(v) for k, v in (self.ayar["midi_kontrol"].get("esle") or {}).items()},
+                      "kisa": {k: midi_kisa(v) for k, v in (self.ayar["midi_kontrol"].get("esle") or {}).items()}}}  # düzenleyici çalan şarkıyı açıp çizgiyi setlistle yürütür
         dis = self._dis()
         if dis:
             d["dis_tc"] = tc_yazi(dis[0], dis[2])

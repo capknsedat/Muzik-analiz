@@ -35,10 +35,18 @@ td.ad{cursor:grab;user-select:none}td.ad .tut{opacity:.4;margin-right:5px;letter
 #dis{text-align:center;font:12px Consolas,monospace;color:#8f8f8f;min-height:16px}
 .tus{display:flex;gap:5px;justify-content:center;margin:8px 0 6px}
 .tus button{width:58px;height:42px;font-size:19px}
-.tus.mal{margin:6px 0 -3px}.tus.mal button{height:18px;font-size:10px;padding:0;line-height:16px;color:#aaa}
-.tus.mal button.var{color:var(--acc);border-color:var(--acc)}.tus.mal button.bek{background:var(--acc);color:#111;animation:mbek .6s infinite alternate}
-@keyframes mbek{to{opacity:.45}}
-#midi_liste{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 8px;align-items:center;font-size:12px}
+/* Map modu (Resolume gibi): MIDI atanabilen düğmeler mor görünür, tıkla + cihazda tuşa bas */
+#b_sc.on,#b_sc.on:hover{background:#5b3fd6!important;border-color:#8a72ff!important;color:#fff!important;font-weight:600}
+body.sc .scb{background:#2c2552!important;border-color:#7a62f0!important;color:#e6e0ff!important;position:relative}
+body.sc .scb.bek{background:#7a62f0!important;color:#fff!important;animation:mbek .5s infinite alternate}
+@keyframes mbek{to{opacity:.5}}
+body.sc .scb[data-sc]::after{content:attr(data-sc);font:600 9.5px/1 Consolas,monospace;color:#cbbcff}
+body.sc .tus .scb[data-sc]::after{position:absolute;left:0;right:0;bottom:2px}
+body.sc #sl .scb[data-sc],body.sc #sl .scb.bek{font-size:0;min-width:34px}body.sc #sl .scb[data-sc]::after,body.sc #sl .scb.bek::after{font-size:10px}
+body.sc .tus .scb.bek::after,body.sc #sl .scb.bek::after{content:'bas…';color:#fff}
+#midi_mon{grid-column:1/-1;font:600 18px Consolas,monospace;color:#cbbcff;background:#000;border:1px solid #333;border-radius:4px;padding:8px 12px;text-align:center}
+#midi_mon small{display:block;font:11px 'Segoe UI',Arial,sans-serif;color:#999;margin-top:3px}
+#midi_liste{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:12px}
 #midi_liste button{padding:1px 8px;font-size:11px}#midi_liste .mut{color:#999}
 #bar{height:12px;background:#000;border:1px solid #333;border-radius:2px;position:relative;cursor:default;overflow:hidden;touch-action:none;user-select:none}
 #bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ma-gold);opacity:.8}
@@ -81,8 +89,7 @@ body.ayar #ayarlar{height:100vh}
     <div id="tc">--:--:--:--</div>
     <div id="dis"></div>
     <div id="bar"><i></i></div><div id="zaman"><span id="z0">0:00</span><span id="z1">0:00</span></div>
-    <div class="tus mal" id="midi_al" style="display:none" title="MIDI: Al'a bas, sonra cihazda pad / tuşa bas. O tuş artık bu düğme gibi çalışır"><button data-a="onceki">al</button><button data-a="cal">al</button><button data-a="dur">al</button><button data-a="sonraki">al</button></div>
-    <div class="tus"><button id="b_onc" title="Önceki (←)">⏮</button><button id="b_cal" class="main" title="Çal / duraklat (boşluk)">▶</button><button id="b_dur" title="Dur (Esc)">⏹</button><button id="b_son" title="Sonraki (→)">⏭</button></div>
+    <div class="tus"><button id="b_onc" class="scb" data-scid="onceki" title="Önceki (←)">⏮</button><button id="b_cal" class="main scb" data-scid="cal" title="Çal / duraklat (boşluk)">▶</button><button id="b_dur" class="scb" data-scid="dur" title="Dur (Esc)">⏹</button><button id="b_son" class="scb" data-scid="sonraki" title="Sonraki (→)">⏭</button></div>
     <div class="pills"><span class="pl">Giden</span><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_mtc">MTC</span></div>
     <div class="pills" style="margin-top:4px"><span class="pl">Gelen</span><span class="pill" id="p_chase">Dış senkron</span></div>
   </div><div id="hata"></div></div>
@@ -140,8 +147,10 @@ body.ayar #ayarlar{height:100vh}
   <pre id="ma3_log" style="display:none;max-height:150px;overflow:auto;background:#000;border:1px solid #333;padding:6px;font-size:11px;color:#bbb;white-space:pre-wrap"></pre></div></div>
   <div class="mawin"><div class="mt">MIDI kontrol (pad / tuş ile setlist)</div><div class="mb"><div class="f">
     <label style="grid-column:1/-1">MIDI cihazı (USB ya da ağdan rtpMIDI)<select id="a_midi_kontrol_port" class="midig"></select></label>
+    <button id="b_sc" style="grid-column:1/-1;padding:6px" title="Map: MIDI cihazdaki pad / tuşları düğmelere ata (Resolume gibi)">Map</button>
+    <div id="midi_mon">–<small>cihazda bir tuşa bas: notası / kanalı burada görünür</small></div>
     <div id="midi_liste"></div>
-  </div><p class="note">Cihazı seç, sonra çalma düğmelerinin üstündeki küçük "al"a bas ve cihazda bir pad / tuşa bas: o tuş artık o düğme gibi çalışır. Nota, CC ve Program Change olur; aynı tuş başka işe atanmışsa oradan kalkar. Ağdan gelen MIDI için Windows'ta rtpMIDI kur; oturum açınca burada port olarak görünür.</p></div></div>
+  </div><p class="note">Atamak için "Map"e bas: atanabilen düğmeler (şarkıların ▶'ı, Önceki / Çal / Dur / Sonraki) mor olur. Birine tıkla, cihazda pad / tuşa bas: kodu düğmenin üstüne yazılır. Bitince Map'i kapat. Sağ tık atamayı siler. Nota, CC ve Program Change olur; aynı tuş başka işe atanmışsa oradan kalkar. Ağdan MIDI için Windows'ta rtpMIDI kur; oturum açınca burada port olarak görünür.</p></div></div>
   <div class="mawin"><div class="mt">Dış senkron (chase)</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_chase_acik"> Açık</label>
     <label>Kaynak<select id="a_chase_kaynak"><option value="ltc">LTC (ses girişi)</option><option value="artnet">Art-Net timecode (ağ)</option><option value="mtc">MIDI Timecode (MTC)</option></select></label>
@@ -217,7 +226,7 @@ function slCiz(){
    <td class="tcc"><input data-k="tc_in" value="${esc(p.tc_in||'')}" placeholder="= Out"${p.kilit_in?' disabled title="Kilitli: değiştirmek için kilidi aç"':' title="Dış senkronda bu şarkı için gelecek timecode. Boş = Out ile aynı"'}><button data-a="al" class="al"${p.kilit_in?' disabled':''} title="Al: şu an dışarıdan gelen saati bu şarkının In TC'sine yaz (karşı taraf şarkının başında play'e basınca)">al</button><button data-a="kilit_in" class="kilit${p.kilit_in?' on':''}" title="${p.kilit_in?'Kilidi aç':'In TC\'yi kilitle'}">${p.kilit_in?'🔒':'🔓'}</button></td>
    <td class="tcc"><input data-k="bpm" value="${p.bpm?(+p.bpm).toFixed(1).replace(/\.0$/,''):''}" placeholder="–" style="width:4.5em"></td>
    <td>${p.sure?fmt(p.sure):'–'}</td>
-   <td class="btn"><button data-a="git" title="Git ve çal">▶</button><button data-a="sil" title="Çıkar">✕</button></td></tr>`).join('')
+   <td class="btn"><button data-a="git" class="scb" data-scid="sarki:${esc(p.dosya)}" title="Git ve çal">▶</button><button data-a="sil" title="Çıkar">✕</button></td></tr>`).join('')
    :'<tr><td colspan="7" class="bos">Setlist boş. Soldaki listeden "+ Setlist" ya da aşağıdan ekle.</td></tr>';
 }
 async function slYolla(){try{goster(await api('setlist',SL))}catch(e){hata(e.message)}}
@@ -302,16 +311,20 @@ $('#b_ma3test').onclick=async()=>{const r=$('#ma3_sonuc'),lg=$('#ma3_log');r.tex
   catch(e){r.textContent=e.message}};
 $('#b_vpen').onclick=ekranaBagla;
 
-const MIDI_AD={cal:'Çal / duraklat',dur:'Dur',onceki:'Önceki',sonraki:'Sonraki'};let MIDI_ES='';
-function midiCiz(m){if(!m)return;const al=$('#midi_al');al.style.display=m.port?'':'none';
-  al.querySelectorAll('button').forEach(b=>{const a=b.dataset.a,v=m.esle[a];b.className=m.ogren===a?'bek':(v?'var':'');b.textContent=m.ogren===a?'bas…':(v?'🎹':'al');
-    b.title=m.ogren===a?'Cihazda pad / tuşa bas (vazgeçmek için tekrar tıkla)':(v?MIDI_AD[a]+': '+v+' · değiştirmek için tıkla':MIDI_AD[a]+': MIDI tuşu ata')});
-  const k=JSON.stringify(m);if(k===MIDI_ES)return;MIDI_ES=k;const l=$('#midi_liste');if(!l)return;
-  l.innerHTML=Object.entries(MIDI_AD).map(([a,ad])=>`<b>${ad}</b><span class="mut">${m.ogren===a?'pad / tuşa bas…':esc(m.esle[a]||'atanmadı')}</span><button data-al="${a}"${m.port?'':' disabled'}>${m.ogren===a?'Vazgeç':'Al'}</button><button data-sil="${a}"${m.esle[a]?'':' disabled'}>Sil</button>`).join('')
-    +`<span class="mut" style="grid-column:1/-1">${m.port?(m.acik?'Bağlı':'Açılamadı')+(m.son?' · son gelen: '+esc(m.son):''):'Önce cihaz seç'}</span>`;
-  l.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>komut('midi_ogren',D.midi&&D.midi.ogren===b.dataset.al?'':b.dataset.al));
+const MIDI_AD={cal:'Çal / duraklat',dur:'Dur',onceki:'Önceki',sonraki:'Sonraki'};let MIDI_ES='',SC=false;
+const scAd=a=>a.startsWith('sarki:')?'▶ '+((SL.parcalar.find(p=>p.dosya===a.slice(6))||{}).ad||'(setlistte yok)'):(MIDI_AD[a]||a);
+function midiCiz(m){if(!m)return;SC=!!m.sc;document.body.classList.toggle('sc',SC);$('#b_sc').classList.toggle('on',SC);$('#b_sc').textContent=SC?'Map açık: panelde mor düğmeye tıkla, cihazda tuşa bas (kapatmak için bas)':'Map';
+  document.querySelectorAll('.scb').forEach(b=>{const a=b.dataset.scid,k=m.kisa&&m.kisa[a];if(k)b.dataset.sc=k;else delete b.dataset.sc;b.classList.toggle('bek',m.ogren===a);
+    if(k&&!b.dataset.t0)b.dataset.t0=b.title;if(b.dataset.t0)b.title=b.dataset.t0+(k?' · MIDI: '+m.esle[a]:'')});
+  const mon=$('#midi_mon');if(mon)mon.innerHTML=(m.son?esc(m.son):'–')+`<small>${m.port?(m.acik?'Bağlı: '+esc(m.port)+' · cihazda bir tuşa bas, notası / kanalı burada görünür':'Açılamadı: '+esc(m.port)):'Önce MIDI cihazını seç'}</small>`;
+  const k=JSON.stringify([m.esle,SL.parcalar.map(p=>p.ad)]);if(k===MIDI_ES)return;MIDI_ES=k;const l=$('#midi_liste');if(!l)return;
+  const E=Object.entries(m.esle||{});l.innerHTML=E.length?E.map(([a,v])=>`<b>${esc(scAd(a))}</b><span class="mut">${esc(v)}</span><button data-sil="${esc(a)}">Sil</button>`).join(''):'<span class="mut" style="grid-column:1/-1">Atanmış tuş yok</span>';
   l.querySelectorAll('[data-sil]').forEach(b=>b.onclick=()=>komut('midi_sil',b.dataset.sil))}
-$('#midi_al').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;komut('midi_ogren',D.midi&&D.midi.ogren===b.dataset.a?'':b.dataset.a)});
+$('#b_sc').onclick=()=>{if(!SC&&!(D.midi&&D.midi.port)){hata('Önce MIDI cihazını seç');return}komut('midi_sc',!SC)};
+// Map açıkken mor düğmeler çalmaz: tıklanan düğme MIDI tuşunu bekler (tekrar tıkla: vazgeç), sağ tık atamayı siler
+document.addEventListener('click',e=>{if(!SC)return;const b=e.target.closest('.scb');if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+  komut('midi_ogren',D.midi&&D.midi.ogren===b.dataset.scid?'':b.dataset.scid)},true);
+document.addEventListener('contextmenu',e=>{if(!SC)return;const b=e.target.closest('.scb');if(!b)return;e.preventDefault();komut('midi_sil',b.dataset.scid)},true);
 async function komut(k,d){try{goster(await api('komut',{k,d}))}catch(e){hata(e.message)}}
 $('#b_cal').onclick=()=>komut(D.durum==='caliyor'?'duraklat':'oynat');
 $('#b_dur').onclick=()=>komut('dur');$('#b_onc').onclick=()=>komut('onceki');$('#b_son').onclick=()=>komut('sonraki');
