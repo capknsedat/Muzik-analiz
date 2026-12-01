@@ -808,6 +808,13 @@ def _ek_cueler(data, L, cues, ev, ek_ev):
     return cues, ev
 
 
+def _sayi(v):
+    try:
+        return float(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
     """ma3.py yazıcılarının beklediği tarif. Olay türleri:
     ("goto", t, cue, ad), ("go+", t, None, None), ("flash", t, 1, ad, "On"|"Off"), ("temp", ...)"""
@@ -823,6 +830,10 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
         L = dict(L0, olaylar=[e for e in L0["olaylar"] if not e.get("haric")])
         if L.get("bulgu") or not L.get("acik", True) or not L["olaylar"]:
             continue
+        # MA3'e gönder penceresi: Off gecikme (Temp / Flash / Swap / Toggle / cue-cue): her basışın Off'u bu kadar sonra
+        og = _sayi(L0.get("off_gec"))
+        if og and og > 0 and L["tur"] in ("temp", "flash", "swap", "toggle", "cuecue"):
+            L["olaylar"] = [dict(e, bit=round(e["bas"] + og, 3)) for e in L["olaylar"]]
         # Seçimle cue verilmiş vuruşlar (e["ek"] = {g: grup, k: grup içi sıra, ad, tus}): aynı sequence'ta şeridin kendi
         # cue'larından sonra yeni cue'lar olur (seçim yeni şerit açmaz). Geri kalanlar şeridin yapısıyla gider.
         ek_ev = [e for e in L["olaylar"] if isinstance(e.get("ek"), dict)]
@@ -973,8 +984,21 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
             v = kom.get(str(c["no"])) if isinstance(kom, dict) else None
             if isinstance(v, str):
                 c["komut"] = ma3.komut_temiz(v)
-        no = seq_base + int(L0.get("ma3_sira", no - seq_base))
-        seqs.append({"no": no, "sira": no - seq_base, "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
+        # Başlangıç cue (Go+ şeridi): ilk vuruş Go+ yerine o cue'ya Goto; timecode nereden oynatılırsa oynatılsın sıra doğru başlar
+        bc = _sayi(L0.get("ma3_bas_cue"))
+        if bc and bc > 0 and any(q[0] == "go+" for q in ev):
+            bc = int(bc) if float(bc) == int(bc) else bc
+            hedef = next((c for c in cues if _sayi(c.get("no")) == bc), None)
+            if hedef:
+                i0 = min((k for k, q in enumerate(ev) if q[0] == "go+"), key=lambda k: ev[k][1])
+                ev = list(ev)
+                ev[i0] = ("goto", ev[i0][1], hedef["no"], hedef["ad"])
+        sira = int(L0.get("ma3_sira", no - seq_base))
+        no = seq_base + sira
+        sn = _sayi(L0.get("ma3_seq"))
+        if sn and sn >= 1:  # şeride elle verilen sequence numarası (pencerede)
+            no = int(sn)
+        seqs.append({"no": no, "sira": sira, "kare": int(_sayi(L0.get("ma3_kare")) or 0), "id": L0.get("id"), "ad": name, "tur": tur, "katman": L["ad"], "cues": cues, "olaylar": ev,
                      "renk": L.get("renk", ""), "satir": L["ad"], "restart": L.get("restart"),
                      "komut_var": bool(L0.get("cue_komut") or L0.get("cueler")),
                      "koru": bool(L0.get("ma3_ad")),  # konsoldan gelen sequence: fazla cue silinmez, cue adları ezilmez
@@ -984,9 +1008,10 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
     # TIME SHIFT: timecode'da olaylar olay ofseti, bölüm marker'ları ve müzik müzik ofseti kadar geç
     # (ofsetli=False: düzenleyicinin etiketleri gibi müzik zamanında isteyenler)
     mo, oo = zaman(data)[:2] if ofsetli else (0.0, 0.0)
-    if oo:
-        for sq in seqs:
-            sq["olaylar"] = [(ev[0], round(ev[1] + oo, 3)) + tuple(ev[2:]) for ev in sq["olaylar"]]
+    for sq in seqs:  # şerit başına ofset (kare, 30 fps): geç yanan ışıklar için o şerit birkaç kare erken başlar (eksi)
+        d = oo + (sq.get("kare", 0) / 30.0 if ofsetli else 0.0)
+        if d:
+            sq["olaylar"] = [(ev[0], round(max(0.0, ev[1] + d), 3)) + tuple(ev[2:]) for ev in sq["olaylar"]]
     tcs = [{"no": tc_no, "ad": f"{song} TC", "idx": list(range(len(seqs))),
             "gruplar": [("Seritler", list(range(len(seqs))))]}]
     return {"parca": song, "bpm": data.get("bpm"), "mp3_yol": data.get("mp3"), "tc_no": tc_no, "seq_base": seq_base,

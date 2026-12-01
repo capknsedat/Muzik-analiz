@@ -782,6 +782,14 @@ def ma3_efekt_post(h, kind, job, fp, j):
                       ensure_ascii=False)
         return h.send(200 if gruplar else 502, json.dumps({"gruplar": gruplar, "presetler": presetler, "hata": hata},
                                                           ensure_ascii=False))
+    if islem == "cue_oku":  # Cue eşleştir: konsoldaki sequence'in cue'ları
+        import serit
+        sq = next((x for x in serit.ma3_spec(serit.yukle(fp))["sequenceler"] if x.get("id") == j.get("id")), None) or {}
+        q, hata = ma3_canli.seq_cue_oku(bg, int(c.get("dinle_port") or 8001), str(sq.get("ad") or j.get("ad") or ""), sq.get("no") or j.get("no"),
+                                        int(c.get("osc_satir") or 2))
+        if q:
+            q["exe"] = [{"no": x.get("no"), "ad": x.get("ad")} for x in sq.get("cues") or []]
+        return h.send(200 if q else 502, json.dumps({"seq": q, "hata": hata}, ensure_ascii=False))
     if islem == "oner":
         return h.send(200, json.dumps({"katmanlar": efekt.oner(str(j.get("bolum") or ""), j.get("gruplar") or [])},
                                       ensure_ascii=False))

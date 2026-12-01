@@ -75,7 +75,7 @@ body.suruk #insp,body.suruk #vs,body.suruk #msg{pointer-events:none}
 #insp input{width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:13px ui-monospace,monospace;user-select:text}
 #insp .row{display:flex;gap:8px}#insp .row>label{flex:1}
 #ud{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:520px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#ud h3{margin:0 0 8px;font-size:14px}#ud .ud_l{max-height:50vh;overflow:auto;border:1px solid #2a2d33;border-radius:6px}#ud .ud_s{display:grid;grid-template-columns:150px 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid #2a2d33;font-size:12.5px}#ud .ud_s:last-child{border-bottom:0}#ud .ud_s b{color:#eee;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ud .ud_s span{color:#bbb}#ud .ud_ilk{display:block;margin-top:10px;font-size:12.5px;color:#f3d27a;line-height:1.45}#ud .ud_ilk input{margin-right:6px;vertical-align:-2px}#ud .ud_ilk small{display:block;color:#999;margin:2px 0 0 22px}#ud .ud_b{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
-#gd{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:440px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#gd h3{margin:0 0 6px;font-size:14px}#gd .gdf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}#gd label{font-size:12px;color:var(--mut)}#gd input{width:100%;margin-top:3px}
+#gd{position:fixed;left:50%;top:60px;transform:translateX(-50%);width:1000px;max-height:calc(100vh - 80px);overflow:auto;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#gd h3{margin:0 0 6px;font-size:14px}#gd .gdf{display:grid;grid-template-columns:repeat(4,minmax(0,150px));gap:8px;margin-top:8px}#gd label{font-size:12px;color:var(--mut)}#gd input{width:100%;margin-top:3px}
 #kilitbant{display:none;position:fixed;top:6px;right:10px;z-index:8;background:#3a2e08;border:1px solid #8a7420;color:#e2be3c;font-size:12px;padding:3px 12px;border-radius:4px;pointer-events:auto}
 #vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:6;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
 #vkut video{width:100%;height:calc(100% - 20px);display:block;object-fit:contain;background:#000}
@@ -158,6 +158,14 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #ef header,#sq header,#vs h3,#vs .vsh,#vs .note{cursor:move;user-select:none}
 .pgrip::after{content:'';position:absolute;right:2px;bottom:2px;width:12px;height:12px;pointer-events:none;background:linear-gradient(135deg,transparent 50%,#888 50%,#888 58%,transparent 58%,transparent 70%,#888 70%,#888 78%,transparent 78%)}
 .zgrp{display:inline-flex;align-items:center;gap:3px}.zgrp button{padding:2px 9px;min-width:28px}
+
+#gd_tab{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}#gd_tab th{font-weight:400;color:var(--mut);text-align:left;padding:3px 4px;white-space:nowrap}
+#gd_tab td{padding:2px 4px;vertical-align:middle;white-space:nowrap}#gd_tab td input,#gd_tab td select{width:70px;margin:0;padding:2px 4px;font-size:12px}#gd_tab td select{width:78px}
+#gd_tab .sw{display:inline-block;width:10px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:6px}#gd_tab .ad b{max-width:170px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}#gd_tab .ad span{color:var(--mut);margin-left:5px}
+#gd_tab .yok{color:var(--mut)}#gd_tab .ces{padding:2px 8px;font-size:11.5px}#gd_tab .cdr{font-size:11.5px;margin-left:5px}.cd_y{color:#46c46a}.cd_k{color:#ff5a5a}.cd_m{color:#4fb7ff}
+#ce{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:880px;max-width:calc(100vw - 28px);max-height:calc(100vh - 90px);overflow:auto;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:10;box-shadow:0 6px 24px #000a}
+#ce h3{margin:0 0 8px;font-size:14px}#ce table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}#ce th{font-weight:400;color:var(--mut);text-align:left;padding:3px 4px}#ce td{padding:3px 4px}#ce td select{width:100%;margin:0}
+#ce .zt{color:var(--acc);text-decoration:underline;cursor:pointer}#ce .ceb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#ce .ceb input{width:54px;margin:0 4px}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -260,11 +268,18 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 <audio id="au" preload="auto"></audio>
 <div id="gd"><h3>MA3'e gönder</h3>
   <div class="note" id="gd_ust"></div>
-  <div class="gdf"><label>Timecode no<input id="gd_tc" type="number" min="1" step="1"></label><label>İlk sequence no<input id="gd_seq" type="number" min="1" step="1"></label><label>İlk appearance no<input id="gd_app" type="number" min="1" step="1"></label></div>
+  <div class="gdf"><label>Timecode no<input id="gd_tc" type="number" min="1" step="1"></label><label>İlk sequence no<input id="gd_seq" type="number" min="1" step="1"></label><label>İlk appearance no<input id="gd_app" type="number" min="1" step="1"></label><label title="Bütün şeritler bu kadar kare (30 fps) kayar. Eksi: erken. Boş: Ayarlar'daki">Global ofset (kare)<input id="gd_gof" type="number" step="1" placeholder="0"></label></div>
+  <table id="gd_tab"></table>
+  <div class="note">Ofset: tungsten gibi geç yanan ışıklar için o şeridi birkaç kare erken başlat (eksi). Başlangıç cue: Go+ şeridinde ilk vuruş o cue'ya Goto olur (boş: Go+ ile başlar). Off gecikme: Temp / Flash'ta Off, cue'dan bu kadar sonra (boş: çizilen uzunluk).</div>
   <div class="note" id="gd_not"></div>
   <label style="display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--fg)"><input id="gd_hep" type="checkbox" style="width:auto;margin:0">Bütün şeritleri gönder (konsolda eksik olan varsa)</label>
   <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--fg)" title="Parça setlistteyse timecode'u setlistteki gibi ayarlar: TC slot, offset (saat), Auto Start / Auto Stop, Playbacks Off"><input id="gd_oto" type="checkbox" style="width:auto;margin:0">Auto play (timecode setlistteki gibi: slot, offset, auto start / stop)</label>
   <div style="margin-top:10px;display:flex;gap:8px"><button id="gd_ok" class="main">Gönder</button><button id="gd_x">Vazgeç</button></div></div>
+<div id="ce"><h3 id="ce_bas">Cue eşleştir</h3>
+  <div class="ceb"><button id="ce_ad">Ada göre eşleştir</button><button id="ce_sira">Sırayla eşleştir (başlangıç cue<input id="ce_n" type="number" min="0" step="1" value="1">)</button><span class="mut" id="ce_dur"></span></div>
+  <table><thead><tr><th style="width:80px">Zaman</th><th>Exe'deki olay</th><th style="width:260px">Konsoldaki cue</th><th style="width:250px">Durum</th></tr></thead><tbody id="ce_l"></tbody></table>
+  <div class="note">Yeşil: ad aynı. Kırmızı: ad farklı (yanlış cue'ya bağlı olabilir). Mavi: konsolda yeni cue açılacak. Zamana tıklayınca müzik oraya gider. Uygula'ya basana kadar hiçbir şey değişmez; uygulayınca seçilen cue'nun numarası ve konsoldaki adı alınır.</div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button id="ce_ok" class="main">Uygula</button><button id="ce_x">İptal</button></div></div>
 <div id="ra"><b class="rab">🔍 Yeniden analiz <span id="ra_ar"></span></b>
   <div class="ran">Bu aralıkta exe'nin bulduklarını yeniden tarar: kick, snare, hat, bas, vokal. Kanal ayırma tekrar yapılmaz (birkaç saniye). Yeni bulunanlar eklenir, var olanlar kalır; Geri al ile geri alınır.</div>
   <label class="ral">Hassasiyet <select id="ra_h"><option value="normal">Normal</option><option value="hassas" selected>Hassas</option><option value="cok">Çok hassas</option></select></label>
@@ -2035,7 +2050,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     if(cs>22){x.fillStyle='#888';x.font='11px system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}});if(EF.bos){x.fillStyle='#e9c46a';x.font='600 20px system-ui';x.textAlign='right';x.fillText('Programmer temizlendi',c.width-14,30);x.textAlign='left'}}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
-function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);
+function seritImza(){const o={};for(const s of D.seritler)if(!s.bulgu)if(s.acik!==false)o[s.ad]=JSON.stringify([s.renk,s.tur,s.cue_adlari||null,s.cue_komut||null,s.cueler||null,s.olaylar.map(e=>e.ek?[e.bas,e.bit,e.cue,e.ad,e.fade,e.ek.tus||'',e.ek.no??'']:[e.bas,e.bit,e.cue,e.ad,e.fade])].concat(s.ad==='ANA'?[SEC_COL]:[]).concat(s.ma3_seq||s.ma3_kare||s.ma3_bas_cue||s.off_gec?[[s.ma3_seq||0,s.ma3_kare||0,s.ma3_bas_cue||0,s.off_gec||0]]:[]));o[ZKEY]=JSON.stringify([ZM(),ZO()]);
   o[BKEY]=JSON.stringify([(D.bolumler||[]).map(b=>[b.bas,b.bit,b.ad,b.etiket,b.renk||SEC_COL[b.etiket]||SEC_COL[(b.etiket||'').split(' ')[0]]||'']),((D.reaper&&D.reaper.bolgeler)||[]).map(b=>[b.bas,b.bit,b.ad,b.renk])]);return o}  // renk / tip değişince de gönderilecek sayılır
 $('#canli').onchange=()=>{const on=$('#canli').checked;$('#canlil').classList.toggle('on',on);const n=bekleyen().length;msg(on?'Live açık: değişiklikler anında masaya gider'+(n?` (bekleyen ${n} şerit şimdi gidiyor)`:''):'Offline: değişiklikler birikir, "MA3\'e gönder" ile gider',4000);if($('#vs').style.display==='block')vsGuncelle()};
 function bekleyen(){if(!D)return[];if(!CANLI.son)CANLI.son=seritImza();const yeni=seritImza();
@@ -2078,12 +2093,75 @@ $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.
 function gdNot(){const ms=D.seritler.filter(x=>!x.bulgu&&x.acik!==false),n=Math.max(ms.length,...ms.map(x=>(x.ma3_sira??-1)+1)),sq=+$('#gd_seq').value||101,ap=+$('#gd_app').value||901;
   $('#gd_not').textContent=`${n} sequence: ${sq}–${sq+Math.max(0,n-1)} · renkler appearance ${ap}–${ap+Math.max(0,n-1)}, bölüm renkleri ${ap+49}'dan · timecode ${+$('#gd_tc').value||101}. Numara değişirse bütün şeritler yeniden gider; eski numaralardakiler konsolda kalır.`}
 ['gd_tc','gd_seq','gd_app'].forEach(i=>$('#'+i).addEventListener('input',gdNot));
-$('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;
+// MA3'e gönder: şerit başına satır (sequence no, ofset kare, başlangıç cue, tuş, Off gecikme, Cue eşleştir)
+const GD_TUS={gop:'Go+',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle'},GD_SABIT={go:'Goto (ANA)',top:'Top',cuecue:'Cue-cue'};
+const gdSeritler=()=>D.seritler.filter(x=>!x.bulgu&&x.acik!==false);
+const gdSeqVars=(L,i)=>(+$('#gd_seq').value||101)+(L.ma3_sira??i);
+function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_gof').value)||0;
+  T.innerHTML='<tr><th>Şerit</th><th>Sequence</th><th>Ofset (kare)</th><th>Toplam</th><th>Başlangıç cue</th><th>Tuş</th><th>Off gecikme</th><th></th></tr>'+ms.map((L,i)=>{
+    const off=['temp','flash','swap','toggle','cuecue'].includes(L.tur),ce=ceSatirlar(L).length,es=L.ma3_esles;
+    return `<tr data-i="${i}"><td class="ad"><i class="sw" style="background:${esc(L.renk||'#888')}"></i><b>${esc(L.ad)}</b><span>${L.olaylar.length} olay</span></td>
+      <td><input data-k="seq" type="number" min="1" step="1" value="${L.ma3_seq||gdSeqVars(L,i)}"></td>
+      <td><input data-k="kare" type="number" step="1" value="${L.ma3_kare||0}"></td><td class="yok" data-k="top"></td>
+      <td>${L.tur==='gop'?`<input data-k="bc" type="number" min="0" step="any" placeholder="Go+" value="${L.ma3_bas_cue||''}">`:'<span class="yok">—</span>'}</td>
+      <td>${GD_TUS[L.tur]?`<select data-k="tus">${Object.entries(GD_TUS).map(([k,v])=>`<option value="${k}"${k===L.tur?' selected':''}>${v}</option>`).join('')}</select>`:`<span class="yok">${GD_SABIT[L.tur]||L.tur}</span>`}</td>
+      <td>${off?`<input data-k="og" type="number" min="0" step="0.05" placeholder="çizilen" value="${L.off_gec||''}">`:'<span class="yok">—</span>'}</td>
+      <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>${es?`<span class="cdr ${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}`:`<span class="yok">${L.ma3_ad?'konsoldan':'yeni sequence'}</span>`}</td></tr>`}).join('');
+  const top=()=>T.querySelectorAll('tr[data-i]').forEach(r=>{const k=parseInt(r.querySelector('[data-k=kare]').value)||0;r.querySelector('[data-k=top]').textContent=(g()+k)+' f'});top();
+  T.oninput=top;$('#gd_gof').oninput=top;
+  // tuş değişince Başlangıç cue / Off gecikme sütunları da değişsin: önce yazılanlar saklanır
+  T.querySelectorAll('select[data-k=tus]').forEach(sl=>sl.onchange=()=>{const r=sl.closest('tr'),L=ms[+r.dataset.i];gdOku(true);const v=sl.value;const o=L.tur;L.tur=v;gdTablo();L.tur=o});
+  T.querySelectorAll('[data-ce]').forEach(b=>b.onclick=()=>ceAc(ms[+b.dataset.ce]))}
+// pencereden şeritlere yaz (gecici: tablo yeniden çizilirken yazılanlar kaybolmasın)
+function gdOku(gecici){const ms=gdSeritler();let deg=false;
+  $('#gd_tab').querySelectorAll('tr[data-i]').forEach(r=>{const i=+r.dataset.i,L=ms[i];if(!L)return;const v=k=>{const x=r.querySelector(`[data-k=${k}]`);return x?x.value:null};
+    const set=(k,y)=>{if(y===undefined||y===null||y===''||y===0){if(k in L){delete L[k];deg=true}}else if(L[k]!==y){L[k]=y;deg=true}};
+    const sq=parseInt(v('seq'));set('ma3_seq',sq&&sq!==gdSeqVars(L,i)?sq:null);
+    set('ma3_kare',parseInt(v('kare'))||null);
+    if(v('bc')!==null)set('ma3_bas_cue',parseFloat(v('bc'))>0?parseFloat(v('bc')):null);
+    if(v('og')!==null)set('off_gec',parseFloat(v('og'))>0?+parseFloat(v('og')).toFixed(3):null);
+    const t=v('tus');if(t&&GD_TUS[t]&&t!==L.tur&&!gecici){const per=60/D.bpm;L.tur=t;deg=true;
+      if(t!=='gop')L.olaylar.forEach(e=>{if(!(e.bit>e.bas+0.02))e.bit=+(e.bas+(t==='flash'||t==='swap'?per/4:per)).toFixed(3)})}});
+  return deg}
+// ---- Cue eşleştir: exe'deki cue'lu olaylar <-> konsoldaki sequence'in cue'ları ----
+function ceSatirlar(L){const m=new Map();
+  for(const e of [...L.olaylar].filter(o=>!o.haric).sort((a,b)=>a.bas-b.bas)){let no=null,ad='';
+    if(e.ek&&e.ek.no!=null){no=+e.ek.no;ad=e.ek.ad||e.ad||''}else if(!e.ek&&(L.tur==='go'||L.tur==='cuecue')){no=+(e.cue||1);ad=e.ad||''}
+    if(no==null||isNaN(no))continue;if(!m.has(no))m.set(no,{t:e.bas,no,ad,evs:[]});m.get(no).evs.push(e)}
+  return [...m.values()].sort((a,b)=>a.t-b.t)}
+const ceNorm=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+let CE=null;
+async function ceAc(L){const w=$('#ce');CE={L,R:ceSatirlar(L),Q:null};$('#ce_bas').textContent='Cue eşleştir · '+L.ad+' (konsoldan okunuyor…)';$('#ce_l').innerHTML='';$('#ce_dur').textContent='';w.style.display='block';
+  let q=window.CE_TEST||null,hata='';if(!q){try{const {ok,j}=await efPost('efekt',{islem:'cue_oku',id:L.id,ad:L.ma3_ad||L.ad});if(ok)q=j.seq;else hata=j.hata||'okunamadı'}catch(e){hata=String(e)}}
+  if(!q){$('#ce_bas').textContent='Cue eşleştir · '+L.ad;$('#ce_l').innerHTML=`<tr><td colspan="4" class="cd_k">Konsoldan okunamadı: ${esc(hata)}</td></tr>`;return}
+  CE.Q=q;$('#ce_bas').textContent=`Cue eşleştir · ${L.ad} (Seq ${q.no}, konsolda ${q.cueler.length} cue)`;
+  CE.R.forEach(r=>{r.sec=q.cueler.some(c=>c.no===r.no)?String(r.no):'y'});ceCiz()}
+function ceDurum(r){if(r.sec==='y')return['cd_m','yeni cue'+(r.kopya?' ('+r.kopya+' kopyası)':'')];const c=CE.Q.cueler.find(c=>String(c.no)===r.sec);if(!c)return['cd_k','?'];
+  const ta=ceNorm(c.ad)===ceNorm(r.ad)||!r.ad,ys=+r.sec!==r.no?` · cue ${r.no} → ${c.no}`:'';return ta?['cd_y','adı tutuyor'+ys]:['cd_k',`adı tutmuyor (konsolda "${c.ad}")`+ys]}
+function ceCiz(){const q=CE.Q;$('#ce_l').innerHTML=CE.R.map((r,i)=>{const [k,t]=ceDurum(r);
+    return `<tr><td><span class="zt" data-t="${r.t}">${fmt(r.t)}</span></td><td><b>${esc(r.ad||('Cue '+r.no))}</b></td>
+    <td><select data-i="${i}">${q.cueler.map(c=>`<option value="${c.no}"${String(c.no)===r.sec?' selected':''}>Cue ${c.no} · ${esc(c.ad)}</option>`).join('')}${q.cueler.some(c=>c.no===r.no)?'':`<option value="y"${r.sec==='y'?' selected':''}>Yeni cue ${r.no}</option>`}</select></td>
+    <td class="${k}">● ${esc(t)}</td></tr>`}).join('');
+  const y=CE.R.filter(r=>ceDurum(r)[0]==='cd_y').length;$('#ce_dur').textContent=`${y}/${CE.R.length} tutuyor`;
+  $('#ce_l').querySelectorAll('select').forEach(sl=>sl.onchange=()=>{CE.R[+sl.dataset.i].sec=sl.value;ceCiz()});
+  $('#ce_l').querySelectorAll('.zt').forEach(z=>z.onclick=()=>{au.currentTime=Math.max(0,+z.dataset.t);syncCh(true);draw()})}
+$('#ce_ad').onclick=()=>{if(!CE||!CE.Q)return;CE.R.forEach(r=>{const c=CE.Q.cueler.find(c=>ceNorm(c.ad)===ceNorm(r.ad));if(c)r.sec=String(c.no)});ceCiz()};
+$('#ce_sira').onclick=()=>{if(!CE||!CE.Q)return;const n=+$('#ce_n').value||0,C=CE.Q.cueler.filter(c=>c.no>=n);CE.R.forEach((r,i)=>{r.sec=C[i]?String(C[i].no):(CE.Q.cueler.some(c=>c.no===r.no)?String(r.no):'y')});ceCiz()};
+$('#ce_x').onclick=()=>{$('#ce').style.display='none';CE=null};
+$('#ce_ok').onclick=()=>{if(!CE||!CE.Q){$('#ce').style.display='none';return}if(KILIT){msg('Şarkı kilitli',2500);return}snapshot();let n=0;
+  for(const r of CE.R){if(r.sec==='y')continue;const c=CE.Q.cueler.find(c=>String(c.no)===r.sec);if(!c)continue;
+    if(c.no===r.no&&ceNorm(c.ad)===ceNorm(r.ad))continue;n++;
+    for(const e of r.evs){if(e.ek){e.ek.no=c.no;e.ek.ad=c.ad;e.ad=c.ad}else{e.cue=c.no;e.ad=c.ad}}}
+  const y=CE.R.filter(r=>r.sec!=='y').length;CE.L.ma3_esles={y,n:CE.R.length,z:Date.now()};
+  dirty=true;$('#ce').style.display='none';draw();if($('#gd').style.display==='block'){gdOku(true);gdTablo()}msg(`${CE.L.ad}: ${n} cue eşleşmesi değişti · konsola "MA3'e gönder" ile gider`,3500);CE=null};
+$('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;$('#gd_gof').value=Number.isInteger(m.ofset_kare)?m.ofset_kare:'';gdTablo();
   const b=bekleyen();$('#gd_ust').textContent=b.length?`Değişen ${b.length} şerit gidecek: ${b.slice(0,6).join(', ')}${b.length>6?'…':''}`:'Bekleyen değişiklik yok: bütün şeritler (sequence + timecode track) gidecek.';
   $('#gd_hep').checked=true;$('#gd_oto').checked=false;/* Auto play hep kapalı gelir, istenirse açılır */gdNot();$('#gd').style.display='block'};
 $('#gd_x').onclick=()=>{$('#gd').style.display='none'};
 $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').checked?'1':'0')}catch(e){}const m=D.ma3||{},yeni={tc_no:Math.max(1,parseInt($('#gd_tc').value)||101),seq_base:Math.max(1,parseInt($('#gd_seq').value)||101),app_base:Math.max(1,parseInt($('#gd_app').value)||901)};
-  const degisti=yeni.tc_no!==(m.tc_no||101)||yeni.seq_base!==(m.seq_base||101)||yeni.app_base!==(m.app_base||901);
+  const gof=$('#gd_gof').value.trim()===''?'':parseInt($('#gd_gof').value)||0;yeni.ofset_kare=gof;
+  if(!KILIT){snapshot();if(gdOku(false))dirty=true}
+  const degisti=yeni.tc_no!==(m.tc_no||101)||yeni.seq_base!==(m.seq_base||101)||yeni.app_base!==(m.app_base||901)||gof!==(Number.isInteger(m.ofset_kare)?m.ofset_kare:'');
   $('#gd').style.display='none';if(degisti&&!KILIT){D.ma3={...m,...yeni};dirty=true}
   const b=bekleyen();const ok=await ma3Gonder(b.length&&!degisti&&!$('#gd_hep').checked?b:null,yeni);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on')}};
 setInterval(async()=>{if(!D)return;if(!CANLI.mesgul)bekleyenCiz();if(!$('#canli').checked||CANLI.mesgul||drag)return;
@@ -2117,9 +2195,9 @@ try{const k=ls.get('panel_ef',null);if(k&&parseInt(k.w)<900)ls.set('panel_ef',nu
   const sr=host.attachShadow({mode:'open'});let css='';
   for(const sh of document.styleSheets){let kur;try{kur=sh.cssRules}catch(e){continue}for(const r of kur)css+=r.cssText.replace(/:root\b/g,':host').replace(/(^|[\s,>~+(])(html|body)(?![-\w])/g,'$1.govde_yok')+'\n'}
   const bs=getComputedStyle(document.body);host.style.font=bs.font;host.style.color=bs.color;
-  const st=P.createElement('style');st.textContent=css+'#vs,#vkut,#ef{pointer-events:auto}';sr.appendChild(st);
+  const st=P.createElement('style');st.textContent=css+'#vs,#vkut,#ef,#gd,#ce{pointer-events:auto}';sr.appendChild(st);
   const fr=F.getBoundingClientRect();
-  [$('#vs'),vkut,$('#ef')].forEach(el=>{if(!el)return;if(el.dataset.sabit&&el.style.left){el.style.left=(parseFloat(el.style.left)+fr.left)+'px';el.style.top=(parseFloat(el.style.top)+fr.top)+'px'}sr.appendChild(el)});
+  [$('#vs'),vkut,$('#ef'),$('#gd'),$('#ce')].forEach(el=>{if(!el)return;if(el.dataset.sabit&&el.style.left){el.style.left=(parseFloat(el.style.left)+fr.left)+'px';el.style.top=(parseFloat(el.style.top)+fr.top)+'px'}sr.appendChild(el)});
   P.body.appendChild(host);UKAT=sr;
   // düzenleyici görünmüyorsa (Ayarlar sayfası vb.) pencereler de görünmesin
   const gor=setInterval(()=>{if(!host.isConnected){clearInterval(gor);return}host.style.display=F.offsetParent||F.getClientRects().length?'':'none'},400);

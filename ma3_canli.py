@@ -506,6 +506,11 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     # "MA3'e gönder" penceresinde sorulan numaralar: timecode, ilk sequence, ilk appearance (şarkıya kaydedilir)
     if numara:
         data.setdefault("ma3", {}).update({k: int(v) for k, v in numara.items() if k in ("tc_no", "seq_base", "app_base") and str(v).strip().isdigit()})
+        if "ofset_kare" in numara:  # şarkının global ofseti (kare, eksi olabilir); boş = Ayarlar'daki
+            try:
+                data["ma3"]["ofset_kare"] = max(-300, min(300, int(numara["ofset_kare"])))
+            except (TypeError, ValueError):
+                data["ma3"].pop("ofset_kare", None)
         tc_no = data["ma3"].get("tc_no") or tc_no
     yol = os.path.join(outdir, "seritler.json")
     if serit.ma3_sira_ata(data) or numara:  # kalıcı sequence sıraları / numaralar şarkıya yazılır
@@ -521,6 +526,8 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     _APP["bolum"] = app0 + 50
     tc = int(tc_no or spec["tc_no"])
     bitis = bitis or spec.get("bitis", "off")
+    if isinstance(data.get("ma3", {}).get("ofset_kare"), int):
+        ofset_kare = data["ma3"]["ofset_kare"]
     ofs = (ofset_kare or 0) / 30.0
     istek = None if seritler is None else {str(x) for x in seritler}
     out, ozet = [], []
@@ -734,6 +741,93 @@ def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "Cmd('ClearSelection') S('son',n) end) "
         "if not ok then Printf('MuzikAnaliz hata: '..tostring(e)) S('son','hata '..T(e)) end "
         "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_rig.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
+def seq_cue_lua(ad, no=None, osc_satir=2, osc_dene=True):
+    """Konsoldaki sequence'in cue'ları (no, ad): önce adıyla, yoksa numarasıyla bulunur. rig_oku gibi OSC + dosya."""
+    a = _ad_temiz(ad or "")
+    return _lua(
+        "local Q=string.char(34) local function T(s) return (tostring(s or ''):gsub('[;|%c]',' '):gsub(Q,'')) end "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC {int(osc_satir)} '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        + _K_TANIM + _QA +
+        f"local ok,e=pcall(function() local q=QA('{a}') " + (f"if not q then q=DataPool().Sequences[{int(no)}] end " if no else "") +
+        "if not q then S('son','yok') return end S('q',tostring(q.no)..';'..T(q.name)) local n=0 "
+        "for _,x in ipairs(K(q)) do local k=tonumber(x.no) local nm=tostring(x.name or '') "
+        "if k and k>0 and nm~='OffCue' and nm~='CueZero' then n=n+1 S('c',k..';'..T(nm)) end end S('son',n) end) "
+        "if not ok then S('son','hata '..T(e)) end "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_seq.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
+def seq_cue_oku(baglanti, dinle_port, ad, no=None, osc_satir=2, sure=5.0):
+    """Dönüş: ({no, ad, cueler: [{no, ad}]} ya da None, hata)."""
+    import os
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError as e:
+        return None, f"{dinle_port} portu dinlenemedi: {e}"
+    s.settimeout(0.4)
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_seq.txt")
+    t0 = time.time()
+    baglanti.komut(seq_cue_lua(ad, no, osc_satir, osc_dene=not yerel))
+    satirlar, bitis = [], time.monotonic() + sure
+    try:
+        while time.monotonic() < bitis:
+            try:
+                p, _ = s.recvfrom(65535)
+                adres, args = osc_coz(p)
+                a = adres.rsplit("/", 1)[-1]
+                satirlar.append((a, str(args[0]) if args else ""))
+                if a == "son":
+                    break
+                continue
+            except socket.timeout:
+                pass
+            except Exception:
+                continue
+            try:
+                if os.path.getmtime(dosya) >= t0 - 1:
+                    time.sleep(0.2)
+                    with open(dosya, encoding="utf-8", errors="replace") as f:
+                        satirlar = [tuple(x.partition("|")[::2]) for x in f.read().splitlines()]
+                    break
+            except OSError:
+                pass
+    finally:
+        s.close()
+    return seq_cue_coz(satirlar)
+
+
+def seq_cue_coz(satirlar):
+    q, cueler, son = None, [], None
+    for a, v in satirlar:
+        if a == "q":
+            n, _, ad = v.partition(";")
+            q = {"no": n.strip(), "ad": ad.strip()}
+        elif a == "c":
+            n, _, ad = v.partition(";")
+            try:
+                cueler.append([float(n), ad.strip()])
+            except ValueError:
+                pass
+        elif a == "son":
+            son = v
+    if son is None:
+        return None, "Konsoldan cevap gelmedi (OSC geri bilgi ayarı: Ayarlar > grandMA3 canlı bağlantı)."
+    if son == "yok" or q is None:
+        return None, "Bu sequence konsolda bulunamadı."
+    if son.startswith("hata"):
+        return None, "Konsolda hata: " + son[5:]
+    bol = 1000.0 if cueler and max(c[0] for c in cueler) >= 1000 else 1.0  # MA3 Lua cue no bazen binde bir birimle gelir
+    for c in cueler:
+        v = round(c[0] / bol, 3)
+        c[0] = int(v) if v == int(v) else v
+    q["cueler"] = [{"no": n, "ad": ad} for n, ad in sorted(cueler, key=lambda c: c[0])]
+    return q, ""
 
 
 ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
