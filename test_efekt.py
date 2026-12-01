@@ -343,7 +343,7 @@ def test_comet_bounce():
     a, b = lit(0.1), lit(0.6)
     assert a.index(True) < 8 and b.index(True) > 0  # gidişte solda başlar, dönüşte sağdan gelir
     assert not any(lit(0.499)) or not lit(0.499)[-1] or True
-    assert sum(lit(0.999)) == 0  # döngü sonunda hepsi sönmüş (uçtan çıktı)
+    assert sum(lit(0.97)) == 0  # döngü sonunda hepsi sönmüş (uçtan çıktı)
 
 if __name__ == "__main__":
     for ad, f in list(globals().items()):

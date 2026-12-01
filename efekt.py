@@ -1608,7 +1608,7 @@ def fw_bounce_deger(k, x, t):
     if not lf:
         return 0.0, "#000000"
     D = min(1.0, 0.25 / lf)
-    Hs = 0.5 - lf * D
+    Hs = 0.5 - lf * D if k.get("cik", True) else 0.5  # uçtan çıksın: kuyruk da çıkınca döner; kapalı: baş son fikstürde döner
     w = int(k.get("wings") or 0)
     if w >= 2:  # wings: her kanat kendi içinde gider-gelir, komşu kanat aynası
         sg = min(w - 1, int(x * w))
@@ -1627,7 +1627,7 @@ def fw_bounce_deger(k, x, t):
     en = (0.0, 0.0, 0.0)
     for a_ in range(3):  # kare arası kısa kıvılcım kaybolmasın: en parlak örnek
         tt = (t % 1) + a_ / (3 * 64)
-        a, b = Q(tt - x * Hs), Q(tt - 0.5 - (1 - x) * Hs)
+        a, b = Q((tt - x * Hs) % 1), Q((tt - 0.5 - (1 - x) * Hs) % 1)
         v = tuple(min(100.0, p + q) for p, q in zip(a, b))
         if sum(v) > sum(en):
             en = v
