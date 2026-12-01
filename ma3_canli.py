@@ -1216,12 +1216,88 @@ def layout_oku_lua(osc_satir=2, osc_dene=True):
         "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_lay.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
 
 
+# Fikstür tipleri: her tipin hangi özellikleri var (Dimmer, Pan/Tilt, RGB, Zoom, Shutter ...), kaç hücresi (alt fikstür)
+# var, modu ne. Gruplardaki fikstürler seçilip GetUIChannelIndex ile denenir. Mesaj: /muzik/t "tip;Ozellik+Ozellik;hucre;mod"
+TIP_OZ = ("Dimmer", "Pan", "Tilt", "ColorRGB_R", "ColorRGB_C", "ColorAdd_R", "ColorAdd_W", "CTO", "Color1", "Gobo1", "Zoom",
+          "Focus1", "Shutter1", "Prism1", "Frost1", "Iris", "Effect1")
+
+
+def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
+    return _lua(
+        "local Q=string.char(34) "
+        "local function T(s) return (tostring(s or ''):gsub('[,;|+%c]',' '):gsub(Q,'')) end "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function N(o) return P(function() return o.no end) or P(function() return o.index end) end "
+        "local function A(o,a) return P(function() local t=o:Get(a) return type(t)=='string' and t or t.name end) or '' end "
+        "local AI={} for _,a in ipairs({" + ",".join(f"'{a}'" for a in TIP_OZ) + "}) do AI[a]=P(function() return GetAttributeIndex(a) end) end "
+        "local Y={} local n=0 pcall(function() "
+        f"for _,g in ipairs(DataPool().Groups:Children()) do n=n+1 if n>{int(en_cok)} then break end local no=N(g) "
+        "if no then Cmd('ClearSelection') Cmd('Group '..no) local i=SelectionFirst() local k=0 "
+        "while i and k<500 do k=k+1 local h=GetSubfixture(i) local tp=A(h,'FixtureType') local y=Y[tp] "
+        "if not y then y={a={},c=0,m=A(h,'Mode'),n=0} Y[tp]=y end "
+        "if y.n<12 then y.n=y.n+1 for a,ix in pairs(AI) do if ix and P(function() return GetUIChannelIndex(i,ix) end) then y.a[a]=1 end end "
+        "local c=P(function() return #h:Children() end) or 0 if c>y.c then y.c=c end end "
+        "i=SelectionNext(i) end end end end) Cmd('ClearSelection') "
+        "for t,y in pairs(Y) do local L={} for a in pairs(y.a) do L[#L+1]=a end S('t',T(t)..';'..table.concat(L,'+')..';'..y.c..';'..T(y.m)) end "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
+def tip_coz(v):
+    """'/muzik/t' satırı -> (tip, {ozellik: [...], hucre, mod})."""
+    p = (v.split(";") + [""] * 4)[:4]
+    oz = sorted(x for x in p[1].split("+") if x.strip())
+    try:
+        hc = int(float(p[2] or 0))
+    except ValueError:
+        hc = 0
+    return p[0].strip(), {"ozellik": oz, "hucre": hc, "mod": p[3].strip()}
+
+
+def yetenek(oz):
+    """Özellik listesinden kısa yetenek etiketleri (ekranda gösterilir)."""
+    o = set(oz or [])
+    out = []
+    if "Pan" in o or "Tilt" in o:
+        out.append("Pan/Tilt" if {"Pan", "Tilt"} <= o else ("Pan" if "Pan" in o else "Tilt"))
+    if "Dimmer" in o:
+        out.append("Dimmer")
+    if o & {"ColorRGB_R", "ColorAdd_R"}:
+        out.append("RGB" + ("W" if "ColorAdd_W" in o else ""))
+    elif "ColorRGB_C" in o:
+        out.append("CMY")
+    if "Color1" in o:
+        out.append("Renk teker")
+    for a, ad in (("CTO", "CTO"), ("Gobo1", "Gobo"), ("Zoom", "Zoom"), ("Focus1", "Focus"), ("Shutter1", "Strobe"), ("Prism1", "Prizma"),
+                  ("Frost1", "Frost"), ("Iris", "Iris"), ("Effect1", "Efekt")):
+        if a in o:
+            out.append(ad)
+    return out
+
+SON_TIP = {}
+
+
 ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
 
 
-def rol_tahmin(grup_ad, tipler):
-    """Grup adı + fikstür tipi adlarından görev tahmini."""
+def rol_tahmin(grup_ad, tipler, ozellik=None):
+    """Grup adı + fikstür tipi adlarından görev tahmini. Ad bir şey söylemiyorsa konsoldan okunan özelliklere bakılır."""
     a = (grup_ad + " " + " ".join(tipler)).lower()
+    r = _rol_ad(a)
+    if r != "diger" or not ozellik:
+        return r
+    o = set(ozellik)
+    if {"Pan", "Tilt"} <= o:
+        return "spot" if o & {"Gobo1", "Iris", "Focus1"} else "wash"
+    if o & {"ColorRGB_R", "ColorAdd_R"}:
+        return "wash"
+    if "Shutter1" in o and not o & {"ColorRGB_R", "ColorAdd_R", "ColorRGB_C"}:
+        return "strobe"
+    return r
+
+
+def _rol_ad(a):
 
     def var(*k):
         return any(x in a for x in k)
@@ -1265,11 +1341,13 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     osc_hazirla(baglanti, dinle_port)
     baglanti.komut(layout_oku_lua(osc_satir, osc_dene=not yerel))  # önce layoutlar (mesajları rig'in 'son'undan önce gelir)
+    baglanti.komut(tip_oku_lua(osc_satir, osc_dene=not yerel))  # fikstür tipleri (özellik / hücre / mod)
     baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_rig.txt")
     t0 = time.time()
     gruplar, son, bitis, presetler, layoutlar = {}, None, time.monotonic() + sure, [], {}
+    tipler = {}
 
     def mesajlar():
         nonlocal bitis
@@ -1281,15 +1359,16 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                 try:
                     if os.path.getmtime(dosya) >= t0 - 1:
                         time.sleep(0.3)
-                        try:
-                            ld = os.path.join(os.path.dirname(dosya), "muzik_lay.txt")
-                            if os.path.getmtime(ld) >= t0 - 1:
-                                with open(ld, encoding="utf-8", errors="replace") as f:
-                                    for ln in f.read().splitlines():
-                                        a, _, v = ln.partition("|")
-                                        yield "/muzik/" + a, v
-                        except OSError:
-                            pass
+                        for ad_ in ("muzik_lay.txt", "muzik_tip.txt"):
+                            try:
+                                ld = os.path.join(os.path.dirname(dosya), ad_)
+                                if os.path.getmtime(ld) >= t0 - 1:
+                                    with open(ld, encoding="utf-8", errors="replace") as f:
+                                        for ln in f.read().splitlines():
+                                            a, _, v = ln.partition("|")
+                                            yield "/muzik/" + a, v
+                            except OSError:
+                                pass
                         with open(dosya, encoding="utf-8", errors="replace") as f:
                             for ln in f.read().splitlines():
                                 a, _, v = ln.partition("|")
@@ -1334,14 +1413,24 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                     {"fid": p6[1].strip(), "x": float(p6[2]), "y": float(p6[3]), "w": float(p6[4] or 0), "h": float(p6[5] or 0)})
             except ValueError:
                 pass
+        elif adres.endswith("/muzik/t"):
+            ad_, bil = tip_coz(v)
+            if ad_:
+                tipler[ad_] = bil
         elif adres.endswith("/muzik/son"):
             son = v
             break
     s.close()
     SON_LAYOUT[:] = [x for x in layoutlar.values() if x["eleman"]]
+    SON_TIP.clear()
+    SON_TIP.update({k: dict(v, yetenek=yetenek(v["ozellik"])) for k, v in tipler.items()})
     out = []
     for g in gruplar.values():
-        g["rol"] = rol_tahmin(g["ad"], sorted({f["tip"] for f in g["fikstur"]}))
+        tl = sorted({f["tip"] for f in g["fikstur"]})
+        oz = sorted({o for t in tl for o in (tipler.get(t) or {}).get("ozellik", [])})
+        g["ozellik"], g["yetenek"] = oz, yetenek(oz)
+        g["hucre"] = max([(tipler.get(t) or {}).get("hucre", 0) for t in tl] or [0])
+        g["rol"] = rol_tahmin(g["ad"], tl, oz)
         dm = [f.get("dimmer") for f in g["fikstur"]]
         g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
         out.append(g)

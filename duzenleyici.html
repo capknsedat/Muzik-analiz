@@ -179,6 +179,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #ef_apoz .aps{border:1px dashed #555;border-radius:4px;padding:2px 7px;background:#141414;font-size:11px;color:#999;cursor:default}#ef_apoz .aps b{color:#666}#ef_apoz .aps.dolu{border-style:solid;border-color:#e9c46a;background:#2a2410}#ef_apoz .aps.dolu b{color:#e9c46a}#ef_apoz .aps.prhedef{outline:2px solid #4cc9f0}
 #ef_apoz .apfp,#ef_grad .apfp{border:1px solid #333;background:#151515;border-radius:3px;padding:2px 7px;font-size:11px;cursor:pointer;color:#bbb}#ef_apoz .apfp.on,#ef_grad .apfp.on{border-color:#e9c46a;background:#2a2410;color:#ffe08a}#ef_apoz .apa{display:grid;grid-template-columns:1fr 1fr;gap:4px}#ef_apoz .apa div{border:1px solid #333;background:#151515;border-radius:3px;padding:4px 7px;font-size:11.5px;cursor:pointer}#ef_apoz .apa div.on{border-color:#e9c46a;background:#2a2410}
 #ef_apoz .apl{display:grid;grid-template-columns:96px 1fr 40px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0}#ef_apoz .apl input{width:100%;margin:0}#ef_apoz .apv span{border:1px solid #444;border-radius:3px;padding:2px 8px;color:#aaa;font-size:11.5px;cursor:pointer}#ef_apoz .apv span.on{border-color:#e9c46a;color:#ffe08a}
+#ef_gruplar .yet{display:block;white-space:normal;font-size:10.5px;color:var(--acc);opacity:.85;margin-top:1px}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -1712,7 +1713,7 @@ function efPresetCiz(){const el=$('#ef_presetler');if(!el)return;const P=EF.pres
 function efGrupCiz(){const el=$('#ef_gruplar');if(!EF.rig.length)return;
   el.className='';el.innerHTML=EF.rig.map((g,i)=>{const fx=g.fikstur||[],xs=new Set(fx.map(f=>f.x)),ys=new Set(fx.map(f=>f.y));
     const tip=[...new Set(fx.map(f=>f.tip).filter(Boolean))].slice(0,2).join(', ');
-    return `<div class="grp${i===EF.onz?' on':''}" data-gi="${i}"><b title="${tip}">${g.no}. ${g.ad}</b><span class="mut">${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''}</span>
+    return `<div class="grp${i===EF.onz?' on':''}" data-gi="${i}"><b title="${tip}">${g.no}. ${g.ad}</b><span class="mut">${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''}${(g.yetenek||[]).length?`<span class="yet" title="Konsoldaki fikstür tipinden okundu">${g.yetenek.join(' · ')}${g.hucre>1?' · '+g.hucre+' hücre':''}</span>`:''}</span>
       <select data-i="${i}" class="ef_rol">${Object.entries(ROLAD).map(([k,v])=>`<option value="${k}"${k===g.rol?' selected':''}>${v}</option>`).join('')}</select></div>`}).join('');
   el.querySelectorAll('.ef_rol').forEach(s=>s.onchange=()=>{EF.rig[+s.dataset.i].rol=s.value});
   // gruba tıkla: sağdaki grid önizlemesi o grubu gösterir
@@ -1720,7 +1721,7 @@ function efGrupCiz(){const el=$('#ef_gruplar');if(!EF.rig.length)return;
   const o=$('#ef_onz');o.innerHTML=EF.rig.map((g,i)=>`<option value="${i}">${g.ad}</option>`).join('');efOnzSec(EF.onz<EF.rig.length?EF.onz:0)}
 function efOnzSec(i){EF.onz=i;setTimeout(apCiz,0);const g=EF.rig[i];if($('#ef_onz'))$('#ef_onz').value=i;const el=$('#ef_gruplar');if(el)el.querySelectorAll('.grp').forEach(d=>d.classList.toggle('on',+d.dataset.gi===i));
   if(!g)return;const fx=g.fikstur||[],xs=new Set(fx.map(f=>f.x)),ys=new Set(fx.map(f=>f.y)),tip=[...new Set(fx.map(f=>f.tip).filter(Boolean))].slice(0,2).join(', ');
-  $('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}`}
+  $('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}${(g.yetenek||[]).length?' · '+g.yetenek.join(', '):''}${g.hucre>1?' · '+g.hucre+' hücre':''}`}
 $('#ef_oku').onclick=async()=>{$('#ef_gruplar').textContent='Konsoldan okunuyor… (birkaç saniye)';
   const {ok,j}=await efPost('efekt',{islem:'oku'});if(!ok){$('#ef_gruplar').textContent=j.hata||'Okunamadı';return}
   EF.rig=j.gruplar;EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();efGrupCiz();efPresetCiz();efCiz();if(j.hata)msg(j.hata,6000);else msg(EF.rig.length+' grup okundu')};

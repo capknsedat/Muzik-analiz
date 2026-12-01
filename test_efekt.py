@@ -376,3 +376,19 @@ if __name__ == "__main__":
         if ad.startswith("test_"):
             f()
     print("tamam")
+
+
+def test_fikstur_tipi():
+    import ma3_canli as m
+    t, b = m.tip_coz("Acme Tornado;Pan+Tilt+ColorRGB_R+Zoom+Dimmer;5;Mode 5")
+    assert t == "Acme Tornado" and b["hucre"] == 5 and b["mod"] == "Mode 5"
+    assert m.yetenek(b["ozellik"]) == ["Pan/Tilt", "Dimmer", "RGB", "Zoom"]
+    assert m.rol_tahmin("Grup 9", ["X"], ["Pan", "Tilt", "Gobo1"]) == "spot"
+    assert m.rol_tahmin("Grup 9", ["X"], ["Shutter1", "Dimmer"]) == "strobe"
+    assert m.rol_tahmin("Sharpy", ["X"], ["Shutter1"]) == "beam"  # ad öncelikli
+    assert '"' not in m.tip_oku_lua()[5:-1] and len(m.tip_oku_lua()) < 1900
+
+
+if __name__ == "__main__":
+    test_fikstur_tipi()
+    print("tamam")
