@@ -1600,7 +1600,7 @@ function fxBpm(k){const h=k.tur==='hazir'&&typeof HAZIR!=='undefined'&&HAZIR[k.s
 const EF={rig:[],presetler:[],seqler:{},tc:null,live:false,t:null,onz:0};
 const SEK={firework:{firework:'Comet (kıvılcım, ana, kuyruk)'},dimmer:{dalga:'Yumuşak dalga',chase:'Chase',nabiz:'Nabız',flas:'Flaş',havai:'Comet parıltısı',kuyruk:'Uzun kuyruk',sabit:'Sabit',dolma:'Dolma (bloklar kayıp dolar)',titreme:'Titreme (relative, ayrı sequence)',parilti:'Rastgele parıltı',nefes:'Nefes',cift_vurus:'Çift vuruş',rampa_yukari:'Rampa yukarı',rampa_asagi:'Rampa aşağı',strobe_patlama:'Strobe patlaması',dolup_bosalma:'Dolup boşalma',bounce:'Bounce (gider, geri seker)',vu:'VU (dolar, düşer)'},
   renk:{iki_renk:'İki renk',uc_renk:'Üç renk',renk_chase:'Renk chase',sabit:'Sabit renk'},
-  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan',kare:'Kare',ucgen:'Üçgen',yay:'Yay (sarkaç)',dalga:'Dalga',spiral:'Spiral',rastgele:'Rastgele'},adim:{ozel:'Adım adım'},
+  pozisyon:{daire:'Daire',sekiz:'Sekiz',tilt:'Tilt',pan:'Pan',fan:'Fan',kare:'Kare',ucgen:'Üçgen',yay:'Yay (sarkaç)',dalga:'Dalga',spiral:'Spiral',rastgele:'Rastgele',step_flyout:'Step flyout (hareketle yanar)'},adim:{ozel:'Adım adım'},
   kombo:{ozel:'Kombine'},hazir:{},
   piksel:{kuyruklu:'Color shift (tek yöne akan renk)',havai_fisek:'Color shift random (rastgele yerlerde parıltı)',cift_kuyruklu:'Karşılıklı iki color shift',dolma:'Dolma (bloklar kayıp üst üste dolar)',gidip_donen:'Gidip dönen',bloklar:'Bloklar (renk blokları kayar)',dolup_bosalma:'Dolup boşalma (birikir, çıkar)',gokkusagi:'Gökkuşağı akışı',zemin_parilti:'Zemin + parıltı',bounce:'Bounce (renk bloğu gider, geri seker)',vu:'VU (dolar, düşer, tepe noktası)'}};
 const CS_SIFIR={tit1:null,tit2:null,tit3:null,tit4:null,gec1:null,gec2:null,gec3:null,gec4:null,kuyruk_ort:null};
@@ -1760,7 +1760,9 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     let p='';
     if(t==='dimmer')p=num('yog','Üst',100,0,100)+num('alt','Alt',0,0,100)+(k.sekil==='dolma'?num('blok','Blok',4,1,16):'')+(k.sekil==='dolup_bosalma'?num('blok','Birim',6,1,16)+`<label title="Hepsi dolunca nasıl boşalsın: Geri = son gelen ilk çıkar, geldiği yere dönerek. İleri = en uçtaki ilk çıkar, gittiği yönde devam ederek.">Boşalma<select class="f_bosal">${[['geri','Geri dönerek'],['ileri','İleri giderek']].map(([a,b])=>`<option value="${a}"${(k.bosal||'geri')===a?' selected':''}>${b}</option>`).join('')}</select></label>`:'')+(k.sekil==='bounce'?num('genis','Genişlik %',25,5,100)+num('yumus','Yumuşak',30,0,100)+`<label title="Açık: blok son fikstürde tamamen söner (uçtan çıkar), sonra geri döner. Kapalı: son fikstürde sönmeden geri seker. VU'da: her vuruşun sonunda tamamen söner."><input type="checkbox" class="f_cik"${k.cik===false?'':' checked'}> Uçtan çıksın</label>`:'')+(k.sekil==='vu'?num('blok','Vuruş',4,1,16)+num('tohum','Tohum',7,1,9999)+`<label title="Açık: blok son fikstürde tamamen söner (uçtan çıkar), sonra geri döner. Kapalı: son fikstürde sönmeden geri seker. VU'da: her vuruşun sonunda tamamen söner."><input type="checkbox" class="f_cik"${k.cik===false?'':' checked'}> Uçtan çıksın</label>`:'');
     if(t==='renk')p=rs('renk1')+rs('renk2')+(k.sekil==='uc_renk'?rs('renk3'):'');
-    if(t==='pozisyon')p=num('boyut','Boyut°',30,1,90)+aynaKutu(k);
+    if(t==='pozisyon')p=num('boyut','Boyut°',30,1,90)+(k.sekil==='step_flyout'?num('yog','Dimmer üst',100,0,100)+num('alt','Alt',0,0,100)
+      +`<label title="Hangi eksende hareket etsin">Eksen<select class="f_sf_eksen">${[['tilt','Tilt (yukarı / aşağı)'],['pan','Pan (sağ / sol)']].map(([a,b])=>`<option value="${a}"${(k.sf_eksen||'tilt')===a?' selected':''}>${b}</option>`).join('')}</select></label>`
+      +`<label title="Tek-çift: 1,3,5 yukarı çıkar, sonra 2,4,6 aşağı iner... Sol-sağ: sol yarı ile sağ yarı sırayla. Işık yalnız hareket ederken yanar.">Dizilim<select class="f_sf_dizi">${[['tekcift','Tek / çift'],['yarim','Sol yarı / sağ yarı']].map(([a,b])=>`<option value="${a}"${(k.sf_dizi||'tekcift')===a?' selected':''}>${b}</option>`).join('')}</select></label>`:aynaKutu(k));
     if(t==='hazir'){const as=hazirAttr(k.sekil),f=HAZIR[k.sekil]||{};p=(as.includes('Dimmer')?num('yog','Üst',100,0,100)+num('alt','Alt',0,0,100):'')
       +(as.some(a=>!/Dimmer|ColorRGB/.test(a))?num('olcek','Büyüklük %',100,5,300,5):'')+`<span class="mut">${HKAT[f.kat]||''} · paketteki döngü ${hazirVurus(k.sekil)} vuruş</span>`}
     const ss=(n,tur)=>`<select class="f_${n}"><option value="">yok</option>${Object.entries(SEK[tur]).map(([a,b])=>`<option value="${a}"${a===k[n]?' selected':''}>${b.split(' (')[0]}</option>`).join('')}</select>`;
@@ -2272,6 +2274,9 @@ function fazlar(k,fx){if(k.tur==='pozisyon'&&(k.ayna_pan||k.ayna_tilt)){const Y=
     if(Y){const out=new Array(fx.length);Y.forEach((h,hi)=>{const ph=fazlar0(k,h.map((j,r)=>({...fx[j],x:r,y:0})));h.forEach((j,r)=>{const v=new Number(ph[r]);if(hi)v.ters=true;out[j]=v})});return out}}
   return fazlar0(k,fx)}
 function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
+  if(k.tur==='pozisyon'&&k.sekil==='step_flyout'&&fx.length){/* efekt.py step_flyout_gruplari ile aynı: A = tekler / sol yarı, B = çiftler / sağ yarı */
+    const ax=k.eksen==='Y'?'y':'x',sr=fx.map((f,j)=>j).sort((a,b)=>(fx[a][ax]-fx[b][ax])||((fx[a].sira||0)-(fx[b].sira||0))),h=Math.ceil(fx.length/2),out=new Array(fx.length);
+    sr.forEach((j,r)=>{const v=new Number(0);v.sf=k.sf_dizi==='yarim'?(r<h?0:1):r%2;out[j]=v});return out}
   if(k.tur==='dimmer'&&(k.sekil==='parilti'||(k.sekil==='titreme'&&['sag','sol'].includes(y)))){y='rastgele';F=F||360}
   if(k.tur==='piksel'&&k.sekil==='zemin_parilti')y='rastgele';  // efekt.py katman_komutlari ile aynı
   if(((['dolma','bounce','vu','dolup_bosalma'].includes(k.sekil)&&(k.tur==='piksel'||k.tur==='dimmer'))||(k.tur==='piksel'&&KARE_JS[k.sekil]))&&fx.length){/* dolma: fikstürün şeritteki yeri (efekt.py dolma_deger) */
@@ -2309,7 +2314,10 @@ function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
     return p*F/360+(+k.kayma||0)/fx.length+(+k.faz0||0)/360})}
 function efPoz(k,g){return fazlar(k,g.fikstur||[])}
 // Bir katmanın bir fikstürdeki çıktısı: {dim, col, pz}
-function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
+// efekt.py SF_A / SF_B ile aynı: [eksen hedefi, dimmer] 4 adım; eksen adım boyunca kayar (Transition 100), dimmer adım başında
+const SF_JS=[[[1,1],[1,0],[0,1],[0,0]],[[0,0],[-1,1],[-1,0],[0,1]]];
+function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='pozisyon'&&ph&&ph.sf!=null){const S=SF_JS[ph.sf],q=(((cycB%1)+1)%1)*4,s=Math.floor(q)%4,f=q-Math.floor(q),
+    e=S[(s+3)%4][0]+(S[s][0]-S[(s+3)%4][0])*f,b=(k.boyut??30)/90*e,y=(k.yog??100)/100,a=(k.alt??0)/100;out.dim=S[s][1]?y:a;out.pz=k.sf_eksen==='pan'?[b,0]:[0,b];return}if(k.tur==='kombo'){for(const q of komboAc(k))katmanCikti(q,null,i,cycB/q._kat,ph,out);return}
   if(k.tur==='hazir'){const qs=hazirAc(k);if(qs.length===1&&qs[0]===k)hazirDeger(k,cycB-ph,out);else for(const q of qs)katmanCikti(q,null,i,cycB*(+k.vurus||1)/(+q.vurus||1),ph,out);return}
   if(k.tur==='adim'){adimDeger(k,cycB-ph,out,i);return}
   if(k.tur==='piksel'&&k.sekil==='gokkusagi'){const h6=((((cycB-ph)%1)+1)%1)*6,i=Math.floor(h6),f=h6-i,C=[[1,0,0],[1,1,0],[0,1,0],[0,1,1],[0,0,1],[1,0,1]],a=C[i%6],b=C[(i+1)%6];out.dim=(k.yog??100)/100;out.col=a.map((v,j)=>v+(b[j]-v)*f);return}

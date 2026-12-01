@@ -345,6 +345,19 @@ def test_comet_bounce():
     assert not any(lit(0.499)) or not lit(0.499)[-1] or True
     assert sum(lit(0.97)) == 0  # döngü sonunda hepsi sönmüş (uçtan çıktı)
 
+
+def test_step_flyout():
+    e.GRUP_FIX = {"spot": [{"fid": str(201 + i), "x": i, "y": 0, "sira": i} for i in range(10)]}
+    k = e.temizle({"tur": "pozisyon", "sekil": "step_flyout", "grup": "Spot", "boyut": 30})
+    c = e.katman_komutlari(k, 120)
+    assert "Fixture 201 + 203 + 205 + 207 + 209" in c and "Fixture 202 + 204 + 206 + 208 + 210" in c
+    assert c.count('Attribute "Tilt" At Transition 100') == 8 and c[-1] == "Step 1"
+    i = c.index("Fixture 201 + 203 + 205 + 207 + 209")
+    assert c[i + 11:i + 14] == ["Step 1", 'Attribute "Tilt" At Relative 30', 'Attribute "Dimmer" At 100']
+    y = e.katman_komutlari(dict(k, sf_dizi="yarim", sf_eksen="pan"), 120)
+    assert "Fixture 201 + 202 + 203 + 204 + 205" in y and any(x.startswith('Attribute "Pan" At Relative -30') for x in y)
+    assert e.katman_komutlari(dict(k, grup="Yok", gruplar=["Yok"]), 120) is not None  # fikstür yoksa tilt'e düşer
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

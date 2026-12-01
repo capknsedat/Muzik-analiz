@@ -83,6 +83,7 @@ SEKILLER = {
         "dalga": "Dalga (sağa sola giderken iner çıkar)",
         "spiral": "Spiral (büyüyüp küçülen daire)",
         "rastgele": "Rastgele (tohuma göre noktalar)",
+        "step_flyout": "Step flyout (hareket ederken yanar, durunca söner; tek / çift sırayla)",
     },
 }
 
@@ -310,6 +311,9 @@ def temizle(k):
         "cik": k.get("cik") is not False,
         # Dolup boşalma: geri (geldiği yere döner) / ileri (gittiği yönde çıkar)
         "bosal": "ileri" if k.get("bosal") == "ileri" else "geri",
+        # Step flyout: hareket ekseni (tilt / pan) ve dizilim (tek-çift / sol-sağ yarı)
+        "sf_eksen": "pan" if k.get("sf_eksen") == "pan" else "tilt",
+        "sf_dizi": "yarim" if k.get("sf_dizi") == "yarim" else "tekcift",
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
         "tohum": int(_sayi(k.get("tohum"), 7, 1, 9999)),
@@ -632,6 +636,13 @@ def katman_komutlari(k, bpm, tek_attr=False):
         k = dict(k, dimrel=True, yayilim="rastgele" if k["yayilim"] in ("sag", "sol") else k["yayilim"])
     if k["tur"] == "dimmer" and k["sekil"] == "parilti":
         k = dict(k, yayilim="rastgele", faz=k["faz"] or 360)
+    if k["tur"] == "pozisyon" and k["sekil"] == "step_flyout":
+        out = []
+        for g in k["gruplar"]:
+            out += step_flyout_komutlari(k, g) or []
+        if out:
+            return out
+        k = dict(k, sekil="tilt")  # fikstür bilgisi yok: en yakın şekil
     if k["tur"] == "dimmer" and k["sekil"] in ("dolma", "bounce", "vu", "dolup_bosalma"):
         out = []
         for g in k["gruplar"]:
@@ -1632,6 +1643,44 @@ def fw_bounce_deger(k, x, t):
         if sum(v) > sum(en):
             en = v
     return 1.0, "#" + "".join("%02x" % round(c * 2.55) for c in en)
+
+
+# Step flyout: 4 adım. A grubu (tekler / sol yarı) önce çıkar, B grubu (çiftler / sağ yarı) önce iner; her hareket
+# Dimmer açık yapılır (hareket boyunca yanar), hareket bitince söner. (eksen değeri boyut çarpanı, dimmer 1 = Üst, 0 = Alt)
+SF_A = ((1, 1), (1, 0), (0, 1), (0, 0))      # merkez -> yukarı (yanık), bekle (sönük), yukarı -> merkez (yanık), bekle
+SF_B = ((0, 0), (-1, 1), (-1, 0), (0, 1))    # bekle, merkez -> aşağı (yanık), bekle, aşağı -> merkez (yanık)
+
+
+def step_flyout_gruplari(g, k):
+    """Grubun fikstürleri iki seçime: tekcift (1, 3, 5... / 2, 4, 6...) ya da yarim (sol yarı / sağ yarı)."""
+    hc = gecis_hucreleri(g, k.get("eksen", "X"))
+    if not hc:
+        return None
+    fx = [f for c in hc for f in c]
+    if k.get("sf_dizi") == "yarim":
+        h = (len(fx) + 1) // 2
+        return fx[:h], fx[h:]
+    return fx[0::2], fx[1::2]
+
+
+def step_flyout_komutlari(k, g):
+    """Step flyout: ışık yalnız hareket ederken yanar. Tilt (ya da Pan) Transition 100 ile adım boyunca kayar, Dimmer
+    adımın başında açılır / söner (Transition 0). İki seçim aynı anda değil, sırayla hareket eder."""
+    gr = step_flyout_gruplari(g, k)
+    if not gr or not gr[0] or not gr[1]:
+        return None
+    b = int(k["boyut"])
+    r = "Relative " if k.get("rel", True) else ""
+    at = "Pan" if k.get("sf_eksen") == "pan" else "Tilt"
+    gk = _grup_komutu(g)
+    out = ["ClearSelection", gk] + MX_SIFIR
+    for sec, sira in zip(gr, (SF_A, SF_B)):
+        out += ["ClearSelection", _fixture_komutu(sec)] + MX_SIFIR
+        for n, (e_, d) in enumerate(sira, 1):
+            out += [_adim(n), f'Attribute "{at}" At {r}{e_ * b}', f'Attribute "Dimmer" At {k["yog"] if d else k["alt"]}',
+                    f'Attribute "{at}" At Transition 100', 'Attribute "Dimmer" At Transition 0']
+    out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [_adim(1)]
+    return out
 
 
 def kare_sayisi(fn, k=None):
