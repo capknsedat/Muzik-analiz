@@ -167,10 +167,15 @@ def test_yeni_color_shift():
         assert sum(1 for x in c if x.startswith("Fixture ")) == 16 and c[-1] == "Step 1", sk
         F, t = e.kare_tablosu(k, 16, e.KARE_SEKIL[sk])
         assert all(0 <= v <= 100 for r in t for cc in r for v in cc)
-    # dolup boşalma: ilk çeyrekte sol yarı dolu sağ boş; son çeyrekte sol boş sağ dolu
-    k = e.temizle(dict(base, sekil="dolup_bosalma"))
-    assert e.dolup_bosalma_deger(k, 0.1, 0.2)[0] == 1 and e.dolup_bosalma_deger(k, 0.9, 0.2)[0] == 0
-    assert e.dolup_bosalma_deger(k, 0.1, 0.8)[0] == 0 and e.dolup_bosalma_deger(k, 0.9, 0.8)[0] == 1
+    # dolup boşalma: 6 birim sağdan gelip solda birikir; dolunca geri (son gelen sağa döner) ya da ileri (en soldaki sola çıkar)
+    k = e.temizle(dict(base, sekil="dolup_bosalma", yayilim="sol", blok=6))
+    assert k["blok"] == 6 and k["bosal"] == "geri"
+    L = 2 * 21 + 1.6
+    yan = lambda kk, z: [e.dolup_bosalma_deger(kk, (i + 0.5) / 12, z / L)[0] for i in range(12)]
+    assert sum(yan(k, 0.01)) <= 2 and yan(k, 21.5) == [1.0] * 12  # başta boş, dolunca hepsi
+    g, i_ = yan(k, 23.6), yan(dict(k, bosal="ileri"), 23.6)
+    assert g[0] == 1 and g[11] == 0 and i_[0] == 0 and i_[11] == 1
+    assert sum(yan(k, 43.5)) == 0
     # gidip dönen: gidişte kuyruk solda, dönüşte sağda
     k = e.temizle(dict(base, sekil="gidip_donen", bas_u=5, govde_u=5, kuyruk_u=10))
     k["tohum"] = 7
