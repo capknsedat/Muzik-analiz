@@ -351,10 +351,14 @@ def test_step_flyout():
     k = e.temizle({"tur": "pozisyon", "sekil": "step_flyout", "grup": "Spot", "boyut": 30})
     c = e.katman_komutlari(k, 120)
     assert "Fixture 201 + 203 + 205 + 207 + 209" in c and "Fixture 202 + 204 + 206 + 208 + 210" in c
-    assert c.count('Attribute "Tilt" At Transition 100') == 8 and c[-1] == "Step 1"
+    assert c.count('Attribute "Tilt" At Transition 100') == 8 and c[-1] == "Step 1" and not any('"Pan"' in x for x in c)
     i = c.index("Fixture 201 + 203 + 205 + 207 + 209")
-    assert c[i + 11:i + 14] == ["Step 1", 'Attribute "Tilt" At Relative 30', 'Attribute "Dimmer" At 100']
-    y = e.katman_komutlari(dict(k, sf_dizi="yarim", sf_eksen="pan"), 120)
+    assert c[i + 11:i + 14] == ["Step 1", 'Attribute "Tilt" At Relative 30', 'Attribute "Tilt" At Transition 100']
+    y = e.katman_komutlari(dict(k, sf_dizi="yarim", sf_tip="pan_makas"), 120)
+    for ad, (_, A, B) in e.SF_VARS.items():
+        assert len(A) == len(B) in (4, 6), ad
+        z = e.katman_komutlari(dict(k, sf_tip=ad), 120)
+        assert sum(1 for x in z if x.startswith("Step ")) == 2 * len(A) + 1, ad
     assert "Fixture 201 + 202 + 203 + 204 + 205" in y and any(x.startswith('Attribute "Pan" At Relative -30') for x in y)
     assert e.katman_komutlari(dict(k, grup="Yok", gruplar=["Yok"]), 120) is not None  # fikstür yoksa tilt'e düşer
 

@@ -311,8 +311,8 @@ def temizle(k):
         "cik": k.get("cik") is not False,
         # Dolup boşalma: geri (geldiği yere döner) / ileri (gittiği yönde çıkar)
         "bosal": "ileri" if k.get("bosal") == "ileri" else "geri",
-        # Step flyout: hareket ekseni (tilt / pan) ve dizilim (tek-çift / sol-sağ yarı)
-        "sf_eksen": "pan" if k.get("sf_eksen") == "pan" else "tilt",
+        # Step flyout: varyasyon (SF_VARS) ve dizilim (tek-çift / sol-sağ yarı)
+        "sf_tip": k.get("sf_tip") if k.get("sf_tip") in SF_VARS else "yukari_asagi",
         "sf_dizi": "yarim" if k.get("sf_dizi") == "yarim" else "tekcift",
         "kayma": int(_sayi(k.get("kayma"), 0, -16, 16)),
         "adet": int(_sayi(k.get("adet"), 0, 0, 512)),
@@ -1645,10 +1645,29 @@ def fw_bounce_deger(k, x, t):
     return 1.0, "#" + "".join("%02x" % round(c * 2.55) for c in en)
 
 
-# Step flyout: 4 adım. A grubu (tekler / sol yarı) önce çıkar, B grubu (çiftler / sağ yarı) önce iner; her hareket
-# Dimmer açık yapılır (hareket boyunca yanar), hareket bitince söner. (eksen değeri boyut çarpanı, dimmer 1 = Üst, 0 = Alt)
-SF_A = ((1, 1), (1, 0), (0, 1), (0, 0))      # merkez -> yukarı (yanık), bekle (sönük), yukarı -> merkez (yanık), bekle
-SF_B = ((0, 0), (-1, 1), (-1, 0), (0, 1))    # bekle, merkez -> aşağı (yanık), bekle, aşağı -> merkez (yanık)
+# Step flyout: ışık yalnız hareket ederken yanar. Her varyasyon: (ad, A adımları, B adımları); adım = (pan, tilt, dimmer)
+# pan / tilt Boyut çarpanı (-1..1), dimmer 1 = Üst, 0 = Alt. A = tekler / sol yarı, B = çiftler / sağ yarı. Düzenleyicide SF_JS aynı.
+SF_VARS = {
+    "yukari_asagi": ("Tekler yukarı, çiftler aşağı (4)",
+                     [(0, 1, 1), (0, 1, 0), (0, 0, 1), (0, 0, 0)], [(0, 0, 0), (0, -1, 1), (0, -1, 0), (0, 0, 1)]),
+    "hepsi_yukari": ("Sırayla yukarı kalkar (4)",
+                     [(0, 1, 1), (0, 1, 0), (0, 0, 1), (0, 0, 0)], [(0, 0, 0), (0, 1, 1), (0, 1, 0), (0, 0, 1)]),
+    "pan_makas": ("Pan makas: tekler sağa, çiftler sola (4)",
+                  [(1, 0, 1), (1, 0, 0), (0, 0, 1), (0, 0, 0)], [(0, 0, 0), (-1, 0, 1), (-1, 0, 0), (0, 0, 1)]),
+    "pan_ayni": ("Pan sırayla aynı yöne (4)",
+                 [(1, 0, 1), (1, 0, 0), (0, 0, 1), (0, 0, 0)], [(0, 0, 0), (1, 0, 1), (1, 0, 0), (0, 0, 1)]),
+    "capraz": ("Çapraz X: yukarı-sağ / yukarı-sol (4)",
+               [(1, 1, 1), (1, 1, 0), (0, 0, 1), (0, 0, 0)], [(0, 0, 0), (-1, 1, 1), (-1, 1, 0), (0, 0, 1)]),
+    "zikzak": ("Zikzak: yukarı, aşağıya geçer, ortaya (6)",
+               [(0, 1, 1), (0, 1, 0), (0, -1, 1), (0, -1, 0), (0, 0, 1), (0, 0, 0)],
+               [(0, 0, 0), (0, -1, 1), (0, -1, 0), (0, 1, 1), (0, 1, 0), (0, 0, 1)]),
+    "pan_zikzak": ("Pan zikzak: sağ, sola geçer, ortaya (6)",
+                   [(1, 0, 1), (1, 0, 0), (-1, 0, 1), (-1, 0, 0), (0, 0, 1), (0, 0, 0)],
+                   [(0, 0, 0), (-1, 0, 1), (-1, 0, 0), (1, 0, 1), (1, 0, 0), (0, 0, 1)]),
+    "kose": ("Köşe: yukarı, sonra yana, ortaya (6)",
+             [(0, 1, 1), (0, 1, 0), (1, 1, 1), (1, 1, 0), (0, 0, 1), (0, 0, 0)],
+             [(0, 0, 0), (0, 1, 1), (0, 1, 0), (-1, 1, 1), (-1, 1, 0), (0, 0, 1)]),
+}
 
 
 def step_flyout_gruplari(g, k):
@@ -1671,14 +1690,20 @@ def step_flyout_komutlari(k, g):
         return None
     b = int(k["boyut"])
     r = "Relative " if k.get("rel", True) else ""
-    at = "Pan" if k.get("sf_eksen") == "pan" else "Tilt"
+    _, A, B = SF_VARS.get(k.get("sf_tip"), SF_VARS["yukari_asagi"])
+    pan_var = any(p for p, _, _ in A + B)
+    tilt_var = any(t for _, t, _ in A + B)
     gk = _grup_komutu(g)
     out = ["ClearSelection", gk] + MX_SIFIR
-    for sec, sira in zip(gr, (SF_A, SF_B)):
+    for sec, sira in zip(gr, (A, B)):
         out += ["ClearSelection", _fixture_komutu(sec)] + MX_SIFIR
-        for n, (e_, d) in enumerate(sira, 1):
-            out += [_adim(n), f'Attribute "{at}" At {r}{e_ * b}', f'Attribute "Dimmer" At {k["yog"] if d else k["alt"]}',
-                    f'Attribute "{at}" At Transition 100', 'Attribute "Dimmer" At Transition 0']
+        for n, (p, t, d) in enumerate(sira, 1):
+            out.append(_adim(n))
+            if pan_var:
+                out += [f'Attribute "Pan" At {r}{p * b}', 'Attribute "Pan" At Transition 100']
+            if tilt_var:
+                out += [f'Attribute "Tilt" At {r}{t * b}', 'Attribute "Tilt" At Transition 100']
+            out += [f'Attribute "Dimmer" At {k["yog"] if d else k["alt"]}', 'Attribute "Dimmer" At Transition 0']
     out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [_adim(1)]
     return out
 
