@@ -243,6 +243,18 @@ def _ma3_cubuk(baglanti, ne, top=0, n=0):
         k = "pcall(function() if MZP then StopProgress(MZP) MZP=nil end end) Printf('MuzikAnaliz: gonderim bitti')"
     baglanti.komut(_lua(k))
 
+def ma3_bagli_uyari(baglanti, ac, ad=""):
+    """Konsol ekranında LIVE açıkken MA3'te sürekli duran çubuk: '<ad> bagli - konsola dokunmayin' (StartProgress). LIVE kapanınca kalkar."""
+    import re as _re
+    ad = _re.sub(r"[^A-Za-z0-9 _.-]", "", str(ad or ""))[:24] or "MuzikAnaliz"
+    if ac:
+        k = (f"pcall(function() if MZU then StopProgress(MZU) end MZU=StartProgress('MuzikAnaliz: {ad} bagli - lutfen konsola dokunmayin') "
+             f"SetProgressText(MZU,'{ad} programmer uzerinde calisiyor (LIVE)') end) Printf('MuzikAnaliz: {ad} bagli (LIVE), konsola dokunmayin')")
+    else:
+        k = "pcall(function() if MZU then StopProgress(MZU) MZU=nil end end) Printf('MuzikAnaliz: LIVE kapandi')"
+    baglanti.komut(_lua(k))
+
+
 def baglanti_testi(baglanti, dinle_port=8001, osc_satir=2, sure=3.0):
     """Bağlantı testi (sequence / timecode yazmadan): konsoldan cevap istenir (uzakta SendOSC, aynı bilgisayarda
     %TEMP% dosyası), sonra MA3 ekranının ortasında 'MuzikAnaliz bağlantısı tamam' kutusu açılır.

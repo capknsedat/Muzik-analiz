@@ -1678,7 +1678,7 @@ async function efAc(){$('#ef').style.display='flex';
   const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
   efGrupCiz();efPresetCiz();efCiz();efAnim()}
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
-$('#efx').onclick=()=>$('#ef').style.display='none';
+$('#efx').onclick=()=>{$('#ef').style.display='none';if($('#ef_live')&&$('#ef_live').checked){$('#ef_live').checked=false;$('#ef_livel').classList.remove('on');efUyari(false)}};
 // Konsoldaki presetler (MA3'ten al ile gelir): havuz sekmeleri; üstünden tutup renk kartına / renk kutusuna bırakılır
 const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam'};let PR_SURUK=null;
 // Galeri aç / kapa (seçim bu bilgisayarda hatırlanır)
@@ -1959,7 +1959,10 @@ async function efGonder(){EF.bos=false;if(EF_GIDIYOR){EF_BEKLE=true;return}EF_GI
   try{do{EF_BEKLE=false;const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam()});
     if(!ok){efLog(j.hata||'gönderilemedi');break}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}while(EF_BEKLE)}finally{EF_GIDIYOR=false}}
 $('#ef_gonder').onclick=efGonder;
-$('#ef_live').onchange=()=>{$('#ef_livel').classList.toggle('on',$('#ef_live').checked);if($('#ef_live').checked)efGonder()};
+/* LIVE açıkken MA3 ekranında '<kullanıcı> bağlı, konsola dokunmayın' çubuğu; LIVE kapanınca / ekran kapanınca / sayfa kapanınca kalkar */
+const efUyari=ac=>{efPost('efekt',{islem:'uyari',ac}).catch(()=>{})};
+$('#ef_live').onchange=()=>{const on=$('#ef_live').checked;$('#ef_livel').classList.toggle('on',on);efUyari(on);if(on)efGonder()};
+window.addEventListener('beforeunload',()=>{if($('#ef_live')&&$('#ef_live').checked)try{fetch('/api/efekt/'+JID,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({islem:'uyari',ac:false})})}catch(_){}});
 $('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});if(ok)EF.bos=true;efLog(ok?'ClearAll gönderildi (önizleme de karardı; gönderince ya da bir şey değiştirince yeniden oynar)':(j.hata||'hata'))};
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
   efLog(ok?j.komutlar.join('\n'):(j.hata||'hata'))};

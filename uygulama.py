@@ -835,6 +835,14 @@ def ma3_efekt_post(h, kind, job, fp, j):
         if q:
             q["exe"] = [{"no": x.get("no"), "ad": x.get("ad")} for x in sq.get("cues") or []]
         return h.send(200 if q else 502, json.dumps({"seq": q, "hata": hata}, ensure_ascii=False))
+    if islem == "uyari":  # Konsol ekranı LIVE: MA3'te "<kullanıcı> bağlı, dokunmayın" çubuğu aç / kapat
+        import getpass
+        try:
+            ad = getpass.getuser()
+        except Exception:
+            ad = ""
+        ma3_canli.ma3_bagli_uyari(bg, bool(j.get("ac")), ad)
+        return h.send(200, json.dumps({"ok": True}, ensure_ascii=False))
     if islem == "oner":
         return h.send(200, json.dumps({"katmanlar": efekt.oner(str(j.get("bolum") or ""), j.get("gruplar") or [])},
                                       ensure_ascii=False))
