@@ -1867,8 +1867,8 @@ function efYeni(tur){const g0=(EF.rig[EF.onz]||EF.rig[0])?.ad||'';  // soldan se
 // yeni katman görünsün: pencerede oraya kaydır ve kısa süre parlat (eklendiği anlaşılmıyordu)
 function efVurgula(i){const el=$('#ef_katmanlar'),k=el&&el.children[i];if(!k)return;k.classList.add('efyenik');try{k.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){k.scrollIntoView()}setTimeout(()=>k.classList.remove('efyenik'),1600)}
 // ---- Otomatik pozisyon (onaylı taslak): gruplar üstte, referans presetler, 14 aile × ayarlar, hepsi aynalı ----
-const AP_AILE=[['random','Random'],['yelpaze','Yelpaze'],['capraz','Çapraz X'],['paralel','Paralel'],['v','V / Ters V'],['dalga','Dalga'],['duvar','Duvar (upstage)'],['seyirci','Seyirci'],['zemin','Zemin halka'],['gok','Gökyüzü'],['kule','Kule (tek nokta)'],['tunel','Tünel'],['kenar','Kenar (side)'],['merkez','Merkeze topla'],['yildiz','Yıldız']];
-const AP_PAKET=AP_AILE.filter(a=>a[0]!=='random');  // paket yalnız 14 aile
+const AP_AILE=[['random','Random'],['yelpaze','Yelpaze'],['capraz','Çapraz X'],['paralel','Paralel'],['v','V / Ters V'],['dalga','Dalga'],['duvar','Duvar (upstage)'],['seyirci','Seyirci'],['zemin','Zemin halka'],['gok','Gökyüzü'],['kule','Kule (tek nokta)'],['tunel','Tünel'],['kenar','Kenar (side)'],['merkez','Merkeze topla'],['yildiz','Yıldız'],['zikzak','Zikzak'],['tekcift','Tek / çift (yukarı / aşağı)'],['merdiven','Merdiven'],['iki_nokta','İki noktaya toplama'],['ayna_capraz','Ayna çapraz'],['tac','Taç / şemsiye'],['kafes','Kafes'],['cicek','Çiçek (zemin halka)']];
+const AP_PAKET=AP_AILE.filter(a=>a[0]!=='random');  // paket: random dışındaki bütün aileler (22 x 3 dizilim = 66 preset)
 const AP_REF=[['C','Center'],['U','Upstage'],['D','Downstage'],['L','Pan sol'],['R','Pan sağ'],['Z','Zemin'],['G','Gökyüzü']];
 const AP={gr:null,aile:'yelpaze',W:60,T:20,O:0,K:10,A:0,Y:1,V:'A',ref:{},no:101,rs:1};
 try{Object.assign(AP,JSON.parse(localStorage.getItem('ef_apoz')||'{}'))}catch(_){}
@@ -1878,7 +1878,7 @@ const apKaydet=()=>{try{localStorage.setItem('ef_apoz',JSON.stringify({...AP,gr:
 function apFix(g){const F=[...(g.fikstur||[])].sort((a,b)=>(a.x-b.x)||(a.y-b.y)||(a.sira-b.sira)),S=new Map();
   F.forEach(f=>{const y=+f.y||0;if(!S.has(y))S.set(y,[]);S.get(y).push(f)});  // her grid Y satırı (bar) kendi içinde aynalanır
   return F.map(f=>{const L=S.get(+f.y||0),n=L.length,i=L.indexOf(f);return {f,i,n,t:n>1?(i-(n-1)/2)/((n-1)/2):0,j:Math.min(i,n-1-i)}})}
-function apHesap(aile,P,o){const {t,j}=o,W=P.W,Y=1,K=P.K;let pan=0,tilt=P.T+P.O,baz='C';const ab=Math.abs(t),tek=j%2===1;
+function apHesap(aile,P,o){const {t,j}=o;o.i=o.i??0;const W=P.W,Y=1,K=P.K;let pan=0,tilt=P.T+P.O,baz='C';const ab=Math.abs(t),tek=j%2===1;
   switch(aile){case'yelpaze':pan=Y*t*W;tilt+=K*ab;break;case'capraz':pan=-Y*t*W;tilt+=K*ab;break;case'paralel':pan=Y*Math.sign(t)*W*.5;tilt+=K*ab;break;
     case'v':pan=Y*t*W*.35;tilt+=K*(2*ab-1);break;case'dalga':pan=Y*t*W*.5;tilt+=Math.cos(Math.PI*t*1.5)*K;break;
     case'duvar':baz='U';pan=Y*t*W;tilt=P.O+K*ab;break;case'seyirci':baz='D';pan=Y*t*W*.6;tilt=P.O+K*ab;break;
@@ -1886,6 +1886,15 @@ function apHesap(aile,P,o){const {t,j}=o,W=P.W,Y=1,K=P.K;let pan=0,tilt=P.T+P.O,
     case'kule':pan=-Y*t*W*.5;tilt+=K*ab;break;case'tunel':pan=Y*t*W;tilt=(tek?1:-1)*Math.abs(P.T)+P.O;break;
     case'kenar':baz=t<0?'L':t>0?'R':'C';pan=Y*t*W*.2;tilt=P.O+K*ab;break;case'merkez':pan=-Y*t*W*.15;tilt=P.O+K*ab;break;
     case'yildiz':pan=tek?Y*t*W:-Y*t*W*.5;tilt+=tek?K:-K;break;
+    // v7.1 yeni aileler (i: satırdaki sıra, tek/çift dizilim için)
+    case'zikzak':pan=Y*t*W*.6;tilt+=(o.i%2?1:-1)*Math.max(6,Math.abs(K));break;
+    case'tekcift':pan=Y*t*W*.3;tilt+=(o.i%2?1:-1)*(Math.abs(K)+10);break;
+    case'merdiven':pan=Y*t*W*.4;tilt+=K*1.5*(t+1)/2-K*.75;break;
+    case'iki_nokta':pan=Y*(Math.sign(t)*.5-t)*W;tilt+=K*.5;break;  // sol yarı soldaki noktaya, sağ yarı sağdakine toplanır
+    case'ayna_capraz':pan=-Y*Math.sign(t)*W*(.4+.4*ab);tilt+=K*ab;break;  // sol yarı sağa, sağ yarı sola çapraz
+    case'tac':baz='G';pan=Y*t*W;tilt=P.O+K*(1-ab);break;  // dışa ve yukarı açılan kubbe
+    case'kafes':pan=(o.i%2?1:-1)*Y*t*W;tilt+=K*ab;break;  // tekler yelpaze, çiftler çapraz: birbirini keser
+    case'cicek':baz='Z';pan=Y*t*W*(tek?.6:.3);tilt=P.O+K*(tek?1:.5);break;
     case'random':{const r=k=>{const x=Math.sin((P.rs||1)*9301+j*49297+k*233)*43758.5453;return x-Math.floor(x)};  // aynalı rastgele: soldaki ile sağdaki eşi aynı sayıyı alır, pan işareti ters
       pan=Math.sign(t)*(r(1)*2-1)*Math.max(W,20);tilt+=(r(2)*2-1)*Math.max(Math.abs(K),15);break}}
   if(P.V==='B')tilt+=tek?10:-10;else if(P.V==='C')pan=-pan*1.5;
@@ -1940,7 +1949,7 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   const ad0=()=>{const a=(AP_AILE.find(a=>a[0]===AP.aile)||[,''])[1];return a+' '+AP.V};
   $('#ap_prog').onclick=()=>yolla({liste:apMasa(AP.aile,AP)},'Programmer\'a yazıldı: '+ad0());
   $('#ap_yaz').onclick=()=>yolla({liste:apMasa(AP.aile,AP),kaydet:AP.no,ad:ad0()},'Preset yazıldı: '+ad0()+' (2.'+AP.no+'\'dan ilk boş)');
-  $('#ap_paket').onclick=()=>{const P=[];for(const [a,ad] of AP_PAKET)for(const v of ['A','B','C'])P.push({liste:apMasa(a,{...AP,V:v}),kaydet:AP.no,ad:ad+' '+v});yolla({poz_paket:P,liste:P[0].liste},'42 preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
+  $('#ap_paket').onclick=()=>{const P=[];for(const [a,ad] of AP_PAKET)for(const v of ['A','B','C'])P.push({liste:apMasa(a,{...AP,V:v}),kaydet:AP.no,ad:ad+' '+v});yolla({poz_paket:P,liste:P[0].liste},P.length+' preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
 function apAc(ac){const el=$('#ef_apoz');if(!el)return;el.style.display=ac?'block':'none';const k=$('#ef_katmanlar');if(k)k.style.display=ac?'none':'';$('#ef_apoz_ac').classList.toggle('on',ac);if(ac)apCiz()}
 $('#ef_apoz_ac').onclick=()=>apAc($('#ef_apoz').style.display==='none');
 $('#ef_ekle_h').onclick=()=>efYeni('hazir');$('#ef_ekle_f').onclick=()=>efYeni('firework');$('#ef_ekle_c').onclick=()=>efYeni('piksel');$('#ef_ekle_a').onclick=()=>efYeni('adim');
