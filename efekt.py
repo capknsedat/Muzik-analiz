@@ -983,11 +983,23 @@ FW_HAZIR = {
     "İki yana karışık (X)": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 0, 360, 0),
     "Dört yana karışık (XY)": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 2, 360, 360),
     "İki yana yarım tur (X)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 180, 0),
+    "Çift kıvılcım": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 0, 0, 720, 0),
+    "Sakin parıltı": ((8, 12, 90), (0, 10, 10), (0, 40, 40), (40, 25, 0), True, 0, 0, 360, 0),
+    "Kesik vuruş": ((1, 1, 20), (0, 0, 0), (0, 5, 5), (80, 60, 0), False, 0, 0, 360, 0),
+    "Sönen meteor": ((2, 6, 100), (0, 0, 0), (0, 90, 90), (70, 30, 0), False, 0, 0, 360, 0),
+    "Yağmur (Y)": ((1, 3, 60), (0, 0, 0), (0, 60, 60), (60, 40, 0), True, 0, 0, 0, 360),
+    "Uzun kuyruk iki yana": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), True, 2, 0, 360, 0),
+    "Hızlı dört yana": ((1, 4, 40), (0, 0, 0), (0, 25, 25), (60, 40, 0), True, 2, 2, 360, 360),
+    "Spiral (XY yarım)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 2, 180, 180),
+    "Çift tur (X)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, 720, 0),
+    "Dışa uzun kuyruk": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), False, 2, 0, 360, 0),
+    "Yavaş akış": ((6, 20, 100), (0, 0, 0), (0, 60, 60), (50, 35, 0), False, 0, 0, 360, 0),
+    "Parti karışık": ((1, 2, 35), (0, 0, 0), (0, 40, 40), (75, 55, 0), True, 2, 2, 360, 360),
 }
 # eski (İngilizce) adlar: kayıtlı şovlar açılınca Türkçe karşılığına çevrilir
 FW_ESKI = {"Firework Original": "Klasik kıvılcım", "Soft Spark": "Yumuşak kıvılcım", "Long Tail": "Uzun kuyruk", "Fast Spark": "Hızlı kıvılcım", "Off Shuffle": "Karışıksız sıra", "X Wings 2": "İki yana (X)", "Y Wings 2": "İki yana (Y)", "XY Wings 2": "Dört yana (XY)", "X Wings 2 Shuffle": "İki yana karışık (X)", "XY Wings 2 Shuffle": "Dört yana karışık (XY)", "X Wings 2 0-180": "İki yana yarım tur (X)", "Golden Violet": "Altın mor", "Electric Blue": "Elektrik mavisi", "Sunset Sky": "Gün batımı", "Amber Teal": "Amber turkuaz", "Pink Ocean": "Pembe okyanus", "Violet Gold": "Mor altın", "Blue Gold": "Mavi altın", "Red Ice": "Kırmızı buz", "Lime Purple": "Limon mor", "Cyan Coral": "Camgöbeği mercan", "Magenta Lime": "Magenta limon", "Royal Gold": "Kraliyet altını", "Tropical": "Tropik", "Fire Storm": "Ateş fırtınası", "Aurora": "Şafak", "Cherry Blossom": "Kiraz çiçeği", "Ocean Depths": "Derin okyanus", "Emerald Glow": "Zümrüt", "Rose Gold": "Gül altını", "Neon Party": "Neon parti", "Citrus": "Narenciye", "Ice Fire": "Buz ateş", "Ruby Gold": "Yakut altın", "Northern Lights": "Kuzey ışıkları"}
 # hazır seçilince renkleri de gelir (Palet sonra değiştirilebilir)
-FW_HAZIR_PALET = {"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı"}
+FW_HAZIR_PALET = {"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı", "Çift kıvılcım": "Pembe okyanus", "Sakin parıltı": "Kiraz çiçeği", "Kesik vuruş": "Buz ateş", "Sönen meteor": "Derin okyanus", "Yağmur (Y)": "Zümrüt", "Uzun kuyruk iki yana": "Yakut altın", "Hızlı dört yana": "Magenta limon", "Spiral (XY yarım)": "Şafak", "Çift tur (X)": "Narenciye", "Dışa uzun kuyruk": "Camgöbeği mercan", "Yavaş akış": "Mavi altın", "Parti karışık": "Neon parti"}
 FW_ATTR = ("Dimmer", "ColorRGB_R", "ColorRGB_G", "ColorRGB_B")
 
 
