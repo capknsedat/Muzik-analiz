@@ -229,3 +229,11 @@ Timecode içe alındıktan sonra plugin, timecode ağacında (grup → track) ad
 `Assign Appearance N At <track:ToAddr()>` dener, olmazsa `track:Set("Appearance", ShowData().Appearances[N])`.
 Track sırası ve adları PDF'teki şerit çizelgesiyle birebir aynı. **Konsolda doğrulanacak:** track'e atamanın kabul edilip
 edilmediği (edilmezse MA3 rengi yine hedef sequence'ın görünümünden gösterir).
+
+## İki bilgisayar (1 Aralık 2026, sedat'ın düzeni)
+MA3 onPC Alienware'de (2.0.0.11), exe ve Depence Legion'da (2.0.0.1), aralarında direkt Cat6. Çalışan ayar:
+- Exe: Konsol IP 2.0.0.11, port 8000, Geri bilgi OSC satırı = MA3'te 8001'e gönderen satırın numarası (sedat'ta 1), dinleme portu 8001.
+- MA3 In & Out > OSC: 8001 satırı Send açık, Destination 2.0.0.1; 8000 satırı (prefix gma3) Receive + Receive Command açık.
+- Direkt kablo Windows'ta "Tanımlanmayan ağ" = Ortak profil, gelen UDP kesilir. Legion'da yönetici PowerShell:
+  New-NetFirewallRule -DisplayName "MuzikAnaliz OSC 8001" -Direction Inbound -Protocol UDP -LocalPort 8001 -Action Allow -Profile Any
+- Aynı bilgisayarda cevap %TEMP% dosyasından okunduğu için satır numarası hatası fark edilmiyordu; ayrı bilgisayarda SendOSC şart (2.5.1.1'de çalıştı).
