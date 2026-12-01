@@ -1672,8 +1672,8 @@ const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam'};let PR_SURU
 // önizleme büyüt / küçült (hatırlanır)
 function onzBuyuk(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('onzbuyuk',ac);const t=$('#ef_onzb');if(t)t.textContent=ac?'⤡ Küçült':'⤢ Büyüt';try{localStorage.setItem('ef_onzb',ac?'1':'0')}catch(_){}}
 setTimeout(()=>{let ac=false;try{ac=localStorage.getItem('ef_onzb')==='1'}catch(_){}onzBuyuk(ac);const t=$('#ef_onzb'),c=$('#ef_cv'),tg=()=>onzBuyuk(!$('#ef .body').classList.contains('onzbuyuk'));if(t)t.onclick=tg;if(c)c.ondblclick=tg},0);
-function galDurum(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('galkapali',!ac);const t=$('#ef_galac');if(t)t.textContent=ac?'▾ Galeriyi kapat':'▸ Galeriyi aç';if(ac)galeriCiz()}
-{let ac=false;try{ac=localStorage.getItem('ef_gal')==='1'}catch(_){}setTimeout(()=>{galDurum(ac);const t=$('#ef_galac');if(t)t.onclick=()=>{ac=!$('#ef .body').classList.contains('galkapali')?false:true;try{localStorage.setItem('ef_gal',ac?'1':'0')}catch(_){}galDurum(ac)}},0)}
+function galDurum(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('galkapali',!ac);const t=$('#ef_galac');if(t)t.textContent=ac?'▾ Galeriyi kapat':'▸ Galeriyi aç';if(ac)try{galeriCiz()}catch(_){}}
+{let ac=false;try{ac=localStorage.getItem('ef_gal')==='1'}catch(_){}setTimeout(()=>{const t=$('#ef_galac');if(t)t.onclick=()=>{ac=$('#ef .body').classList.contains('galkapali');try{localStorage.setItem('ef_gal',ac?'1':'0')}catch(_){}galDurum(ac)};galDurum(ac)},0)}/* düğme önce bağlanır: açılışta galeri çizilemezse (şarkı yokken) düğme ölü kalıyordu */
 // Mirror kutusu (onaylı taslak surum67/mirror_taslak.png): Pan / Tilt ters, ayna ekseni, küçük çizim
 function aynaKutu(k){const on=k.ayna_pan||k.ayna_tilt,e=k.ayna_eksen||'x',n=8,W=300,H=84;let svg=`<svg width="${W}" height="${H}" style="background:#0c0c0c;border:1px solid #333;border-radius:3px;flex:none">`;
   if(e!=='tekcift')svg+=`<line x1="${W/2}" y1="4" x2="${W/2}" y2="${H-4}" stroke="#e9c46a" stroke-dasharray="4 3"/>`;
