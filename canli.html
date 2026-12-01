@@ -35,6 +35,11 @@ td.ad{cursor:grab;user-select:none}td.ad .tut{opacity:.4;margin-right:5px;letter
 #dis{text-align:center;font:12px Consolas,monospace;color:#8f8f8f;min-height:16px}
 .tus{display:flex;gap:5px;justify-content:center;margin:8px 0 6px}
 .tus button{width:58px;height:42px;font-size:19px}
+.tus.mal{margin:6px 0 -3px}.tus.mal button{height:18px;font-size:10px;padding:0;line-height:16px;color:#aaa}
+.tus.mal button.var{color:var(--acc);border-color:var(--acc)}.tus.mal button.bek{background:var(--acc);color:#111;animation:mbek .6s infinite alternate}
+@keyframes mbek{to{opacity:.45}}
+#midi_liste{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 8px;align-items:center;font-size:12px}
+#midi_liste button{padding:1px 8px;font-size:11px}#midi_liste .mut{color:#999}
 #bar{height:12px;background:#000;border:1px solid #333;border-radius:2px;position:relative;cursor:default;overflow:hidden;touch-action:none;user-select:none}
 #bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ma-gold);opacity:.8}
 #zaman{display:flex;justify-content:space-between;color:#8f8f8f;font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
@@ -76,6 +81,7 @@ body.ayar #ayarlar{height:100vh}
     <div id="tc">--:--:--:--</div>
     <div id="dis"></div>
     <div id="bar"><i></i></div><div id="zaman"><span id="z0">0:00</span><span id="z1">0:00</span></div>
+    <div class="tus mal" id="midi_al" style="display:none" title="MIDI: Al'a bas, sonra cihazda pad / tuşa bas. O tuş artık bu düğme gibi çalışır"><button data-a="onceki">al</button><button data-a="cal">al</button><button data-a="dur">al</button><button data-a="sonraki">al</button></div>
     <div class="tus"><button id="b_onc" title="Önceki (←)">⏮</button><button id="b_cal" class="main" title="Çal / duraklat (boşluk)">▶</button><button id="b_dur" title="Dur (Esc)">⏹</button><button id="b_son" title="Sonraki (→)">⏭</button></div>
     <div class="pills"><span class="pl">Giden</span><span class="pill" id="p_ses">Ses kapalı</span><span class="pill" id="p_ltc">LTC</span><span class="pill" id="p_art">Art-Net</span><span class="pill" id="p_mtc">MTC</span></div>
     <div class="pills" style="margin-top:4px"><span class="pl">Gelen</span><span class="pill" id="p_chase">Dış senkron</span></div>
@@ -132,6 +138,10 @@ body.ayar #ayarlar{height:100vh}
   <p class="note">onPC'de önce Menü › Network'te bir session başlat (aynı PC'de 127.0.0.1): session yokken OSC portu açılmaz. Sonra MA3'te: Menü › In &amp; Out › OSC: yeni satır, Receive ve Receive Command açık, aynı port ve prefix. Test, MA3'te test numaralarına bir sequence ve bir timecode (marker + olay) kurar ve her adımın sonucunu System Monitor'e yazar.</p>
   <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="main" id="b_ma3test">Bağlantıyı test et</button><span id="ma3_sonuc" class="note" style="margin:0"></span></div>
   <pre id="ma3_log" style="display:none;max-height:150px;overflow:auto;background:#000;border:1px solid #333;padding:6px;font-size:11px;color:#bbb;white-space:pre-wrap"></pre></div></div>
+  <div class="mawin"><div class="mt">MIDI kontrol (pad / tuş ile setlist)</div><div class="mb"><div class="f">
+    <label style="grid-column:1/-1">MIDI cihazı (USB ya da ağdan rtpMIDI)<select id="a_midi_kontrol_port" class="midig"></select></label>
+    <div id="midi_liste"></div>
+  </div><p class="note">Cihazı seç, sonra çalma düğmelerinin üstündeki küçük "al"a bas ve cihazda bir pad / tuşa bas: o tuş artık o düğme gibi çalışır. Nota, CC ve Program Change olur; aynı tuş başka işe atanmışsa oradan kalkar. Ağdan gelen MIDI için Windows'ta rtpMIDI kur; oturum açınca burada port olarak görünür.</p></div></div>
   <div class="mawin"><div class="mt">Dış senkron (chase)</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_chase_acik"> Açık</label>
     <label>Kaynak<select id="a_chase_kaynak"><option value="ltc">LTC (ses girişi)</option><option value="artnet">Art-Net timecode (ağ)</option><option value="mtc">MIDI Timecode (MTC)</option></select></label>
@@ -165,7 +175,7 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk','hizli_ac'];
-const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','osc_satir','dinle_port']};
+const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],midi_kontrol:['port'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','osc_satir','dinle_port']};
 let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}
@@ -175,7 +185,7 @@ function ayarCiz(){
   const opt=(l,k)=>'<option value="">Sistem varsayılanı</option>'+l.map(c=>{const ad=c.ad+' ('+c.api+')';return `<option value="${esc(ad)}">${esc(ad)} · ${k==='o'?c.cikis+' çıkış':c.giris+' giriş'}</option>`}).join('');
   el('cihaz').innerHTML=opt(out,'o');el('chase_cihaz').innerHTML=opt(inp,'i');
   const mo=(l,v)=>'<option value="">'+(l.length?'seç…':'MIDI port bulunamadı')+'</option>'+[...new Set([...l,...(v?[v]:[])])].map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');
-  el('mtc_port').innerHTML=mo(MIDI.c,A.mtc.port);el('chase_midi_port').innerHTML=mo(MIDI.g,A.chase.midi_port);
+  el('mtc_port').innerHTML=mo(MIDI.c,A.mtc.port);el('chase_midi_port').innerHTML=mo(MIDI.g,A.chase.midi_port);el('midi_kontrol_port').innerHTML=mo(MIDI.g,(A.midi_kontrol||{}).port);
   document.querySelectorAll('select.agk').forEach(sel=>{const bd=sel.dataset.bosd||'',v=sel.id==='a_artnet_kart'?(A.artnet.kart||''):(A.chase.artnet_ip||bd);
     const l=AG.map(k=>[k.ip,(k.ad?k.ad+' · ':'')+k.ip]);if(v&&v!==bd&&!AG.some(k=>k.ip===v))l.push([v,v+' (şu an yok)']);
     sel.innerHTML=`<option value="${bd}">${esc(sel.dataset.bos)}</option>`+l.map(([i,t])=>`<option value="${esc(i)}">${esc(t)}</option>`).join('')});
@@ -292,6 +302,16 @@ $('#b_ma3test').onclick=async()=>{const r=$('#ma3_sonuc'),lg=$('#ma3_log');r.tex
   catch(e){r.textContent=e.message}};
 $('#b_vpen').onclick=ekranaBagla;
 
+const MIDI_AD={cal:'Çal / duraklat',dur:'Dur',onceki:'Önceki',sonraki:'Sonraki'};let MIDI_ES='';
+function midiCiz(m){if(!m)return;const al=$('#midi_al');al.style.display=m.port?'':'none';
+  al.querySelectorAll('button').forEach(b=>{const a=b.dataset.a,v=m.esle[a];b.className=m.ogren===a?'bek':(v?'var':'');b.textContent=m.ogren===a?'bas…':(v?'🎹':'al');
+    b.title=m.ogren===a?'Cihazda pad / tuşa bas (vazgeçmek için tekrar tıkla)':(v?MIDI_AD[a]+': '+v+' · değiştirmek için tıkla':MIDI_AD[a]+': MIDI tuşu ata')});
+  const k=JSON.stringify(m);if(k===MIDI_ES)return;MIDI_ES=k;const l=$('#midi_liste');if(!l)return;
+  l.innerHTML=Object.entries(MIDI_AD).map(([a,ad])=>`<b>${ad}</b><span class="mut">${m.ogren===a?'pad / tuşa bas…':esc(m.esle[a]||'atanmadı')}</span><button data-al="${a}"${m.port?'':' disabled'}>${m.ogren===a?'Vazgeç':'Al'}</button><button data-sil="${a}"${m.esle[a]?'':' disabled'}>Sil</button>`).join('')
+    +`<span class="mut" style="grid-column:1/-1">${m.port?(m.acik?'Bağlı':'Açılamadı')+(m.son?' · son gelen: '+esc(m.son):''):'Önce cihaz seç'}</span>`;
+  l.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>komut('midi_ogren',D.midi&&D.midi.ogren===b.dataset.al?'':b.dataset.al));
+  l.querySelectorAll('[data-sil]').forEach(b=>b.onclick=()=>komut('midi_sil',b.dataset.sil))}
+$('#midi_al').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;komut('midi_ogren',D.midi&&D.midi.ogren===b.dataset.a?'':b.dataset.a)});
 async function komut(k,d){try{goster(await api('komut',{k,d}))}catch(e){hata(e.message)}}
 $('#b_cal').onclick=()=>komut(D.durum==='caliyor'?'duraklat':'oynat');
 $('#b_dur').onclick=()=>komut('dur');$('#b_onc').onclick=()=>komut('onceki');$('#b_son').onclick=()=>komut('sonraki');
@@ -328,7 +348,7 @@ function goster(d){if(A&&A.ma3&&d&&'ma3_ip' in d){A.ma3.ip=d.ma3_ip;A.ma3.oto_pl
   CSAAT.ver(d);$('#tc').classList.toggle('cal',d.durum==='caliyor');if(d.tc_sn==null)$('#tc').textContent=d.tc;
   $('#ad').textContent=d.ad?`${d.indeks+1}. ${d.ad}${d.video?'  🎬':''}`:'Setlist boş';
   $('#durumt').textContent=DURUM[d.durum]||d.durum;
-  $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';
+  $('#b_cal').textContent=d.durum==='caliyor'?'⏸':'▶';midiCiz(d.midi);
   const s=$('#p_ses'),mz=(d.ayar_ozet||{}).muzik||[];s.textContent=(d.ses==='kapalı'?'Müzik: ses kapalı':'Müzik: ses kartı çıkış '+mz.filter(x=>x>0).join('-'))+(d.takilma?' · takılma '+d.takilma:'');s.title=d.ses+(d.takilma?' · ses kartı '+d.takilma+' kez boş kaldı (cızırtı / kesilme)':'');s.className='pill'+(d.ses==='kapalı'?'':' on');$('#ses_bilgi').textContent=d.ses;
   if(A&&d.ayar_ozet){A.ltc_kanal=d.ayar_ozet.ltc_kanal;A.artnet.gonder=d.ayar_ozet.artnet;A.chase.acik=d.ayar_ozet.chase;A.mtc.gonder=d.ayar_ozet.mtc}
   if(A){const o=d.ayar_ozet||{},P=(id,on,t,ti,c)=>{const e=$('#'+id);e.className='pill'+(c||(on?' on':''));e.textContent=t;e.title=ti||''};

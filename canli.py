@@ -44,10 +44,23 @@ VARSAYILAN = {
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
+    # MIDI kontrol: pad / tuş / knob ile setlist (USB ya da ağdan rtpMIDI). esle: {aksiyon: {"tip": nota|cc|pc, "kanal": 1-16, "no": n}}
+    "midi_kontrol": {"port": "", "esle": {}},
     "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": "",
             "tc_no": "", "ofset_kare": 0, "tc_slot": 1, "osc_satir": 2, "dinle_port": 8001,
             "oto_play": False},  # oto_play: setlistte parça değişince MA3'te o parçanın timecode'u seçilir, önceki parçanın sequence'ları Off
 }
+
+
+MIDI_AKSIYON = {"cal": "Çal / duraklat", "dur": "Dur", "onceki": "Önceki", "sonraki": "Sonraki"}
+
+
+def midi_yazi(e):
+    no = int(e.get("no") or 0)
+    if e.get("tip") == "nota":
+        ad = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][no % 12] + str(no // 12 - 1)
+        return f"Nota {no} ({ad}) · K{e.get('kanal')}"
+    return f"{'CC' if e.get('tip') == 'cc' else 'Program'} {no} · K{e.get('kanal')}"
 
 
 def _sd():
@@ -360,11 +373,17 @@ class Motor:
         self.mtc_okuyucu = None
         self._midi_cikis_ad = ""
         self._mtc_son = None
+        self.kontrol_giris = None
+        self._kontrol_ad = ""
+        self.midi_ogren = None  # "Al" basıldı: gelen ilk pad / tuş bu aksiyona atanır
+        self.midi_son = ""  # en son gelen MIDI (ekranda görünür)
+        self._midi_t = {}
         _oncelik_ver(surec=True)
         threading.Thread(target=self._isit, daemon=True).start()
         threading.Thread(target=self._video_sesleri_hazirla, daemon=True).start()
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
+        threading.Thread(target=self.kontrol_ac, daemon=True).start()
 
     # ---- kayıt ----
     def _yol(self, ad):
@@ -381,6 +400,7 @@ class Motor:
             import mtc  # eski sürüm bozuk Türkçe port adı kaydetmiş olabilir
             self.ayar["mtc"]["port"] = mtc._duz(self.ayar["mtc"].get("port") or "")
             self.ayar["chase"]["midi_port"] = mtc._duz(self.ayar["chase"].get("midi_port") or "")
+            self.ayar["midi_kontrol"]["port"] = mtc._duz(self.ayar["midi_kontrol"].get("port") or "")
         except Exception:
             pass
         try:
@@ -475,6 +495,7 @@ class Motor:
             self.ses_ac()
         else:
             self.mtc_ac()
+            self.kontrol_ac()
 
     # ---- ses akışı ----
     def ses_ac(self):
@@ -482,6 +503,7 @@ class Motor:
         self.ses_kapat()
         self.hata = ""
         a = self.ayar
+        self.kontrol_ac()  # chase aynı MIDI portu açacaksa kontrol kendi açtığını önce bıraksın
         try:
             sd = _sd()
             dev = _cihaz_bul(a["cihaz"])
@@ -522,12 +544,93 @@ class Motor:
             try:
                 import mtc
                 self.mtc_okuyucu = mtc.Okuyucu()
-                self.midi_giris = mtc.giris_ac(c.get("midi_port") or "",
-                                               lambda msg: self.mtc_okuyucu.besle(msg, time.monotonic()))
+                def mcb(msg):
+                    self.mtc_okuyucu.besle(msg, time.monotonic())
+                    if self._kontrol_ortak():
+                        self.midi_geldi(msg)
+                self.midi_giris = mtc.giris_ac(c.get("midi_port") or "", mcb)
             except Exception as e:
                 self.midi_giris = None
                 self.hata = (self.hata + " · " if self.hata else "") + f"MIDI girişi açılamadı: {e}"
         self.mtc_ac()
+        self.kontrol_ac()
+
+    # ---- MIDI kontrol (pad / tuş ile setlist) ----
+    def _kontrol_ortak(self):
+        """Kontrol cihazı chase'in MTC girişiyle aynı port mu (Windows'ta bir port iki kez açılamıyor: o zaman chase girişi paylaşılır)."""
+        import mtc
+        c, k = self.ayar["chase"], self.ayar["midi_kontrol"].get("port") or ""
+        return bool(k) and c.get("acik") and c.get("kaynak") == "mtc" and mtc._kok(c.get("midi_port")) == mtc._kok(k)
+
+    def kontrol_ac(self):
+        """MIDI kontrol girişini ayara göre açar / kapatır."""
+        import mtc
+        ad = self.ayar["midi_kontrol"].get("port") or ""
+        istenen = "" if (not ad or self._kontrol_ortak()) else ad
+        if self.kontrol_giris is not None and self._kontrol_ad != istenen:
+            try:
+                self.kontrol_giris.close_port()
+            except Exception:
+                pass
+            self.kontrol_giris, self._kontrol_ad = None, ""
+        if istenen and self.kontrol_giris is None:
+            try:
+                import rtmidi
+                g = rtmidi.MidiIn()
+                n = mtc._bul(g, istenen)
+                if n < 0:
+                    raise RuntimeError(f"bulunamadı: {mtc._duz(istenen)}")
+                g.open_port(n)
+                g.ignore_types(sysex=True, timing=True, active_sense=True)
+                g.set_callback(lambda ev, data=None: self.midi_geldi(ev[0]))
+                self.kontrol_giris, self._kontrol_ad = g, istenen
+                self._hata_sil("MIDI kontrol")
+            except Exception as e:
+                self.hata = (self.hata + " · " if self.hata else "") + f"MIDI kontrol girişi açılamadı: {e}"
+
+    @staticmethod
+    def midi_coz(msg):
+        """Ham MIDI -> (tip, kanal, no) ya da None. Yalnız basma sayılır: Note On (hız > 0), CC (değer > 0), Program Change."""
+        if not msg or len(msg) < 2:
+            return None
+        t, ch = msg[0] & 0xF0, (msg[0] & 0x0F) + 1
+        if t == 0x90 and len(msg) > 2 and msg[2] > 0:
+            return "nota", ch, msg[1]
+        if t == 0xB0 and len(msg) > 2 and msg[2] > 0:
+            return "cc", ch, msg[1]
+        if t == 0xC0:
+            return "pc", ch, msg[1]
+        return None
+
+    def midi_geldi(self, msg):
+        m = self.midi_coz(list(msg))
+        if not m:
+            return
+        tip, ch, no = m
+        self.midi_son = midi_yazi({"tip": tip, "kanal": ch, "no": no})
+        esle = self.ayar["midi_kontrol"].setdefault("esle", {})
+        if self.midi_ogren:
+            aks, self.midi_ogren = self.midi_ogren, None
+            for k in [k for k, v in esle.items() if (v.get("tip"), v.get("kanal"), v.get("no")) == m]:
+                del esle[k]  # aynı tuş iki işe atanmasın
+            esle[aks] = {"tip": tip, "kanal": ch, "no": no}
+            self._midi_t[aks] = time.monotonic()  # öğrenirken basılan tuş hemen çalıştırmasın
+            self.kaydet()
+            return
+        for aks, v in list(esle.items()):
+            if (v.get("tip"), int(v.get("kanal") or 0), int(v.get("no") or -1)) == m:
+                t = time.monotonic()
+                if t - self._midi_t.get(aks, 0) < 0.25:  # knob / pad tekrarları
+                    return
+                self._midi_t[aks] = t
+                threading.Thread(target=self._midi_aksiyon, args=(aks,), daemon=True).start()
+                return
+
+    def _midi_aksiyon(self, aks):
+        if aks == "cal":
+            self.komut("duraklat" if self.durum == "caliyor" else "oynat")
+        elif aks in ("oynat", "duraklat", "dur", "sonraki", "onceki"):
+            self.komut(aks)
 
     def mtc_ac(self):
         """MTC çıkış portunu ayara göre açar / kapatır."""
@@ -863,6 +966,13 @@ class Motor:
         threading.Thread(target=self.git, args=(i,), kwargs={"cal": cal, "_g": g}, daemon=True).start()
 
     def komut(self, k, deger=None):
+        if k == "midi_ogren":  # "Al": sıradaki pad / tuş bu aksiyona (boş = vazgeç)
+            self.midi_ogren = str(deger) if deger in MIDI_AKSIYON else None
+            return
+        if k == "midi_sil":
+            self.ayar["midi_kontrol"].setdefault("esle", {}).pop(str(deger), None)
+            self.kaydet()
+            return
         if self.stream is None and k in ("oynat", "git") and not self.hata:
             self.ses_ac()
         if k == "oynat":
@@ -946,7 +1056,10 @@ class Motor:
              "video": bool(it) and os.path.splitext(it["dosya"])[1].lower() in (".mp4", ".mov", ".mkv", ".webm", ".m4v"),
              "surum": getattr(self, "surum", 0), "adet": len(self.setlist["parcalar"]),
              "ma3_ip": self.ayar["ma3"].get("ip") or "", "oto_play": bool(self.ayar["ma3"].get("oto_play")),  # panel Ayarlar'da değişeni hemen görsün
-             "analiz": (it or {}).get("analiz") or ""}  # düzenleyici çalan şarkıyı açıp çizgiyi setlistle yürütür
+             "analiz": (it or {}).get("analiz") or "",
+             "midi": {"port": self.ayar["midi_kontrol"].get("port") or "", "acik": self.kontrol_giris is not None or bool(self._kontrol_ortak() and self.midi_giris),
+                      "ogren": self.midi_ogren, "son": self.midi_son,
+                      "esle": {k: midi_yazi(v) for k, v in (self.ayar["midi_kontrol"].get("esle") or {}).items()}}}  # düzenleyici çalan şarkıyı açıp çizgiyi setlistle yürütür
         dis = self._dis()
         if dis:
             d["dis_tc"] = tc_yazi(dis[0], dis[2])
