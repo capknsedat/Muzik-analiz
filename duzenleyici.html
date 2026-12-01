@@ -121,7 +121,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef .body>*{min-height:0;margin:0!important;overflow:auto}
 #ef_a_grp{grid-area:1/1/3/2}#ef_a_onz{grid-area:1/2;display:flex;flex-direction:column}#ef_a_tip{grid-area:3/1}#ef_a_ayar{grid-area:2/2}#ef_a_gal{grid-area:3/2}#ef_onz{display:none}
 /* galeri kapalı (varsayılan): galeri tek satır, ayar çerçevesi aşağı uzar (MAtricks vb. görünsün); Bölüm tek satır */
-#ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.galkapali #ef_galeri{display:none}
+#ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.onzbuyuk #ef_a_onz{grid-area:1/1/4/3}#ef .body.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef .body.onzbuyuk #ef_cv{flex:1;min-height:0;height:auto!important}/* büyük önizleme: bütün pencere */#ef_onzb{margin-left:6px;padding:1px 8px;font-size:11.5px}#ef_cv{cursor:zoom-in}#ef .body.onzbuyuk #ef_cv{cursor:zoom-out}#ef .body.galkapali #ef_galeri{display:none}
 #ef .body.galkapali #ef_a_gal,#ef .body.galkapali #ef_a_tip{overflow:hidden;padding-top:6px;padding-bottom:6px}#ef .body.galkapali #ef_a_tip{display:flex;align-items:center;gap:8px}#ef .body.galkapali #ef_a_tip h4{margin:0}#ef .body.galkapali #ef_a_tip .row{flex:1;margin:0}
 #ef_a_gal h4{display:flex;align-items:center;gap:6px}#ef_galac{margin-left:auto}
 #ef_a_onz canvas{flex:1;min-height:0;height:auto!important}#ef_a_ayar>.box{margin-bottom:8px}
@@ -181,7 +181,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 <header>
   <div class="ana">
   <h1 id="title">Şerit düzenleyici</h1>
-  <span class="sek" id="sekme"><span data-s="serit" class="on">Şeritler</span><span data-s="efekt" title="Efekt ekranı: MA3'e giden sequence ve cue'larla phaser / efekt">✦ Efekt</span></span>
+  <span class="sek" id="sekme"><span data-s="serit" class="on">Şeritler</span><span data-s="efekt" title="Konsol ekranı: masaya canlı bağlı; gruplar, layoutlar, phaser / efekt, auto position">✦ Konsol</span></span>
   <span class="sep"></span>
   <button id="play" title="Boşluk tuşu">▶ Çal</button>
   <span id="tm">0:00.000</span>
@@ -247,11 +247,11 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 </div>
 <div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
-<div id="ef"><header><b>Efekt</b><span class="mut" style="font-size:12px">programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="efx" style="margin-left:auto">Kapat</button></header>
+<div id="ef"><header><b>Konsol</b><span class="mut" style="font-size:12px">masaya canlı bağlı: grupları / layoutları okur, programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="efx" style="margin-left:auto">Kapat</button></header>
   <div class="body">
     <div class="box" id="ef_a_grp"><h4>GRUPLAR <button id="ef_oku" style="margin-left:auto">MA3'ten al</button></h4>
       <div id="ef_gruplar" class="note">Henüz okunmadı. "MA3'ten al" grupları, grid dizilimini ve fikstür tiplerini getirir.</div><div id="ef_presetler"></div></div>
-    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select></h4><canvas id="ef_cv" width="900" height="300"></canvas>
+    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select><button id="ef_onzb" title="Önizlemeyi büyüt / küçült (önizlemeye çift tıklamak da olur)">⤢ Büyüt</button></h4><canvas id="ef_cv" width="900" height="300"></canvas>
       <div class="note">Seçili grup, konsoldaki selection grid dizilimiyle; bu bölümdeki katmanlar canlı oynar (faz, wings, yön).</div></div>
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
@@ -1656,6 +1656,9 @@ $('#efx').onclick=()=>$('#ef').style.display='none';
 // Konsoldaki presetler (MA3'ten al ile gelir): havuz sekmeleri; üstünden tutup renk kartına / renk kutusuna bırakılır
 const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam'};let PR_SURUK=null;
 // Galeri aç / kapa (seçim bu bilgisayarda hatırlanır)
+// önizleme büyüt / küçült (hatırlanır)
+function onzBuyuk(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('onzbuyuk',ac);const t=$('#ef_onzb');if(t)t.textContent=ac?'⤡ Küçült':'⤢ Büyüt';try{localStorage.setItem('ef_onzb',ac?'1':'0')}catch(_){}}
+setTimeout(()=>{let ac=false;try{ac=localStorage.getItem('ef_onzb')==='1'}catch(_){}onzBuyuk(ac);const t=$('#ef_onzb'),c=$('#ef_cv'),tg=()=>onzBuyuk(!$('#ef .body').classList.contains('onzbuyuk'));if(t)t.onclick=tg;if(c)c.ondblclick=tg},0);
 function galDurum(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('galkapali',!ac);const t=$('#ef_galac');if(t)t.textContent=ac?'▾ Galeriyi kapat':'▸ Galeriyi aç';if(ac)galeriCiz()}
 {let ac=false;try{ac=localStorage.getItem('ef_gal')==='1'}catch(_){}setTimeout(()=>{galDurum(ac);const t=$('#ef_galac');if(t)t.onclick=()=>{ac=!$('#ef .body').classList.contains('galkapali')?false:true;try{localStorage.setItem('ef_gal',ac?'1':'0')}catch(_){}galDurum(ac)}},0)}
 // Mirror kutusu (onaylı taslak surum67/mirror_taslak.png): Pan / Tilt ters, ayna ekseni, küçük çizim
@@ -2147,7 +2150,7 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
   if(!g||!(g.fikstur||[]).length){x.fillStyle='#777';x.font='26px system-ui';x.fillText('Konsoldan grup okununca grid burada görünür',30,150);return}
   const L=efKatmanlar().flatMap(komboAc).flatMap(hazirAc).filter(k=>k.acik!==false&&String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));
   const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
-  const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(110,(c.width-20)/W,(c.height-20)/Hh);
+  const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(260,(c.width-20)/W,(c.height-20)/Hh);
   const pos=L.map(k=>[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]);
   const izA=JSON.stringify([L,EF.onz]);if(EF._izA!==izA){EF._izA=izA;EF._kuy={};const pk=pos.filter(([k])=>pozVar(k));
     EF._iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
@@ -2174,7 +2177,7 @@ function efLayout(c){if(!LAYSEC)return null;const l=(EF.layoutlar||[]).find(l=>S
   const E=l.eleman,ws=E.map(e=>e.w||1),hs=E.map(e=>e.h||1),x0=Math.min(...E.map((e,i)=>e.x-ws[i]/2)),x1=Math.max(...E.map((e,i)=>e.x+ws[i]/2)),y0=Math.min(...E.map((e,i)=>e.y-hs[i]/2)),y1=Math.max(...E.map((e,i)=>e.y+hs[i]/2));
   const s=Math.min((c.width-24)/Math.max(1e-6,x1-x0),(c.height-24)/Math.max(1e-6,y1-y0)),ox=(c.width-(x1-x0)*s)/2,oy=(c.height-(y1-y0)*s)/2;
   // MA3 layout'unda Y yukarı doğru büyür: ekranda ters çevrilir
-  const yer=e=>({cx:ox+(e.x-x0)*s,cy:oy+(y1-e.y)*s,r:Math.max(5,Math.min(60,Math.min(e.w||1,e.h||1)*s*.42))});
+  const yer=e=>({cx:ox+(e.x-x0)*s,cy:oy+(y1-e.y)*s,r:Math.max(5,Math.min(150,Math.min(e.w||1,e.h||1)*s*.42))});
   return {m:new Map(E.map(e=>[String(e.fid),e])),hepsi:E,yer,grup:new Set(((g&&g.fikstur)||[]).map(f=>String(f.fid)))}}
 // ---- Canlı → MA3: şeritte değişen şerit(ler) kaydedilir ve konsoldaki timecode'a yazılır ----
 const CANLI={son:null,mesgul:false};
