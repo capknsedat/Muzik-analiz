@@ -2219,8 +2219,11 @@ $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.
 // "MA3'e gönder": önce numaralar sorulur (timecode, ilk sequence, ilk appearance); şarkıya kaydedilir, bir dahaki sefer aynısı gelir.
 // Yanındaki (n): değişip henüz masaya gitmemiş şerit sayısı.
 function gdNot(){const ms=D.seritler.filter(x=>!x.bulgu&&x.acik!==false),n=Math.max(ms.length,...ms.map(x=>(x.ma3_sira??-1)+1)),sq=+$('#gd_seq').value||101,ap=+$('#gd_app').value||901;
-  $('#gd_not').textContent=`${n} sequence: ${sq}–${sq+Math.max(0,n-1)} · renkler appearance ${ap}–${ap+Math.max(0,n-1)}, bölüm renkleri ${ap+49}'dan · timecode ${+$('#gd_tc').value||101}. Numara değişirse bütün şeritler yeniden gider; eski numaralardakiler konsolda kalır.`}
+  const nos=[...$('#gd_tab').querySelectorAll('[data-k=seq]')].map(x=>parseInt(x.value)).filter(x=>x>0),sqm=nos.length?`${Math.min(...nos)}–${Math.max(...nos)}`:`${sq}–${sq+Math.max(0,n-1)}`;
+  $('#gd_not').textContent=`${n} sequence: ${sqm} · renkler appearance ${ap}–${ap+Math.max(0,n-1)}, bölüm renkleri ${ap+49}'dan · timecode ${+$('#gd_tc').value||101}. Numara değişirse bütün şeritler yeniden gider; eski numaralardakiler konsolda kalır.`}
 ['gd_tc','gd_seq','gd_app'].forEach(i=>$('#'+i).addEventListener('input',gdNot));
+// İlk sequence no değişince elle yazılmamış satırlar da kayar (eskiden tablo eski numarada kalıyor, Gönder'de o numaralar elle yazılmış sayılıyordu)
+$('#gd_seq').addEventListener('input',()=>{const ms=gdSeritler();$('#gd_tab').querySelectorAll('tr[data-i]').forEach(r=>{const x=r.querySelector('[data-k=seq][data-oto]'),L=ms[+r.dataset.i];if(x&&L)x.value=gdSeqVars(L,+r.dataset.i)});gdNot()});
 // MA3'e gönder: şerit başına satır (sequence no, ofset kare, başlangıç cue, tuş, Off gecikme, Cue eşleştir)
 const GD_TUS={gop:'Go+',temp:'Temp',flash:'Flash',swap:'Swap',toggle:'Toggle'},GD_SABIT={go:'Goto (ANA)',top:'Top',cuecue:'Cue-cue'};
 const gdSeritler=()=>D.seritler.filter(x=>!x.bulgu&&x.acik!==false);
@@ -2229,14 +2232,14 @@ function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_go
   T.innerHTML='<tr><th>Şerit</th><th>Sequence</th><th>Ofset (kare)</th><th>Toplam</th><th>Başlangıç cue</th><th>Tuş</th><th>Off gecikme</th><th></th></tr>'+ms.map((L,i)=>{
     const off=['temp','flash','swap','toggle','cuecue'].includes(L.tur),ce=ceSatirlar(L).length,es=L.ma3_esles;
     return `<tr data-i="${i}"><td class="ad"><i class="sw" style="background:${esc(L.renk||'#888')}"></i><b>${esc(L.ad)}</b><span>${L.olaylar.length} olay</span></td>
-      <td><input data-k="seq" type="number" min="1" step="1" value="${L.ma3_seq||gdSeqVars(L,i)}"></td>
+      <td><input data-k="seq" type="number" min="1" step="1" value="${L.ma3_seq||gdSeqVars(L,i)}"${L.ma3_seq?'':' data-oto="1"'}></td>
       <td><input data-k="kare" type="number" step="1" value="${L.ma3_kare||0}"></td><td class="yok" data-k="top"></td>
       <td>${L.tur==='gop'?`<input data-k="bc" type="number" min="0" step="any" placeholder="Go+" value="${L.ma3_bas_cue||''}">`:'<span class="yok">—</span>'}</td>
       <td>${GD_TUS[L.tur]?`<select data-k="tus">${Object.entries(GD_TUS).map(([k,v])=>`<option value="${k}"${k===L.tur?' selected':''}>${v}</option>`).join('')}</select>`:`<span class="yok">${GD_SABIT[L.tur]||L.tur}</span>`}</td>
       <td>${off?`<input data-k="og" type="number" min="0" step="0.05" placeholder="çizilen" value="${L.off_gec||''}">`:'<span class="yok">—</span>'}</td>
       <td>${ce?`<button class="ces" data-ce="${i}">Cue eşleştir</button>${es?`<span class="cdr ${es.y===es.n?'cd_y':'cd_k'}">● ${es.y}/${es.n} tutuyor</span>`:''}`:`<span class="yok">${L.ma3_ad?'konsoldan':'yeni sequence'}</span>`}</td></tr>`}).join('');
   const top=()=>T.querySelectorAll('tr[data-i]').forEach(r=>{const k=parseInt(r.querySelector('[data-k=kare]').value)||0;r.querySelector('[data-k=top]').textContent=(g()+k)+' f'});top();
-  T.oninput=top;$('#gd_gof').oninput=top;
+  T.oninput=e=>{if(e.target.dataset.k==='seq'){delete e.target.dataset.oto;gdNot()}top()};$('#gd_gof').oninput=top;
   // tuş değişince Başlangıç cue / Off gecikme sütunları da değişsin: önce yazılanlar saklanır
   T.querySelectorAll('select[data-k=tus]').forEach(sl=>sl.onchange=()=>{const r=sl.closest('tr'),L=ms[+r.dataset.i];gdOku(true);const v=sl.value;const o=L.tur;L.tur=v;gdTablo();L.tur=o});
   T.querySelectorAll('[data-ce]').forEach(b=>b.onclick=()=>ceAc(ms[+b.dataset.ce]))}
@@ -2244,7 +2247,7 @@ function gdTablo(){const T=$('#gd_tab'),ms=gdSeritler(),g=()=>parseInt($('#gd_go
 function gdOku(gecici){const ms=gdSeritler();let deg=false;
   $('#gd_tab').querySelectorAll('tr[data-i]').forEach(r=>{const i=+r.dataset.i,L=ms[i];if(!L)return;const v=k=>{const x=r.querySelector(`[data-k=${k}]`);return x?x.value:null};
     const set=(k,y)=>{if(y===undefined||y===null||y===''||y===0){if(k in L){delete L[k];deg=true}}else if(L[k]!==y){L[k]=y;deg=true}};
-    const sq=parseInt(v('seq'));set('ma3_seq',sq&&sq!==gdSeqVars(L,i)?sq:null);
+    const si=r.querySelector('[data-k=seq]'),sq=parseInt(v('seq'));set('ma3_seq',si&&!si.dataset.oto&&sq&&sq!==gdSeqVars(L,i)?sq:null);/* elle yazılmadıysa İlk sequence no'yu izler */
     set('ma3_kare',parseInt(v('kare'))||null);
     if(v('bc')!==null)set('ma3_bas_cue',parseFloat(v('bc'))>0?parseFloat(v('bc')):null);
     if(v('og')!==null)set('off_gec',parseFloat(v('og'))>0?+parseFloat(v('og')).toFixed(3):null);
