@@ -1831,7 +1831,8 @@ const YON2D={'':'—',sag:'→ sağ',sol:'← sol',asagi:'↓ aşağı',yukari:'
 const Y2V={sag:[1,0],sol:[-1,0],asagi:[0,1],yukari:[0,-1],sag_asagi:[1,1],sol_asagi:[-1,1],sag_yukari:[1,-1],sol_yukari:[-1,-1]};
 function yayOf(k){return k.yayilim||({geri:'sol',ayna:'dis'}[k.yon]||'sag')}
 $('#ef_bolum').onchange=()=>{efCiz();efDegisti(true)};
-function efYeni(tur){const pg=EF.rig.find(g=>g.rol==='pixel'),g0=(tur==='piksel'&&pg?pg:EF.rig[0])?.ad||'';
+function efYeni(tur){const g0=(EF.rig[EF.onz]||EF.rig[0])?.ad||'';  // soldan seçili grup (eskiden hep 1. grup, piksel efektte ilk pixel grubu geliyordu)
+
   const k={grup:g0,tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360};k.tur=tur;k.sekil=Object.keys(SEK[tur])[0];
   if(tur==='piksel')Object.assign(k,PIKSEL_VARS,{sekil:'kuyruklu'});if(tur==='hazir'){k.vurus=hazirVurus(k.sekil);k.olcek=100}
   if(tur==='adim')k.adimlar=ADIM_VARS.map(x=>({...x}));if(tur==='firework')fwYeniK(k);
