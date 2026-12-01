@@ -173,6 +173,58 @@ def _lua(kod):
     return f'Lua "{kod}"'
 
 
+def baglanti_testi(baglanti, dinle_port=8001, osc_satir=2, sure=3.0):
+    """Bağlantı testi (sequence / timecode yazmadan): konsoldan cevap istenir (uzakta SendOSC, aynı bilgisayarda
+    %TEMP% dosyası), sonra MA3 ekranının ortasında 'MuzikAnaliz bağlantısı tamam' kutusu açılır.
+    Dönüş: (cevap geldi mi, not)"""
+    import os
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    jeton = str(int(time.time() * 1000) % 1000000)
+    dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_test.txt")
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    dinliyor = True
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError:
+        dinliyor = False
+    s.settimeout(0.25)
+    if yerel:
+        baglanti.komut(_lua(f"pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_test.txt','w') f:write('{jeton}') f:close() end)"))
+    else:
+        baglanti.komut(f'SendOSC {int(osc_satir)} "/muzik/ack,s,t{jeton}"')
+    geldi, bitis = False, time.monotonic() + sure
+    try:
+        while time.monotonic() < bitis and not geldi:
+            if yerel:
+                try:
+                    with open(dosya, encoding="utf-8") as f:
+                        geldi = f.read().strip() == jeton
+                except OSError:
+                    pass
+                time.sleep(0.2)
+                continue
+            if not dinliyor:
+                break
+            try:
+                p, _ = s.recvfrom(65535)
+                adres, args = osc_coz(p)
+                geldi = adres.endswith("/muzik/ack") and bool(args) and str(args[0]) == "t" + jeton
+            except Exception:
+                continue
+    finally:
+        s.close()
+    # ekranda kutu (MessageBox konsolu kullanıcı basana kadar bekletebilir: cevap ondan önce istendi)
+    baglanti.komut(_lua("local m='MuzikAnaliz baglantisi tamam' Printf(m) "
+                        "pcall(function() MessageBox({title='MuzikAnaliz',message=m,commands={{value=1,name='Tamam'}},timeout=6000}) end)"))
+    if geldi:
+        return True, "masa cevap verdi"
+    if yerel:
+        return False, "masadan cevap gelmedi: onPC açık mı, In & Out > OSC'de 8000 Receive Command satırı var mı"
+    return False, ("komut gitti ama cevap gelmedi: MA3 In & Out > OSC'de bu bilgisayarın IP'sine 8001 Send satırı yok mu?"
+                   if dinliyor else f"{dinle_port} portu dinlenemedi")
+
+
 def test_komutlari(seq=999, tc=999):
     """Üç adım: (1) OSC + Lua çalışıyor mu, (2) sequence / cue kurulabiliyor mu, (3) timecode + marker uzaktan kurulabiliyor mu."""
     return [

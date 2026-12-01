@@ -703,9 +703,10 @@ def canli_post(h, ad, q, body):
         if not c.get("ip"):
             return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
         bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
-        if ad == "ma3_test":
-            kl = ma3_canli.test_komutlari(int(c.get("test_seq") or 999), int(c.get("test_tc") or 999))
-            ozet = "test komutları gönderildi"
+        if ad == "ma3_test":  # sequence / timecode yazmaz: masadan cevap ister, MA3 ekranında kutu açar
+            geldi, notu = ma3_canli.baglanti_testi(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
+            return h.send(200, json.dumps({"ozet": ("✓ " if geldi else "⚠ ") + notu, "geldi": geldi, "adet": 2, "komutlar": [],
+                                           "adres": f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"}, ensure_ascii=False))
         else:
             job = find_job(str(j.get("id") or ""))
             if not job:
