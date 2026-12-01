@@ -1026,6 +1026,20 @@ def firework_temizle(k):
         out[f"fw_g{n}"] = k.get(f"fw_g{n}") if k.get(f"fw_g{n}") in ("snap", "lineer", "sine") else "lineer"  # bu renge geçiş şekli
         c = k.get(f"fw_c{n}")
         out[f"fw_c{n}"] = c if _hex(c) else _fw_hex(pal[s_])
+    # Karanlık ayrı 4. adım (duzenleyici fwDuzelt ile aynı): yoksa kuyruğun sönüp 0'da beklediği süre karanlığa taşınır, görünüş aynı kalır
+    w4 = k.get("fw_w4")
+    if w4 is None or str(w4).strip() == "":
+        w3, tf, tt = out["fw_w3"], out["fw_tf3"], out["fw_tt3"]
+        ort = (tf + tt) / 200
+        if out["fw_d3"] > 0 or ort <= 0 or ort >= 1 or not w3:
+            out["fw_w4"] = 0
+        else:
+            out["fw_w4"] = round(w3 * (1 - ort), 1)
+            out["fw_w3"] = round(w3 * ort, 1)
+            out["fw_tf3"] = min(100, round(tf / ort))
+            out["fw_tt3"] = min(100, round(tt / ort))
+    else:
+        out["fw_w4"] = _sayi(w4, 0, 0, 3200)
     return out
 
 
@@ -1045,18 +1059,24 @@ def firework_komutlari(k):
             ac = -100 if k.get(f"fw_g{n}") == "sine" else 0  # Sine: yumuşak (basepack'teki Sin gibi Accel / Decel -100)
             for a in FW_ATTR:
                 out += [f'Attribute "{a}" At Acceleration {ac}', f'Attribute "{a}" At Deceleration {ac}']
+        if k.get("fw_w4"):  # 4. adım: karanlık (dimmer 0, kuyruk rengi; keskin)
+            out.append(_adim(4))
+            out += _parlak_rgb(0, k["fw_c3"], dimsiz)
         if k.get("_hizyok"):
             out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR]
         elif k.get("_sm"):
             out += [f'Attribute "{a}" At SpeedMaster {k["_sm"]}' for a in FW_ATTR] + [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR]
         else:  # eklentideki gibi: Measure (döngü) + Speed 60 BPM (dimmer efektleri gibi sabit)
             out += [f'Attribute "{a}" At Measure %g' % k["vurus"] for a in FW_ATTR] + [f'Attribute "{a}" At Speed BPM {DIMMER_BPM}' for a in FW_ATTR]
-        for n in (1, 2, 3):
+        for n in (1, 2, 3, 4) if k.get("fw_w4") else (1, 2, 3):
             out.append(_adim(n))
             out += [f'Attribute "{a}" At Width %g' % k[f"fw_w{n}"] for a in FW_ATTR]
         # geçişler: Shuffle açıkken "Transition a Thru b" fikstürlere karışık dağılır
         if k["fw_shuffle"]:
             out += [f'Set Selection MAtricks "{ax}Shuffle" {t}' for ax, t in zip("XYZ", tohumlar)]
+        if k.get("fw_w4"):
+            out.append(_adim(4))
+            out += [f'Attribute "{a}" At Transition 0' for a in FW_ATTR]
         for n in (1, 2, 3):
             out.append(_adim(n))
             if k.get(f"fw_g{n}") == "snap":  # keskin: geçiş yok

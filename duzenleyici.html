@@ -1748,6 +1748,7 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
       p=`<label>Hazır<select class="f_fw_hazir">${Object.keys(FW_HAZIR).map(a=>`<option${a===(FW_ESKI[k.fw_hazir]||k.fw_hazir)?' selected':''}>${a}</option>`).join('')}</select></label>`
         +`<label>Palet<select class="f_fw_palet">${Object.keys(FW_PALET).map(a=>`<option${a===(FW_ESKI[k.fw_palet]||k.fw_palet)?' selected':''}>${a}</option>`).join('')}</select></label>`
         +fwBar(k)+`<div class="fwkartlar">${kart(1,'Kıvılcım')}${kart(2,'Ana')}${kart(3,'Kuyruk')}</div>`
+        +num('fw_w4','Karanlık genişlik',0,0,3200)
         +`<label title="Açık: her fikstür geçişini a..b arasından karışık alır (kıvılcımlar farklı söner)"><input type="checkbox" class="f_fw_shuffle"${k.fw_shuffle===false?'':' checked'}> Shuffle</label>${num('tohum','Tohum',7,1,9999)}<button class="f_fw_tohum" type="button">Yeni tohum</button>`
         +num('fw_ywings','Y wings',0,0,8)+num('fw_yfaz','Y faz°',0,-1440,1440,15)}
     if(t==='piksel')p=`<label>Şablon<select class="f_sablon">${Object.entries(PIKSEL_SABLON).map(([a,b])=>`<option value="${a}"${a===k.sablon?' selected':''}>${b[0]}</option>`).join('')}</select></label>`
@@ -1785,11 +1786,12 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     const dt=b.querySelector('details.ileri');if(dt){dt.ontoggle=()=>{(EF.ileri=EF.ileri||{})[+b.dataset.i]=dt.open};
       dt.querySelector('.f_ileri_sil').onclick=()=>{for(const a of Object.keys(k))if(/^(mx|px)_/.test(a))delete k[a];dirty=true;efCiz();efDegisti()}}
     b.querySelectorAll('.gc').forEach(c=>c.onclick=()=>{const l=grupListe(k),g=c.dataset.g,i2=l.indexOf(g);if(i2>=0)l.splice(i2,1);else l.push(g);k.grup=l.join(',');dirty=true;efCiz();efDegisti()});
-    const fb=b.querySelector('.fwbar');if(fb)fb.addEventListener('pointerdown',ev=>{ev.preventDefault();fb.setPointerCapture(ev.pointerId);
-      const r=fb.getBoundingClientRect(),pc=x=>Math.max(0,Math.min(100,(x-r.left)/r.width*100)),W=[1,2,3].map(n=>+k['fw_w'+n]||0),top=Math.max(100,W[0]+W[1]+W[2]);
-      const sinir=[W[0],W[0]+W[1],W[0]+W[1]+W[2]].map(v=>v/top*100),p0=pc(ev.clientX),hi=sinir.reduce((m,v,j)=>Math.abs(v-p0)<Math.abs(sinir[m]-p0)?j:m,0);
-      const mv=e=>{const p=pc(e.clientX);sinir[hi]=Math.max(hi?sinir[hi-1]:0.5,Math.min(hi<2?sinir[hi+1]:100,p));
-        [sinir[0],sinir[1]-sinir[0],sinir[2]-sinir[1]].forEach((v,j)=>{k['fw_w'+(j+1)]=+Math.max(0.5,v*top/100).toFixed(1);const inp=b.querySelector('.f_fw_w'+(j+1));if(inp)inp.value=k['fw_w'+(j+1)]});
+    const fb=b.querySelector('.fwbar');if(fb)fb.addEventListener('pointerdown',ev=>{ev.preventDefault();fb.setPointerCapture(ev.pointerId);fwDuzelt(k);
+      // 3 çizgi: kıvılcım|ana, ana|kuyruk (yalnız renk payı, comet boyu sabit), kuyruk|karanlık (comet boyu). Döngü toplamı hiç değişmez.
+      const r=fb.getBoundingClientRect(),pc=x=>Math.max(0,Math.min(100,(x-r.left)/r.width*100)),W=[1,2,3,4].map(n=>Math.max(0,+k['fw_w'+n]||0)),T=W.reduce((a,b)=>a+b,0)||1;
+      const sinir=[W[0],W[0]+W[1],W[0]+W[1]+W[2]].map(v=>v/T*100),p0=pc(ev.clientX),hi=sinir.reduce((m,v,j)=>Math.abs(v-p0)<Math.abs(sinir[m]-p0)?j:m,0);
+      const mv=e=>{const p=pc(e.clientX),en=0.3;sinir[hi]=Math.max((hi?sinir[hi-1]:0)+en,Math.min((hi<2?sinir[hi+1]:100)-(hi<2?en:0),p));
+        [sinir[0],sinir[1]-sinir[0],sinir[2]-sinir[1],100-sinir[2]].forEach((v,j)=>{k['fw_w'+(j+1)]=+Math.max(0,v*T/100).toFixed(1);const inp=b.querySelector('.f_fw_w'+(j+1));if(inp)inp.value=k['fw_w'+(j+1)]});
         const yeni=document.createElement('div');yeni.innerHTML=fwBar(k);fb.innerHTML=yeni.firstElementChild.querySelector('.fwbar').innerHTML;
         b.querySelector('.fwbarl').innerHTML=yeni.firstElementChild.querySelector('.fwbarl').innerHTML;dirty=true};
       const up=()=>{fb.removeEventListener('pointermove',mv);fb.removeEventListener('pointerup',up);efDegisti()};
@@ -2048,26 +2050,35 @@ const FW_HAZIR={"Klasik kıvılcım":{"w":[2,2,50],"tf":[0,0,0],"tt":[0,50,50],"
 const FW_ESKI={"Firework Original": "Klasik kıvılcım", "Soft Spark": "Yumuşak kıvılcım", "Long Tail": "Uzun kuyruk", "Fast Spark": "Hızlı kıvılcım", "Off Shuffle": "Karışıksız sıra", "X Wings 2": "İki yana (X)", "Y Wings 2": "İki yana (Y)", "XY Wings 2": "Dört yana (XY)", "X Wings 2 Shuffle": "İki yana karışık (X)", "XY Wings 2 Shuffle": "Dört yana karışık (XY)", "X Wings 2 0-180": "İki yana yarım tur (X)", "Golden Violet": "Altın mor", "Electric Blue": "Elektrik mavisi", "Sunset Sky": "Gün batımı", "Amber Teal": "Amber turkuaz", "Pink Ocean": "Pembe okyanus", "Violet Gold": "Mor altın", "Blue Gold": "Mavi altın", "Red Ice": "Kırmızı buz", "Lime Purple": "Limon mor", "Cyan Coral": "Camgöbeği mercan", "Magenta Lime": "Magenta limon", "Royal Gold": "Kraliyet altını", "Tropical": "Tropik", "Fire Storm": "Ateş fırtınası", "Aurora": "Şafak", "Cherry Blossom": "Kiraz çiçeği", "Ocean Depths": "Derin okyanus", "Emerald Glow": "Zümrüt", "Rose Gold": "Gül altını", "Neon Party": "Neon parti", "Citrus": "Narenciye", "Ice Fire": "Buz ateş", "Ruby Gold": "Yakut altın", "Northern Lights": "Kuzey ışıkları"},FW_HAZIR_PALET={"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı", "Çift kıvılcım": "Pembe okyanus", "Sakin parıltı": "Kiraz çiçeği", "Kesik vuruş": "Buz ateş", "Sönen meteor": "Derin okyanus", "Yağmur (Y)": "Zümrüt", "Uzun kuyruk iki yana": "Yakut altın", "Hızlı dört yana": "Magenta limon", "Spiral (XY yarım)": "Şafak", "Çift tur (X)": "Narenciye", "Dışa uzun kuyruk": "Camgöbeği mercan", "Yavaş akış": "Mavi altın", "Parti karışık": "Neon parti"};
 // Hazır = paket: kıvılcım / ana / kuyruk ayarları, geçiş şekilleri ve renkleri birlikte gelir (öncekinden bir şey kalmaz)
 function fwUygula(k,ad){ad=FW_ESKI[ad]||ad;const h=FW_HAZIR[ad]||FW_HAZIR['Klasik kıvılcım'];k.fw_hazir=ad;for(let n=1;n<=3;n++)k['fw_g'+n]='lineer';if(FW_HAZIR_PALET[ad])fwPalet(k,FW_HAZIR_PALET[ad]);for(let n=1;n<=3;n++){k['fw_d'+n]=h.d[n-1];k['fw_w'+n]=h.w[n-1];k['fw_tf'+n]=h.tf[n-1];k['fw_tt'+n]=h.tt[n-1]}
-  k.fw_shuffle=h.sh;k.wings=h.xw;k.fw_ywings=h.yw;k.faz0=0;k.faz=h.xf;k.fw_yfaz=h.yf;k.vurus=3}
+  k.fw_shuffle=h.sh;k.wings=h.xw;k.fw_ywings=h.yw;k.faz0=0;k.faz=h.xf;k.fw_yfaz=h.yf;k.vurus=3;k.fw_w4=null;fwDuzelt(k)}
+// MA3'te Width = adımın süresi (adım başından sonrakinin başına), değer sonraki adıma kadar kalır. Eski 3 adımlı comet'te karanlık,
+// kuyruğun sönüp 0'da beklediği kısımdı; kuyruğu uzatıp kısaltmak karanlığı da değiştiriyordu. Karanlık artık ayrı 4. adım (fw_w4):
+// kuyruk geçiş payı kadar kısalır ve tam söner (geçiş 100'e ölçeklenir), kalan süre karanlığa geçer. Görünüş aynı kalır.
+function fwDuzelt(k){if(k.fw_w4!=null&&k.fw_w4!=='')return;const w3=+k.fw_w3||0,tf=+k.fw_tf3||0,tt=+k.fw_tt3||0,ort=(tf+tt)/200;
+  if((+k.fw_d3||0)>0||ort<=0||ort>=1||!w3){k.fw_w4=0;return}k.fw_w4=+(w3*(1-ort)).toFixed(1);k.fw_w3=+(w3*ort).toFixed(1);k.fw_tf3=Math.min(100,Math.round(tf/ort));k.fw_tt3=Math.min(100,Math.round(tt/ort))}
 function fwPalet(k,ad){ad=FW_ESKI[ad]||ad;const p=FW_PALET[ad]||FW_PALET['Altın mor'];k.fw_palet=ad;for(let n=1;n<=3;n++)k['fw_c'+n]=p[n-1]}
 function fwYeniK(k){fwUygula(k,'Klasik kıvılcım');k.tohum=7}
 // önizleme (MA3 phaser gibi): adım süresinin Width %'si kadar etkin, dışında 0. Etkin kısmın başındaki "geçiş" kadarında
 // önceki adımın değerinden bu adımınkine kayar (kuyruk = ana'dan 0'a sönme). Shuffle: her fikstürün geçişi a..b arasından
 // Comet çubuğu: kıvılcım | ana | kuyruk | karanlık. Genişlikler Genişlik % kutularıyla aynı; geçiş şekli renklerin birleşmesinde görünür
 // (Snap keskin, Lineer / Sine geçiş payı kadar karışır). Siyah çizgiler yalnız tutamaç.
-function fwBar(k){const W=[1,2,3].map(n=>+k['fw_w'+n]||0),top=Math.max(100,W[0]+W[1]+W[2]),pc=W.map(v=>v/top*100),kar=Math.max(0,100-pc[0]-pc[1]-pc[2]);
+function fwBar(k){fwDuzelt(k);const W=[1,2,3,4].map(n=>Math.max(0,+k['fw_w'+n]||0)),T=W.reduce((a,b)=>a+b,0)||1,pc=W.map(v=>v/T*100);
   const renk=n=>{const c=rgbOf(k['fw_c'+n]||'#ffffff');return 'rgb('+c.map(v=>Math.round(v*2.55)).join(',')+')'};
   // karışma payı en az %30 (dar şeritte çamur gibi görünmesin); renkler oklab'da karışır (turuncu → mor arası kahverengi olmasın)
-  const seg=n=>{const g=k['fw_g'+n]||'lineer',tr=g==='snap'||n===1?0:Math.max(30,Math.min(100,((+k['fw_tf'+n]||0)+(+k['fw_tt'+n]||0))/2)),a=renk(n>1?n-1:3),c=renk(n);
+  const seg=n=>{if(n===4)return '#0b0b0b';const g=k['fw_g'+n]||'lineer',tr=g==='snap'||n===1?0:Math.max(30,Math.min(100,((+k['fw_tf'+n]||0)+(+k['fw_tt'+n]||0))/2)),a=renk(n>1?n-1:3),c=n===3&&(+k.fw_d3||0)<5?'#0b0b0b':renk(n);
+    if(n===3&&c==='#0b0b0b')return `linear-gradient(in oklab 90deg,${a} 0%,${renk(3)} ${Math.max(10,tr*0.5)}%,#0b0b0b ${Math.max(40,tr)}%,#0b0b0b 100%)`;
     return tr<=0?c:g==='sine'?`linear-gradient(in oklab 90deg,${a} 0%,${a} ${tr*0.1}%,${c} ${tr*0.9}%,${c} 100%)`:`linear-gradient(in oklab 90deg,${a} 0%,${c} ${tr}%,${c} 100%)`};
-  const ad=['Kıvılcım','Ana','Kuyruk'];
-  return `<div class="fwbarw" style="width:100%;margin:2px 0 6px"><div class="segb fwbar" title="Renklerin birleştiği siyah çizgileri sürükle: boyu kısalt / uzat (çizgiler efekte gitmez)">${pc.map((v,j)=>`<i style="width:${v}%;background:${seg(j+1)}"></i>`).join('')}<i style="width:${kar}%;background:#111"></i></div>
-    <div class="segl fwbarl" style="justify-content:flex-start;gap:18px">${pc.map((v,j)=>`<span>${ad[j]} ${Math.round(W[j])}%</span>`).join('')}<span>Karanlık ${Math.round(kar)}%</span></div></div>`}
-function fwDeger(k,i,cyc){const f=((cyc%1)+1)%1,s=Math.min(2,Math.floor(f*3)),u=f*3-s,n=s+1,pn=s?s:3,w=Math.max(0.005,Math.min(1,(+k['fw_w'+n]||0)/100));
-  const a=(+k['fw_tf'+n]||0)/100,b=(+k['fw_tt'+n]||0)/100,tr=k.fw_shuffle===false?a+(b-a)*0.5:a+(b-a)*rnd(k.tohum||7,i*3+s,997);
-  const c1=rgbOf(k['fw_c'+n]||'#ffffff'),c0=rgbOf(k['fw_c'+pn]||'#ffffff'),d1=(+k['fw_d'+n]||0)/100,d0=(+k['fw_d'+pn]||0)/100;
-  const gs=k['fw_g'+n]||'lineer';if(u>=w)return [0,c1.map(c=>c/100)];const t=u/w;let g=gs!=='snap'&&tr>0&&t<tr?t/tr:1;if(gs==='sine'&&g<1)g=0.5-0.5*Math.cos(Math.PI*g);
-  return [d0+(d1-d0)*g,c1.map((c,j)=>(c0[j]+(c-c0[j])*g)/100)]}
+  const ad=['Kıvılcım','Ana','Kuyruk','Karanlık'],boy=pc[0]+pc[1]+pc[2];
+  // çubuk = döngünün tamamı (MA3'teki gibi adımlar süreleri kadar yan yana). Renkli kısım comet'in boyu, siyah karanlık.
+  return `<div class="fwbarw" style="width:100%;margin:2px 0 6px"><div class="segb fwbar" title="Renklerin arasındaki çizgiyi çek: yalnız renklerin payı değişir, comet'in boyu aynı kalır. Kuyruk ile karanlık arasındaki çizgi comet'in boyunu değiştirir.">${pc.map((v,j)=>`<i style="width:${v}%;background:${seg(j+1)}"></i>`).join('')}</div>
+    <div class="segl fwbarl" style="justify-content:flex-start;gap:18px"><span style="color:#ddd">Comet boyu ${Math.round(boy)}%</span>${pc.map((v,j)=>`<span>${ad[j]} ${Math.round(v)}%</span>`).join('')}</div></div>`}
+function fwDeger(k,i,cyc){fwDuzelt(k);const W=[1,2,3,4].map(n=>Math.max(0,+k['fw_w'+n]||0)),T=W.reduce((a,b)=>a+b,0);if(!T)return [0,[0,0,0]];
+  // MA3 phaser: adımlar Width'leri kadar sürer (döngü = toplam), geçiş adım başında Transition % kadar, sonra değer adım sonuna kadar kalır
+  let u=(((cyc%1)+1)%1)*T,s=0;while(s<3&&u>=W[s]){u-=W[s];s++}const n=s+1;let pn=s;while(pn>0&&!W[pn-1])pn--;if(!pn){pn=4;while(pn>1&&!W[pn-1])pn--}
+  const D=m=>m===4?0:(+k['fw_d'+m]||0)/100,C=m=>rgbOf(k['fw_c'+(m===4?3:m)]||'#ffffff');
+  const a=n===4?0:(+k['fw_tf'+n]||0)/100,b=n===4?0:(+k['fw_tt'+n]||0)/100,tr=k.fw_shuffle===false?a+(b-a)*0.5:a+(b-a)*rnd(k.tohum||7,i*3+s,997);
+  const gs=n===4?'snap':k['fw_g'+n]||'lineer',t=W[s]?u/W[s]:1;let g=gs!=='snap'&&tr>0&&t<tr?t/tr:1;if(gs==='sine'&&g<1)g=0.5-0.5*Math.cos(Math.PI*g);
+  const c1=C(n),c0=C(pn),d1=D(n),d0=D(pn);return [d0+(d1-d0)*g,c1.map((c,j)=>(c0[j]+(c-c0[j])*g)/100)]}
 // Pozisyon mirror (efekt.py ayna_yarilar ile aynı): iki yarı ortadan dışa sıralanır, her yarıya faz ayrı dağılır; ters yarının
 // fazı Number nesnesi olarak .ters=true taşır (katmanCikti pan / tilt'i eksi yapar)
 function aynaYari(fx,e){if(fx.length<2)return null;if(e==='tekcift'){const s=fx.map((f,j)=>j);return [s.filter(j=>j%2===0),s.filter(j=>j%2===1)]}
