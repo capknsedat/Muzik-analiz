@@ -746,9 +746,12 @@ class Motor:
             if not jid or not os.path.isfile(fp):
                 return None
             import serit
-            sp = serit.ma3_spec(serit.yukle(fp))
-            return int(sp["tc_no"]), sorted({int(q["no"]) for q in sp.get("sequenceler") or []})
-        except Exception:
+            # Yalnız timecode no okunur (MA3'e gönderilirken kullanılan no). Bütün tarif (ma3_spec) çözülmez: v6.9'da
+            # tarifte hata veren bir şarkı yüzünden Select Timecode hiç gönderilmiyordu.
+            tc = (serit.yukle(fp).get("ma3") or {}).get("tc_no") or self.ayar["ma3"].get("tc_no") or 101
+            return int(float(tc)), []
+        except Exception as e:
+            self.hata = f"Auto play: şarkının timecode no'su okunamadı ({e})"
             return None
 
     @staticmethod
