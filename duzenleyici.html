@@ -1852,13 +1852,15 @@ function apHesap(aile,P,o){const {t,j}=o,W=P.W,Y=P.Y,K=P.K;let pan=0,tilt=P.T+P.
     case'yildiz':pan=tek?Y*t*W:-Y*t*W*.5;tilt+=tek?K:-K;break}
   if(P.V==='B')tilt+=tek?10:-10;else if(P.V==='C')pan=-pan*1.5;
   pan=Math.max(-170,Math.min(170,pan));tilt=Math.max(-120,Math.min(120,tilt));
-  const ref=P.ref||{};let b=ref[baz]||null;if(!b&&baz!=='C')b=ref.C||null;  // referansı yoksa Center'dan
+  const ref=P.ref||{};let b=ref[baz]||null;if(!b)b=ref.C||ref.D||ref.U||null;  // referansı yoksa Center, o da yoksa Downstage / Upstage'den (hiç yoksa mutlak gider: Pan 0'ın nereye baktığı bilinmez)
   return {pan:+pan.toFixed(1),tilt:+tilt.toFixed(1),baz:b,bazAd:baz}}
 const apGruplar=()=>{const L=EF.rig||[];if(!AP.gr)return L[EF.onz]?[L[EF.onz]]:[];return L.filter(g=>AP.gr.includes(String(g.no)))};
+// masaya giden: Masada ters (Pan / Tilt) işaretliyse değer ters çevrilir
+const apMasa=(aile,P)=>apListe(aile,P).map(o=>({...o,pan:AP.PT?-o.pan:o.pan,tilt:AP.TT?-o.tilt:o.tilt}));
 function apListe(aile,P){const out=[];for(const g of apGruplar())for(const o of apFix(g)){const h=apHesap(aile,P,o);out.push({fid:o.f.fid,...h,t:o.t,g:g.no})}return out}
 function apSvg(L){const W=330,H=190;let s=`<svg width="${W}" height="${H}" style="background:#0b0b0b;border:1px solid #333;border-radius:4px;flex:none">`;
   s+=`<rect x="12" y="14" width="${W-24}" height="${H-42}" fill="#121212" stroke="#333"/><text x="${W/2}" y="11" fill="#777" font-size="9" text-anchor="middle">UPSTAGE</text><text x="${W/2}" y="${H-16}" fill="#777" font-size="9" text-anchor="middle">DOWNSTAGE · seyirci</text><line x1="${W/2}" y1="14" x2="${W/2}" y2="${H-28}" stroke="#4cc9f0" stroke-dasharray="3 4" opacity=".5"/><text x="${W/2+4}" y="26" fill="#4cc9f0" font-size="9">ayna</text>`;
-  const n=L.length||1;L.forEach((o,i)=>{const fx=30+(n>1?i*(W-60)/(n-1):(W-60)/2),fy=H-36;let tx=W/2+o.pan/90*(W/2-24)*(o.bazAd==='L'?0.4:o.bazAd==='R'?0.4:1)+(o.bazAd==='L'?-(W/2-40):o.bazAd==='R'?(W/2-40):0),
+  const n=L.length||1;L.forEach((o,i)=>{const fx=30+(n>1?i*(W-60)/(n-1):(W-60)/2),fy=H-36;let tx=fx+o.pan/90*(W/2-24)*(o.bazAd==='L'||o.bazAd==='R'?0.4:1)+(o.bazAd==='L'?-(W/2-40)*.6:o.bazAd==='R'?(W/2-40)*.6:0),/* her fikstür kendi yerinden bakar (eskiden hepsi ortadan çiziliyordu) */
     ty=(o.bazAd==='U'?30:o.bazAd==='D'?H-58:o.bazAd==='Z'?H-70:o.bazAd==='G'?22:H/2-10)-o.tilt*0.6;tx=Math.max(16,Math.min(W-16,tx));ty=Math.max(16,Math.min(H-32,ty));const c=o.t<0?'#ffd166':o.t>0?'#f4a261':'#fff';
     s+=`<rect x="${fx-4}" y="${fy}" width="8" height="6" fill="#888"/><line x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" stroke="${c}" stroke-width="2" opacity=".6"/><circle cx="${tx}" cy="${ty}" r="3.5" fill="${c}"/>`});
   const ad=(AP_AILE.find(a=>a[0]===AP.aile)||[,''])[1];s+=`<text x="16" y="${H-4}" fill="#ffd166" font-size="10">${ad} ${AP.V} · genişlik ${AP.W} · tilt ${AP.T} · aynalı (sol ↔ sağ)</text></svg>`;return s}
@@ -1866,11 +1868,12 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   const prAd=v=>{const p=pr.find(p=>p.no===v);return p?`2.${v} ${esc(p.ad)}`:'2.'+v};
   const sl=(k,ad,mn,mx,birim)=>`<div class="apl"><span class="mut">${ad}</span><input type="range" data-ap="${k}" min="${mn}" max="${mx}" step="1" value="${AP[k]}"><span>${AP[k]}${birim||''}</span></div>`;
   el.innerHTML=`<h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:0">Otomatik pozisyon <span class="mut" style="font-weight:400;font-size:11.5px">yazılacak grup:</span>${G.length?G.map(g=>`<span class="apc${sec.includes(String(g.no))?' on':''}" data-g="${esc(g.no)}">${sec.includes(String(g.no))?'✓ ':''}${esc(g.ad)}<small>${(g.fikstur||[]).length} fx</small></span>`).join(''):'<span class="mut">önce MA3\'ten al ile grupları çek</span>'}<span style="margin-left:auto;font-size:11.5px;color:#4cc9f0;font-weight:400">⇋ Ayna: en soldaki ne yapıyorsa en sağdaki pan-aynası</span><button id="ap_x" type="button">Kapat</button></h4>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span class="mut" style="font-size:11px" title="Soldan Position preset sürükle. Boş olan referansın yerine Center kullanılır; Center da yoksa mutlak derece.">Referans (soldan preset sürükle):</span>${AP_REF.map(([k,ad])=>`<span class="aps${AP.ref[k]?' dolu':''}" data-ref="${k}" title="${AP.ref[k]?prAd(AP.ref[k])+' · çift tık: boşalt':'Position preset bırak'}">${ad} <b>${AP.ref[k]?'2.'+AP.ref[k]:'bırak'}</b></span>`).join('')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span class="mut" style="font-size:11px" title="Soldan Position preset sürükle. Boş olan referansın yerine Center, o da yoksa Downstage / Upstage kullanılır; hiçbiri yoksa mutlak derece.">Referans (soldan preset sürükle):</span>${AP_REF.map(([k,ad])=>`<span class="aps${AP.ref[k]?' dolu':''}" data-ref="${k}" title="${AP.ref[k]?prAd(AP.ref[k])+' · çift tık: boşalt':'Position preset bırak'}">${ad} <b>${AP.ref[k]?'2.'+AP.ref[k]:'bırak'}</b></span>`).join('')}${!(AP.ref.C||AP.ref.D||AP.ref.U)?'<span style="color:#ff8a65;font-size:11px">⚠ Center (ya da Downstage / Upstage) boş: değerler mutlak gider, fikstürün Pan 0 yönü bilinmediği için şekil masada kayabilir</span>':''}</div>
     <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
       <div style="width:280px;flex:none"><div class="mut" style="font-size:11px;margin-bottom:4px">Aile (14) · her biri ayarlarla çeşitlenir</div><div class="apa">${AP_AILE.map(([k,ad])=>`<div class="${k===AP.aile?'on':''}" data-a="${k}">${ad}</div>`).join('')}</div></div>
       <div style="width:240px;flex:none"><div class="mut" style="font-size:11px;margin-bottom:4px">Ayarlar</div>${sl('W','Genişlik',0,90,'°')}${sl('T','Tilt (yükseklik)',-60,60,'°')}${sl('O','Odak U ↔ D',-30,30,'°')}${sl('K','Kademe',0,30,'°')}
         <div class="apl"><span class="mut">Yön</span><select data-ap="Y" style="margin:0"><option value="1"${AP.Y==1?' selected':''}>Dışa</option><option value="-1"${AP.Y==-1?' selected':''}>İçe</option></select><span></span></div>
+        <div class="apl" title="Masada ters gidiyorsa işaretle (fikstür asılı / ters takılı ya da layout sırası seyirciden bakınca ters). Önizleme değişmez, masaya giden değer ters çevrilir."><span class="mut">Masada ters</span><span style="display:flex;gap:14px;white-space:nowrap"><label><input type="checkbox" data-apt="PT"${AP.PT?' checked':''}> Pan</label><label><input type="checkbox" data-apt="TT"${AP.TT?' checked':''}> Tilt</label></span><span></span></div>
         <div class="apv" style="display:flex;gap:5px;margin-top:6px">${['A','B','C'].map(v=>`<span class="${v===AP.V?'on':''}" data-v="${v}">Varyasyon ${v}</span>`).join('')}</div></div>
       ${apSvg(apListe(AP.aile,AP))}</div>
     <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><label style="font-size:12px">Kaydet: preset 2.<input id="ap_no" type="number" min="1" step="1" value="${AP.no}" style="width:60px;margin:0"></label><span class="mut" style="font-size:11px">(doluysa ilk boş numara, üstüne yazmaz)</span>
@@ -1881,6 +1884,7 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   el.querySelectorAll('.apv span').forEach(d=>d.onclick=()=>{AP.V=d.dataset.v;yenile()});
   el.querySelectorAll('input[data-ap]').forEach(r=>{r.oninput=()=>{AP[r.dataset.ap]=+r.value;r.nextElementSibling.textContent=r.value+'°';const sv=el.querySelector('svg');if(sv)sv.outerHTML=apSvg(apListe(AP.aile,AP))};r.onchange=apKaydet});
   el.querySelector('select[data-ap]').onchange=e=>{AP.Y=+e.target.value;yenile()};
+  el.querySelectorAll('input[data-apt]').forEach(c=>c.onchange=()=>{AP[c.dataset.apt]=c.checked;apKaydet()});
   el.querySelectorAll('.aps').forEach(h=>{h.addEventListener('dragover',e=>{if(!PR_SURUK)return;e.preventDefault();h.classList.add('prhedef')});h.addEventListener('dragleave',()=>h.classList.remove('prhedef'));
     h.addEventListener('drop',e=>{e.preventDefault();h.classList.remove('prhedef');const v=PR_SURUK||(e.dataTransfer&&e.dataTransfer.getData('text/plain'));const m=/^P2\.(\d+)$/.exec(v||'');PR_SURUK=null;if(!m){msg('Buraya Position (2.x) preset bırak',2500);return}AP.ref[h.dataset.ref]=+m[1];yenile()});
     h.ondblclick=()=>{delete AP.ref[h.dataset.ref];yenile()}});
@@ -1888,9 +1892,9 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   $('#ap_no').onchange=e=>{AP.no=Math.max(1,parseInt(e.target.value)||101);apKaydet()};
   const yolla=async(b,ok)=>{const L=apListe(AP.aile,AP);if(!L.length){msg('Önce grup seç',2500);return}try{const r=await efPost('efekt',{islem:'oto_poz',...b});if(r.ok)msg(ok+' · '+r.j.adet+' komut',3500);else msg('MA3: '+(r.j.hata||'gönderilemedi'),6000)}catch(e){msg('MA3: '+e,6000)}};
   const ad0=()=>{const a=(AP_AILE.find(a=>a[0]===AP.aile)||[,''])[1];return a+' '+AP.V};
-  $('#ap_prog').onclick=()=>yolla({liste:apListe(AP.aile,AP)},'Programmer\'a yazıldı: '+ad0());
-  $('#ap_yaz').onclick=()=>yolla({liste:apListe(AP.aile,AP),kaydet:AP.no,ad:ad0()},'Preset yazıldı: '+ad0()+' (2.'+AP.no+'\'dan ilk boş)');
-  $('#ap_paket').onclick=()=>{const P=[];for(const [a,ad] of AP_AILE)for(const v of ['A','B','C'])P.push({liste:apListe(a,{...AP,V:v}),kaydet:AP.no,ad:ad+' '+v});yolla({poz_paket:P,liste:P[0].liste},'42 preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
+  $('#ap_prog').onclick=()=>yolla({liste:apMasa(AP.aile,AP)},'Programmer\'a yazıldı: '+ad0());
+  $('#ap_yaz').onclick=()=>yolla({liste:apMasa(AP.aile,AP),kaydet:AP.no,ad:ad0()},'Preset yazıldı: '+ad0()+' (2.'+AP.no+'\'dan ilk boş)');
+  $('#ap_paket').onclick=()=>{const P=[];for(const [a,ad] of AP_AILE)for(const v of ['A','B','C'])P.push({liste:apMasa(a,{...AP,V:v}),kaydet:AP.no,ad:ad+' '+v});yolla({poz_paket:P,liste:P[0].liste},'42 preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
 function apAc(ac){const el=$('#ef_apoz');if(!el)return;el.style.display=ac?'block':'none';const k=$('#ef_katmanlar');if(k)k.style.display=ac?'none':'';$('#ef_apoz_ac').classList.toggle('on',ac);if(ac)apCiz()}
 $('#ef_apoz_ac').onclick=()=>apAc($('#ef_apoz').style.display==='none');
 $('#ef_ekle_h').onclick=()=>efYeni('hazir');$('#ef_ekle_f').onclick=()=>efYeni('firework');$('#ef_ekle_c').onclick=()=>efYeni('piksel');$('#ef_ekle_a').onclick=()=>efYeni('adim');
