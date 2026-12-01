@@ -71,7 +71,7 @@ def test_comet_hazirlar():
         assert e.FW_HAZIR_PALET.get(ad) in e.FW_PALET, ad
         k = e.temizle({"tur": "firework", "grup": "Pix", "fw_hazir": ad, "faz": h[7], "wings": h[5]})
         c = e.firework_komutlari(k)
-        ph = [x for x in c if "At Phase" in x]
+        ph = [x for x in c if "At Phase" in x or "PhaseFrom" in x or "PhaseTo" in x]
         assert ph and all("-" not in x for x in ph), (ad, ph)  # MA3'e eksi faz gitmez
         assert c[-1] == "Step 1"
     # JS ile aynı liste
