@@ -281,9 +281,14 @@ _MZK_KUR = [
 
     "function MZKkapat() MZK.gt=nil MZK.lt=nil MZKsil() MZK.cc={} pcall(function() local gs=Root().ColorTheme.ColorGroups "
     "for i=gs:Count(),1,-1 do if gs[i] and gs[i].Name==MZK.TAG then if not pcall(function() Obj.Delete(gs,i) end) then pcall(function() gs:Remove(i) end) end end end end) end "
+    "function MZKsaat() local ok,v=pcall(os.time) if ok and v then return v end return 0 end "
     "function MZKtik() if not (MZK.gt or MZK.lt) then return end MZK.yan=not MZK.yan "
+    # gönderim 30 sn ilerlemezse (exe kapandı / ağ koptu) kutu bunu söyler, sonsuza dek 'gönderiliyor' demez
+    "if MZK.gt and MZK.zt and MZK.zt>0 and MZKsaat()-MZK.zt>30 and MZK.gt[1]~='GONDERIM YARIDA KALDI' then "
+    "MZK.gt={'GONDERIM YARIDA KALDI','Exe baglantisi koptu - tekrar gonderin',MZK.gt[3]} MZKgoster() return end "
     "if not MZKsag() then MZKciz() else MZKrenk() end end "
     "function MZKgoster() local t=MZK.gt or MZK.lt if not t then MZKkapat() return end MZK.t1,MZK.t2,MZK.t3=t[1],t[2],t[3] "
+    "if MZK.gt and MZK.gt[1]~='GONDERIM YARIDA KALDI' then MZK.zt=MZKsaat() end "
     "if MZKsag() then for _,k in ipairs(MZK.B) do MZKyaz(k) end else MZKciz() end "
     "if not MZK.tm then MZK.tm=true pcall(function() Timer(MZKtik,1.5,500000) end) end end",
 ]

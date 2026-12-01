@@ -283,6 +283,10 @@ def test_ma3_uyari_kutusu():
     L.execute("FS1.kids={} MZK.B[1].bg.valid=false")  # MA menüsü kutuyu sildi
     g.TICK()
     assert g.FS1.Count(g.FS1) == 1  # yeniden çizildi
+    # 30 sn ilerleme gelmezse kutu "yarıda kaldı" der
+    L.execute("os.time=function() return (MZK.zt or 0)+31 end")
+    g.TICK()
+    assert g.MZK.t1 == "GONDERIM YARIDA KALDI" and g.MZK.t3 == "12 / 40"
     m._ma3_cubuk(b, "kapat")
     assert g.MZK.t1 == "SEDAT BAGLI"
     m.ma3_bagli_uyari(b, False)
