@@ -64,6 +64,24 @@ def test_comet_gecis():
     assert not any(x.startswith("Fixture ") for x in e.firework_komutlari(k2))
 
 
+
+def test_comet_hazirlar():
+    assert len(e.FW_HAZIR) >= 31
+    for ad, h in e.FW_HAZIR.items():
+        assert e.FW_HAZIR_PALET.get(ad) in e.FW_PALET, ad
+        k = e.temizle({"tur": "firework", "grup": "Pix", "fw_hazir": ad, "faz": h[7], "wings": h[5]})
+        c = e.firework_komutlari(k)
+        ph = [x for x in c if "At Phase" in x]
+        assert ph and all("-" not in x for x in ph), (ad, ph)  # MA3'e eksi faz gitmez
+        assert c[-1] == "Step 1"
+    # JS ile aynı liste
+    import json, re
+    s = open("duzenleyici.html", encoding="utf-8").read()
+    i = s.index("const FW_HAZIR=") + len("const FW_HAZIR=")
+    js = json.JSONDecoder().raw_decode(s[i:])[0]
+    assert set(js) == set(e.FW_HAZIR)
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

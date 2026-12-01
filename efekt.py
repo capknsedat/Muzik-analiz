@@ -235,7 +235,7 @@ def temizle(k):
         "renk2": k.get("renk2") if _renk_gecerli(k.get("renk2")) else "kirmizi",
         "renk3": k.get("renk3") if _renk_gecerli(k.get("renk3")) else ("turuncu" if tur == "piksel" else "mavi"),
         "boyut": int(_sayi(k.get("boyut"), 30, 1, 90)),
-        "faz": int(_sayi(k.get("faz"), 360, 0, 1440)),
+        "faz": int(_sayi(k.get("faz"), 360, -1440 if k.get("tur") == "firework" else 0, 1440)),  # comet: eksi = ters yön
         "faz0": int(_sayi(k.get("faz0"), 0, -1440 if k.get("tur") == "piksel" else -720, 1440 if k.get("tur") == "piksel" else 720)),
         # comet: faz sonu (Phase faz0 Thru faz1, ör. 0 thru 360); boşsa 360 x tekrar
         "faz1": None if k.get("faz1") in (None, "") else int(_sayi(k.get("faz1"), 360, -1440, 1440)),
@@ -1012,11 +1012,22 @@ FW_HAZIR = {
     "Dışa uzun kuyruk": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), False, 2, 0, 360, 0),
     "Yavaş akış": ((6, 20, 100), (0, 0, 0), (0, 60, 60), (50, 35, 0), False, 0, 0, 360, 0),
     "Parti karışık": ((1, 2, 35), (0, 0, 0), (0, 40, 40), (75, 55, 0), True, 2, 2, 360, 360),
+    # v7.1: içinden geçen ve ters yönlü comet'ler
+    "İçinden geçen (X)": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 2, 0, 360, 0),
+    "İçinden geçen uzun kuyruk": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), True, 2, 0, 360, 0),
+    "Yavaş çift geçiş": ((6, 20, 100), (0, 0, 0), (0, 60, 60), (50, 35, 0), False, 2, 0, 360, 0),
+    "Ortadan dışa": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 2, 0, -360, 0),
+    "Ortadan dışa uzun kuyruk": ((3, 12, 100), (0, 0, 0), (0, 75, 75), (60, 40, 0), True, 2, 0, -360, 0),
+    "Sağdan sola": ((2, 2, 50), (0, 0, 0), (0, 50, 50), (70, 50, 0), True, 0, 0, -360, 0),
+    "Üçlü kıvılcım": ((2, 2, 50), (0, 0, 0), (0, 40, 40), (70, 50, 0), True, 0, 0, 1080, 0),
+    "Dört bölüm (X)": ((2, 2, 50), (0, 0, 0), (0, 10, 10), (70, 50, 0), False, 4, 0, 360, 0),
 }
+# hazırla birlikte gelen ek ayarlar (panel kutuları)
+FW_HAZIR_EK = {"İçinden geçen (X)": {"gecis": True}, "İçinden geçen uzun kuyruk": {"gecis": True}, "Yavaş çift geçiş": {"gecis": True}}
 # eski (İngilizce) adlar: kayıtlı şovlar açılınca Türkçe karşılığına çevrilir
 FW_ESKI = {"Firework Original": "Klasik kıvılcım", "Soft Spark": "Yumuşak kıvılcım", "Long Tail": "Uzun kuyruk", "Fast Spark": "Hızlı kıvılcım", "Off Shuffle": "Karışıksız sıra", "X Wings 2": "İki yana (X)", "Y Wings 2": "İki yana (Y)", "XY Wings 2": "Dört yana (XY)", "X Wings 2 Shuffle": "İki yana karışık (X)", "XY Wings 2 Shuffle": "Dört yana karışık (XY)", "X Wings 2 0-180": "İki yana yarım tur (X)", "Golden Violet": "Altın mor", "Electric Blue": "Elektrik mavisi", "Sunset Sky": "Gün batımı", "Amber Teal": "Amber turkuaz", "Pink Ocean": "Pembe okyanus", "Violet Gold": "Mor altın", "Blue Gold": "Mavi altın", "Red Ice": "Kırmızı buz", "Lime Purple": "Limon mor", "Cyan Coral": "Camgöbeği mercan", "Magenta Lime": "Magenta limon", "Royal Gold": "Kraliyet altını", "Tropical": "Tropik", "Fire Storm": "Ateş fırtınası", "Aurora": "Şafak", "Cherry Blossom": "Kiraz çiçeği", "Ocean Depths": "Derin okyanus", "Emerald Glow": "Zümrüt", "Rose Gold": "Gül altını", "Neon Party": "Neon parti", "Citrus": "Narenciye", "Ice Fire": "Buz ateş", "Ruby Gold": "Yakut altın", "Northern Lights": "Kuzey ışıkları"}
 # hazır seçilince renkleri de gelir (Palet sonra değiştirilebilir)
-FW_HAZIR_PALET = {"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı", "Çift kıvılcım": "Pembe okyanus", "Sakin parıltı": "Kiraz çiçeği", "Kesik vuruş": "Buz ateş", "Sönen meteor": "Derin okyanus", "Yağmur (Y)": "Zümrüt", "Uzun kuyruk iki yana": "Yakut altın", "Hızlı dört yana": "Magenta limon", "Spiral (XY yarım)": "Şafak", "Çift tur (X)": "Narenciye", "Dışa uzun kuyruk": "Camgöbeği mercan", "Yavaş akış": "Mavi altın", "Parti karışık": "Neon parti"}
+FW_HAZIR_PALET = {"Klasik kıvılcım": "Altın mor", "Yumuşak kıvılcım": "Gül altını", "Uzun kuyruk": "Ateş fırtınası", "Hızlı kıvılcım": "Elektrik mavisi", "Karışıksız sıra": "Neon parti", "İki yana (X)": "Amber turkuaz", "İki yana (Y)": "Kuzey ışıkları", "Dört yana (XY)": "Tropik", "İki yana karışık (X)": "Kırmızı buz", "Dört yana karışık (XY)": "Kraliyet altını", "İki yana yarım tur (X)": "Gün batımı", "Çift kıvılcım": "Pembe okyanus", "Sakin parıltı": "Kiraz çiçeği", "Kesik vuruş": "Buz ateş", "Sönen meteor": "Derin okyanus", "Yağmur (Y)": "Zümrüt", "Uzun kuyruk iki yana": "Yakut altın", "Hızlı dört yana": "Magenta limon", "Spiral (XY yarım)": "Şafak", "Çift tur (X)": "Narenciye", "Dışa uzun kuyruk": "Camgöbeği mercan", "Yavaş akış": "Mavi altın", "Parti karışık": "Neon parti", "İçinden geçen (X)": "Elektrik mavisi", "İçinden geçen uzun kuyruk": "Ateş fırtınası", "Yavaş çift geçiş": "Kuzey ışıkları", "Ortadan dışa": "Neon parti", "Ortadan dışa uzun kuyruk": "Gün batımı", "Sağdan sola": "Amber turkuaz", "Üçlü kıvılcım": "Altın mor", "Dört bölüm (X)": "Tropik"}
 FW_ATTR = ("Dimmer", "ColorRGB_R", "ColorRGB_G", "ColorRGB_B")
 
 
@@ -1111,6 +1122,8 @@ def firework_komutlari(k):
         if k["fw_ywings"]:
             out.append(f'Set Selection MAtricks "YWings" {k["fw_ywings"]}')
         f0, f1 = int(k.get("faz0") or 0), int(k.get("faz0") or 0) + int(k.get("faz") or 0)
+        if f1 < f0:  # ters yön (Sağdan sola / Ortadan dışa): MA3'e eksi faz yerine "360 Thru 0"
+            f0, f1 = f0 - f1 + f0, f0
         if k["fw_yfaz"]:  # grid fazı: X ve Y ayrı (eklentideki nx·X + ny·Y), MAtricks ile
             out += [f'Set Selection MAtricks "PhaseFromX" {f0}', f'Set Selection MAtricks "PhaseToX" {f1}',
                     'Set Selection MAtricks "PhaseFromY" 0', f'Set Selection MAtricks "PhaseToY" {k["fw_yfaz"]}']
