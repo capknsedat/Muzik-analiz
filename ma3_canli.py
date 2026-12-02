@@ -1395,6 +1395,20 @@ def cihaz_tani(tip_ad, bil=None):
     return d
 
 
+def cihaz_rol(grup_ad, tipler, ana_tip, cihaz, rol):
+    """Cihaz ailesine göre görev: pixel bar -> pixel; çok kafalı / strike efekt cihazı (Tornado, Volero, Strike M...) -> efekt
+    (wash değil). Bilinen cihazda her zaman, bilinmeyende ad bir şey söylemiyorsa."""
+    ail = (cihaz or {}).get("aile")
+    bos = _rol_ad((grup_ad + " " + " ".join(tipler)).lower()) == "diger"
+    if ail == "pixel_bar" and bos:
+        return "pixel"
+    if ail in ("kafa_tilt", "kafa_tilt_zoom", "kafa_pantilt", "hucre_strobe", "strike"):
+        bilinen = any(any(x in (ana_tip or "").lower() for x in an) for an, _ in CIHAZLAR)
+        if bilinen or bos:
+            return "efekt"
+    return rol
+
+
 def _fid_say(f):
     a, _, b = str(f).partition(".")
     try:
@@ -1610,9 +1624,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         if tl:  # en çok fikstürü olan tipe göre cihaz
             ana_tip = max(tl, key=lambda t: sum(1 for f in g["fikstur"] if f["tip"] == t))
             g["cihaz"] = cihaz_tani(ana_tip, tipler.get(ana_tip))
-            if g["cihaz"].get("aile") in ("kafa_tilt", "kafa_tilt_zoom", "pixel_bar", "hucre_strobe", "strike") and \
-                    _rol_ad((g["ad"] + " " + " ".join(tl)).lower()) == "diger":
-                g["rol"] = "pixel"  # çok hücreli cihaz: hücre efektleri (comet, bounce ...) pixel gibi
+            g["rol"] = cihaz_rol(g["ad"], tl, ana_tip, g["cihaz"], g["rol"])
         g["grid_oneri"] = grid_oneri(g, tipler)
         g["master"] = master_durum(g, tipler)
         if g["master"]:

@@ -1728,7 +1728,7 @@ function hazirDeger(k,faz,out){const f=HAZIR[k.sekil];if(!f||!f.s||!f.s.length)r
   for(const b of ['Zoom','Iris','Focus1','Frost1'])if(g(b)!=null)out.beam=Math.max(0,Math.min(1,g(b)*o/100))}
 function segOf(k){if(k.bas_u!=null)return [+k.bas_u,+k.govde_u,+k.kuyruk_u];const u=k.uzunluk??50,g=k.govde??20;return [5,u*g/100,Math.max(1,u*(1-g/100)-5)]}
 const RENK={beyaz:[100,100,100],kirmizi:[100,0,0],turuncu:[100,45,0],amber:[100,65,0],sari:[100,90,0],yesil:[0,100,20],camgobegi:[0,100,100],mavi:[0,20,100],mor:[55,0,100],magenta:[100,0,80],pembe:[100,30,60],siyah:[0,0,0]};
-const ROLAD={wash:'Wash',spot:'Spot',beam:'Beam',strobe:'Strobe',pixel:'Pixel',blinder:'Blinder',diger:'Diğer'};
+const ROLAD={wash:'Wash',spot:'Spot',beam:'Beam',strobe:'Strobe',pixel:'Pixel',efekt:'Efekt',blinder:'Blinder',diger:'Diğer'};
 const efPost=async(kind,b)=>{b={...b,paket:!$('#ef_paket')||$('#ef_paket').checked};const r=await fetch('/api/'+kind+'/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,j}};
 const efLog=(t)=>{const p=$('#ef_log');p.style.display='block';p.textContent=t};

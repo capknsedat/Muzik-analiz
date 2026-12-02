@@ -912,7 +912,7 @@ def oner(bolum_ad, gruplar):
     for g in gruplar:
         if g.get("rol") == "diger" and len(gruplar) > 1:
             continue
-        tablo = ROL_ONERI.get(g.get("rol"), {})
+        tablo = ROL_ONERI.get("pixel" if g.get("rol") == "efekt" else g.get("rol"), {})  # efekt cihazı (Tornado, Strike M...): hücre efektleri pixel gibi
         katmanlar = tablo.get(b) or tablo.get("_") or [x for x in ONERILER[b] if g.get("rol") in ("spot", "beam") or x["tur"] != "pozisyon"]
         gi = _grid_bilgi(g)
         for k in katmanlar:

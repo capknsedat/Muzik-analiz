@@ -400,6 +400,11 @@ def test_cihaz_tani():
     sm = m.cihaz_tani("Chauvet Color STRIKE M", {"hucre": 14})
     assert sm["aile"] == "strike" and sm["kategori"] == "Strike" and sm["hucre"] == 14
     assert m.cihaz_tani("PXL Bar 16")["kategori"] == "Pixel line" and m.cihaz_tani("Volero")["kategori"] == "Wave"
+    for tip in ("Chauvet Color STRIKE M", "Acme Tornado"):  # wash değil, efekt
+        assert m.cihaz_rol("Grup", [tip], tip, m.cihaz_tani(tip), "wash") == "efekt"
+    assert m.cihaz_rol("Wash", ["X"], "X", {"aile": "wash"}, "wash") == "wash"
+    k = e.oner("drop", [{"ad": "T", "rol": "efekt", "fikstur": []}])
+    assert k == e.oner("drop", [{"ad": "T", "rol": "pixel", "fikstur": []}])
     T = {"V": {"hucre": 8}}
     o = m.grid_oneri({"fikstur": [{"fid": "301", "tip": "V", "x": 0, "y": 0}, {"fid": "302", "tip": "V", "x": 1, "y": 0}]}, T)
     assert o["durum"] == "ana" and o["komut_sec"] == "301.1 Thru 301.8 + 302.1 Thru 302.8"
