@@ -95,6 +95,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
   <button id="t_ayar" data-s="ayarlar">Ayarlar</button>
   <button id="t_rcp" data-s="rcp" title="Resolume Control Panel: Resolume klip ızgarası, layer'lar, tempo, sahneler">RCP</button>
   <button id="t_pdjl" data-s="pdjl" title="Pro DJ Link: Pioneer çalarlar, parça ↔ setlist eşleme, DJ'i takip eden timecode">Pro DJ Link</button>
+  <button id="t_konsol" title="Açık şarkının Konsol'unu aç / kapat (şarkı açık değilse listedeki ilk şarkı açılır)">🎛 Konsol</button>
   <span class="sp"></span>
   <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="ttc">--:--:--:--</span><span id="tdis" title="Dışarıdan gelen timecode (chase)"><i></i><b></b></span>
   <button id="b_setlist" class="on" title="Sağdaki Live setlist panelini aç / kapat">Live setlist</button>
@@ -341,6 +342,11 @@ async function kilitDegis(id){const b=LISTE.sarkilar.find(x=>x.id===id);if(!b)re
 function edKirli(){try{const ed=$('#ed');return ed.style.display!=='none'&&!!ed.contentWindow&&ed.contentWindow.eval('typeof dirty!=="undefined"&&dirty&&!KILIT')}catch(e){return false}}
 // Başka şarkıya geçerken (elle ya da setlist tetikleyince) açık şarkıdaki iş kendiliğinden kaydedilir: dönünce kaldığın yerden
 async function edKaydet(){try{const w=$('#ed').contentWindow;if(w&&w.save){const ok=await w.save();if(!ok)return false}}catch(e){return false}return true}
+// Üst bardaki Konsol kısayolu: Müzik sekmesine geçer, açık şarkının Konsol'unu aç / kapat
+$('#t_konsol').onclick=async()=>{$('#t_muzik').click();
+  if(!SEC||$('#ed').style.display==='none'){const ilk=SEC&&LISTE.sarkilar.find(x=>x.id===SEC)?SEC:(LISTE.sarkilar[0]||{}).id;if(!ilk)return hata('Önce bir şarkı analiz et ya da aç');await sec(ilk)}
+  const ed=$('#ed');for(let i=0;i<100;i++){try{const d=ed.contentWindow.document,b=d.getElementById('efb');if(b&&d.readyState==='complete'&&ed.contentWindow.efAc){b.click();return}}catch(e){}await new Promise(r=>setTimeout(r,100))}
+  hata('Konsol açılamadı (şarkı yüklenmedi)')};
 async function sec(id){
   if(SEC&&SEC!==id&&edKirli()){const ad=(LISTE.sarkilar.find(x=>x.id===SEC)||{}).ad||'';if(!await edKaydet()){hata('Açık şarkı kaydedilemedi, geçilmedi: '+ad);return}durum(ad+' kaydedildi')}
   SEC=id;ls.set('sec',id);secili=id;
