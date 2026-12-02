@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RCP · Resolume</title>
+<link rel="stylesheet" href="/ma3.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-size:13px}
+#kok{position:absolute;inset:0;display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto 1fr;gap:3px;padding:3px}
+.tbar{display:flex;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap}
+.k{padding:4px 10px;font-weight:600;cursor:pointer;user-select:none}
+.dkb{border-color:#1fa3b8!important;color:#5fd6e6!important}.dkb.on{background:#0f3a42!important}
+.tmp{background:#3a2a12!important;border-color:#e08a2a!important;color:#ffb35c!important}
+#bpm{font:700 24px/1 var(--ma-mono);color:#ffb35c;width:118px;text-align:center;background:transparent!important;border:1px solid #3a2a12!important}
+.bt{display:flex;gap:4px}.bt i{width:20px;height:20px;border-radius:50%;background:#2a2a2a;border:1px solid #444;display:inline-flex;align-items:center;justify-content:center;font:600 10.5px var(--ma-font);font-style:normal;color:#888}
+.bt i.on{background:#ffb35c;color:#111;border-color:#ffb35c}
+.lnk.on{background:#0f3d2a!important;border-color:#19c98a!important;color:#3ddc97!important}
+.dur{font-size:11.5px;padding:1px 6px;border-radius:2px;font-weight:600}.dur.ok{background:#0f3d2a;color:#3ddc97}.dur.e{background:#3d0f0f;color:#ff7a7a}
+#izg{overflow:auto;padding:8px;min-height:0}
+#grid{display:grid;gap:4px}
+.ch{background:#24272d;border-radius:2px;text-align:center;padding:5px 4px;font-weight:600;font-size:11.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch:hover{background:#2f333b}.ch.on{box-shadow:inset 0 -2px 0 #ff3030}
+.ch.comp{text-align:left;cursor:default;display:flex;align-items:center;gap:6px}.ch.comp:hover{background:#24272d}
+.lc{background:#1c1d20;border:1px solid #33363c;border-radius:3px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.lc .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xs{display:flex;gap:3px}.xs span{flex:1;text-align:center;background:#2a2a2a;border:1px solid #3a3a3a;border-radius:2px;font-size:11px;font-weight:700;padding:2px 0;cursor:pointer;user-select:none}
+.xs span:hover{background:#383838}.xs .b.on{background:#5a1a1a;border-color:#e04848;color:#ff8a8a}.xs .s.on{background:#4a3a10;border-color:#e2be3c;color:#ffd75c}
+.fd{display:grid;grid-template-columns:14px 1fr 30px;align-items:center;gap:4px;font-size:10.5px;color:#999}
+.fd input{width:100%;margin:0;height:14px;accent-color:#8a909a}
+.cl{aspect-ratio:16/10;border-radius:3px;border:2px solid #2a2a2a;position:relative;overflow:hidden;background:#111;cursor:pointer;user-select:none;min-width:0}
+.cl img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.cl span{position:absolute;left:0;right:0;bottom:0;background:#000b;font-size:10.5px;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl:hover{border-color:#666}
+.cl.pl{border-color:#ff3030;box-shadow:0 0 0 1px #ff3030,0 0 10px #ff303066}
+.cl.e{background:#0d0d0e;border-style:dashed;border-color:#222;cursor:default}
+.cl.sel:not(.pl){border-color:#5fd6e6}
+#sag{overflow:auto}
+.sc{display:grid;grid-template-columns:1fr 62px 62px;gap:5px;margin-bottom:6px;align-items:center}
+.sc input{width:100%;padding:4px 6px}
+.rec{background:#5a1a1a!important;border-color:#e04848!important;color:#ff8a8a!important}
+.ply{background:#103a22!important;border-color:#19c98a!important;color:#3ddc97!important}
+.ply[disabled]{background:#1a1a1a!important;border-color:#2a2a2a!important;color:#555!important}
+.f label{display:block;color:#aaa;font-size:12px;margin:9px 0 3px}
+.f .cb{display:flex;gap:7px;align-items:flex-start;color:#ddd;margin:7px 0}
+.note{color:#888;font-size:11.5px;line-height:1.5}
+#bos{display:none;padding:30px;color:#999;line-height:1.7;text-align:center}
+#bos b{color:#ddd;font-size:15px}
+</style></head><body>
+<div id="kok">
+ <div class="mawin" style="grid-column:1/-1"><div class="mt">Resolume <span id="dur" class="dur e">bağlı değil</span><span class="sp"></span><small id="bilgi"></small></div>
+  <div class="tbar">
+   <span style="color:#aaa">Deck:</span><span id="decks" style="display:flex;gap:5px"></span><span style="width:18px"></span>
+   <button class="k tmp" id="b_tap" title="Resolume tempo TAP">TAP</button><button class="k tmp" id="b_res" title="Resolume RESYNC: barın başı şimdi">RESYNC</button>
+   <input id="bpm" value="---" title="BPM yaz, Enter: Resolume'a gider">
+   <span class="bt" id="vurus"><i>1</i><i>2</i><i>3</i><i>4</i></span>
+   <button class="k" id="b_yari" title="BPM'i yarıya indir">− ½</button><button class="k" id="b_iki" title="BPM'i iki katına çıkar">× 2</button>
+   <span style="width:18px"></span><button class="k lnk" id="b_dj" title="BPM'i Pro DJ Link master deck'ten al, barın 1. vuruşunda RESYNC">🔗 DJ Link sync</button><small id="djnot" style="color:#8a909a"></small>
+  </div></div>
+ <div class="mawin" style="min-height:0"><div class="mt">Klip ızgarası<span class="sp"></span><small>tıkla = tetikle · kırmızı = çalıyor · sağ tık = o layer'ı temizle · column başlığı = bütün column</small></div>
+  <div id="izg"><div id="grid"></div>
+   <div id="bos"><b>Resolume'a bağlanılamadı</b><br>Resolume'da <b>Preferences › Webserver › Enable Webserver & REST API</b> açık olmalı.<br>Sağdaki adresi (IP : port) kontrol et. Aynı bilgisayardaysa 127.0.0.1 : 8080.<br><small id="boshata" style="color:#ff7a7a"></small></div>
+   <p class="note" style="margin:8px 0 0">X = layer'ı temizle · B = bypass · S = solo · M = layer master · A = opacity · V = ses. Composition: X = hepsini kes, B = bypass, GM = genel master.</p></div></div>
+ <div class="mawin" id="sag" style="min-height:0"><div class="mt">Sahneler</div><div class="mb f">
+  <div id="sahneler"></div>
+  <p class="note" style="margin:2px 0 10px">REC = o an çalan klipleri kaydeder · PLAY = hepsini tek basışta geri çağırır.</p>
+  <div class="mawin" style="border:0"><div class="mt" style="margin:0 -10px">Bağlantı</div></div>
+  <label>Resolume adresi (IP : port)</label>
+  <div style="display:flex;gap:5px;align-items:center"><input id="a_host" style="flex:1;padding:5px 7px"><span>:</span><input id="a_port" style="width:64px;padding:5px 7px"></div>
+  <label>Tetikleme</label><select id="a_tetik" style="width:100%;padding:4px"><option value="bas">Basınca</option><option value="birak">Bırakınca</option></select>
+  <label>Çalan klipleri okuma</label><select id="a_poll" style="width:100%;padding:4px"><option value="150">150 ms (hızlı)</option><option value="250">250 ms</option><option value="500">500 ms</option><option value="1000">1 sn (yavaş ağ)</option></select>
+  <div class="cb"><input type="checkbox" id="a_djbpm"> <span>BPM'i Pro DJ Link'ten al (master deck)</span></div>
+  <div class="cb"><input type="checkbox" id="a_djres"> <span>Barın 1. vuruşunda RESYNC</span></div>
+  <p class="note">Pro DJ Link sekmesinde cihazlar görünüyorsa çalışır. Kapalıyken TAP / BPM elle.</p>
+ </div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pv=(p,d)=>p&&typeof p==='object'?(p.value??d):(p??d);
+const R=(y,m='GET',b)=>fetch('/api/rcp/r?y='+encodeURIComponent(y)+'&m='+m,{method:m==='GET'?'GET':'POST',body:b===undefined?undefined:(typeof b==='string'?b:JSON.stringify(b)),cache:'no-store'});
+let A={},C=null,YAPI='',BAG=false,sonOku=0,BPM_EL=false;
+async function ayarAl(){A=await (await fetch('/api/rcp/ayar',{cache:'no-store'})).json();
+  $('#a_host').value=A.host;$('#a_port').value=A.port;$('#a_tetik').value=A.tetik;$('#a_poll').value=String(A.poll_ms);
+  $('#a_djbpm').checked=!!A.dj_bpm;$('#a_djres').checked=!!A.dj_resync;$('#b_dj').classList.toggle('on',!!A.dj_bpm);sahneCiz()}
+async function ayarYaz(d){A=await (await fetch('/api/rcp/ayar',{method:'POST',body:JSON.stringify(d)})).json();
+  $('#b_dj').classList.toggle('on',!!A.dj_bpm);$('#a_djbpm').checked=!!A.dj_bpm;$('#a_djres').checked=!!A.dj_resync}
+$('#a_host').onchange=$('#a_port').onchange=()=>{ayarYaz({host:$('#a_host').value,port:$('#a_port').value});YAPI='';oku()};
+$('#a_tetik').onchange=()=>ayarYaz({tetik:$('#a_tetik').value});
+$('#a_poll').onchange=()=>ayarYaz({poll_ms:+$('#a_poll').value});
+$('#a_djbpm').onchange=()=>ayarYaz({dj_bpm:$('#a_djbpm').checked});
+$('#a_djres').onchange=()=>ayarYaz({dj_resync:$('#a_djres').checked});
+$('#b_dj').onclick=()=>ayarYaz({dj_bpm:!A.dj_bpm,dj_resync:!A.dj_bpm});
+
+// ---- composition okuma ----
+function katmanlar(){return (C&&C.layers)||[]}
+function kolonSay(){let n=0;katmanlar().forEach(l=>{(l.clips||[]).forEach((c,i)=>{if(klipVar(c))n=Math.max(n,i+1)})});return Math.max(n,((C&&C.columns)||[]).length&&n?n:n,1)}
+function klipVar(c){return c&&(pv(c.name,'')!==''||(c.thumbnail&&c.thumbnail.is_default===false)||(c.video&&c.video.fileinfo)||(c.audio&&c.audio.fileinfo))}
+const calar=s=>s==='Connected'||s==='Connected & previewing';
+async function oku(){
+  try{const r=await R('composition');if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.hata||('HTTP '+r.status))}
+    C=await r.json();bagli(true);ciz()}
+  catch(e){bagli(false,e.message)}}
+function bagli(ok,m){BAG=ok;$('#dur').className='dur '+(ok?'ok':'e');$('#dur').textContent=ok?'● bağlı · '+A.host+':'+A.port:'bağlı değil';
+  $('#bos').style.display=ok?'none':'block';$('#grid').style.display=ok?'grid':'none';if(!ok){$('#boshata').textContent=m||'';YAPI=''}}
+function ciz(){
+  const L=katmanlar(),N=kolonSay(),cols=C.columns||[],decks=C.decks||[];
+  const yapi=JSON.stringify([L.map(l=>[l.id,pv(l.name),(l.clips||[]).slice(0,N).map(c=>klipVar(c)?[c.id,pv(c.name),c.thumbnail&&c.thumbnail.last_update]:0)]),cols.slice(0,N).map(c=>pv(c.name)),decks.map(d=>pv(d.name))]);
+  $('#bilgi').textContent=L.length+' layer · '+N+' column'+(decks.length?' · '+decks.length+' deck':'');
+  if(yapi!==YAPI){YAPI=yapi;kur(L,N,cols,decks)}
+  guncelle(L,N,cols,decks)}
+function kur(L,N,cols,decks){
+  $('#decks').innerHTML=decks.map((d,i)=>`<button class="k dkb" data-deck="${i+1}">${esc(String(pv(d.name,'')).replace('#',i+1)||'Deck '+(i+1))}</button>`).join('');
+  const g=$('#grid');g.style.gridTemplateColumns=`230px repeat(${N},minmax(90px,1fr))`;
+  let h=`<div class="ch comp">Composition<span class="xs" style="flex:1"><span data-ck="x" title="Bütün klipleri kes (disconnect all)">X</span><span class="b" data-ck="b" title="Composition bypass">B</span></span></div>`;
+  for(let i=0;i<N;i++)h+=`<div class="ch" data-col="${i+1}" title="Bu column'u bütün layer'larda başlat">${esc(String(pv((cols[i]||{}).name,'')).replace('#',i+1)||'Column '+(i+1))}</div>`;
+  // Resolume'da en üstteki layer en büyük numara: ızgarada da üstte
+  for(let li=L.length-1;li>=0;li--){const l=L[li],no=li+1;
+    h+=`<div class="lc" data-l="${no}"><div class="n" title="${esc(pv(l.name))}">${esc(String(pv(l.name,'')).replace('#',no)||'Layer '+no)}</div>
+      <div class="xs"><span data-lk="x" title="Layer'ı temizle">X</span><span class="b" data-lk="b" title="Bypass">B</span><span class="s" data-lk="s" title="Solo">S</span></div>
+      <div class="fd" title="Layer master"><b>M</b><input type="range" min="0" max="1" step="0.01" data-lf="m"><span></span></div>
+      <div class="fd" title="Opacity (alpha)"><b>A</b><input type="range" min="0" max="1" step="0.01" data-lf="a"><span></span></div>
+      <div class="fd" title="Ses"><b>V</b><input type="range" min="0" max="1" step="0.01" data-lf="v"><span></span></div></div>`;
+    for(let ci=0;ci<N;ci++){const c=(l.clips||[])[ci];
+      if(!klipVar(c)){h+=`<div class="cl e"></div>`;continue}
+      const tu=c.thumbnail&&c.thumbnail.last_update||'';
+      h+=`<div class="cl" data-id="${esc(c.id)}" data-l="${no}" title="${esc(pv(c.name))}"><img loading="lazy" src="/api/rcp/r?y=${encodeURIComponent('composition/clips/by-id/'+c.id+'/thumbnail')}&m=GET&t=${esc(tu)}" onerror="this.style.display='none'"><span>${esc(pv(c.name,''))}</span></div>`}}
+  h+=`<div class="lc" style="grid-column:1"><div class="fd" title="Composition master (GM)" style="grid-template-columns:24px 1fr 30px"><b>GM</b><input type="range" min="0" max="1" step="0.01" data-gm="1"><span></span></div></div>`;
+  g.innerHTML=h}
+function guncelle(L,N,cols,decks){
+  document.querySelectorAll('#decks [data-deck]').forEach(b=>{b.classList.toggle('on',!!pv((decks[b.dataset.deck-1]||{}).selected,false))});
+  document.querySelectorAll('#grid [data-col]').forEach(b=>{b.classList.toggle('on',calar(pv((cols[b.dataset.col-1]||{}).connected,'')))});
+  const st={};L.forEach(l=>(l.clips||[]).forEach(c=>{if(c)st[c.id]=[pv(c.connected,''),pv(c.selected,false)]}));
+  document.querySelectorAll('#grid .cl[data-id]').forEach(e=>{const s=st[e.dataset.id]||['',false];e.classList.toggle('pl',calar(s[0]));e.classList.toggle('sel',!!s[1])});
+  $('#grid [data-ck="b"]').classList.toggle('on',!!pv(C.bypassed,false));
+  surgu($('#grid [data-gm]'),pv(C.master,1));
+  L.forEach((l,li)=>{const k=$(`#grid .lc[data-l="${li+1}"]`);if(!k)return;
+    k.querySelector('[data-lk="b"]').classList.toggle('on',!!pv(l.bypassed,false));k.querySelector('[data-lk="s"]').classList.toggle('on',!!pv(l.solo,false));
+    surgu(k.querySelector('[data-lf="m"]'),pv(l.master,1));surgu(k.querySelector('[data-lf="a"]'),pv((l.video||{}).opacity,1));
+    const v=(l.audio||{}).volume;surgu(k.querySelector('[data-lf="v"]'),v?sesOran(v):0,!v)});
+  const tp=C.tempocontroller&&pv(C.tempocontroller.tempo,null);if(tp!=null&&!BPM_EL&&document.activeElement!==$('#bpm'))$('#bpm').value=(+tp).toFixed(2);if(tp)TEMPO=+tp}
+function surgu(e,v,kapali){if(!e||e.dataset.tut)return;e.value=v;e.disabled=!!kapali;e.nextElementSibling.textContent=kapali?'–':Math.round(v*100)}
+// Resolume ses dB aralığında (-192..0): kaydırıcı 0..1
+const dbMi=p=>(p.min??0)<0||(p.max??1)>1;
+function sesOran(p){const v=+pv(p,0);if(!dbMi(p))return v;if(v<=(p.min??-192)+0.5)return 0;return Math.min(1,Math.pow(10,v/20))}
+function sesDeger(p,o){if(!dbMi(p))return o;if(o<=0)return p.min??-192;return Math.max(p.min??-192,Math.min(p.max??0,20*Math.log10(o)))}
+// parametre yazma: id varsa by-id (küçük istek), sürüklerken ~15/sn
+const PY={};function paramYaz(par,deger){if(!par||par.id==null)return;const k=par.id;PY[k]=deger;if(PY['_'+k])return;
+  PY['_'+k]=setTimeout(async()=>{const v=PY[k];delete PY['_'+k];await R('parameter/by-id/'+k,'PUT',{value:v})},66)}
+
+// ---- tıklamalar ----
+const grid=$('#grid');
+function klipTetik(e){const c=e.target.closest('.cl[data-id]');if(!c||e.button!==0)return;c.classList.add('pl');R('composition/clips/by-id/'+c.dataset.id+'/connect','POST','')}
+grid.addEventListener('mousedown',e=>{if(A.tetik!=='birak')klipTetik(e)});
+grid.addEventListener('mouseup',e=>{if(A.tetik==='birak')klipTetik(e)});
+grid.addEventListener('contextmenu',e=>{const c=e.target.closest('.cl[data-l]');if(!c)return;e.preventDefault();R('composition/layers/'+c.dataset.l+'/clear','POST','')});
+grid.addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.col){R('composition/columns/'+t.dataset.col+'/connect','POST','');return}
+  if(t.dataset.ck==='x'){R('composition/disconnect-all','POST','');return}
+  if(t.dataset.ck==='b'){R('composition','PUT',{bypassed:{value:!pv(C.bypassed,false)}});return}
+  const lc=t.closest('.lc[data-l]');if(!lc||!t.dataset.lk)return;const no=+lc.dataset.l,l=katmanlar()[no-1];
+  if(t.dataset.lk==='x')R('composition/layers/'+no+'/clear','POST','');
+  if(t.dataset.lk==='b')R('composition/layers/'+no,'PUT',{bypassed:{value:!pv(l.bypassed,false)}});
+  if(t.dataset.lk==='s')R('composition/layers/'+no,'PUT',{solo:{value:!pv(l.solo,false)}});
+  setTimeout(oku,120)});
+grid.addEventListener('input',e=>{const t=e.target;if(t.type!=='range')return;t.dataset.tut=1;t.nextElementSibling.textContent=Math.round(t.value*100);
+  if(t.dataset.gm){paramYaz(C.master,+t.value);return}
+  const lc=t.closest('.lc[data-l]'),l=katmanlar()[lc.dataset.l-1];if(!l)return;
+  if(t.dataset.lf==='m')paramYaz(l.master,+t.value);
+  if(t.dataset.lf==='a')paramYaz((l.video||{}).opacity,+t.value);
+  if(t.dataset.lf==='v'){const p=(l.audio||{}).volume;if(p)paramYaz(p,sesDeger(p,+t.value))}});
+grid.addEventListener('change',e=>{const t=e.target;if(t.type==='range')setTimeout(()=>delete t.dataset.tut,400)});
+$('#decks').onclick=e=>{const d=e.target.dataset.deck;if(d){R('composition/decks/'+d+'/select','POST','');YAPI='';setTimeout(oku,300)}};
+
+// ---- tempo ----
+let TEMPO=120,VURUS0=performance.now();
+$('#b_tap').onclick=()=>fetch('/api/rcp/tap',{method:'POST'}).then(()=>setTimeout(oku,150));
+$('#b_res').onclick=()=>{VURUS0=performance.now();fetch('/api/rcp/resync',{method:'POST'})};
+function bpmGonder(v){v=Math.max(20,Math.min(500,+v||0));if(!v)return;TEMPO=v;$('#bpm').value=v.toFixed(2);fetch('/api/rcp/bpm',{method:'POST',body:JSON.stringify({bpm:v})}).then(()=>setTimeout(oku,150))}
+$('#bpm').onfocus=()=>BPM_EL=true;$('#bpm').onblur=()=>BPM_EL=false;
+$('#bpm').onkeydown=e=>{if(e.key==='Enter'){bpmGonder($('#bpm').value);$('#bpm').blur()}if(e.key==='Escape')$('#bpm').blur()};
+$('#b_yari').onclick=()=>bpmGonder(TEMPO/2);$('#b_iki').onclick=()=>bpmGonder(TEMPO*2);
+// vuruş göstergesi: Resolume tempo'suyla yerelde sayar (RESYNC'te 1'e döner); DJ Link açıkken sunucudan gelen vuruş
+let DJV=null;
+(function vur(){const i=DJV&&performance.now()-DJV.t<2000?DJV.v-1:Math.floor((performance.now()-VURUS0)/(60000/TEMPO))%4;
+  document.querySelectorAll('#vurus i').forEach((e,k)=>e.classList.toggle('on',k===i));requestAnimationFrame(vur)})();
+
+// ---- sahneler ----
+function sahneCiz(){const S=A.sahneler||[];
+  $('#sahneler').innerHTML=S.map((s,i)=>`<div class="sc" data-i="${i}"><input value="${esc(s.ad)}" title="Sahne adı"><button class="k rec" data-sk="rec" title="Şu an çalan klipleri bu sahneye kaydet">REC</button><button class="k ply" data-sk="play" ${s.klipler&&s.klipler.length?'':'disabled'} title="${s.klipler&&s.klipler.length?s.klipler.length+' klip':'boş'}">${s.klipler&&s.klipler.length?'PLAY':'boş'}</button></div>`).join('')}
+$('#sahneler').addEventListener('change',e=>{const r=e.target.closest('.sc');if(!r||e.target.tagName!=='INPUT')return;const S=A.sahneler;S[r.dataset.i].ad=e.target.value;ayarYaz({sahneler:S})});
+$('#sahneler').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.sc').dataset.i,S=A.sahneler;
+  if(b.dataset.sk==='rec'){await oku();if(!C)return;const ids=[];katmanlar().forEach(l=>(l.clips||[]).forEach(c=>{if(c&&calar(pv(c.connected,'')))ids.push(c.id)}));
+    S[i].klipler=ids;await ayarYaz({sahneler:S});sahneCiz();b.textContent='✓ '+ids.length;setTimeout(()=>b.textContent='REC',900)}
+  if(b.dataset.sk==='play'){for(const id of S[i].klipler||[])R('composition/clips/by-id/'+id+'/connect','POST','');setTimeout(oku,200)}});
+
+// ---- döngü ----
+async function dongu(){const t=performance.now();if(!document.hidden||!BAG)await oku();
+  // DJ Link durumu (sunucu varsa)
+  try{const d=await (await fetch('/api/rcp/dj',{cache:'no-store'})).json();if(d&&d.vurus){DJV={v:d.vurus,t:performance.now()-(d.yas||0)*1000}}
+    $('#djnot').textContent=A.dj_bpm?(d&&d.kaynak?d.kaynak+' · '+(d.bpm?d.bpm.toFixed(1)+' BPM':'')+' · 1. vuruşta RESYNC':'Pro DJ Link cihazı görünmüyor'):''}catch(e){}
+  setTimeout(dongu,Math.max(60,(BAG?A.poll_ms||250:2000)-(performance.now()-t)))}
+ayarAl().then(dongu);
+</script>
+</body></html>

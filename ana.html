@@ -77,7 +77,8 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 #ilerleme .now{font-size:15px;color:#fff;margin-bottom:8px}
 #ilerleme ul{color:#999;margin:10px 0 0;padding-left:18px;max-height:60vh;overflow:auto}
 #ilerleme pre{color:#ff9a9a;white-space:pre-wrap;font-size:12px}
-#ayarlar{grid-template-columns:380px 1fr}
+#ayarlar{grid-template-columns:380px 1fr}#ayarlar>.col{overflow-y:auto}
+#rcp{grid-template-columns:1fr}
 .f label{display:block;color:#aaa;font-size:12px;margin-bottom:9px}
 .f label input{display:block;width:100%;margin-top:3px;padding:6px 8px}
 .f label.cb{display:flex;gap:7px;align-items:flex-start;color:#ddd}
@@ -85,12 +86,14 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 .note{color:#888;font-size:12px;line-height:1.5}
 #alt{position:absolute;bottom:0;left:0;right:0;height:28px;background:#1a1a1a;border-top:1px solid #000;display:flex;align-items:center;gap:10px;padding:0 10px;color:#9a9a9a;font-size:12px}
 #alt b{font-weight:500}
+#r_dur.ok{color:var(--ma-green)}#r_dur.e{color:#ff7a7a}
 #alt .ok{color:var(--ma-green)}#alt .w{color:var(--ma-gold)}#alt .e{color:#ff7a7a}
 </style></head><body>
 <div id="top">
   <span class="malogo">M<i>A</i></span><span class="ad">Müzik Analiz</span>
   <button id="t_muzik" class="on" data-s="muzik">Müzik</button>
   <button id="t_ayar" data-s="ayarlar">Ayarlar</button>
+  <button id="t_rcp" data-s="rcp" title="Resolume Control Panel: Resolume klip ızgarası, layer'lar, tempo, sahneler">RCP</button>
   <span class="sp"></span>
   <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="ttc">--:--:--:--</span><span id="tdis" title="Dışarıdan gelen timecode (chase)"><i></i><b></b></span>
   <button id="b_setlist" class="on" title="Sağdaki Live setlist panelini aç / kapat">Live setlist</button>
@@ -125,9 +128,16 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
       <label class="cb"><input type="checkbox" id="o_derin" checked> Derin analiz: gitar / piyano / koro ayrı, AI bölümler, notalar (+4-6 dk)</label>
       <p class="note">Bu ayarlar bundan sonra bırakacağın dosyalar için geçerli.</p>
     </div></div>
+    <div class="mawin"><div class="mt">Resolume (RCP)</div><div class="mb f">
+      <label>Resolume adresi (IP)<input id="r_host" placeholder="127.0.0.1"></label>
+      <label>Port (Resolume › Preferences › Webserver)<input id="r_port" placeholder="8080"></label>
+      <label class="cb"><input type="checkbox" id="r_djbpm"> BPM'i Pro DJ Link'ten al, barın 1. vuruşunda RESYNC</label>
+      <p class="note"><span id="r_dur">…</span> · Klip ızgarası, layer'lar ve sahneler üstteki <b>RCP</b> sekmesinde.</p>
+    </div></div>
   </div>
   <iframe id="ayarf" title="Ses ve senkron ayarları"></iframe>
 </div>
+<div id="rcp" class="sayfa"><iframe id="rcpf" title="Resolume Control Panel"></iframe></div>
 <div id="alt"><span class="malogo" style="width:24px;height:18px;font-size:10px">M<i>A</i></span><span id="a_durum">Hazır</span><span id="a_ses"></span><span class="sp" style="flex:1"></span><span id="a_hata" class="e"></span></div>
 
 <script src="/ekran.js"></script>
@@ -144,7 +154,16 @@ document.querySelectorAll('#top [data-s]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#top [data-s]').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.sayfa').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
   if(b.dataset.s==='ayarlar'&&!$('#ayarf').src)$('#ayarf').src='/canli?bolum=ayar';
+  if(b.dataset.s==='rcp'&&!$('#rcpf').src)$('#rcpf').src='/rcp';
 });
+// Ayarlar > Resolume (RCP): RCP sekmesiyle aynı ayar dosyası
+(()=>{const yaz=async d=>{try{const a=await (await fetch('/api/rcp/ayar',{method:'POST',body:JSON.stringify(d)})).json();goster(a);dene()}catch(e){}};
+  const goster=a=>{$('#r_host').value=a.host;$('#r_port').value=a.port;$('#r_djbpm').checked=!!a.dj_bpm};
+  const dene=async()=>{const e=$('#r_dur');e.textContent='bağlantı deneniyor…';e.className='';try{const r=await fetch('/api/rcp/r?y=product&m=GET');const j=await r.json();
+    if(!r.ok)throw new Error(j.hata||r.status);e.textContent='● bağlı'+(j.name?' · '+j.name+' '+[j.major,j.minor,j.micro].filter(x=>x!=null).join('.'):'');e.className='ok'}catch(er){e.textContent='bağlı değil';e.className='e'}};
+  $('#t_ayar').addEventListener('click',async()=>{try{goster(await (await fetch('/api/rcp/ayar')).json());dene()}catch(e){}});
+  $('#r_host').onchange=$('#r_port').onchange=()=>yaz({host:$('#r_host').value,port:$('#r_port').value});
+  $('#r_djbpm').onchange=()=>yaz({dj_bpm:$('#r_djbpm').checked,dj_resync:$('#r_djbpm').checked})})();
 // sol liste ve sağdaki Live setlist kenarından sürüklenip genişletilir (genişlik hatırlanır)
 function ayiracKur(id,degisken,vars,min,maxf,yon){
   const el=$('#'+id),m=$('#muzik'),uygula=w=>m.style.setProperty(degisken,w+'px');

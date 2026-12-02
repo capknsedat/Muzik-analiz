@@ -158,6 +158,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v7.1 (2 Aralık, derlenmedi)
+- RCP sekmesi (Resolume Control Panel, exe içinde): üst barda RCP. Resolume REST API'den klip ızgarası + thumbnail'ler, tıkla tetikle (bas / bırak), sağ tık layer temizle, column başlatma, deck seçimi, layer X/B/S + M/A/V kaydırıcıları, composition X/B/GM, TAP / RESYNC / BPM yazma / ½ / ×2, 5 sahne REC/PLAY, 250 ms durum okuma (MA3'ten ya da Resolume'dan değişen de görünür). Ayarlar'da Resolume (RCP) bölümü: IP, port, bağlantı durumu. Pro DJ Link BPM + 1. vuruşta RESYNC için kanca hazır (rcp.dj_bpm / dj_vurus).
 - İleride (lisans modülü): exe kendi lisans modülünü kullanacak; USB hem exe'nin PC'sinde hem MA3 konsolda takılı olmalı. RCP ve Pro DJ Link de buna bağlanacak (plugin'deki USB kontrolü exe'ye taşınmıyor).
 - Setlist: Kaydet ve Aç… kaldırıldı (setlist zaten hep kayıtlı, proje açınca o da değişir); paylaşmak için Dışa aktar / İçe al kaldı. Galeri artık ayrı pencere: başlıktan sürüklenir, köşeden büyür, yeri hatırlanır; çekmece düzeni bozulmaz.
 - Düzeltme: düzenleyicide RGB dalga gri kalıyordu (v6.2den beri ses 127.0.0.1 adresinden geliyor, tarayıcı çapraz adres yüzünden okumayı engelliyordu). Sunucu artık kendi iki adresine izin veriyor; RGB dalga ve kanal sesleri yine geliyor.

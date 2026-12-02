@@ -1062,11 +1062,49 @@ class Handler(BaseHTTPRequestHandler):
             # pencereye hata yığını basılmaz
             self.close_connection = True
 
+    def rcp_api(self, yontem, ne, q):
+        """RCP: ayar, Resolume'a köprü (r), TAP / RESYNC / BPM."""
+        import rcp
+        rcp.kur(os.path.join(OUT_ROOT, "canli"))
+        govde = b""
+        if yontem == "POST":
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 1024 * 1024:
+                return self.send(400, '{"hata":"çok büyük"}')
+            govde = self.rfile.read(n) if n > 0 else b""
+        if ne == "ayar":
+            if yontem == "POST":
+                try:
+                    return self.send(200, json.dumps(rcp.ayar_yaz(json.loads(govde or b"{}")), ensure_ascii=False))
+                except Exception as e:
+                    return self.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+            return self.send(200, json.dumps(rcp.ayar(), ensure_ascii=False), extra={"Cache-Control": "no-store"})
+        if ne == "r":  # Resolume'a köprü: ?y=composition/layers/1/clear&m=POST
+            y = (q.get("y") or [""])[0]
+            m = ((q.get("m") or [yontem])[0] or yontem).upper()
+            if m not in ("GET", "POST", "PUT") or ".." in y:
+                return self.send(400, '{"hata":"geçersiz"}')
+            kod, ic, ct = rcp.istek(m, y, govde, 3.0 if y.startswith("composition") and m == "GET" else 2.0)
+            ek = {"Cache-Control": "max-age=30"} if y.endswith("/thumbnail") and kod == 200 else {"Cache-Control": "no-store"}
+            return self.send(kod if kod != 204 else 200, ic or b"{}", ct, ek)
+        if ne == "dj":
+            return self.send(200, json.dumps(rcp.dj_durum(), ensure_ascii=False), extra={"Cache-Control": "no-store"})
+        if ne in ("tap", "resync"):
+            kod, ic, _ = rcp.bas_birak("tempo_tap" if ne == "tap" else "resync")
+            return self.send(200 if 200 <= kod < 300 else 502, ic if kod >= 300 else b'{"ok":true}')
+        if ne == "bpm":
+            try:
+                kod, ic, _ = rcp.bpm_yaz(float(json.loads(govde or b"{}").get("bpm")))
+            except Exception as e:
+                return self.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+            return self.send(200 if 200 <= kod < 300 else 502, ic if kod >= 300 else b'{"ok":true}')
+        return self.send(404, '{"hata":"yok"}')
+
     def do_GET(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
-        if u.path in ("/", "/video", "/canli", "/ma3.css", "/ekran.js"):
-            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js"}[u.path]
+        if u.path in ("/", "/video", "/canli", "/ma3.css", "/ekran.js", "/rcp"):
+            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js", "/rcp": "rcp.html"}[u.path]
             ct = "text/css; charset=utf-8" if f.endswith(".css") else "text/html; charset=utf-8"
             return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
         if len(parts) == 2 and parts[0] == "font" and re.fullmatch(r"[A-Za-z0-9-]+\.(otf|ttf)", parts[1]):  # yazı tipleri (Inter, JetBrains Mono)
@@ -1074,6 +1112,8 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.isfile(fp):
                 with open(fp, "rb") as f:
                     return self.send(200, f.read(), "font/otf" if fp.endswith(".otf") else "font/ttf", {"Cache-Control": "max-age=86400"})
+        if len(parts) == 3 and parts[:2] == ["api", "rcp"]:
+            return self.rcp_api("GET", parts[2], parse_qs(u.query))
         if u.path == "/api/program_surum":  # ikinci kopya, açık olanın sürümünü buradan sorar
             return self.send(200, json.dumps({"surum": _surum()}), extra={"Cache-Control": "no-store"})
         if u.path == "/klasik":
@@ -1199,6 +1239,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
+        if len(parts) == 3 and parts[:2] == ["api", "rcp"]:
+            return self.rcp_api("POST", parts[2], parse_qs(u.query))
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
         if len(parts) == 3 and parts[:2] == ["api", "ma3al"]:
