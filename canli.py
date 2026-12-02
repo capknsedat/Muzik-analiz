@@ -30,7 +30,7 @@ ARTNET_PORT = 6454
 VARSAYILAN = {
     "cihaz": "",  # çıkış cihazının adı (boş = sistemin varsayılanı)
     "sr": 48000,
-    "blok": 512,
+    "blok": 1024,  # 4K video + sonraki şarkı yüklenirken 512 örnekte (10.7 ms) ses takılabiliyordu; 1024 stres testinde 0 takılma
     "muzik_sol": 1, "muzik_sag": 2,  # 1 tabanlı çıkış kanalları, 0 = kapalı
     "ltc_kanal": 0,
     "muzik_db": 0.0, "ltc_db": -12.0,
@@ -252,7 +252,7 @@ def _onbellek_yolu(dosya, sr, onbellek):
     return os.path.join(onbellek, f"{anahtar}_{st.st_size}_{int(st.st_mtime)}_{sr}.wav")
 
 
-def _ses_cikar_cocuk(dosya, sr, yol):
+def _ses_cikar_cocuk(dosya, sr, yol, subtype="PCM_16"):
     """Ayrı süreçte: videonun sesini çıkarıp önbelleğe wav yazar (ana programın GIL'ini hiç meşgul etmez)."""
     try:
         import ses as _s
@@ -263,6 +263,8 @@ def _ses_cikar_cocuk(dosya, sr, yol):
         if sys.platform == "win32":
             import ctypes
             ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+        else:
+            os.nice(10)
     except Exception:
         pass
     import ses
@@ -272,7 +274,7 @@ def _ses_cikar_cocuk(dosya, sr, yol):
         y = np.stack([y, y])
     os.makedirs(os.path.dirname(yol), exist_ok=True)
     gecici = yol + ".yaziliyor.wav"
-    sf.write(gecici, np.ascontiguousarray(y[:2].T), sr, subtype="PCM_16")
+    sf.write(gecici, np.ascontiguousarray(y[:2].T), sr, subtype=subtype)
     os.replace(gecici, yol)
 
 
@@ -288,6 +290,16 @@ def _ses_oku_onbellekli(dosya, sr, iptal=None, onbellek=None):
         if yan:
             try:
                 return ses.oku(yan, sr)
+            except Exception:
+                pass
+    if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU and onbellek:
+        # arka planda ayrı süreçte hazırlanmış wav varsa ondan oku (çözme / örnek hızı dönüşümü ana programda yapılmaz)
+        yol = _onbellek_yolu(dosya, sr, onbellek)
+        if yol and os.path.isfile(yol):
+            try:
+                import soundfile as sf
+                y, _ = sf.read(yol, dtype="float32", always_2d=True)
+                return y.T
             except Exception:
                 pass
     if os.path.splitext(dosya)[1].lower() in DOGRUDAN_OKU or not onbellek:
@@ -856,12 +868,42 @@ class Motor:
         finally:
             self._vs_calisiyor = False
 
+    def _onbellege_cikar(self, d, sr, iptal=None):
+        """d dosyasının sesini ayrı süreçte ses_onbellek'e wav olarak yazar (yoksa). Ana programın GIL'ine dokunmaz."""
+        if not d or not os.path.isfile(d) or ((d, sr) in self.onbellek):
+            return
+        if os.path.splitext(d)[1].lower() not in DOGRUDAN_OKU and _yan_ses(d):
+            return  # videonun yanında analiz wav'ı var: zaten hızlı
+        yol = _onbellek_yolu(d, sr, os.path.join(self.kok, "ses_onbellek"))
+        if not yol or os.path.isfile(yol):
+            return
+        try:
+            import multiprocessing as mp
+            muzik = os.path.splitext(d)[1].lower() in DOGRUDAN_OKU
+            pr = mp.get_context("spawn").Process(target=_ses_cikar_cocuk, args=(d, sr, yol, "PCM_24" if muzik else "PCM_16"), daemon=True)
+            pr.start()
+            t0 = time.monotonic()
+            while pr.is_alive() and time.monotonic() - t0 < 600:
+                if iptal is not None and iptal():
+                    pr.terminate()
+                    break
+                pr.join(0.2)
+        except Exception as e:
+            print("ses önbelleği hazırlanamadı:", os.path.basename(d), e)
+
     def _on_yukle(self):
         # v3'teki gibi: çalan ve sonraki şarkı hazır tutulur (aynı dosya iki kez çözülmez: _parca_yukle).
         # Bu arada başka şarkıya geçilirse okuma bırakılır (iki çözme aynı anda yarışmasın).
         g = self._gen
         try:
             for j in (self.indeks, self.indeks + 1):
+                it = self._oge(j)
+                if it is not None and j != self.indeks:
+                    # sıradaki şarkı: önce ayrı süreçte wav önbelleğine çıkar, sonra oradan oku. Çözme ana programda
+                    # yapılınca çalan şarkının ses bloğu GIL'i bekleyip 20-40 ms gecikiyordu (stres testi: takılma 19 -> 2)
+                    self._onbellege_cikar(it.get("dosya") or "", int(self.ayar["sr"]), iptal=lambda: self._gen != g)
+                if self._gen != g:
+                    return
                 self._parca_al(j, iptal=lambda: self._gen != g)
         except Exception:
             pass
