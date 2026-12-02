@@ -158,6 +158,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v7.1 (2 Aralık, derlenmedi)
+- Setlist: Kaydet ve Aç… kaldırıldı (setlist zaten hep kayıtlı, proje açınca o da değişir); paylaşmak için Dışa aktar / İçe al kaldı. Üst saat: GİDEN (yeşil) ve GELEN (kırmızı) hep görünür, gelen yokken sönük. Konsol çekmecesinde galeri açılınca: gruplar | galeri | önizleme.
 - Düzeltme: düzenleyicide RGB dalga gri kalıyordu (v6.2den beri ses 127.0.0.1 adresinden geliyor, tarayıcı çapraz adres yüzünden okumayı engelliyordu). Sunucu artık kendi iki adresine izin veriyor; RGB dalga ve kanal sesleri yine geliyor.
 - Live ses sağlamlığı: sıradaki şarkı artık ayrı, düşük öncelikli süreçte çözülüp önbelleğe yazılıyor (çalan şarkının sesi takılmasın). Varsayılan ses tamponu 512 -> 1024. Stres testi (4K60 video + şarkı yükleme): takılma 11-20 -> 0, LTC 0 hata.
 - Konsol yeni düzen: timeline üstte, Konsol altta büyütülüp küçültülen çekmece. Solda adım rayı: 1 Grup + Look, 2 Efekt, 3 Kutular (+ Wing). Biten adımda ✓ çıkar. Ana ekranda çekmece sadece orta sütunu kaplar; soldaki müzikler ve sağdaki video/setlist açık kalır.

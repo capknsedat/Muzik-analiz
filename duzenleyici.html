@@ -186,6 +186,11 @@ body.efacik{padding-bottom:var(--efh,50vh)}body.efacik #kt{display:none!importan
 #ef.cekmece .body.v2.t-efekt #ef_a_grp,#ef.cekmece .body.v2.t-efekt #ef_a_ayar,#ef.cekmece .body.v2.t-efekt #ef_a_tip,#ef.cekmece .body.v2.t-efekt #ef_a_gal{display:block!important}#ef.cekmece .body.v2.t-efekt #ef_a_onz{display:flex!important}
 #ef.cekmece .body.v2.t-efekt #ef_a_grp{grid-area:1/1!important}#ef.cekmece .body.v2.t-efekt #ef_a_tip{grid-area:2/1!important}#ef.cekmece .body.v2.t-efekt #ef_a_ayar{grid-area:1/2!important}#ef.cekmece .body.v2.t-efekt #ef_a_onz{grid-area:1/3!important}#ef.cekmece .body.v2.t-efekt #ef_a_gal{grid-area:2/2/3/4!important}
 #ef.cekmece .body.v2.t-efekt.galkapali{grid-template-rows:minmax(0,1fr) 44px!important}
+/* çekmecede galeri açık: gruplar | galeri | önizleme (katman ayarı galeri kapanınca geri gelir) */
+#ef.cekmece .body.v2.t-efekt:not(.galkapali){grid-template-columns:190px minmax(0,1fr) minmax(260px,32%)!important;grid-template-rows:minmax(0,1fr) auto!important}
+#ef.cekmece .body.v2.t-efekt:not(.galkapali) #ef_a_ayar{display:none!important}
+#ef.cekmece .body.v2.t-efekt:not(.galkapali) #ef_a_grp{grid-area:1/1!important}#ef.cekmece .body.v2.t-efekt:not(.galkapali) #ef_a_tip{grid-area:2/1!important}
+#ef.cekmece .body.v2.t-efekt:not(.galkapali) #ef_a_gal{grid-area:1/2/3/3!important;overflow:auto}#ef.cekmece .body.v2.t-efekt:not(.galkapali) #ef_a_onz{grid-area:1/3/3/4!important}
 #ef.cekmece .body.v2.t-kutu{grid-template-columns:minmax(0,1fr) 300px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
 #ef.cekmece .body.v2.t-kutu #ef_a_kt,#ef.cekmece .body.v2.t-kutu #ef_a_prog{display:block!important}#ef.cekmece .body.v2.t-kutu #ef_a_onz{display:flex!important}
 #ef.cekmece .body.v2.t-kutu #ef_a_kt{grid-area:1/1!important}#ef.cekmece .body.v2.t-kutu #ef_a_prog{grid-area:1/2!important}#ef.cekmece .body.v2.t-kutu #ef_a_onz{grid-area:1/3!important}
