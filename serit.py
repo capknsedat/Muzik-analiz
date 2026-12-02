@@ -945,7 +945,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
         elif L["tur"] == "go":
             cues, ev, seen = [], [], set()
             for e in L["olaylar"]:
-                lab = e["ad"]
+                lab = e.get("ad") or ""
                 lab = ma3.clean(lab, 48) or f"Cue {e['cue']}"
                 if lab in seen:
                     lab = ma3.clean(f"{lab} {e['cue']}", 48)
