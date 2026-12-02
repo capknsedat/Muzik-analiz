@@ -1146,3 +1146,32 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
             "bolumler": [{"ad": b["ad"], "bas": round(b["bas"] + mo, 3), "bit": round(b["bit"] + mo, 3),
                           "renk": b.get("renk") or BOLUM_RENK.get((b.get("etiket") or "").split(" ")[0], "")}
                          for b in data.get("bolumler", [])]}
+
+
+def cue_hedefi(data, serit_id, t):
+    """Timeline'da bir şeridin t anındaki vuruşu MA3'te hangi sequence / cue? (efekt kutusu cue'ya bırakılınca)
+    -> {"seq", "cue", "ad", "seq_ad"} ya da None. Go+ vuruşu sırayla gelen cue'ya (döngü) denk gelir."""
+    spec = ma3_spec(data, ofsetli=False)
+    sq = next((s for s in spec["sequenceler"] if s.get("id") == serit_id), None)
+    if not sq or not sq["cues"]:
+        return None
+    ev = sorted([q for q in sq["olaylar"] if q[0] != "off"], key=lambda q: q[1])
+    if not ev:
+        return None
+    i = min(range(len(ev)), key=lambda k: abs(ev[k][1] - t))
+    if ev[i][1] > t + 0.05 and i > 0 and ev[i - 1][1] <= t:  # bırakılan yer bir vuruşun içi: o vuruşun cue'su
+        i -= 1
+    q = ev[i]
+    if q[0] == "go+":
+        once = [k for k in range(i + 1) if ev[k][0] == "go+"]
+        son_goto = max((k for k in range(i) if ev[k][2] is not None), default=None)
+        if son_goto is not None:  # Goto'dan sonra Go+ o cue'dan devam eder
+            nos = [c["no"] for c in sq["cues"]]
+            j0 = nos.index(ev[son_goto][2]) if ev[son_goto][2] in nos else 0
+            c = sq["cues"][(j0 + sum(1 for k in once if k > son_goto)) % len(sq["cues"])]
+        else:
+            c = sq["cues"][(len(once) - 1) % len(sq["cues"])]
+    else:
+        no = q[2] if q[2] is not None else sq["cues"][0]["no"]
+        c = next((x for x in sq["cues"] if x["no"] == no), {"no": no, "ad": q[3] if len(q) > 3 else ""})
+    return {"seq": sq["no"], "cue": c["no"], "ad": c.get("ad") or "", "seq_ad": sq["ad"], "zaman": round(q[1], 3)}

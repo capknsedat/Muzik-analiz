@@ -784,6 +784,10 @@ def canli_post(h, ad, q, body):
 _EFEKT_KILIT = threading.Lock()
 
 
+def _kutu_yol():
+    return os.path.join(OUT_ROOT, "canli", "kutular.json")
+
+
 def _rig_yol():
     return os.path.join(OUT_ROOT, "canli", "rig.json")
 
@@ -817,6 +821,31 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
+    if kind == "efekt" and islem in ("kutu_liste", "kutu_kaydet"):  # efekt kutuları: bütün projelerde ortak, konsola gitmez
+        if islem == "kutu_kaydet":
+            kt = [k for k in (j.get("kutular") or []) if isinstance(k, dict)][:500]
+            os.makedirs(os.path.dirname(_kutu_yol()), exist_ok=True)
+            tmp = _kutu_yol() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"kutular": kt}, f, ensure_ascii=False)
+            os.replace(tmp, _kutu_yol())
+        try:
+            kt = json.load(open(_kutu_yol(), encoding="utf-8")).get("kutular") or []
+        except Exception:
+            kt = []
+        return h.send(200, json.dumps({"kutular": kt}, ensure_ascii=False))
+    if kind == "efekt" and islem == "cue_hedef":  # timeline'daki vuruş -> MA3 sequence / cue (konsola gitmez)
+        import serit
+        data = serit.yukle(fp)
+        if isinstance(j.get("seritler"), list):  # düzenleyicideki kaydedilmemiş hal
+            data["seritler"] = j["seritler"]
+        try:
+            hd = serit.cue_hedefi(data, j.get("serit_id"), float(j.get("t") or 0))
+        except Exception as e:
+            return h.send(400, json.dumps({"hata": f"cue bulunamadı: {e}"}, ensure_ascii=False))
+        if not hd:
+            return h.send(400, json.dumps({"hata": "Bu şerit MA3'e cue olarak gitmiyor"}, ensure_ascii=False))
+        return h.send(200, json.dumps(hd, ensure_ascii=False))
     if kind == "canli_tc" and j.get("ilerleme"):  # gönderim çubuğu: kaç komut gitti / onaylandı
         return h.send(200, json.dumps(ma3_canli.ILERLEME))
     if kind == "canli_tc" and j.get("plan"):  # Update onay penceresi: hiçbir şey göndermeden ne gideceğini söyler
@@ -921,6 +950,12 @@ def ma3_efekt_post(h, kind, job, fp, j):
         kl = efekt.sequence_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), int(j.get("seq") or 1),
                                       j.get("cue") or 1, str(j.get("ad") or ""), str(j.get("seq_ad") or ""),
                                       speed_master=j.get("speed_master"))
+    elif islem == "kutu_preset":
+        kl = efekt.kutu_preset_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), int(j.get("no") or 1),
+                                         str(j.get("ad") or ""), speed_master=j.get("speed_master"))
+    elif islem == "cue_preset":
+        kl = efekt.cue_preset_komutlari([str(g) for g in (j.get("gruplar") or [])][:16], int(j.get("no") or 1),
+                                        int(j.get("seq") or 1), j.get("cue") or 1, str(j.get("ad") or ""))
     elif islem == "kutuphane":
         kl = efekt.kutuphane_komutlari(j.get("basliklar") or [], float(j.get("bpm") or bpm), speed_master=j.get("speed_master"))
     elif islem == "form_preset":

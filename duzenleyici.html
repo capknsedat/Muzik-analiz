@@ -34,6 +34,16 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 .zsh{display:inline-flex;gap:6px;align-items:center}.zp{display:inline-flex;align-items:center;gap:2px;background:#1b1d22;border:1px solid var(--line);border-radius:7px;padding:3px 8px;font-size:12.5px;color:var(--tx)}.zp input{width:66px;background:none;border:0;color:var(--tx);font:600 12.5px ui-monospace,monospace;padding:0;outline:none}.zpm{border-color:#19c98a88}.zpo{border-color:#f8961e88}#z_k{padding:4px 10px;font-size:12.5px}#z_k.on{background:#f2c94c;color:#16130a;border-color:#f2c94c;font-weight:600}
 .mut{color:var(--mut)}
 #wrap{display:flex;position:relative}
+#kt{position:fixed;left:0;right:0;bottom:0;height:78px;background:#141518;border-top:1px solid #33363d;display:none;z-index:6;padding:6px 10px;gap:8px;align-items:stretch;overflow-x:auto;overflow-y:hidden}
+body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
+#kt .kth{display:flex;flex-direction:column;justify-content:center;min-width:92px;font-size:11.5px;color:#9aa0aa}#kt .kth b{color:#e8eaed;font-size:12.5px}
+#kt .ktk{flex:0 0 156px;display:flex;flex-direction:column;gap:2px;padding:5px 8px;border-radius:4px;background:#1f2229;border:1px solid #343944;border-left:4px solid var(--kr,#c77dff);cursor:grab;user-select:none;overflow:hidden}
+#kt .ktk:hover{background:#262a33}#kt .ktk.surukle{opacity:.5}#kt .ktk b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e8eaed}
+#kt .ktk span{font-size:11px;color:#9aa0aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kt .ktk i{font-style:normal;font-weight:600;margin-right:4px}
+#kt .ktbos{align-self:center;font-size:12px;color:#8a909a}
+#ktp{position:fixed;z-index:20;display:none;background:#1b1d22;border:1px solid #e2be3c;border-radius:4px;padding:10px 12px;min-width:280px;box-shadow:0 8px 28px #000c;font-size:12.5px}
+#ktp b{color:#e2be3c}#ktp .row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}#ktp .mut{color:#9aa0aa;font-size:11.5px;margin-top:4px}
+#ktb.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}
 #brp{position:fixed;left:50%;top:110px;transform:translateX(-50%);width:300px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;z-index:20;box-shadow:0 6px 24px #000a}#brp h3{margin:0 0 6px;font-size:14px}#brp .brs{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}#brp .brs input{width:40px;height:24px;padding:0;border:0;background:none}#brp .brs span{flex:1}#labels .brb{cursor:pointer;margin-left:auto;font-weight:normal}
 #labels .l.lsec{background:#3a3f5c!important;box-shadow:inset 3px 0 0 #ffd166}
 #labels .l.siraU{box-shadow:inset 0 2px 0 #ffd166}#labels .l.siraA{box-shadow:inset 0 -2px 0 #ffd166}
@@ -210,6 +220,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div class="ikinci">
   <span class="gb">Düzenle</span>
   <button id="sqb" title="Bulunan riff, desen ve break bloklarına karar ver">Bloklar</button>
+  <button id="ktb" title="Efekt kutuları: kaydettiğin efektler. Kutuyu MA3'E GİDEN satırındaki bir vuruşun üstüne sürükle: MA3'te o sequence / cue'ya yazılır">📦 Kutular</button>
   <button id="b_uz" title="Vuruşları uzunluklu göster: başı koyu çizgi, devamı sesin süresi kadar soluk kutu (MA3'te o kadar basılı kalır)">▮▭ Uzunluk</button>
   <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option><option value="-1">kare (30 fps)</option></select></label>
   <span class="gb">Time shift</span>
@@ -269,7 +280,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <div class="box" id="ef_apoz" style="display:none;border:1px dashed #e9c46a"></div><div class="box" id="ef_grad" style="display:none;border:1px dashed #c77dff"></div>
       <div id="ef_katmanlar"></div>
     <div class="box"><h4>MA3</h4>
-      <div class="row"><label class="btn canli" id="ef_livel"><input type="checkbox" id="ef_live"> LIVE</label><button id="ef_gonder" class="main">Programmer'a gönder</button><button id="ef_temizle">Programmer'ı temizle</button><label title="Açık (önerilen): bütün komutlar birkaç Lua paketinde gider, masa programmer'ı kendi içinde kurar; yüzlerce satırlık piksel efektlerde bile hızlı. Kapalı: komutlar tek tek OSC ile."><input type="checkbox" id="ef_paket" checked> Paket (Lua)</label></div>
+      <div class="row"><label class="btn canli" id="ef_livel"><input type="checkbox" id="ef_live"> LIVE</label><button id="ef_gonder" class="main">Programmer'a gönder</button><button id="ef_kutuya" title="Bu bölümdeki katmanları bir kutuya kaydet (her projede durur). Sonra kutuyu timeline'daki bir cue'nun üstüne sürükle">📦 Kutuya kaydet</button><button id="ef_temizle">Programmer'ı temizle</button><label title="Açık (önerilen): bütün komutlar birkaç Lua paketinde gider, masa programmer'ı kendi içinde kurar; yüzlerce satırlık piksel efektlerde bile hızlı. Kapalı: komutlar tek tek OSC ile."><input type="checkbox" id="ef_paket" checked> Paket (Lua)</label></div>
       <div class="row"><label title="Varsayılan: hız yazılmaz, speed master'ı masada sen bağlarsın (Döngü (vuruş) Measure olarak gider). İstersen BPM'den sabit hız ya da seçtiğin bir speed master.">Hız<select id="ef_hiz"><option value="yok">Yazma, masada bağlarım</option><option value="bpm">BPM'den sabit hız</option><option value="sm">Speed master'a bağla</option></select></label><label>Master 3.<input id="ef_smno" type="number" min="1" max="16" value="1"></label></div>
       <details class="kaydet"><summary>Kaydet: preset, sequence, kütüphane</summary>
       <div class="row"><label>Preset<select id="ef_ptur"><option value="dimmer">Dimmer (1)</option><option value="renk">Renk (4)</option><option value="pozisyon">Pozisyon (2)</option><option value="beam">Beam / Mix (21)</option></select></label>
@@ -282,6 +293,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <pre id="ef_log" style="display:none"></pre></div></div>
     <div class="box" id="ef_a_gal"><h4>Galeri <span class="mut" style="font-weight:400;font-size:11.5px">seçili katmana tek tıkla uygula</span><button id="ef_galac" type="button">▸ Galeriyi aç</button></h4><div id="ef_galeri"></div></div>
   </div></div>
+<div id="kt"></div><div id="ktp"></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
 <div id="gy"><b id="gy_b">MA3'e gönderiliyor…</b><div id="gy_c"><i></i></div><span id="gy_s"></span><button id="gy_x" type="button">Kapat</button></div>
@@ -927,7 +939,7 @@ function draw0(){
   // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
   const off=bandOff();if(off>0){const bh=bandH();ctx.save();ctx.translate(0,off);ctx.fillStyle='#16181c';ctx.fillRect(0,0,w,bh);ctx.beginPath();ctx.rect(0,0,w,bh);ctx.clip();
     bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
-  zamanCiz(w,h,off);raCiz(w,h,off);guideCiz(w,h,off);kilavuzCiz(w,h,off);
+  zamanCiz(w,h,off);raCiz(w,h,off);guideCiz(w,h,off);ktCiz(w,h,off);kilavuzCiz(w,h,off);
   // oynatma çizgisi
   if(!TAKIP){const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h)}  // setlist takipte çizgi ayrı katmanda (#tkc)
 }
@@ -2756,4 +2768,62 @@ try{const k=ls.get('panel_ef',null);if(k&&parseInt(k.w)<900)ls.set('panel_ef',nu
   // Delete / Ctrl+Z gibi kısayollar katmanda yazarken düzenleyiciye gitmesin; Esc pencereyi kapatsın
   sr.addEventListener('keydown',e=>{if(e.key==='Escape'){const x=sr.querySelector('#vs_x');if(x&&$('#vs').style.display!=='none')x.click()}e.stopPropagation()});
 })();
+
+// ---- Efekt kutuları: efekt kutuya kaydedilir (bütün projelerde durur), timeline'da bir vuruşun üstüne sürüklenince MA3'te o sequence / cue'ya yazılır ----
+const KT={liste:[],acik:false,suruk:null,hedef:null};try{KT.acik=localStorage.getItem('ed_kt')==='1'}catch(e){}
+const KT_TR={dimmer:['D','#ffd166'],pozisyon:['P','#06d6a0'],renk:['R','#c77dff'],piksel:['C','#ff8fab'],firework:['C','#ff8fab'],hazir:['H','#4cc9f0'],adim:['A','#4cc9f0'],kombo:['K','#4cc9f0']};
+const ktKatAd=k=>k.tur==='hazir'&&HAZIR[k.sekil]?HAZIR[k.sekil].ad:((SEK[k.tur]&&SEK[k.tur][k.sekil])||k.sekil||k.tur).split(' (')[0];
+async function ktYukle(){try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}ktCizListe()}
+async function ktKaydet(){const {ok,j}=await efPost('efekt',{islem:'kutu_kaydet',kutular:KT.liste});if(!ok){msg('Kutular kaydedilemedi: '+(j.hata||''),4000);return false}KT.liste=j.kutular||KT.liste;ktCizListe();return true}
+function ktAc(v){KT.acik=v;document.body.classList.toggle('ktacik',v);$('#ktb').classList.toggle('on',v);try{localStorage.setItem('ed_kt',v?'1':'0')}catch(e){}if(v&&!KT.yuklendi){KT.yuklendi=true;ktYukle()}else ktCizListe()}
+function ktCizListe(){const el=$('#kt');if(!el)return;
+  el.innerHTML='<div class="kth"><b>📦 Kutular</b>sürükle → cue</div>'+(KT.liste.length?KT.liste.map((k,i)=>{const g=[...new Set((k.katmanlar||[]).map(x=>x.grup).filter(Boolean))].join(', ');
+    return `<div class="ktk" draggable="true" data-i="${i}" style="--kr:${k.renk||'#c77dff'}" title="${(k.ad||'').replace(/"/g,'')}\n${(k.katmanlar||[]).map(x=>x.tur+': '+ktKatAd(x)+(x.vurus?' · '+x.vurus+' vuruş':'')).join('\n')}\n\nSürükle: MA3'E GİDEN satırında bir vuruşun üstüne bırak · çift tık: ad · sağ tık: sil"><b>${k.ad||'Kutu'}</b><span>${(k.katmanlar||[]).map(x=>{const t=KT_TR[x.tur]||['?','#aaa'];return `<i style="color:${t[1]}">${t[0]}</i>${ktKatAd(x)}`}).join(' ')}</span><span>${g||'grup yok'}${k.preset?' · P21.'+k.preset:''}</span></div>`}).join(''):'<div class="ktbos">Henüz kutu yok. Konsol → katmanları kur → "📦 Kutuya kaydet".</div>');
+  el.querySelectorAll('.ktk').forEach(d=>{const i=+d.dataset.i;
+    d.ondragstart=e=>{KT.suruk=KT.liste[i];d.classList.add('surukle');try{e.dataTransfer.setData('text/plain','kutu:'+i);e.dataTransfer.effectAllowed='copy'}catch(_){}};
+    d.ondragend=()=>{KT.suruk=null;KT.hedef=null;d.classList.remove('surukle');draw()};
+    d.ondblclick=()=>{const a=prompt('Kutunun adı',KT.liste[i].ad||'');if(a!=null&&a.trim()){KT.liste[i].ad=a.trim().slice(0,30);ktKaydet()}};
+    d.oncontextmenu=e=>{e.preventDefault();if(confirm(`"${KT.liste[i].ad}" kutusu silinsin mi?`)){KT.liste.splice(i,1);ktKaydet()}}})}
+// Kutu sürüklenirken altındaki vuruş: yalnız MA3'E GİDEN satırları
+function ktHedefBul(ev){const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=LY(ev.clientY-r.top),h=hit0(x,y);
+  if(!h||!h.s||h.s.bulgu||!h.e)return null;return {s:h.s,e:h.e,li:h.li}}
+function ktCiz(w,h,off){if(!D)return;ctx.save();ctx.font='600 10.5px Inter,system-ui';ctx.textBaseline='middle';
+  D.seritler.forEach((s,li)=>{if(s.bulgu||!laneH(li))return;const ly=rowY(li);for(const e of s.olaylar){if(!e.kutu)continue;const x=X(e.bas);if(x<-200||x>w+10)continue;
+    const t='📦 '+e.kutu.ad,tw=ctx.measureText(t).width;ctx.fillStyle='rgba(20,21,24,.85)';ctx.beginPath();ctx.roundRect(x+2,ly+1,tw+8,13,3);ctx.fill();ctx.fillStyle=e.kutu.renk||'#c77dff';ctx.fillText(t,x+6,ly+8)}});
+  const H_=KT.hedef;if(H_&&D.seritler.includes(H_.s)){const li=D.seritler.indexOf(H_.s),ly=rowY(li),LH=laneH(li),a=X(H_.e.bas),b=Math.max(a+8,X(H_.e.bit||H_.e.bas));
+    ctx.strokeStyle='#e2be3c';ctx.lineWidth=2;ctx.strokeRect(a-3,ly+1,b-a+6,LH-2);ctx.fillStyle='rgba(226,190,60,.18)';ctx.fillRect(a-3,ly+1,b-a+6,LH-2)}
+  ctx.restore()}
+cv.addEventListener('dragover',ev=>{if(!KT.suruk||!D)return;const h=ktHedefBul(ev);ev.preventDefault();try{ev.dataTransfer.dropEffect=h?'copy':'none'}catch(_){}
+  if((h&&h.e)!==(KT.hedef&&KT.hedef.e)){KT.hedef=h;draw()}});
+cv.addEventListener('dragleave',()=>{if(KT.hedef){KT.hedef=null;draw()}});
+cv.addEventListener('drop',async ev=>{if(!KT.suruk||!D)return;ev.preventDefault();const k=KT.suruk,h=ktHedefBul(ev);KT.suruk=null;KT.hedef=null;draw();
+  if(!h){msg('Kutuyu MA3\'E GİDEN satırında bir vuruşun üstüne bırak',3500);return}ktSor(k,h,ev.clientX,ev.clientY)});
+async function ktSor(k,h,cx,cy){const p=$('#ktp');let q;
+  try{const {ok,j}=await efPost('efekt',{islem:'cue_hedef',serit_id:h.s.id,t:h.e.bas,seritler:D.seritler});if(!ok){msg(j.hata||'Cue bulunamadı',4000);return}q=j}catch(e){msg('Cue bulunamadı: '+e,4000);return}
+  const ayni=h.s.olaylar.filter(o=>!o.haric&&o!==h.e&&o.kutu==null).length,gr=[...new Set((k.katmanlar||[]).map(x=>x.grup).filter(Boolean))];
+  p.innerHTML=`<div>📦 <b>${k.ad}</b> → <b>Sequence ${q.seq} Cue ${q.cue}</b></div><div class="mut">${q.seq_ad} · ${q.ad||''} · ${fmt(q.zaman)}</div>
+    <div class="mut">${gr.length?'Grup: '+gr.join(', '):'⚠ Kutuda grup yok'} · ${k.preset?`cue <b>Preset 21.${k.preset}</b>'i çağırır (preset değişince cue da değişir)`:"cue'nun içeriği bu efekt olur (Store /o)"}</div>
+    ${(h.s.tur==='gop'||h.s.tur==='go')?`<div class="mut">Bu cue şeritteki başka vuruşlarda da çalar (aynı cue).</div>`:''}
+    <div class="row"><button id="ktp_x">Vazgeç</button><button id="ktp_ok" class="main">MA3'e yaz</button></div>`;
+  p.style.display='block';const W=p.offsetWidth,Hh=p.offsetHeight;p.style.left=Math.min(innerWidth-W-10,Math.max(10,cx-W/2))+'px';p.style.top=Math.max(10,Math.min(innerHeight-Hh-10,cy-Hh-14))+'px';
+  $('#ktp_x').onclick=()=>{p.style.display='none'};
+  $('#ktp_ok').onclick=async()=>{$('#ktp_ok').disabled=true;$('#ktp_ok').textContent='Yazılıyor…';
+    const L=(k.katmanlar||[]).map(x=>({...x,adet:efAdet(x)||x.adet||0}));
+    const gr=[...new Set(L.map(x=>String(x.grup||'').split(',')).flat().map(x=>x.trim()).filter(Boolean))];
+    let r;try{r=k.preset?await efPost('efekt',{islem:'cue_preset',gruplar:gr,no:k.preset,seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad})
+      :await efPost('efekt',{islem:'sequence',katmanlar:L,bpm:D.bpm,speed_master:hizParam(),seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad})}catch(e){r={ok:false,j:{hata:String(e)}}}
+    p.style.display='none';if(!r.ok){msg('Yazılamadı: '+(r.j.hata||''),5000);return}
+    try{snapshot()}catch(e){}h.e.kutu={id:k.id,ad:k.ad,renk:k.renk,seq:q.seq,cue:q.cue};dirty=true;draw();msg(`📦 ${k.ad} → Sequence ${q.seq} Cue ${q.cue} yazıldı (${r.j.adet} komut)`,4000)}}
+const KT_RENK=['#c77dff','#4cc9f0','#ffd166','#06d6a0','#ef476f','#f8961e','#90be6d'];
+$('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false);if(!L.length){efLog('Önce bir katman ekle');return}
+  if(L.some(k=>!k.grup)){efLog('Her katmanın grubu seçili olmalı (kutu o gruba yazar)');return}
+  const vars=L.map(ktKatAd).join(' + ').slice(0,30),ad=prompt('Kutunun adı',vars);if(ad==null)return;
+  if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
+  const k={id:Math.random().toString(16).slice(2,12),ad:(ad.trim()||vars).slice(0,30),renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:JSON.parse(JSON.stringify(L.map(k=>({...k,adet:efAdet(k)})))),tarih:Date.now()};
+  const bos=Math.max(0,...KT.liste.map(x=>+x.preset||0))+1,pn=prompt("MA3'te All preset'e de kaydedilsin mi? Numara yaz (21.x). Boş bırak: yalnız exe'de dursun",KT.liste.some(x=>x.preset)?String(bos):'');
+  if(pn&&+pn>0){const {ok,j}=await efPost('efekt',{islem:'kutu_preset',katmanlar:k.katmanlar,bpm:D.bpm,speed_master:hizParam(),no:+pn,ad:k.ad});
+    if(!ok){efLog('Preset yazılamadı: '+(j.hata||'')+' · kutu yalnız exe\'de kaydedildi')}else k.preset=+pn}
+  KT.liste.push(k);if(await ktKaydet()){efLog(`📦 "${k.ad}" kutuya kaydedildi (${L.length} katman${k.preset?', Preset 21.'+k.preset:''}). Timeline'da 📦 Kutular'dan cue'ya sürükle.`);if(!KT.acik)ktAc(true)}};
+$('#ktb').onclick=()=>ktAc(!KT.acik);
+if(KT.acik)setTimeout(()=>ktAc(true),0);
 </script></body></html>

@@ -502,6 +502,24 @@ def test_akilli_oner():
     assert akilli.akilli_oner(d, []) == []
 
 
+def test_kutu_cue_hedefi():
+    import serit
+    ev = lambda ts: [{"bas": t, "bit": t + 0.3, "ad": "x", "cue": 1} for t in ts]
+    d = {"parca": "Test", "bpm": 120, "sure": 40, "olcu_baslari": [i * 2 for i in range(20)], "bolumler": [],
+         "seritler": [{"id": "a", "ad": "KICK", "tur": "gop", "cue_sayisi": 4, "acik": True, "olaylar": ev([1, 2, 3, 4, 5, 6])},
+                      {"id": "c", "ad": "CC", "tur": "cuecue", "acik": True, "olaylar": [{"bas": 1, "bit": 1.5, "ad": "CC 1", "cue": 1}, {"bas": 3, "bit": 3.5, "ad": "CC 2", "cue": 2}]},
+                      {"id": "d", "ad": "ANA", "tur": "go", "acik": True, "olaylar": [{"bas": 0, "bit": 5, "ad": "Intro", "cue": 1}, {"bas": 5, "bit": 9, "ad": "Drop", "cue": 2}]}]}
+    h = lambda i, t: (lambda q: (q["seq"], q["cue"]))(serit.cue_hedefi(d, i, t))
+    assert [h("a", t) for t in (1, 3, 5.1, 6)] == [(101, 1), (101, 3), (101, 1), (101, 2)]  # Go+ döngüsü
+    assert h("c", 3.2) == (102, 2) and h("d", 0.5) == (103, 1) and h("d", 6) == (103, 2)
+    assert serit.cue_hedefi(d, "yok", 1) is None
+    import efekt
+    k = efekt.cue_preset_komutlari(["Spot", "12"], 7, 102, "2", "Drop")
+    assert k[:4] == ["ClearAll", 'Group "Spot" + Group 12', "At Preset 21.7", "Store Sequence 102 Cue 2 /o /nc"] and k[-1] == "ClearAll"
+    k = efekt.kutu_preset_komutlari([{"tur": "pozisyon", "sekil": "daire", "grup": "Spot", "adet": 8}], 128, 7, "Circle")
+    assert k[0] == "ClearAll" and "Store Preset 21.7 /o /nc" in k and k[-1] == "ClearAll"
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

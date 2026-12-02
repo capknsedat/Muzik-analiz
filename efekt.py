@@ -820,6 +820,29 @@ def sequence_komutlari(katmanlar, bpm, seq, cue=1, ad="", seq_ad="", speed_maste
     return out
 
 
+def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None):
+    """Efekt kutusu -> All preset (21.no): dimmer + pozisyon + renk phaser'ı tek preset. Cue'lar bu preset'i çağırır."""
+    out = komutlar(katmanlar, bpm, speed_master=speed_master)[:-1]
+    out += preset_komutlari("hazir", int(no), _ad30(ad))
+    out.append("ClearAll")
+    return out
+
+
+def cue_preset_komutlari(gruplar, no, seq, cue=1, ad=""):
+    """Kutunun preset'ini sequence / cue'ya yazar: grup(lar) seçilir, At Preset 21.no, Store /o.
+    Preset sonradan değişirse onu çağıran bütün cue'lar da değişir."""
+    seq, cue = int(seq), str(cue or "1").strip()
+    if not cue.replace(".", "", 1).isdigit():
+        cue = "1"
+    sec = [x for x in (_grup_komutu(g) for g in gruplar) if x]
+    out = ["ClearAll"] + ([" + ".join(sec)] if sec else []) + [f"At Preset {PRESET_HAVUZ['hazir']}.{int(no)}",
+                                                                f"Store Sequence {seq} Cue {cue} /o /nc"]
+    if _ad30(ad):
+        out.append(f'Label Sequence {seq} Cue {cue} "{_ad30(ad)}"')
+    out.append("ClearAll")
+    return out
+
+
 def kutuphane_komutlari(basliklar, bpm, speed_master=None):
     """Hazır efekt kütüphanesi: her başlık (Dimmer, Hareket, Renk...) bir sequence, içindeki her efekt bir cue.
     basliklar: [{seq, ad, cueler: [{ad, katmanlar}]}]"""
