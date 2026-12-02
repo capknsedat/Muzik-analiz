@@ -26,12 +26,17 @@ table.map{width:100%;border-collapse:collapse}.map th{text-align:left;font-weigh
 .anah{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 #b_ac.on{background:var(--ma-gold)!important;color:#111!important;font-weight:600}
 #b_chase.on{background:#0f3d2a!important;border-color:#19c98a!important;color:#3ddc97!important;font-weight:600}
+.bul{margin-top:8px}.bul .mt2{display:flex;align-items:center;gap:6px;color:#ddd;font-size:12px;margin:6px 0}.bul .sp{flex:1}
+.bul .ad{display:flex;align-items:center;gap:8px;padding:5px 6px;border-top:1px solid #2a2a2a;font-size:12px}.bul .ad span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bul .ad small{display:block;color:#777;overflow:hidden;text-overflow:ellipsis}.bul .no2{color:#888;font-size:12px;padding:6px}
+.bb{background:#2b2b2b;color:#ddd;border:1px solid #444;border-radius:3px;font:inherit;font-size:11px;padding:2px 7px;cursor:pointer;margin-top:3px}.bb.on{background:#2d4a2d;border-color:#4a7a4a}
 </style></head><body>
 <div id="kok">
  <div class="mawin" style="grid-column:1/-1"><div class="mt">Ağdaki Pioneer cihazları <span id="dur" class="tag pl">kapalı</span><span class="sp"></span><small id="kartbilgi"></small></div>
   <div class="b"><div class="decks" id="decks"></div><div class="bos" id="decks_bos"></div></div></div>
  <div class="mawin" style="min-height:0"><div class="mt">Parça → setlist eşleme<span class="sp"></span><small>DJ'in parçası çalınca o şarkının setlist TC'si gider</small></div>
   <div class="b"><table class="map"><thead><tr><th>Pioneer parçası</th><th>BPM · süre</th><th>Setlist şarkısı</th><th title="Rekordbox'ın 1. beat'i analizdeki kaçıncı vuruş (kayıksa düzelt)">Beat ofs.</th><th>TC</th></tr></thead><tbody id="map"></tbody></table>
+  <div id="bul" class="bul"></div>
   <p class="note">Bir parça çalınca buraya düşer. Yanındaki listeden setlistteki şarkısını seç; eşleme kaydedilir, aynı USB'deki parça bir dahaki sefere tanınır. CDJ-3000 / XDJ-AZ parçanın süresini de verdiği için süre + BPM tutan tek şarkıyla kendiliğinden eşlenir. Eşleşmeyen parça çalınca TC gitmez.</p>
   <p class="note">Konum: CDJ-3000 / XDJ-AZ ms ms verir. CDJ-2000 / NXS / NXS2 / XZ'de "kaçıncı beat" + bizim analizdeki vuruşlar ile hesaplanır; TC bir beat kayık giderse Beat ofs.'u ±1 yap.</p></div></div>
  <div class="mawin" style="min-height:0"><div class="mt">Timecode kaynağı</div><div class="b f">
@@ -75,22 +80,36 @@ function ciz(){const d=D,SL=d.setlist||[];
     const tag=(c.master?'<span class="tag ms">MASTER</span>':'')+(c.onair?'<span class="tag oa">ON AIR</span>':'')+(!c.caliyor?'<span class="tag pl">DUR</span>':'');
     const sure=sa?sa.sure:c.uzunluk,yuz=c.konum!=null&&sure?Math.min(100,c.konum/sure*100):0;
     return `<div class="dk${c.onair?' air':''}${c.master?' mas':''}${c.takip?' tk':''}"><div class="h">Deck ${c.no} <small>${esc(c.ad)}</small><span style="flex:1"></span>${tag}</div>
-      <div class="tr">${sa?esc((c.sira+1)+'. '+sa.ad):c.anahtar?'<span class="no">eşleşmedi</span>':'<span style="color:#666">parça yok</span>'}</div>
+      <div class="tr" title="${esc(c.parca_ad||'')}">${sa?esc((c.sira+1)+'. '+sa.ad):c.anahtar?'<span class="no">eşleşmedi</span>'+(c.parca_ad?' · '+esc(c.parca_ad):''):'<span style="color:#666">parça yok</span>'}</div>
+      ${sa&&c.parca_ad?`<div class="ar" style="margin-top:-1px">${esc(c.parca_ad)}</div>`:''}
       <div class="ar">${c.bpm?(c.bpm*c.hiz).toFixed(1)+' BPM · '+((c.hiz-1)*100>=0?'+':'')+((c.hiz-1)*100).toFixed(1)+'%':'–'}${c.kesin?' · kesin konum':c.beat!=null?' · beat '+c.beat:''}</div>
       <div class="bar"><i style="width:${yuz}%"></i></div><div class="bt">${[1,2,3,4].map(b=>`<i class="${c.caliyor&&c.bar===b?'on':''}"></i>`).join('')}</div>
       <div class="mt"><span>${fmt1(c.konum)} / ${fmt(sure)}</span><span class="g">${sa&&c.konum!=null?'→ '+tcYaz(tcs(sa.tc)+c.konum,d.fps):''}</span></div></div>`}).join('');
   $('#decks_bos').innerHTML=C.length?'':!d.acik?'Pro DJ Link kapalı. Sağdaki <b>Pro DJ Link: kapalı</b> düğmesine bas.':'Cihaz görünmüyor. Çalarlar ve bu bilgisayar aynı ağda mı (switch)? Doğru ağ kartı seçili mi? rekordbox açıksa kapat (aynı portları kullanıyor).';
   const opts=k=>'<option value="">— eşleşmedi, seç —</option>'+SL.map((s,i)=>`<option value="${i}"${k===i?' selected':''}>${i+1}. ${esc(s.ad)}</option>`).join('');
   const satir=d.goruldu.map(g=>{const e=g.esle,si=e?SL.findIndex(s=>(e.analiz&&s.analiz===e.analiz)||(!e.analiz&&s.ad===e.ad)):-1,cal=d.cihazlar.some(c=>c.anahtar===g.anahtar&&c.caliyor);
-    return [g.anahtar,si,e&&e.ofs,cal,g.bpm,g.uzunluk,g.deck]});
+    const bi=g.bilgi||{};return [g.anahtar,si,e&&e.ofs,cal,g.bpm||bi.bpm,g.uzunluk||bi.sure,g.deck,[bi.sanatci,bi.ad].filter(Boolean).join(' – '),bi.hata||'',bi.bekliyor]});
   const ms=JSON.stringify([satir,SL.map(s=>s.ad)]);if(ms!==MAPSON&&!$('#map').contains(document.activeElement)){MAPSON=ms;
-    $('#map').innerHTML=satir.length?satir.map(([k,si,ofs,cal,bpm,uz,dk])=>`<tr data-k="${esc(k)}" class="${cal?'cal':''}"><td>Deck ${dk} · parça #${esc(k.split(':')[2])} <small style="color:#777">(${['','USB','SD','CD','?','Coll.'][+k.split(':')[1]]||'slot '+k.split(':')[1]} @ çalar ${esc(k.split(':')[0])})</small>${cal?' <span class="tag oa">çalıyor</span>':''}</td>
-      <td>${bpm?bpm.toFixed(1):'–'} · ${fmt(uz)}</td><td><select>${opts(si)}</select></td><td><input type="number" value="${ofs||0}" step="1"></td><td class="mono ${si>=0?'ok':'no'}">${si>=0?esc(SL[si].tc):'TC yok'}</td></tr>`).join(''):'<tr><td colspan="5" style="color:#777;padding:14px 6px">Henüz parça çalınmadı.</td></tr>'}
+    $('#map').innerHTML=satir.length?satir.map(([k,si,ofs,cal,bpm,uz,dk,ad,hata,bek])=>`<tr data-k="${esc(k)}" class="${cal?'cal':''}"><td>${ad?'<b>'+esc(ad)+'</b><br>':''}<span style="color:#999">Deck ${dk} · parça #${esc(k.split(':')[2])}</span> <small style="color:#777" title="${esc(hata?'Ad okunamadı: '+hata:'')}">${bek?'ad okunuyor… ':hata&&!ad?'ad okunamadı ':''}(${['','USB','SD','CD','?','Coll.'][+k.split(':')[1]]||'slot '+k.split(':')[1]} @ çalar ${esc(k.split(':')[0])})</small>${cal?' <span class="tag oa">çalıyor</span>':''}</td>
+      <td>${bpm?bpm.toFixed(1):'–'} · ${fmt(uz)}</td><td><select>${opts(si)}</select></td><td><input type="number" value="${ofs||0}" step="1"></td><td class="mono ${si>=0?'ok':'no'}">${si>=0?esc(SL[si].tc):'TC yok'+(ad?'<br><button class="bb" data-bul="'+esc(k)+'" title="Bu parçanın dosyasını bilgisayarda / USB\'de ara, analiz et, setliste ekle">🔍 Bul + analiz</button>':'')}</td></tr>`).join(''):'<tr><td colspan="5" style="color:#777;padding:14px 6px">Henüz parça çalınmadı.</td></tr>'}
   const t=C.find(c=>c.takip),ts=t&&t.sira!=null&&t.konum!=null?SL[t.sira]:null;
   $('#tc').textContent=ts?tcYaz(tcs(ts.tc)+t.konum,d.fps):'--:--:--:--';$('#tc').classList.toggle('yok',!ts||!t.caliyor);
   $('#tc_lbl').textContent=ts?'Şu an '+(d.chase?'giden':'hesaplanan')+' (Deck '+t.no+' · '+ts.ad+')':'Şu an giden';
 }
+let BUL=null,BEK=[];
+$('#map').addEventListener('click',async e=>{const b=e.target.closest('[data-bul]');if(!b)return;const k=b.dataset.bul;
+  BUL={k,ara:1};bulCiz();const r=await post('bul',{anahtar:k});BUL={k,ad:r.adaylar||[]};bulCiz()});
+$('#bul').addEventListener('click',async e=>{const b=e.target.closest('[data-yol]');if(b){b.disabled=true;b.textContent='başladı…';
+    const r=await post('hazirla',{anahtar:BUL.k,yol:b.dataset.yol});if(r.hata){b.textContent=r.hata;return}BUL=null;bekle()}
+  if(e.target.closest('[data-kapat]')){BUL=null;bulCiz()}
+  if(e.target.closest('[data-temizle]')){await post('temizle',{});bekle()}});
+function bulCiz(){const g=D&&D.goruldu.find(x=>x.anahtar===(BUL||{}).k),bi=(g&&g.bilgi)||{},ba=[bi.sanatci,bi.ad].filter(Boolean).join(' – ');
+  let h='';if(BUL)h+=`<div class="mt2">“${esc(ba||BUL.k)}” için dosya <span class="sp"></span><button class="bb" data-kapat>✕</button></div>`+(BUL.ara?'<div class="no2">aranıyor… (Müzik, Masaüstü, İndirilenler, USB / PIONEER klasörleri)</div>':
+    BUL.ad.length?BUL.ad.map(a=>`<div class="ad"><span title="${esc(a.yol)}">${esc(a.ad)}<small>${esc(a.yol)}</small></span><button class="bb on" data-yol="${esc(a.yol)}">Analiz et + setliste koy</button></div>`).join(''):'<div class="no2">Bulunamadı. Dosyayı Giriş sekmesinden elle analiz et, sonra yukarıdaki listeden seç.</div>');
+  h+=BEK.map(b=>`<div class="ad"${b.durum==='hata'?' style="color:#e88"':''}><span>${b.durum==='hata'?'✕ Analiz olmadı: ':b.durum==='bitti'?'✓ ':'⏳ '}${esc(b.adim||'sırada')}</span>${b.durum==='hata'||b.durum==='bitti'?'<button class="bb" data-temizle>tamam</button>':''}</div>`).join('');$('#bul').innerHTML=h}
+async function bekle(){try{BEK=await (await fetch('/api/pdjl/bekleyen',{cache:'no-store'})).json()}catch(e){BEK=[]}
+  bulCiz();if(BEK.some(b=>b.durum!=='bitti'&&b.durum!=='hata'))setTimeout(bekle,1000);else{MAPSON='';yenile()}}
 async function yenile(){try{D=await (await fetch('/api/pdjl/durum',{cache:'no-store'})).json();ciz()}catch(e){}}
-kartlar().then(()=>{yenile();setInterval(yenile,200)});
+kartlar().then(()=>{yenile();setInterval(yenile,200);bekle()});
 </script>
 </body></html>

@@ -75,7 +75,7 @@ def cozumle(veri, port):
         f, mod = veri[0x89], veri[0x7b]
         ham, pitch = _u16(veri, 0x92), _u32(veri, 0x8c)
         beat = _u32(veri, 0xa0)
-        return {"tur": "durum", "no": veri[0x21], "ad": _ad(veri, 0x0b), "kaynak_no": veri[0x28], "slot": veri[0x29],
+        return {"tur": "durum", "no": veri[0x21], "ad": _ad(veri, 0x0b), "kaynak_no": veri[0x28], "slot": veri[0x29], "tip": veri[0x2a],
                 "parca": _u32(veri, 0x2c), "mod": mod, "caliyor": bool(f & 0x40) or mod in (3, 4, 7, 0x12),
                 "master": bool(f & 0x20), "onair": bool(f & 0x08), "bpm": None if ham == 0xffff else ham / 100.0,
                 "hiz": pitch / 0x100000, "beat": None if beat == 0xffffffff else beat, "bar": veri[0xa6]}
@@ -104,6 +104,15 @@ def _mac():
     return [(n >> (8 * i)) & 0xff for i in range(5, -1, -1)]
 
 
+def _sade(s):
+    """Ad karşılaştırması: küçük harf, Türkçe harf sade, parantez içi (Extended Mix vb.) ve noktalama yok."""
+    import re
+    s = str(s or "").lower().translate(str.maketrans("çğıöşüâî", "cgiosuai"))
+    s = re.sub(r"\(.*?\)|\[.*?\]", " ", s)
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    return s if len(s) >= 3 else ""
+
+
 class DJLink:
     def __init__(self, kok):
         self.kok = kok
@@ -120,9 +129,40 @@ class DJLink:
         self.hata = ""
         self.kilit = threading.Lock()
         self._vurus_cache = {}
+        self.bilgi = {}       # parça anahtarı -> {ad, sanatci, sure, bpm} (çaların dbserver'ından) ya da {"hata", "t"}
         self.dinleyici = [self._rcp_bes]   # beat olayı: f(no, bar, bpm, master_mi)
         if self.ayar.get("acik"):
             self.baslat()
+
+    def _soran_no(self):
+        """dbserver'a soran çalar numarası: kendi numaramız 1-4 ise o, değilse ağda olmayan bir 1-4 (eski çalarlar 5+ kabul etmiyor)."""
+        no = int(self.ayar.get("no") or 5)
+        if no <= 4:
+            return no
+        dolu = {c["no"] for c in self.cihaz.values() if time.monotonic() - c["son"] < 5}
+        return next((n for n in (4, 3, 2, 1) if n not in dolu), no)
+
+    def _bilgi_iste(self, anahtar, kaynak_no, slot, tip, parca):
+        """Parçanın adı / sanatçısı / süresi: kaynak çaların dbserver'ından, arka planda, parça başına bir kez (hata: 30 sn sonra yeniden)."""
+        b = self.bilgi.get(anahtar)
+        if b is not None and (b.get("ad") or b.get("bekliyor") or time.monotonic() - b.get("t", 0) < 30):
+            return
+        k = self.cihaz.get(kaynak_no)
+        if not k or not k.get("ip"):
+            return
+        self.bilgi[anahtar] = {"bekliyor": True, "t": time.monotonic()}
+
+        def is_(ip=k["ip"]):
+            try:
+                import dbserver
+                b = dbserver.parca_bilgi(ip, self._soran_no(), kaynak_no, slot, parca, tip)
+                self.bilgi[anahtar] = dict(b, t=time.monotonic())
+                g = self.goruldu.setdefault(anahtar, {})
+                if b.get("sure") and not g.get("uzunluk"):
+                    g["uzunluk"] = b["sure"]
+            except Exception as e:
+                self.bilgi[anahtar] = {"hata": f"{type(e).__name__}: {e}"[:120], "t": time.monotonic()}
+        threading.Thread(target=is_, daemon=True).start()
 
     def _rcp_bes(self, no, bar, bpm, master):
         """Takip edilen (ya da master) deck'in vuruşu: RCP'deki Resolume BPM + 1. vuruşta RESYNC."""
@@ -290,7 +330,12 @@ class DJLink:
                 if p["bpm"] is not None:
                     c["bpm"] = p["bpm"]
                 c["bar"] = p["bar"] or c["bar"]
-                c["anahtar"] = f"{p['kaynak_no']}:{p['slot']}:{p['parca']}" if p["parca"] else ""
+                yeni = f"{p['kaynak_no']}:{p['slot']}:{p['parca']}" if p["parca"] else ""
+                if yeni != c["anahtar"]:  # parça değişti: eski parçanın süresi / konumu yenisine geçmesin
+                    c["uzunluk"], c["konum_ms"] = None, None
+                c["anahtar"] = yeni
+                if c["anahtar"]:
+                    self._bilgi_iste(c["anahtar"], p["kaynak_no"], p["slot"], p["tip"] or 1, p["parca"])
                 sb = p["beat"]
                 if sb is None:
                     c["yb"] = None
@@ -352,9 +397,17 @@ class DJLink:
         return None
 
     def oto_esle(self, parcalar):
-        """Eşlenmemiş görülen parçalar: süresi (kesin konumdan) ve BPM'i tutan tek şarkı varsa kendiliğinden eşle."""
+        """Eşlenmemiş görülen parçalar: adı tutan tek şarkı ya da süresi + BPM'i tutan tek şarkı varsa kendiliğinden eşle."""
         for k, g in list(self.goruldu.items()):
-            if k in self.ayar["esle"] or not g.get("uzunluk") or not g.get("bpm"):
+            if k in self.ayar["esle"]:
+                continue
+            ad = _sade((self.bilgi.get(k) or {}).get("ad"))
+            if ad:
+                adl = [it for it in parcalar if _sade(it.get("ad")) and (_sade(it.get("ad")) in ad or ad in _sade(it.get("ad")))]
+                if len(adl) == 1:
+                    self.esle(k, adl[0].get("analiz"), adl[0].get("ad"))
+                    continue
+            if not g.get("uzunluk") or not g.get("bpm"):
                 continue
             ad = [it for it in parcalar if abs(float(it.get("sure") or 0) - g["uzunluk"]) <= 2.0
                   and abs(float(it.get("bpm") or 0) - g["bpm"]) <= 1.0]
@@ -410,6 +463,8 @@ class DJLink:
                 continue
             x = {k: c[k] for k in ("no", "ad", "ip", "caliyor", "master", "onair", "bpm", "hiz", "bar", "anahtar", "uzunluk")}
             x["beat"] = c["yb"]
+            bi = self.bilgi.get(c["anahtar"]) or {}
+            x["parca_ad"] = " – ".join(v for v in (bi.get("sanatci"), bi.get("ad")) if v)
             x["takip"] = d is c
             x["kesin"] = c["konum_ms"] is not None and t - c["konum_t"] < 1
             if parcalar is not None:
@@ -417,6 +472,6 @@ class DJLink:
                 x["sira"], x["konum"] = (r[0], round(r[1], 3)) if r else (None, None)
             cih.append(x)
         return {"acik": bool(self.ayar.get("acik")), "calis": self.calis, "hata": self.hata, "cihazlar": cih,
-                "goruldu": [dict(v, anahtar=k, esle=self.ayar["esle"].get(k)) for k, v in
+                "goruldu": [dict(v, anahtar=k, esle=self.ayar["esle"].get(k), bilgi={x: y for x, y in (self.bilgi.get(k) or {}).items() if x != "t"}) for k, v in
                             sorted(self.goruldu.items(), key=lambda kv: -kv[1].get("son", 0))][:60],
                 "ayar": {k: v for k, v in self.ayar.items() if k != "esle"}, "kart": self._kart() if self.calis else None}

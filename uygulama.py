@@ -220,6 +220,106 @@ def run_job(job, path, outdir, opts, rp=None, ma3al=None):
         job.setdefault("bitti", time.time())
 
 
+_DJ_SES = (".mp3", ".wav", ".aif", ".aiff", ".flac", ".m4a", ".aac", ".ogg", ".mp4")
+_DJ_BEKLEYEN = {}  # analizi süren iş -> Pro DJ Link parça anahtarı (bitince setliste eklenir, eşlenir)
+_DJ_IZ = {"t": None}
+_DJ_SONUC = {}  # biten / hata veren DJ Link işleri (sayfada gösterilir): iş -> {anahtar, durum, adim}
+
+
+def _dj_klasorler():
+    """Parça aranacak yerler: Müzik / Masaüstü / İndirilenler + takılı her sürücüdeki rekordbox USB'si (Contents) + ayardakiler."""
+    import prodjlink
+    ev = os.path.expanduser("~")
+    l = [os.path.join(ev, x) for x in ("Music", "Müzik", "Desktop", "Masaüstü", "Downloads", "İndirilenler")]
+    if sys.platform == "win32":
+        import string
+        for h in string.ascii_uppercase[2:]:
+            for alt in ("Contents", "PIONEER", "Music", ""):
+                l.append(f"{h}:\\{alt}")
+    else:
+        for kok in ("/media", "/mnt", "/Volumes"):
+            if os.path.isdir(kok):
+                l += [os.path.join(kok, x) for x in os.listdir(kok)]
+    l += list(prodjlink.ornek(OUT_ROOT).ayar.get("klasorler") or [])
+    gor, out = set(), []
+    for x in l:
+        try:
+            if x and os.path.isdir(x) and os.path.realpath(x) not in gor:
+                gor.add(os.path.realpath(x))
+                out.append(x)
+        except OSError:
+            pass
+    return out
+
+
+def _dj_dosya_ara(dj, anahtar, sinir=10, sure_siniri=12.0):
+    """Parçanın adı (ve sanatçısı) dosya adında geçen ses dosyaları, en iyi eşleşen önce."""
+    import prodjlink
+    bi = dj.bilgi.get(anahtar) or {}
+    ad, sa = prodjlink._sade(bi.get("ad")), prodjlink._sade(bi.get("sanatci"))
+    if not ad:
+        return []
+    kelime = [w for w in ad.split() if len(w) > 1]
+    t0, out = time.monotonic(), []
+    for kok in _dj_klasorler():
+        for dp, dn, fn in os.walk(kok):
+            if time.monotonic() - t0 > sure_siniri:
+                break
+            dn[:] = [d for d in dn if not d.startswith(".") and d.lower() not in ("windows", "program files", "$recycle.bin", "appdata")]
+            for f in fn:
+                if os.path.splitext(f)[1].lower() not in _DJ_SES:
+                    continue
+                y = prodjlink._sade(os.path.splitext(f)[0] + " " + os.path.basename(dp))
+                if not y:
+                    continue
+                isabet = sum(1 for w in kelime if w in y.split())
+                if isabet < max(1, len(kelime) - 1):
+                    continue
+                puan = isabet * 10 + (5 if sa and any(w in y for w in sa.split()) else 0) + (3 if ad in y else 0)
+                out.append((puan, os.path.join(dp, f)))
+    out.sort(key=lambda x: (-x[0], len(x[1])))
+    return [{"yol": y, "ad": os.path.basename(y), "puan": p} for p, y in out[:sinir]]
+
+
+def _dj_bekleyen_izle():
+    """DJ Link'ten hazırlanan analizler bitince: setliste ekle (yoksa) ve parça anahtarıyla eşle."""
+    if _DJ_IZ["t"] and _DJ_IZ["t"].is_alive():
+        return
+
+    def is_():
+        import prodjlink
+        while _DJ_BEKLEYEN:
+            time.sleep(1.0)
+            for jid, k in list(_DJ_BEKLEYEN.items()):
+                jb = find_job(jid) or {}
+                if jb.get("durum") == "hata" or not jb:
+                    _DJ_BEKLEYEN.pop(jid, None)
+                    _DJ_SONUC[jid] = {"anahtar": k, "durum": "hata", "adim": (str(jb.get("hata") or "iş bulunamadı").strip().splitlines() or [""])[-1][-200:]}
+                    continue
+                fp = os.path.join(jb.get("outdir") or "", "seritler.json")
+                if jb.get("durum") != "bitti" or not os.path.isfile(fp):
+                    continue
+                try:
+                    d = json.load(open(fp, encoding="utf-8"))
+                    m = motor()
+                    sl = json.loads(json.dumps(m.setlist))
+                    pl = sl.setdefault("parcalar", [])
+                    if not any(p.get("analiz") == jid for p in pl):
+                        ses = os.path.join(jb["outdir"], os.path.basename(d.get("mp3") or ""))
+                        pl.append({"ad": d.get("parca") or jb.get("slug"), "dosya": ses, "sure": d.get("sure") or 0,
+                                   "bpm": d.get("bpm") or 0, "analiz": jid,
+                                   "tc": str(len(pl) + 1).zfill(2) + ":00:00:00", "db": 0})
+                        m.setlist_ayarla(sl)
+                    prodjlink.ornek(OUT_ROOT).esle(k, jid, d.get("parca") or jb.get("slug"))
+                    _DJ_SONUC[jid] = {"anahtar": k, "durum": "bitti", "adim": "setliste eklendi: " + str(d.get("parca") or jb.get("slug"))}
+                except Exception as e:
+                    print("DJ Link setliste ekleme:", e)
+                    _DJ_SONUC[jid] = {"anahtar": k, "durum": "hata", "adim": f"setliste eklenemedi: {e}"[:200]}
+                _DJ_BEKLEYEN.pop(jid, None)
+    _DJ_IZ["t"] = threading.Thread(target=is_, daemon=True)
+    _DJ_IZ["t"].start()
+
+
 def new_job(name, data, opts, rp=None, ma3al=None):
     jid = f"{int(time.time())}_{slug(name)}"
     outdir = os.path.join(OUT_ROOT, jid)
@@ -1136,6 +1236,31 @@ class Handler(BaseHTTPRequestHandler):
             it = pl[int(sira)] if isinstance(sira, int) and 0 <= sira < len(pl) else {}
             dj.esle(str(govde.get("anahtar") or ""), it.get("analiz") or "", it.get("ad") or "", govde.get("ofs") or 0)
             return self.send(200, '{"ok":true}')
+        if ne == "bul" and yontem == "POST":  # parçanın dosyasını bu bilgisayarda / USB'de ara (ad + sanatçı)
+            return self.send(200, json.dumps({"adaylar": _dj_dosya_ara(dj, str(govde.get("anahtar") or ""))}, ensure_ascii=False))
+        if ne == "hazirla" and yontem == "POST":  # bulunan dosyayı analiz et, bitince setliste ekle ve parçayla eşle
+            yol = str(govde.get("yol") or "")
+            if not os.path.isfile(yol) or os.path.splitext(yol)[1].lower() not in _DJ_SES:
+                return self.send(400, json.dumps({"hata": "dosya yok ya da ses dosyası değil"}, ensure_ascii=False))
+            if os.path.getsize(yol) > MAX_BYTES:
+                return self.send(400, '{"hata":"dosya çok büyük"}')
+            with open(yol, "rb") as f:
+                veri = f.read()
+            job = new_job(os.path.basename(yol), veri, {"seq_base": 101, "tc_no": 101, "exec_spec": None, "derin": bool(govde.get("derin"))})
+            _DJ_BEKLEYEN[job["id"]] = str(govde.get("anahtar") or "")
+            _dj_bekleyen_izle()
+            return self.send(200, json.dumps({"id": job["id"]}, ensure_ascii=False))
+        if ne == "temizle" and yontem == "POST":  # biten / hatalı satırları kapat
+            _DJ_SONUC.clear()
+            return self.send(200, '{"ok":true}')
+        if ne == "bekleyen":
+            out = []
+            for jid, k in list(_DJ_BEKLEYEN.items()):
+                jb = find_job(jid) or {}
+                out.append({"id": jid, "anahtar": k, "durum": jb.get("durum"), "adim": (jb.get("log") or [""])[-1]})
+            for jid, v in list(_DJ_SONUC.items())[-5:]:
+                out.append(dict(v, id=jid))
+            return self.send(200, json.dumps(out, ensure_ascii=False))
         if ne == "chase" and yontem == "POST":  # Dış senkron kaynağını Pro DJ Link yap / kapat
             ch = {"acik": bool(govde.get("acik"))}
             if govde.get("acik"):
