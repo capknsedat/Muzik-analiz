@@ -386,7 +386,10 @@ def test_fikstur_tipi():
     assert m.rol_tahmin("Grup 9", ["X"], ["Pan", "Tilt", "Gobo1"]) == "spot"
     assert m.rol_tahmin("Grup 9", ["X"], ["Shutter1", "Dimmer"]) == "strobe"
     assert m.rol_tahmin("Sharpy", ["X"], ["Shutter1"]) == "beam"  # ad öncelikli
-    assert '"' not in m.tip_oku_lua()[5:-1] and len(m.tip_oku_lua()) < 1900
+    assert all('"' not in x[5:-1] and len(x) < 1800 for x in m.tip_oku_lua())
+    t, b = m.tip_coz("Acme Gemini;ColorAdd_R;5;Mode 6;Dimmer+Shutter1")
+    md = m.master_durum({"fikstur": [{"fid": "401.1", "tip": t}, {"fid": "402.2", "tip": t}]}, {t: b})
+    assert md["dimmer"] and md["shutter"] and md["ana_fidler"] == ["401", "402"]
 
 
 

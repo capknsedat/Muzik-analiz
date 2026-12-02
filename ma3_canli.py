@@ -1223,36 +1223,71 @@ TIP_OZ = ("Dimmer", "Pan", "Tilt", "ColorRGB_R", "ColorRGB_C", "ColorAdd_R", "Co
 
 
 def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
-    return _lua(
-        "local Q=string.char(34) "
-        "local function T(s) return (tostring(s or ''):gsub('[,;|+%c]',' '):gsub(Q,'')) end "
-        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
-        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
-        "if tostring(r):lower():find('illegal') then OK=false end end end "
-        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function N(o) return P(function() return o.no end) or P(function() return o.index end) end "
-        "local function A(o,a) return P(function() local t=o:Get(a) return type(t)=='string' and t or t.name end) or '' end "
-        "local AI={} for _,a in ipairs({" + ",".join(f"'{a}'" for a in TIP_OZ) + "}) do AI[a]=P(function() return GetAttributeIndex(a) end) end "
+    """İki Lua satırı (MA3 ~1830 karakterden uzun satırı keser): 1. yardımcıları MZT tablosuna koyar, 2. okur ve yollar."""
+    l1 = _lua(
+        "MZT={} local M=MZT local Q=string.char(34) M.Q=Q "
+        "function M.T(s) return (tostring(s or ''):gsub('[,;|+%c]',' '):gsub(Q,'')) end "
+        f"M.B={{}} M.OK={'true' if osc_dene else 'false'} "
+        f"function M.S(a,v) M.B[#M.B+1]=a..'|'..v if M.OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then M.OK=false end end end "
+        "function M.P(f) local ok,r=pcall(f) if ok then return r end return nil end local P=M.P "
+        "function M.N(o) return P(function() return o.no end) or P(function() return o.index end) end "
+        "function M.A(o,a) return P(function() local t=o:Get(a) return type(t)=='string' and t or t.name end) or '' end "
+        "M.AI={} for _,a in ipairs({" + ",".join(f"'{a}'" for a in TIP_OZ) + "}) do M.AI[a]=P(function() return GetAttributeIndex(a) end) end "
+        # Z: bu seçim sırasındaki (alt) fikstürde hangi özellikler var. Hücreli cihazda ana fikstürün (master dimmer /
+        # shutter) özellikleri ayrı tutulur (y.p): pixel efekti çalışsın diye ana cihazın master'ı açık olmalı
+        "function M.Z(i,t) for a,ix in pairs(M.AI) do if ix and P(function() return GetUIChannelIndex(i,ix) end) then t[a]=1 end end end "
+        "function M.C(h) return P(function() return #h:Children() end) or 0 end "
+        "function M.L(t) local r={} for a in pairs(t) do r[#r+1]=a end return table.concat(r,'+') end")
+    l2 = _lua(
+        "local M=MZT local S,T,P,N,A,Z,C=M.S,M.T,M.P,M.N,M.A,M.Z,M.C "
         "local Y={} local n=0 pcall(function() "
         f"for _,g in ipairs(DataPool().Groups:Children()) do n=n+1 if n>{int(en_cok)} then break end local no=N(g) "
         "if no then Cmd('ClearSelection') Cmd('Group '..no) local i=SelectionFirst() local k=0 "
         "while i and k<500 do k=k+1 local h=GetSubfixture(i) local tp=A(h,'FixtureType') local y=Y[tp] "
-        "if not y then y={a={},c=0,m=A(h,'Mode'),n=0} Y[tp]=y end "
-        "if y.n<12 then y.n=y.n+1 for a,ix in pairs(AI) do if ix and P(function() return GetUIChannelIndex(i,ix) end) then y.a[a]=1 end end "
-        "local c=P(function() return #h:Children() end) or 0 if c>y.c then y.c=c end end "
-        "i=SelectionNext(i) end end end end) Cmd('ClearSelection') "
-        "for t,y in pairs(Y) do local L={} for a in pairs(y.a) do L[#L+1]=a end S('t',T(t)..';'..table.concat(L,'+')..';'..y.c..';'..T(y.m)) end "
-        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+        "if not y then y={a={},p={},c=0,m=A(h,'Mode'),n=0} Y[tp]=y end "
+        "if y.n<12 then y.n=y.n+1 local c=C(h) Z(i,c>0 and y.p or y.a) if c>y.c then y.c=c end "
+        "y.f=y.f or tostring(P(function() return h.fid end) or ''):match('^(%d+)%.') end "
+        "i=SelectionNext(i) end end end "
+        # grupta yalnız hücreler varsa ana fikstür ayrıca seçilip denenir
+        "for _,y in pairs(Y) do if y.f and not next(y.p) then Cmd('ClearSelection') Cmd('Fixture '..y.f) local j=SelectionFirst() "
+        "while j do local h=GetSubfixture(j) if C(h)>0 then Z(j,y.p) if y.c<C(h) then y.c=C(h) end break end j=SelectionNext(j) end end end end) Cmd('ClearSelection') "
+        "for t,y in pairs(Y) do S('t',T(t)..';'..M.L(y.a)..';'..y.c..';'..T(y.m)..';'..M.L(y.p)) end "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
+    return [l1, l2]
 
 
 def tip_coz(v):
     """'/muzik/t' satırı -> (tip, {ozellik: [...], hucre, mod})."""
-    p = (v.split(";") + [""] * 4)[:4]
-    oz = sorted(x for x in p[1].split("+") if x.strip())
+    p = (v.split(";") + [""] * 5)[:5]
+    ana = sorted(x for x in p[4].split("+") if x.strip())  # hücreli cihazın ana fikstüründeki (master) özellikler
+    hucre_oz = sorted(x for x in p[1].split("+") if x.strip())
+    oz = sorted(set(hucre_oz) | set(ana))
     try:
         hc = int(float(p[2] or 0))
     except ValueError:
         hc = 0
-    return p[0].strip(), {"ozellik": oz, "hucre": hc, "mod": p[3].strip()}
+    return p[0].strip(), {"ozellik": oz, "hucre": hc, "mod": p[3].strip(), "hucre_oz": hucre_oz, "ana_oz": ana}
+
+
+def master_durum(g, tipler):
+    """Hücreli cihazda pixel efekti çalışsın diye ana fikstürün master'ı: hücrelerde Dimmer yok, anada Dimmer / Shutter varsa
+    ana fikstürlerin master Dimmer'ı Full, Shutter'ı Open olmalı. Dönüş None ya da {dimmer, shutter, ana_fidler, yazi}."""
+    fx = [f for f in g.get("fikstur") or [] if str(f.get("fid") or "").strip()]
+    ana_fid, dm, sh = set(), False, False
+    for f in fx:
+        b = tipler.get(f.get("tip")) or {}
+        ana, hc = set(b.get("ana_oz") or []), set(b.get("hucre_oz") or [])
+        if int(b.get("hucre") or 0) <= 1 or not ana & {"Dimmer", "Shutter1"}:
+            continue
+        ana_fid.add(str(f["fid"]).split(".")[0])
+        dm = dm or ("Dimmer" in ana and "Dimmer" not in hc)
+        sh = sh or ("Shutter1" in ana and "Shutter1" not in hc)
+    if not ana_fid or not (dm or sh):
+        return None
+    ne = " ve ".join(x for x, v in (("master Dimmer", dm), ("Shutter", sh)) if v)
+    return {"dimmer": dm, "shutter": sh, "ana_fidler": sorted(ana_fid, key=lambda x: _fid_say(x)),
+            "yazi": f"Hücrelerin kendi {'dimmer' if dm else 'shutter'}'ı yok: {ne} ana cihazda. Ana cihaz kapalıysa pixel efekti görünmez"}
 
 
 def yetenek(oz):
@@ -1303,13 +1338,13 @@ AILE_AD = {"kafa_tilt": "Çok kafalı tilt", "kafa_tilt_zoom": "Çok kafalı til
 
 # aileye göre önerilen efekt türleri (düzenleyicide "Bu cihaza uygun" diye öne çıkar)
 AILE_ONERI = {
-    "kafa_tilt": ["Tilt dalgası (hücreler)", "Step flyout (hücreler)", "Comet / bounce (renk)", "Gradient"],
-    "kafa_tilt_zoom": ["Tilt dalgası (hücreler)", "Zoom dalgası", "Comet / bounce", "Gradient"],
+    "kafa_tilt": ["Tilt dalgası (hücreler)", "Step flyout (hücreler)", "Comet / bounce (renk)", "Magic color"],
+    "kafa_tilt_zoom": ["Tilt dalgası (hücreler)", "Zoom dalgası", "Comet / bounce", "Magic color"],
     "kafa_pantilt": ["Fan / align (kafalar)", "Step flyout (kafalar)", "Halka comet", "Renk chase"],
-    "pixel_bar": ["Comet", "Bounce / VU", "Dolup boşalma", "Gradient"],
+    "pixel_bar": ["Comet", "Bounce / VU", "Dolup boşalma", "Magic color"],
     "hucre_strobe": ["Renk chase (hücreler)", "Strobe bölge chase", "Bounce / VU (strobe)"],
     "hareketli": ["Fan / align", "Step flyout", "Pan / tilt dalgası"],
-    "wash": ["Dimmer chase", "Renk chase", "Gradient"],
+    "wash": ["Dimmer chase", "Renk chase", "Magic color"],
     "strobe": ["Strobe chase", "Bounce / VU"],
     "diger": [],
 }
@@ -1452,7 +1487,8 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     osc_hazirla(baglanti, dinle_port)
     baglanti.komut(layout_oku_lua(osc_satir, osc_dene=not yerel))  # önce layoutlar (mesajları rig'in 'son'undan önce gelir)
-    baglanti.komut(tip_oku_lua(osc_satir, osc_dene=not yerel))  # fikstür tipleri (özellik / hücre / mod)
+    for k_ in tip_oku_lua(osc_satir, osc_dene=not yerel):  # fikstür tipleri (özellik / hücre / mod / ana master)
+        baglanti.komut(k_)
     baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_rig.txt")
@@ -1549,6 +1585,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                     _rol_ad((g["ad"] + " " + " ".join(tl)).lower()) == "diger":
                 g["rol"] = "pixel"  # çok hücreli cihaz: hücre efektleri (comet, bounce ...) pixel gibi
         g["grid_oneri"] = grid_oneri(g, tipler)
+        g["master"] = master_durum(g, tipler)
         dm = [f.get("dimmer") for f in g["fikstur"]]
         g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
         out.append(g)
