@@ -54,7 +54,7 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .yu{position:absolute;border-radius:50%;background:#57575c;color:#f2f2f2;font:700 11px Inter;display:flex;align-items:center;justify-content:center;opacity:.55}
 #cw .fd{position:absolute;width:20px;background:#57575c;opacity:.55}#cw .fk{position:absolute;width:46px;height:54px;background:#d6d6da;opacity:.55}
 #cw .lw{position:absolute;background:#57575c;opacity:.55;border-radius:2px}
-#ktb.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}
+#ef_cwb.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}#ktb.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}
 #brp{position:fixed;left:50%;top:110px;transform:translateX(-50%);width:300px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;z-index:20;box-shadow:0 6px 24px #000a}#brp h3{margin:0 0 6px;font-size:14px}#brp .brs{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}#brp .brs input{width:40px;height:24px;padding:0;border:0;background:none}#brp .brs span{flex:1}#labels .brb{cursor:pointer;margin-left:auto;font-weight:normal}
 #labels .l.lsec{background:#3a3f5c!important;box-shadow:inset 3px 0 0 #ffd166}
 #labels .l.siraU{box-shadow:inset 0 2px 0 #ffd166}#labels .l.siraA{box-shadow:inset 0 -2px 0 #ffd166}
@@ -278,7 +278,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 </div>
 <div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
-<div id="ef"><header><b>Konsol</b><span class="mut" style="font-size:12px">masaya canlı bağlı: grupları / layoutları okur, programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="efx" style="margin-left:auto">Kapat</button></header>
+<div id="ef"><header><b>Konsol</b><span class="mut" style="font-size:12px">masaya canlı bağlı: grupları / layoutları okur, programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="ef_cwb" style="margin-left:auto" title="Command wing: tuşlarla MA3 komut satırı (Please gönderir)">⌨ Command wing</button><button id="efx">Kapat</button></header>
   <div class="body">
     <div class="box" id="ef_a_grp"><h4>GRUPLAR <button id="ef_oku" style="margin-left:auto">MA3'ten al</button></h4>
       <div id="ef_gruplar" class="note">Henüz okunmadı. "MA3'ten al" grupları, grid dizilimini ve fikstür tiplerini getirir.</div><div id="ef_presetler"></div></div>
@@ -2880,7 +2880,7 @@ function cwTus([l,,,,,t,v]){if(t==='x')return;
   if(t==='e'){CW.satir='';cwSatir();return}
   if(t==='c'){if(CW.satir){CW.satir='';cwSatir()}else cwGonder('Clear');return}}
 function cwOlcek(){const a=$('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/1240,a.clientHeight/960);$('#cw_y').style.transform=`scale(${s})`}
-function cwAc(v){const w=$('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
+function cwAc(v){const w=$('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);$('#ef_cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
     let p={x:innerWidth-660,y:90,w:640,h:560};try{Object.assign(p,JSON.parse(localStorage.getItem('ed_cw')||'{}'))}catch(e){}
     Object.assign(w.style,{left:Math.max(0,Math.min(innerWidth-200,p.x))+'px',top:Math.max(0,Math.min(innerHeight-60,p.y))+'px',width:p.w+'px',height:p.h+'px'})}
     setTimeout(cwOlcek,0)}
@@ -2891,7 +2891,7 @@ function cwKaydetYer(){const w=$('#cw');try{localStorage.setItem('ed_cw',JSON.st
   addEventListener('mousemove',e=>{if(!d)return;w.style.left=Math.max(0,Math.min(innerWidth-80,e.clientX-d.x))+'px';w.style.top=Math.max(0,Math.min(innerHeight-30,e.clientY-d.y))+'px'});
   addEventListener('mouseup',()=>{if(d){d=null;cwKaydetYer()}});
   new ResizeObserver(()=>{if(w.classList.contains('ac')){cwOlcek();cwKaydetYer()}}).observe(w);
-  $('#cw_x').onclick=()=>cwAc(false);$('#cwb').onclick=()=>cwAc(!w.classList.contains('ac'));
+  $('#cw_x').onclick=()=>cwAc(false);$('#cwb').onclick=()=>cwAc(!w.classList.contains('ac'));$('#ef_cwb').onclick=()=>cwAc(!w.classList.contains('ac'));
   // klavye: pencere açıkken ve fare üstündeyken sayılar, Enter = Please, Esc, Backspace
   let ust=false;w.addEventListener('mouseenter',()=>ust=true);w.addEventListener('mouseleave',()=>ust=false);
   addEventListener('keydown',e=>{if(!ust||!w.classList.contains('ac')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
