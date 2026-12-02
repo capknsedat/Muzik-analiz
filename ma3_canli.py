@@ -1418,6 +1418,25 @@ def grid_oneri(g, tipler):
             "yazi": f"Hücrelerin grid sırası fixture sırasıyla aynı değil. Öneri: grid {len(ana) * hc}×1 (cihazlar yan yana)"}
 
 
+def master_default_komutlari(ana_fidler, grup_no=None, hucre_oz=(), renk_sifir=True):
+    """Pixel efekti için kalıcı ayar (MA3 Store Default): ana cihazların master Dimmer'ı 100 olur; hücrelerin rengi 0
+    (yoksa varsayılan beyaz olduğu için master açılınca hücreler hep yanar). Geri almak: aynı seçimle Store Default /Remove."""
+    fid = " + ".join(str(int(f)) for f in ana_fidler if str(f).isdigit())
+    if not fid:
+        return []
+    kl = ["ClearAll", f"Fixture {fid}", 'Attribute "Dimmer" At 100']
+    oz = set(hucre_oz or [])
+    if renk_sifir and grup_no and oz & {"ColorRGB_R", "ColorAdd_R"}:
+        kl += ["ClearSelection", f"Group {int(grup_no)}"]
+        if "ColorRGB_R" in oz:
+            kl += [f'Attribute "ColorRGB_{c}" At 0' for c in "RGB"]
+        if "ColorAdd_R" in oz:
+            kl += [f'Attribute "ColorAdd_{c}" At 0' for c in "RGB"] + (['Attribute "ColorAdd_W" At 0'] if "ColorAdd_W" in oz else [])
+    if len(kl) > 3:  # Store Default seçime bakabilir (Use Selection): ana cihazlar + hücreler birlikte seçili olsun
+        kl.append(f"Fixture {fid} + Group {int(grup_no)}")
+    return kl + ["Store Default /Merge", "ClearAll"]
+
+
 def hucre_grup_komutlari(sec, no, ad):
     """Hücre grubunu konsolda boş bir gruba yazar (seçim sırası = grid: tek satır, soldan sağa)."""
     ad = str(ad).replace('"', "")[:40] or "Hucreler"
@@ -1586,6 +1605,8 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                 g["rol"] = "pixel"  # çok hücreli cihaz: hücre efektleri (comet, bounce ...) pixel gibi
         g["grid_oneri"] = grid_oneri(g, tipler)
         g["master"] = master_durum(g, tipler)
+        if g["master"]:
+            g["master"]["hucre_oz"] = sorted({o for t in tl for o in (tipler.get(t) or {}).get("hucre_oz", [])})
         dm = [f.get("dimmer") for f in g["fikstur"]]
         g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
         out.append(g)

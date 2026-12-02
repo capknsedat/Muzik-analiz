@@ -823,6 +823,13 @@ def ma3_efekt_post(h, kind, job, fp, j):
             return h.send(400, json.dumps({"hata": "Grupta FID'si olan fikstür yok (MA3'ten al ile grupları yeniden çek)"}, ensure_ascii=False))
         bg.komutlar(kl, ara=0.03)
         return h.send(200, json.dumps({"adet": len(kl), "adres": hedef}, ensure_ascii=False))
+    if islem == "master_default":  # hücreli cihaz: ana cihaz master Dimmer 100 + hücre rengi 0, Store Default /Merge
+        kl = ma3_canli.master_default_komutlari([str(x) for x in j.get("ana_fidler") or []], j.get("grup_no"), j.get("hucre_oz") or [],
+                                                j.get("renk_sifir", True))
+        if not kl:
+            return h.send(400, json.dumps({"hata": "Ana cihaz bulunamadı (MA3'ten al ile yeniden çek)"}, ensure_ascii=False))
+        bg.komutlar(kl, ara=0.05)
+        return h.send(200, json.dumps({"adet": len(kl), "adres": hedef}, ensure_ascii=False))
     if islem == "hucre_grup":  # tipe göre: ana cihazlardan hücre grubu (grid tek satır) boş bir gruba yazılır
         sec = str(j.get("sec") or "").strip()
         if not re.fullmatch(r"[0-9. +Thru]+", sec):

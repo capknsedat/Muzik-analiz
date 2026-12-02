@@ -390,6 +390,9 @@ def test_fikstur_tipi():
     t, b = m.tip_coz("Acme Gemini;ColorAdd_R;5;Mode 6;Dimmer+Shutter1")
     md = m.master_durum({"fikstur": [{"fid": "401.1", "tip": t}, {"fid": "402.2", "tip": t}]}, {t: b})
     assert md["dimmer"] and md["shutter"] and md["ana_fidler"] == ["401", "402"]
+    kl = m.master_default_komutlari(["401", "402"], 13, ["ColorAdd_R"])
+    assert kl[1:3] == ["Fixture 401 + 402", 'Attribute "Dimmer" At 100'] and kl[-2:] == ["Store Default /Merge", "ClearAll"]
+    assert "Fixture 401 + 402 + Group 13" in kl and 'Attribute "ColorAdd_G" At 0' in kl
 
 
 

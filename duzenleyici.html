@@ -1728,7 +1728,9 @@ function efCihazCiz(g){const el=$('#ef_cihaz');if(!el)return;const c=g&&g.cihaz,
   el.title=bil+(o&&o.yazi?'\nGrid: '+o.yazi:'');
   el.innerHTML=(c?`<b>${esc(c.ad||'')}</b><span>${c.mod?' · '+esc(c.mod):''} · ${esc(c.aile_ad||'')}${c.oneri&&c.oneri.length?' · uygun: '+esc(c.oneri.join(', ')):''}</span>`:'')
     +(uy?`<span class="uyar">⚠ ${o.durum==='ana'?'hücre grubu yok':'grid sırası karışık'}</span><button id="ef_hgrup" title="${esc(o.yazi)}. Konsolda boş bir gruba yazar: Fixture ${esc(o.komut_sec)} (seçim sırası grid olur, tek satır)">Hücre grubu oluştur</button>`:'');
-  if(ms)el.insertAdjacentHTML('beforeend',`<span class="uyar" title="${esc(ms.yazi)}. Ana cihazlar: ${esc(ms.ana_fidler.join(', '))}">⚠ master ana cihazda</span>`);
+  if(ms){el.insertAdjacentHTML('beforeend',`<span class="uyar" title="${esc(ms.yazi)}. Ana cihazlar: ${esc(ms.ana_fidler.join(', '))}">⚠ master ana cihazda</span><button id="ef_mdef" title="MA3'te kalıcı ayar (Store Default /Merge): ana cihazların (${esc(ms.ana_fidler.join(', '))}) master Dimmer'ı 100, bu gruptaki hücrelerin rengi 0 olur. Böylece pixel efekti hep görünür, efekt yokken hücreler kararır. Geri almak: masada aynı seçimle Store Default /Remove">Master'ı aç (Store Default)</button>`);
+    $('#ef_mdef').onclick=async e=>{const b=e.target;b.disabled=true;const {ok,j}=await efPost('efekt',{islem:'master_default',ana_fidler:ms.ana_fidler,grup_no:g.no,hucre_oz:ms.hucre_oz||[]});b.disabled=false;
+      msg(ok?'Store Default yazıldı: ana cihaz master 100, hücre rengi 0':(j.hata||'Olmadı'),5000)}}
   const b=$('#ef_hgrup');if(b)b.onclick=async()=>{b.disabled=true;const {ok,j}=await efPost('efekt',{islem:'hucre_grup',sec:o.komut_sec,ad:(c&&c.ad?c.ad.split(' ').pop():g.ad)+' hucre'});b.disabled=false;
     if(!ok){msg(j.hata||'Olmadı',5000);return}msg('Group '+j.no+' yazıldı. MA3\'ten al ile yeniden çek',5000)}}
 function efOnzSec(i){EF.onz=i;setTimeout(apCiz,0);const g=EF.rig[i];if($('#ef_onz'))$('#ef_onz').value=i;const el=$('#ef_gruplar');if(el)el.querySelectorAll('.grp').forEach(d=>d.classList.toggle('on',+d.dataset.gi===i));
