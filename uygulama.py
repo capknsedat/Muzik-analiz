@@ -567,6 +567,7 @@ def dosya_gonder(h, fp):
         return h.send(200, f.read(), ctype, {"Accept-Ranges": "bytes"})
 
 
+
 def motor():
     global _MOTOR
     if _MOTOR is None:
@@ -1049,6 +1050,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
+            # Medya localhost <-> 127.0.0.1 diğer adresten gelir (v6.2, bağlantı sınırı). Düzenleyicinin RGB dalgası sesi fetch
+            # ile okuduğu için çapraz adres izni gerekir, yoksa tarayıcı engelliyor ve dalga gri kalıyordu. Yalnız kendi iki adresimiz.
+            o = self.headers.get("Origin") or ""
+            if o in (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
+                self.send_header("Access-Control-Allow-Origin", o)
             self.end_headers()
             self.wfile.write(body)
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
