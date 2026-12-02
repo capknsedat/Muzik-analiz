@@ -50,7 +50,8 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .t{position:absolute;display:flex;align-items:center;justify-content:center;background:#57575c;color:#f2f2f2;font:700 13px Inter,system-ui;border:1px solid #0b0b0c;cursor:pointer;user-select:none;text-align:center;line-height:1.1}
 #cw .t:hover{background:#6b6b72}#cw .t:active,#cw .t.bas{background:#e2be3c;color:#111}#cw .t.pas{opacity:.45;cursor:default}#cw .t.pas:hover{background:#57575c}
 #cw .t.on{box-shadow:inset 0 0 0 3px #e2be3c}#cw .t.ma.on{background:#e2be3c;color:#111}
-#cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}
+#cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:2px;width:5px;height:22px;margin-left:-2px;background:#e2be3c;border-radius:2px}
+#cw .encad{position:absolute;text-align:center;color:#e2be3c;font:600 17px/1.2 system-ui,sans-serif;pointer-events:none}#cw .encad small{display:block;color:#ddd;font-weight:500;font-size:15px}
 #cw .yu{position:absolute;border-radius:50%;background:#57575c;color:#f2f2f2;font:700 11px Inter;display:flex;align-items:center;justify-content:center;opacity:.55}
 #cw .fd{position:absolute;width:20px;background:#57575c;opacity:.55}#cw .fk{position:absolute;width:46px;height:54px;background:#d6d6da;opacity:.55}
 #cw .lw{position:absolute;background:#57575c;opacity:.55;border-radius:2px}
@@ -2993,8 +2994,29 @@ const CW_TUS=(()=>{const T=[],X0=760,S=(l,x,y,w,h,t,v)=>T.push([l,x-X0,y,w,h,t,v
   S('XKEYS',1803,343,62,62,'k','XKeys');S('LIST',1803,426,62,62,'k','List');S('MENU',1910,343,62,62,'b','Menu');
   [['PAUSE',1256,'a','Pause'],['GO-',1320,'a','Go-'],['GO',1384,'a','Go+']].forEach(([l,x,t,v])=>S(l,x,533,63,62,t,v));
   S('MA',1488,533,62,62,'m');S('LEARN',1592,533,63,62,'k','Learn');S('<<<',1656,533,63,62,'a','<<<');S('>>>',1720,533,63,62,'a','>>>');return T})();
+// 5 büyük encoder: Dimmer / Pan / Tilt seçili fikstürleri göreli çevirir (At + n), Fade / Delay "a Thru b" yayar (PUSH gönderir)
+const CW_ENC=[{ad:'DIMMER',at:'Dimmer',adim:2,t:'Dimmer: çevir = seçili fikstürlerde Dimmer + / − (tekerlek ya da yukarı-aşağı sürükle). PUSH = Full',pt:'Dimmer At Full'},
+  {ad:'PAN',at:'Pan',adim:2,t:'Pan: çevir = Pan + / − derece. PUSH = Pan 0 (orta)',pt:'Pan At 0'},
+  {ad:'TILT',at:'Tilt',adim:2,t:'Tilt: çevir = Tilt + / − derece. PUSH = Tilt 0 (orta)',pt:'Tilt At 0'},
+  {ad:'FADE',ft:'Fade',t:'Fade: çevir = bitiş (sn), Shift ile başlangıç. PUSH = seçili fikstürlere At Fade a Thru b (soldan sağa yayılır)',pt:'At Fade a Thru b gönder'},
+  {ad:'DELAY',ft:'Delay',t:'Delay: çevir = bitiş (sn), Shift ile başlangıç. PUSH = seçili fikstürlere At Delay a Thru b (soldan sağa yayılır)',pt:'At Delay a Thru b gönder'}];
+CW.enc={Dimmer:0,Pan:0,Tilt:0};CW.ft={Fade:[0,1],Delay:[0,1]};CW.encBek={};
+const cwSn=v=>(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'');
+function cwFtKomut(f){const [a,b]=CW.ft[f];return a===b?`At ${f} ${cwSn(b)}`:`At ${f} ${cwSn(a)} Thru ${cwSn(b)}`}
+function cwEncCiz(){CW_ENC.forEach((E,i)=>{const el=cwq(`[data-encad="${i}"]`);if(!el)return;
+  el.innerHTML=E.ft?`${E.ad}<small>${cwSn(CW.ft[E.ft][0])} › ${cwSn(CW.ft[E.ft][1])} sn</small>`:`${E.ad}<small>${CW.enc[E.at]>0?'+':''}${CW.enc[E.at]}</small>`;
+  const k=cwq(`[data-enc="${i}"] i`);if(k)k.style.transform=`rotate(${E.ft?CW.ft[E.ft][1]*36:CW.enc[E.at]*6}deg)`})}
+function cwEnc(i,n,shift){const E=CW_ENC[i];
+  if(E.ft){const v=CW.ft[E.ft],j=shift?0:1;v[j]=Math.max(0,Math.min(60,Math.round((v[j]+n*.1)*10)/10));if(!shift&&v[1]<v[0])v[0]=v[1];if(shift&&v[0]>v[1])v[1]=v[0];cwEncCiz();return}
+  const d=Math.round(n*E.adim*10)/10;CW.enc[E.at]=Math.round((CW.enc[E.at]+d)*10)/10;cwEncCiz();
+  CW.encBek[E.at]=(CW.encBek[E.at]||0)+d;clearTimeout(CW['encZ'+E.at]);
+  CW['encZ'+E.at]=setTimeout(()=>{const t=Math.round(CW.encBek[E.at]*10)/10;CW.encBek[E.at]=0;if(!t)return;
+    const k=`Attribute "${E.at}" At ${t>0?'+':'-'} ${Math.abs(t)}`;efPost('efekt',{islem:'komut',komut:k}).then(({ok,j})=>{CW.gec.unshift({k,ok,h:ok?'':(j&&j.hata)||''});cwEkrCiz()}).catch(()=>{})},150)}
+function cwPush(i){const E=CW_ENC[i];let k;
+  if(E.ft)k=cwFtKomut(E.ft);else{k=E.at==='Dimmer'?'Attribute "Dimmer" At Full':`Attribute "${E.at}" At 0`;CW.enc[E.at]=0;cwEncCiz()}
+  cwGonder(k)}
 function cwKur(){const y=cwq('#cw_y');let h='';
-  [915,1120,1325,1530,1735].forEach(x=>{h+=`<div class="enc" style="left:${x-760}px;top:16px;width:190px;height:190px"><i></i><b></b></div><div class="t pas" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px">PUSH</div>`});
+  [915,1120,1325,1530,1735].forEach((x,i)=>{const E=CW_ENC[i];h+=`<div class="enc aktif" data-enc="${i}" style="left:${x-760}px;top:16px;width:190px;height:190px" title="${E.t}"><i></i><b></b></div><div class="encad" data-encad="${i}" style="left:${x-760+40}px;top:212px;width:110px"></div><div class="t" data-push="${i}" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px" title="${E.pt}">PUSH</div>`});
   [1288,1352,1416,1480,1561,1625,1689,1753].forEach((x,i)=>{h+=`<div class="yu" style="left:${x-16-760}px;top:285px;width:32px;height:32px">${291+i}</div>`});
   h+=`<div class="yu" style="left:${1924-760}px;top:285px;width:32px;height:32px">GM</div>`;
   [806,870].forEach(x=>{h+=`<div class="fd" style="left:${x-10-760}px;top:290px;height:420px"></div><div class="fk" style="left:${x-23-760}px;top:657px"></div>`});
@@ -3017,6 +3039,11 @@ function cwKur(){const y=cwq('#cw_y');let h='';
     d.onmousedown=e=>{e.preventDefault();const r=d.getBoundingClientRect();const al=ev=>{const v=Math.max(0,Math.min(100,(1-(ev.clientY-r.top-27)/(r.height-54))*100));yaz(v);
         if(performance.now()-son>120)gon();else if(!zm)zm=setTimeout(gon,120)};al(e);
       const W=d.ownerDocument.defaultView,mu=()=>{W.removeEventListener('mousemove',al);W.removeEventListener('mouseup',mu);if(zm){clearTimeout(zm)}gon();CW.gec.unshift({k:`Executor ${n} fader ${Math.round(CW.fd[n])}`,ok:true});cwEkrCiz()};W.addEventListener('mousemove',al);W.addEventListener('mouseup',mu)}});
+  y.querySelectorAll('.enc[data-enc]').forEach(d=>{const i=+d.dataset.enc;
+    d.onwheel=e=>{e.preventDefault();cwEnc(i,(e.deltaY<0?1:-1)*(e.altKey?.2:1),e.shiftKey)};
+    d.onmousedown=e=>{e.preventDefault();let y0=e.clientY,top=0;const W=d.ownerDocument.defaultView,mv=ev=>{top+=(y0-ev.clientY)/6;y0=ev.clientY;const n=Math.trunc(top);if(n){top-=n;cwEnc(i,n,ev.shiftKey)}},
+      mu=()=>{W.removeEventListener('mousemove',mv);W.removeEventListener('mouseup',mu)};W.addEventListener('mousemove',mv);W.addEventListener('mouseup',mu)}});
+  y.querySelectorAll('.t[data-push]').forEach(d=>d.onmousedown=e=>{e.preventDefault();cwPush(+d.dataset.push,e.shiftKey)});cwEncCiz();
   y.querySelectorAll('.t[data-i]').forEach(d=>{d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])};d.onmouseup=d.onmouseleave=()=>{const T=CW_TUS[+d.dataset.i];if(T[5]==='X')cwTus(T,false)}});cwSatir();cwOlcek()}
 function cwSatir(){const el=cwq('#cw_cl');if(!el)return;el.innerHTML=(CW.satir?CW.satir.replace(/</g,'&lt;'):'<s>'+(CW.son[0]?'son: '+CW.son[0]:'komut satırı')+'</s>')+'<span style="animation:none">_</span>';cwq('#cw').querySelectorAll('.t.ma').forEach(d=>d.classList.toggle('on',CW.ma))}
 function cwEkle(t){let s=CW.satir;if(/^[A-Za-z]/.test(t)&&s&&!/\s$/.test(s))s+=' ';CW.satir=(s+t).replace(/\s{2,}/g,' ');cwSatir()}
