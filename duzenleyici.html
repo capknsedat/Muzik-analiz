@@ -153,6 +153,39 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef_kt .ktk b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ef_kt .ktk span{font-size:10.5px;color:#9aa0aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ef_kt .ktk i{font-style:normal;font-weight:600;margin-right:3px}
 #ef_tl.hedef{outline:2px solid #e2be3c}
 #ktp select{width:100%;margin-top:6px}
+#ef.cekmece{position:fixed}#ef.cekmece .esek{display:none!important}
+#ef_ray{display:none}#ef.cekmece #ef_ray{display:flex;flex-direction:column;gap:4px;position:absolute;left:0;top:38px;bottom:0;width:104px;padding:6px 5px;background:#16181c;border-right:1px solid #333a44;overflow:auto;z-index:2}
+#ef.cekmece .body.v2{margin-left:104px}
+#ef_ray .ad{display:flex;flex-direction:column;gap:1px;padding:7px 7px 7px 9px;border-radius:4px;border:1px solid #333a44;background:#22252b;cursor:pointer;color:#ccc;position:relative;user-select:none}
+#ef_ray .ad b{font-size:12px;color:#eee}#ef_ray .ad i{font-style:normal;font-size:10px;color:#8b93a0;line-height:1.2}
+#ef_ray .ad .n{font-size:10px;color:#777;font-weight:600}
+#ef_ray .ad.on{border-color:#e2be3c;background:#2a2410}#ef_ray .ad.on b{color:#e2be3c}
+#ef_ray .ad.ok .n{color:#5fd07a}#ef_ray .ad.ok .n:before{content:'✓ '}
+#ef_ray .ok2{margin-top:auto}#ef_ray .ok3{text-align:center;color:#555;font-size:11px;line-height:1}
+
+/* v7.1 C düzeni: Konsol alt çekmece, timeline üstte görünür. Sekmeler: Look | Efekt | Kutular (+ Wing penceresi) */
+#ef.cekmece{left:0!important;right:0!important;top:auto!important;bottom:0!important;height:var(--efh,50vh);width:auto!important;max-width:none!important;border-radius:0;border-left:0;border-right:0;border-top:2px solid #e2be3c;box-shadow:0 -8px 30px #000c}
+#ef.cekmece>header{cursor:ns-resize;gap:6px;padding-top:2px;padding-bottom:2px;min-height:34px}#ef.cekmece>header>.mut{display:none}
+#ef.cekmece #ef_tlw{display:none}
+#ef .esek{display:none}#ef.cekmece .esek{display:inline-flex;padding:4px 14px;border-radius:3px;background:#2b2e35;border:1px solid #444a55;font-weight:600;cursor:pointer;color:#ddd}#ef.cekmece .esek.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}
+#ef.cekmece .tut{display:inline-block;width:46px;height:5px;border-radius:3px;background:#888;margin:0 10px;cursor:ns-resize}
+body.efacik{padding-bottom:var(--efh,50vh)}body.efacik #kt{display:none!important}
+#ef.cekmece .body.v2{gap:6px;padding:6px 8px}
+#ef.cekmece .body.v2>*{display:none!important}
+#ef.cekmece .body.v2.t-look{grid-template-columns:210px minmax(0,1.25fr) minmax(0,1fr) 300px!important;grid-template-rows:minmax(0,1fr)!important}
+#ef.cekmece .body.v2.t-look #ef_a_grp,#ef.cekmece .body.v2.t-look #ef_a_pr,#ef.cekmece .body.v2.t-look #ef_a_onz,#ef.cekmece .body.v2.t-look #ef_a_prog{display:block!important}
+#ef.cekmece .body.v2.t-look #ef_a_grp{grid-area:1/1!important}#ef.cekmece .body.v2.t-look #ef_a_pr{grid-area:1/2!important;max-height:none}#ef.cekmece .body.v2.t-look #ef_a_onz{grid-area:1/3!important;display:flex!important}#ef.cekmece .body.v2.t-look #ef_a_prog{grid-area:1/4!important}
+#ef.cekmece .body.v2.t-efekt{grid-template-columns:210px minmax(0,1.3fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto!important}
+#ef.cekmece .body.v2.t-efekt #ef_a_grp,#ef.cekmece .body.v2.t-efekt #ef_a_ayar,#ef.cekmece .body.v2.t-efekt #ef_a_tip,#ef.cekmece .body.v2.t-efekt #ef_a_gal{display:block!important}#ef.cekmece .body.v2.t-efekt #ef_a_onz{display:flex!important}
+#ef.cekmece .body.v2.t-efekt #ef_a_grp{grid-area:1/1!important}#ef.cekmece .body.v2.t-efekt #ef_a_tip{grid-area:2/1!important}#ef.cekmece .body.v2.t-efekt #ef_a_ayar{grid-area:1/2!important}#ef.cekmece .body.v2.t-efekt #ef_a_onz{grid-area:1/3!important}#ef.cekmece .body.v2.t-efekt #ef_a_gal{grid-area:2/2/3/4!important}
+#ef.cekmece .body.v2.t-efekt.galkapali{grid-template-rows:minmax(0,1fr) 44px!important}
+#ef.cekmece .body.v2.t-kutu{grid-template-columns:minmax(0,1fr) 300px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+#ef.cekmece .body.v2.t-kutu #ef_a_kt,#ef.cekmece .body.v2.t-kutu #ef_a_prog{display:block!important}#ef.cekmece .body.v2.t-kutu #ef_a_onz{display:flex!important}
+#ef.cekmece .body.v2.t-kutu #ef_a_kt{grid-area:1/1!important}#ef.cekmece .body.v2.t-kutu #ef_a_prog{grid-area:1/2!important}#ef.cekmece .body.v2.t-kutu #ef_a_onz{grid-area:1/3!important}
+#ef.cekmece .body.v2.onzbuyuk>*{display:none!important}#ef.cekmece .body.v2.onzbuyuk #ef_a_onz{display:flex!important;grid-area:1/1/-1/-1!important}
+#ef_a_kt #ef_kt{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}#ef_a_kt #ef_kt .ktk{width:170px;margin:0}
+#ef_a_prog #ef_prog{position:static!important;box-shadow:none!important;border:0;padding:0;margin:0;background:none}
+#ef.cekmece .body.v2 #ef_a_grp h4+#ef_kt,#ef.cekmece .body.v2 #ef_a_grp .kth4{display:none}
 #ef .body.v2{grid-template-columns:230px minmax(0,1fr) 460px!important;grid-template-rows:minmax(120px,max-content) minmax(0,1fr) minmax(44px,30%)!important}
 #ef .body.v2.galkapali{grid-template-rows:minmax(120px,max-content) minmax(0,1fr) 44px!important}
 #ef .body.v2 #ef_a_grp{grid-area:1/1/3/2!important}#ef .body.v2 #ef_a_pr{grid-area:1/2!important;max-height:40vh}#ef .body.v2 #ef_a_onz{grid-area:2/2!important}
@@ -3023,4 +3056,27 @@ async function ktSorTl(k,t,cx,cy){const p=$('#ktp'),S=D.seritler.filter(s=>!s.bu
     if(q)$('#ktp_ok').onclick=()=>ktYaz(k,{s,e},q)};
   ciz()}
 setTimeout(()=>{try{ktCizKonsol()}catch(e){}},0);
+
+// ---- C düzeni: Konsol alt çekmece ----
+(()=>{const ef=$('#ef'),b=$('#ef .body'),hd=$('#ef>header');if(!ef||!b||!hd)return;ef.classList.add('cekmece');
+  // programmer ve kutular kendi kutularına (sekmeye göre yer değiştirir)
+  const pg=document.createElement('div');pg.className='box';pg.id='ef_a_prog';pg.appendChild($('#ef_prog'));b.appendChild(pg);
+  const kb=document.createElement('div');kb.className='box';kb.id='ef_a_kt';const kh=[...$('#ef_a_grp').querySelectorAll('h4')].find(h=>/KUTULAR/.test(h.textContent));
+  kb.innerHTML='<h4>📦 KUTULAR <span class="mut" style="font-weight:400;font-size:11px;margin-left:8px">tut, yukarıdaki timeline\'da bir vuruşun üstüne bırak · çift tık: ad · sağ tık: sil</span></h4>';if(kh)kh.remove();kb.appendChild($('#ef_kt'));b.appendChild(kb);
+  const tut=document.createElement('span');tut.className='tut';tut.title='Sürükle: çekmeceyi büyüt / küçült';hd.insertBefore(tut,hd.children[1]);
+  [['look','Look'],['efekt','Efekt'],['kutu','📦 Kutular']].forEach(([k,a])=>{const e=document.createElement('span');e.className='esek';e.dataset.t=k;e.textContent=a;hd.insertBefore(e,$('#ef_cwb'));e.onclick=()=>efSekme(k)});
+  let h=0;try{h=+localStorage.getItem('ef_h')||0}catch(_){}const yuk=v=>{v=Math.max(220,Math.min(innerHeight-120,v));document.documentElement.style.setProperty('--efh',v+'px');try{localStorage.setItem('ef_h',v)}catch(_){}};yuk(h||Math.round(innerHeight*.5));
+  hd.addEventListener('mousedown',e=>{if(e.target.closest('button,.esek,select,input'))return;e.preventDefault();const y0=e.clientY,h0=ef.offsetHeight;
+    const mm=ev=>yuk(h0+(y0-ev.clientY)),mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu);try{resize()}catch(_){}};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+  hd.addEventListener('dblclick',e=>{if(e.target.closest('button,.esek'))return;yuk(ef.offsetHeight>innerHeight*.6?innerHeight*.4:innerHeight*.75)});
+  new MutationObserver(()=>{const a=ef.style.display==='flex';document.body.classList.toggle('efacik',a);try{resize()}catch(_){}}).observe(ef,{attributes:true,attributeFilter:['style']});
+  const ray=document.createElement('nav');ray.id='ef_ray';ef.insertBefore(ray,b);
+  ray.innerHTML=[['look','1','Grup + Look','grup seç, At, renk, pozisyon'],['efekt','2','Efekt','dimmer, renk, pozisyon efekti'],['kutu','3','Kutular','kaydet, timeline\'a sürükle']].map(([k,n,a,i])=>`<div class="ad" data-t="${k}"><span class="n">${n}</span><b>${a}</b><i>${i}</i></div>`).join('<div class="ok3">▾</div>')
+    +'<div class="ad ok2" data-w="1"><b>⌨ Wing</b><i>command wing</i></div>';
+  ray.querySelectorAll('.ad[data-t]').forEach(e=>e.onclick=()=>efSekme(e.dataset.t));ray.querySelector('[data-w]').onclick=()=>{try{$('#ef_cwb').click()}catch(_){}};
+  setInterval(()=>{if(ef.style.display!=='flex')return;const d={look:!!(EF.prog&&Object.keys(EF.prog).length),efekt:!!(typeof D!=='undefined'&&D&&efKatmanlar().length),kutu:!!(KT.liste&&KT.liste.length)};
+    ray.querySelectorAll('.ad[data-t]').forEach(e=>e.classList.toggle('ok',!!d[e.dataset.t]))},800);
+  let t='look';try{t=localStorage.getItem('ef_sek')||'look'}catch(_){}efSekme(t)})();
+function efSekme(k){const b=$('#ef .body');if(!b)return;['look','efekt','kutu'].forEach(x=>b.classList.toggle('t-'+x,x===k));document.querySelectorAll('#ef .esek,#ef_ray .ad[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===k));try{localStorage.setItem('ef_sek',k)}catch(_){}
+  if(k==='kutu')try{ktCizKonsol()}catch(_){}EF._izC={}}
 </script></body></html>
