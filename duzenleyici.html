@@ -2855,7 +2855,10 @@ async function ktSor(k,h,cx,cy){const p=$('#ktp');let q;
   p.style.display='block';const W=p.offsetWidth,Hh=p.offsetHeight;p.style.left=Math.min(innerWidth-W-10,Math.max(10,cx-W/2))+'px';p.style.top=Math.max(10,Math.min(innerHeight-Hh-10,cy-Hh-14))+'px';
   $('#ktp_x').onclick=()=>{p.style.display='none'};
   $('#ktp_ok').onclick=()=>ktYaz(k,h,q)}
-async function ktYaz(k,h,q){const p=$('#ktp');$('#ktp_ok').disabled=true;$('#ktp_ok').textContent='Yazılıyor…';
+// Sırayla yazılır: çok kutu art arda bırakılsa da bir önceki bitmeden sonraki konsola gitmez (her yazım ClearAll ... Store /o ... ClearAll)
+function ktYaz(k,h,q){$('#ktp').style.display='none';KT.bekleyen=(KT.bekleyen||0)+1;if(KT.bekleyen>1)msg(`📦 ${k.ad} sıraya alındı (${KT.bekleyen-1} yazım bekliyor)`,2500);
+  KT.q=(KT.q||Promise.resolve()).then(()=>ktYaz0(k,h,q)).catch(e=>msg('Yazılamadı: '+e,5000)).finally(()=>{KT.bekleyen--})}
+async function ktYaz0(k,h,q){const p=$('#ktp');
     const L=(k.katmanlar||[]).map(x=>({...x,adet:efAdet(x)||x.adet||0}));
     const gr=[...new Set(L.map(x=>String(x.grup||'').split(',')).flat().concat(((k.temel||{}).prog||[]).map(x=>x.grup)).map(x=>String(x).trim()).filter(Boolean))];
     let r;try{r=k.preset?await efPost('efekt',{islem:'cue_preset',gruplar:gr,no:k.preset,seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad})
