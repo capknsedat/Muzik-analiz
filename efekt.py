@@ -804,13 +804,46 @@ def _ad30(ad, n=30):
     return str(ad or "").replace('"', "").replace("'", "").strip()[:n]
 
 
-def sequence_komutlari(katmanlar, bpm, seq, cue=1, ad="", seq_ad="", speed_master=None):
+def _rel_dimmer(k):
+    return k.get("tur") == "dimmer" and (k.get("dimrel") is True or k.get("sekil") == "titreme") and k.get("acik", True) is not False
+
+
+def temel_komutlari(katmanlar, temel=None):
+    """Relative efektin altına absolute taban: relative dimmer tek başına bir şey yakmaz (MA3'te absolute + relative toplanır).
+    temel: {"dim_preset": "1.1"} -> kutunun bütün gruplarına o preset; yoksa relative dimmer'lı gruplara Dimmer 100.
+    Döner: ClearAll ile başlayan seçim + değer satırları (efekt komutları bunun üstüne ClearAll'sız eklenir) ya da []."""
+    temel = temel if isinstance(temel, dict) else {}
+    pr = str(temel.get("dim_preset") or "").strip()
+    if pr and not all(x.isdigit() for x in pr.split(".")) or pr.count(".") > 1:
+        pr = ""
+    if pr and "." not in pr:
+        pr = "1." + pr
+    gr = []
+    for k in katmanlar or []:
+        if pr or _rel_dimmer(k):
+            for g in str(k.get("grup") or "").split(","):
+                if g.strip() and g.strip() not in gr:
+                    gr.append(g.strip())
+    if not gr:
+        return []
+    out = ["ClearAll"]
+    for g in gr[:16]:
+        out += [_grup_komutu(g), f"At Preset {pr}" if pr else 'Attribute "Dimmer" At 100', "ClearSelection"]
+    return out
+
+
+def _tabanli(katmanlar, bpm, temel, speed_master):
+    tb = temel_komutlari(katmanlar, temel)
+    return tb + komutlar(katmanlar, bpm, temiz_bas=not tb, speed_master=speed_master)
+
+
+def sequence_komutlari(katmanlar, bpm, seq, cue=1, ad="", seq_ad="", speed_master=None, temel=None):
     """Efekti programmer'da kurar ve kullanıcının seçtiği sequence / cue'ya yazar (/o: o cue'nun içeriği bu efekt olur).
     Yalnız kullanıcı düğmeye basınca çalışır; analiz kendi kendine cue yazmaz."""
     seq, cue = int(seq), str(cue or "1").strip()
     if not cue.replace(".", "", 1).isdigit():
         cue = "1"
-    out = komutlar(katmanlar, bpm, speed_master=speed_master)[:-1]
+    out = _tabanli(katmanlar, bpm, temel, speed_master)[:-1]
     out.append(f"Store Sequence {seq} Cue {cue} /o /nc")
     if _ad30(ad):
         out.append(f'Label Sequence {seq} Cue {cue} "{_ad30(ad)}"')
@@ -820,9 +853,10 @@ def sequence_komutlari(katmanlar, bpm, seq, cue=1, ad="", seq_ad="", speed_maste
     return out
 
 
-def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None):
-    """Efekt kutusu -> All preset (21.no): dimmer + pozisyon + renk phaser'ı tek preset. Cue'lar bu preset'i çağırır."""
-    out = komutlar(katmanlar, bpm, speed_master=speed_master)[:-1]
+def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None, temel=None):
+    """Efekt kutusu -> All preset (21.no): dimmer + pozisyon + renk phaser'ı tek preset (relative'in tabanı dahil).
+    Cue'lar bu preset'i çağırır."""
+    out = _tabanli(katmanlar, bpm, temel, speed_master)[:-1]
     out += preset_komutlari("hazir", int(no), _ad30(ad))
     out.append("ClearAll")
     return out

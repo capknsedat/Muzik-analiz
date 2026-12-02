@@ -162,6 +162,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 Eklenen: cihaza göre efekt (Strike M dahil), Efekt görevi, Reaper gibi zaman çizgisi (zoom, RGB dalga, nokta atışı, Guide), README.
 Yapımda: Akıllı öneri motoru (akilli.py): bölüm + enerji + 8 ölçülük cümle + kick / vokal + grup rolüne göre grup grup dimmer + pozisyon + renk phaser önerir, build cümle cümle hızlanır, drop başı / impact vurgu, karartma. Ekrana henüz bağlı değil.
 Eklenen: Efekt kutuları: Konsol → "📦 Kutuya kaydet" (istersen All preset 21.x), alttaki 📦 Kutular şeridinden timeline'da bir vuruşun üstüne sürükle → MA3'te o sequence / cue'ya yazılır (preset varsa cue preset'i çağırır).
+Eklenen: Relative tabanı: relative dimmer (titreme, Dimmer relative) olan gruba önce absolute Dimmer 100 (ya da seçilen dimmer preset) verilir, efekt üstüne kurulur. Programmer, cue ve All preset'e aynı.
 Düzeltilen: Art-Net TC eksik kare, + Phaser yanlış grup, Tornado / Strike M Wash görünmesi.
 Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı (biraz yavaş).
 Çıkan: yok.

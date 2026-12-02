@@ -520,6 +520,16 @@ def test_kutu_cue_hedefi():
     assert k[0] == "ClearAll" and "Store Preset 21.7 /o /nc" in k and k[-1] == "ClearAll"
 
 
+def test_relative_taban():
+    import efekt
+    k = efekt.sequence_komutlari([{"tur": "dimmer", "sekil": "titreme", "grup": "Wash", "adet": 6}], 128, 5, 1)
+    assert k[:3] == ["ClearAll", 'Group "Wash"', 'Attribute "Dimmer" At 100'] and k.count("ClearAll") == 2  # baş + son
+    assert efekt.temel_komutlari([{"tur": "pozisyon", "grup": "Spot"}], {"dim_preset": "3"}) == ["ClearAll", 'Group "Spot"', "At Preset 1.3", "ClearSelection"]
+    assert efekt.temel_komutlari([{"tur": "pozisyon", "grup": "Spot"}]) == []
+    assert efekt.temel_komutlari([{"tur": "dimmer", "sekil": "dalga", "dimrel": True, "grup": "A,B"}], {"dim_preset": "x;y"})[1:] == \
+        ['Group "A"', 'Attribute "Dimmer" At 100', "ClearSelection", 'Group "B"', 'Attribute "Dimmer" At 100', "ClearSelection"]
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

@@ -941,7 +941,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                       ensure_ascii=False))
     bpm = float(json.load(open(fp, encoding="utf-8")).get("bpm") or 120)
     if islem == "gonder":
-        kl = efekt.komutlar(j.get("katmanlar") or [], float(j.get("bpm") or bpm), speed_master=j.get("speed_master"))
+        kl = efekt._tabanli(j.get("katmanlar") or [], float(j.get("bpm") or bpm), j.get("temel"), j.get("speed_master"))
     elif islem == "temizle":
         kl = ["ClearAll"]
     elif islem == "preset":
@@ -949,10 +949,10 @@ def ma3_efekt_post(h, kind, job, fp, j):
     elif islem == "sequence":
         kl = efekt.sequence_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), int(j.get("seq") or 1),
                                       j.get("cue") or 1, str(j.get("ad") or ""), str(j.get("seq_ad") or ""),
-                                      speed_master=j.get("speed_master"))
+                                      speed_master=j.get("speed_master"), temel=j.get("temel"))
     elif islem == "kutu_preset":
         kl = efekt.kutu_preset_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), int(j.get("no") or 1),
-                                         str(j.get("ad") or ""), speed_master=j.get("speed_master"))
+                                         str(j.get("ad") or ""), speed_master=j.get("speed_master"), temel=j.get("temel"))
     elif islem == "cue_preset":
         kl = efekt.cue_preset_komutlari([str(g) for g in (j.get("gruplar") or [])][:16], int(j.get("no") or 1),
                                         int(j.get("seq") or 1), j.get("cue") or 1, str(j.get("ad") or ""))

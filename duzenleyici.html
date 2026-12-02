@@ -2811,7 +2811,7 @@ async function ktSor(k,h,cx,cy){const p=$('#ktp');let q;
     const L=(k.katmanlar||[]).map(x=>({...x,adet:efAdet(x)||x.adet||0}));
     const gr=[...new Set(L.map(x=>String(x.grup||'').split(',')).flat().map(x=>x.trim()).filter(Boolean))];
     let r;try{r=k.preset?await efPost('efekt',{islem:'cue_preset',gruplar:gr,no:k.preset,seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad})
-      :await efPost('efekt',{islem:'sequence',katmanlar:L,bpm:D.bpm,speed_master:hizParam(),seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad})}catch(e){r={ok:false,j:{hata:String(e)}}}
+      :await efPost('efekt',{islem:'sequence',katmanlar:L,bpm:D.bpm,speed_master:hizParam(),seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad},temel:k.temel||null})}catch(e){r={ok:false,j:{hata:String(e)}}}
     p.style.display='none';if(!r.ok){msg('Yazılamadı: '+(r.j.hata||''),5000);return}
     try{snapshot()}catch(e){}h.e.kutu={id:k.id,ad:k.ad,renk:k.renk,seq:q.seq,cue:q.cue};dirty=true;draw();msg(`📦 ${k.ad} → Sequence ${q.seq} Cue ${q.cue} yazıldı (${r.j.adet} komut)`,4000)}}
 const KT_RENK=['#c77dff','#4cc9f0','#ffd166','#06d6a0','#ef476f','#f8961e','#90be6d'];
@@ -2821,7 +2821,7 @@ $('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false
   if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
   const k={id:Math.random().toString(16).slice(2,12),ad:(ad.trim()||vars).slice(0,30),renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:JSON.parse(JSON.stringify(L.map(k=>({...k,adet:efAdet(k)})))),tarih:Date.now()};
   const bos=Math.max(0,...KT.liste.map(x=>+x.preset||0))+1,pn=prompt("MA3'te All preset'e de kaydedilsin mi? Numara yaz (21.x). Boş bırak: yalnız exe'de dursun",KT.liste.some(x=>x.preset)?String(bos):'');
-  if(pn&&+pn>0){const {ok,j}=await efPost('efekt',{islem:'kutu_preset',katmanlar:k.katmanlar,bpm:D.bpm,speed_master:hizParam(),no:+pn,ad:k.ad});
+  if(pn&&+pn>0){const {ok,j}=await efPost('efekt',{islem:'kutu_preset',katmanlar:k.katmanlar,bpm:D.bpm,speed_master:hizParam(),no:+pn,ad:k.ad,temel:k.temel||null});
     if(!ok){efLog('Preset yazılamadı: '+(j.hata||'')+' · kutu yalnız exe\'de kaydedildi')}else k.preset=+pn}
   KT.liste.push(k);if(await ktKaydet()){efLog(`📦 "${k.ad}" kutuya kaydedildi (${L.length} katman${k.preset?', Preset 21.'+k.preset:''}). Timeline'da 📦 Kutular'dan cue'ya sürükle.`);if(!KT.acik)ktAc(true)}};
 $('#ktb').onclick=()=>ktAc(!KT.acik);
