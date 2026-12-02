@@ -311,6 +311,7 @@ def temizle(k):
         "cik": k.get("cik") is not False,
         # Dolup boşalma: geri (geldiği yere döner) / ileri (gittiği yönde çıkar)
         "bosal": "ileri" if k.get("bosal") == "ileri" else "geri",
+        "dstrobe": k.get("dstrobe") if k.get("dstrobe") in ("renk", "beyaz") else "",  # dolup boşalma: yolda strobe
         # Step flyout: varyasyon (SF_VARS) ve dizilim (tek-çift / sol-sağ yarı)
         "sf_tip": k.get("sf_tip") if k.get("sf_tip") in SF_VARS else "yukari_asagi",
         "sf_dizi": "yarim" if k.get("sf_dizi") == "yarim" else "tekcift",
@@ -1513,7 +1514,7 @@ def dolup_bosalma_deger(k, x, t):
         if j >= B:
             return 1.0, R[yer % 4]
         bas = B - kal
-        return (1.0 if bas <= p < bas + 1 else 0.0), R[j % 4]
+        return _yolda(k, bas <= p < bas + 1, kal, R[j % 4])
     if z < U + BEK:
         return 1.0, R[yer % 4]
     z -= U + BEK
@@ -1529,7 +1530,7 @@ def dolup_bosalma_deger(k, x, t):
         if yer > j:
             return 1.0, R[yer % 4]
         bas = j - kal  # çıkan birimin sol kenarı (j'den -1'e)
-        return (1.0 if bas <= p < bas + 1 else 0.0), R[j % 4]
+        return _yolda(k, bas <= p < bas + 1, kal, R[j % 4])
     # geri: son gelen (yuva B-1) ilk çıkar, geldiği yere (sağa) döner; sonra B-2...
     j, kal = B - 1, z
     while j >= 0 and kal >= B - j:
@@ -1540,7 +1541,19 @@ def dolup_bosalma_deger(k, x, t):
     if yer < j:
         return 1.0, R[yer % 4]
     bas = j + kal
-    return (1.0 if bas <= p < bas + 1 else 0.0), R[j % 4]
+    return _yolda(k, bas <= p < bas + 1, kal, R[j % 4])
+
+
+def _yolda(k, icinde, kal, renk):
+    """Dolup boşalmada yoldaki (gelen / çıkan) birim. Strobe açıksa yolda titrer (her yarım hücrede yanıp söner; renkli ya da
+    beyaz), yerine oturunca strobe biter, kendi rengiyle sabit yanar."""
+    if not icinde:
+        return 0.0, renk
+    st = k.get("dstrobe")
+    if not st:
+        return 1.0, renk
+    yan = int(kal * 2) % 2 == 0
+    return (1.0 if yan else 0.0), ("#ffffff" if st == "beyaz" else renk)
 
 
 def _bas_yer(k, x):
@@ -1720,7 +1733,8 @@ def kare_sayisi(fn, k=None):
     """Dolup boşalma iki kat yol yapar (dolar + boşalır): her birim adımı bir kare olsun diye daha çok kare (48-128)."""
     if fn is dolup_bosalma_deger:
         B = max(1, int((k or {}).get("blok") or 6))
-        return max(48, min(128, math.ceil(B * (B + 1) + 1.6)))
+        n = math.ceil(B * (B + 1) + 1.6) * (2 if (k or {}).get("dstrobe") else 1)  # strobe: kare başına yarım hücre
+        return max(48, min(160, n))
     if fn is fw_bounce_deger:
         return 64
     return GECIS_KARE
