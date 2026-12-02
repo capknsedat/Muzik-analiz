@@ -467,17 +467,41 @@ def zaman_temiz(data):
     return data["zaman"]
 
 
+_KAYIT_KILIT = {}
+
+
+def _kilit(path):
+    import threading
+    k = os.path.abspath(path)
+    if k not in _KAYIT_KILIT:
+        _KAYIT_KILIT.setdefault(k, threading.RLock())
+    return _KAYIT_KILIT[k]
+
+
 def kaydet(data, path):
+    """Aynı dosyaya aynı anda iki kayıt gelse de (ör. kaydet + kilit) dosya yarım kalmaz: tek tek, her biri kendi
+    geçici dosyasıyla yazılır; Windows'ta okuyan biri dosyayı tutuyorsa birkaç kez yeniden denenir."""
+    import threading
+    import time as _t
     normalize(data)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+    with _kilit(path):
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        for i in range(10):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if i == 9:
+                    raise
+                _t.sleep(0.05 * (i + 1))
 
 
 def yukle(path):
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    with _kilit(path):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
     # Klasör taşındıysa mp3'ü seritler.json'un yanında ara
     mp3 = data.get("mp3") or ""
     if not os.path.exists(mp3):

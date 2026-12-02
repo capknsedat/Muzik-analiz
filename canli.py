@@ -1247,6 +1247,9 @@ class Motor:
         if r is None:
             return None
         i, konum = r
+        sure = float(self.setlist["parcalar"][i].get("sure") or 0)
+        if sure and konum > sure + float(self.ayar.get("son_ltc") or 0) + 1.0:
+            return None  # parça bizim analizdeki sürüden uzun (extended mix?): şarkı bitti say, TC durur
         fps = int(self.ayar["fps"])
         simdi = time.monotonic()
         self.dis = (tc_saniye(self.setlist["parcalar"][i]["tc"], fps) + konum, simdi, fps, "DJ Link")

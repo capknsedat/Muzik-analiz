@@ -1115,6 +1115,8 @@ class Handler(BaseHTTPRequestHandler):
             pl = motor().setlist.get("parcalar") or []
         except Exception:
             pl = []
+        if not isinstance(govde, dict):
+            return self.send(400, '{"hata":"geçersiz"}')
         if ne == "durum":
             d = dj.durum(pl)
             m = motor()
@@ -1301,6 +1303,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(n) if n > 0 else b""
             try:
                 return canli_post(self, parts[2], q, body)
+            except json.JSONDecodeError as e:
+                return self.send(400, json.dumps({"hata": f"bozuk JSON: {e}"}, ensure_ascii=False))
             except Exception as e:
                 return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
         if len(parts) == 3 and parts[:2] == ["api", "sahne"]:  # sahne penceresi: ac / kapat / gorsel
@@ -1548,6 +1552,15 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(404, '{"hata":"yok"}')
 
     def api_post(self, kind, jid):
+        """Aynı şarkının seritler.json'unu okuyup yazan istekler sırayla (aynı anda iki kayıt birbirini ezmesin)."""
+        import serit
+        job = find_job(jid)
+        if job and kind in ("serit", "kilit", "kanal_sil", "reaper", "etiketler"):
+            with serit._kilit(os.path.join(job["outdir"], "seritler.json")):
+                return self._api_post(kind, jid)
+        return self._api_post(kind, jid)
+
+    def _api_post(self, kind, jid):
         import serit
         job = find_job(jid)
         if not job:

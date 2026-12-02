@@ -143,24 +143,77 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
         return False
 
     try:
-        if not onay(3.0):  # MA3'te geri OSC satırı (Send açık, bu bilgisayarın IP'si, 8001) yoksa onay hiç gelmez
+        if not (onay(2.0) or onay(2.0) or onay(3.0)):  # kayıplı ağda ilk soru da kaybolabilir: 3 kez sorulur. MA3'te geri OSC satırı (Send açık, bu bilgisayarın IP'si, 8001) yoksa onay hiç gelmez
             return baglanti.komutlar(liste, ara=max(ara, 0.12), log=log), \
                 "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send açık satır yok?): onaysız ve yavaş gönderildi, eksik cue olabilir"
-        eksik = 0
         ILERLEME["onayli"] = True
-        for i in range(0, len(liste), grup):
-            parca = liste[i:i + grup]
-            for deneme in range(2):
-                baglanti.komutlar(parca, ara=ara, log=log if deneme == 0 else None)
-                if onay(bekle):
+        # Her paket onayı KENDİ İÇİNDE taşır: komutlar + en sonda SendOSC ack tek UDP paketinde (Lua) gider.
+        # Eskiden 12 komut ayrı ayrı, onay ayrı paketti: arada kaybolan komut fark edilmiyordu (onay gelince grup tamam sayılıyordu).
+        # Paket kaybolursa onay gelmez, aynı paket yeniden gider; onay gelmişse paketin hepsi masaya ulaşmıştır.
+        eksik, bitti, n = 0, 0, 0
+        for kapsam, govde, uzun in _onayli_paketler(liste, grup):
+            sayac[0] += 1
+            no = str(sayac[0])
+            ack = f" Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,{no}\\034')"
+            tam = _lua(govde + ack) if govde is not None else None
+            ok = False
+            for deneme in range(4):
+                if tam is not None and len(tam) <= 1800:
+                    baglanti.komut(tam)
+                else:  # çok uzun Lua satırı: kendisi ayrı, onayı ardından (eski yol)
+                    for k in kapsam:
+                        baglanti.komut(k)
+                    baglanti.komut(_lua(ack.strip()))
+                if log and deneme == 0:
+                    for k in kapsam:
+                        log(k)
+                bitis = time.monotonic() + ((bekle if uzun else 2.0) * (1 + min(deneme, 1)))
+                while time.monotonic() < bitis:
+                    try:
+                        p, _ = s.recvfrom(65535)
+                        adres, args = osc_coz(p)
+                    except Exception:
+                        continue
+                    if adres.endswith("/muzik/ack") and args and str(args[0]) == no:
+                        ok = True
+                        break
+                if ok:
                     break
-            else:
-                eksik += 1
-            ILERLEME["n"] = min(len(liste), i + grup)
-            _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
-        return len(liste), (f"{eksik} komut grubunun onayı gelmedi, konsolda eksik olabilir" if eksik else "")
+                n += 1
+            if not ok:
+                eksik += len(kapsam)
+            bitti += len(kapsam)
+            ILERLEME["n"] = bitti
+            if bitti // 12 != (bitti - len(kapsam)) // 12 or bitti == len(liste):
+                _ma3_cubuk(baglanti, "n", n=bitti)
+            time.sleep(ara)
+        ILERLEME["tekrar"] = n
+        return len(liste), (f"{eksik} komutun onayı 4 denemede gelmedi, konsolda eksik olabilir" if eksik else "")
     finally:
         s.close()
+
+
+def _onayli_paketler(liste, grup=12, sinir=1100):
+    """Komutlar -> onaylı gönderim paketleri: (kapsadığı komutlar, Lua gövdesi, uzun sürebilir mi).
+    Düz komutlar Cmd('...') olarak birleşir; Lua "..." komutları pcall içinde tek başına gider (hata verse de onay döner)."""
+    out, cur = [], []
+
+    def bosalt():
+        if cur:
+            out.append((list(cur), " ".join(_lua_cmd(k) for k in cur), False))
+            cur.clear()
+    for k in liste:
+        if k.startswith('Lua "') and k.endswith('"') and '"' not in k[5:-1]:
+            bosalt()
+            ic = k[5:-1]
+            out.append(([k], "pcall(function() " + ic + " end)", "Import(" in ic or "Sounds" in ic))
+            continue
+        c = _lua_cmd(k)
+        if cur and (len(cur) >= grup or sum(len(_lua_cmd(x)) + 1 for x in cur) + len(c) > sinir):
+            bosalt()
+        cur.append(k)
+    bosalt()
+    return out
 
 
 def _lua_cmd(k):
