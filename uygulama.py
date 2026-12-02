@@ -873,6 +873,13 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef,
                                        "sira": ma3_canli.SON_SIRA.get("seritler", {}), "ma3": ma3_canli.SON_SIRA.get("ma3", {})},
                                       ensure_ascii=False))
+    if kind == "efekt" and islem == "komut":  # Command wing: komut satırı (Please) tek satır olarak konsola
+        k = " ".join(str(j.get("komut") or "").replace("\r", " ").replace("\n", " ").split())[:1800]
+        if not k:
+            return h.send(400, json.dumps({"hata": "komut boş"}, ensure_ascii=False))
+        with _EFEKT_KILIT:
+            bg.komut(k)
+        return h.send(200, json.dumps({"komut": k, "adres": hedef}, ensure_ascii=False))
     import efekt
     _dimmersiz_yukle(efekt)
     if islem == "oku":
