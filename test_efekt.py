@@ -371,12 +371,6 @@ def test_step_flyout_grup_wings():
     a, b = e.step_flyout_gruplari("Spot", dict(k, sf_grup=1, sf_wings=2))
     assert [f["fid"] for f in a] == ["201", "203", "205", "206", "208", "210"]  # 1 ile 10, 3 ile 8 aynı takım (ayna)
 
-if __name__ == "__main__":
-    for ad, f in list(globals().items()):
-        if ad.startswith("test_"):
-            f()
-    print("tamam")
-
 
 def test_fikstur_tipi():
     import ma3_canli as m
@@ -413,7 +407,21 @@ def test_cihaz_tani():
     assert m.hucre_grup_komutlari("301.1 Thru 301.8", 20, 'a"b')[2:4] == ["Store Group 20", 'Label Group 20 "ab"']
 
 
+
+def test_kare_grup_wings_yfaz():
+    k = e.temizle({"tur": "dimmer", "sekil": "dolup_bosalma", "grup": "Mx", "blok": 5, "kwings": 2})
+    xs = [round(e.kare_x(k, i, 10), 3) for i in range(10)]
+    assert xs[:5] == [0.1, 0.3, 0.5, 0.7, 0.9] and xs[5:] == xs[:5][::-1]  # iki kanat, aynalı
+    k2 = dict(k, kwings=0, kgrup=2)
+    assert e.kare_x(k2, 0, 10) == e.kare_x(k2, 1, 10) != e.kare_x(k2, 2, 10)
+    e.GRUP_FIX = {"mx": [{"fid": str(100 * (r + 1) + c + 1), "x": c, "y": r, "sira": r * 10 + c} for r in range(3) for c in range(10)]}
+    c0 = e.dolma_komutlari(dict(k, kwings=0), "Mx", dimmer=True)
+    c1 = e.dolma_komutlari(dict(k, kwings=0, kyfaz=120), "Mx", dimmer=True)
+    assert c0 and c1 and sum(x.startswith("Fixture ") for x in c1) == 30 and sum(x.startswith("Fixture ") for x in c0) == 10
+
+
 if __name__ == "__main__":
-    test_fikstur_tipi()
-    test_cihaz_tani()
+    for ad, f in list(globals().items()):
+        if ad.startswith("test_"):
+            f()
     print("tamam")

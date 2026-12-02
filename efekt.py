@@ -312,6 +312,9 @@ def temizle(k):
         # Dolup boşalma: geri (geldiği yere döner) / ileri (gittiği yönde çıkar)
         "bosal": "ileri" if k.get("bosal") == "ileri" else "geri",
         "dstrobe": k.get("dstrobe") if k.get("dstrobe") in ("renk", "beyaz") else "",  # dolup boşalma: yolda strobe
+        # kare kare efektlerde (dolma, bounce, VU, dolup boşalma, gidip dönen, bloklar, comet bounce) Grup / Wings / Y faz
+        "kgrup": int(_sayi(k.get("kgrup"), 1, 1, 8)), "kwings": int(_sayi(k.get("kwings"), 0, 0, 8)),
+        "kyfaz": _sayi(k.get("kyfaz"), 0, -360, 360),
         # Step flyout: varyasyon (SF_VARS) ve dizilim (tek-çift / sol-sağ yarı)
         "sf_tip": k.get("sf_tip") if k.get("sf_tip") in SF_VARS else "yukari_asagi",
         "sf_dizi": "yarim" if k.get("sf_dizi") == "yarim" else "tekcift",
@@ -1299,8 +1302,20 @@ def gecis_hucreleri(g, eksen):
         fx = sorted(fx, key=lambda f: int(f.get("sira") or 0))
     else:
         fx = sorted(fx, key=lambda f: (float(f.get(a) or 0), int(f.get("sira") or 0)))
-    K = min(GECIS_HUCRE, len(fx))
-    return [fx[round(i * len(fx) / K):round((i + 1) * len(fx) / K)] for i in range(K)]
+    return _sutun_bol(fx, a, min(GECIS_HUCRE, len(fx)))
+
+
+def _sutun_bol(fx, a, K):
+    """Sıralı fikstürleri K hücreye böler. Gridde aynı sütundaki (X'te aynı x) fikstürler hep aynı hücrede kalır
+    (matriste bir sütun bölünüp yan sütunla karışmasın); sütun sayısı K'dan azsa hücre = sütun."""
+    sut = {}
+    for f in fx:
+        sut.setdefault(float(f.get(a) or 0), []).append(f)
+    if len(sut) < 2 or len(sut) == len(fx):
+        return [fx[round(i * len(fx) / K):round((i + 1) * len(fx) / K)] for i in range(K)]
+    S = [sut[v] for v in sorted(sut)]
+    K = min(K, len(S))
+    return [[f for c in S[round(i * len(S) / K):round((i + 1) * len(S) / K)] for f in c] for i in range(K)]
 
 
 def gecis_kareleri(P, K, S, alt=1):
@@ -1740,18 +1755,35 @@ def kare_sayisi(fn, k=None):
     return GECIS_KARE
 
 
-def kare_tablosu(k, K, fn):
-    """Hücre başına kare kare (r,g,b) 0-100 (renk x parlaklık x Parlaklık %); preset renk varsa None."""
+def kare_x(k, i, K, fn=None):
+    """Kare kare efektlerde hücrenin şeritteki yeri (0..1). MA3 Groups / Wings gibi: Grup = yan yana kaç hücre birlikte
+    (tek hücre gibi), Wings = şerit kaç kanada bölünür, komşu kanat aynalı (her kanat efekti kendi içinde baştan oynar)."""
+    G = max(1, int(k.get("kgrup") or 1))
+    n = max(1, math.ceil(K / G))
+    x = ((i // G) + 0.5) / n
+    w = int(k.get("kwings") or 0)
+    if w >= 2 and fn is not fw_bounce_deger:  # comet bounce'un kendi Wings'i var
+        sg = min(w - 1, int(x * w))
+        x = x * w - sg
+        if sg % 2:
+            x = 1 - x
+    return round(x, 9)  # aynalı kanatlarda kayan nokta farkı sınırda bir yanı yakıp öbürünü söndürmesin
+
+
+def kare_tablosu(k, K, fn, xs=None, ofs=None):
+    """Hücre başına kare kare (r,g,b) 0-100 (renk x parlaklık x Parlaklık %); preset renk varsa None.
+    xs: hücrelerin yeri (yoksa kare_x), ofs: hücrelerin zaman kayması (Y faz)."""
     if any(_preset(k.get(f"renk{n}")) for n in (1, 2, 3, 4)):
         return None
     F = kare_sayisi(fn, k)
     y = k["yog"] / 100
     out = []
     for i in range(K):
-        x = (i + 0.5) / K
+        x = xs[i] if xs else kare_x(k, i, K, fn)
+        o = ofs[i] if ofs else 0.0
         sat = []
         for f in range(F):
-            v, r = fn(k, x, f / F)
+            v, r = fn(k, x, (f / F - o) % 1)
             sat.append(tuple(round(c * v * y) for c in renk_degeri(r)))
         out.append(sat)
     return F, out
@@ -1768,8 +1800,11 @@ def dolma_hucreleri(g, k):
         return None
     fx = [f for c in hc for f in c]
     B = max(1, int(k.get("blok") or 4))
-    K = max(B, (min(GECIS_HUCRE, len(fx)) // B) * B) if len(fx) >= B else len(fx)
-    return [fx[round(i * len(fx) / K):round((i + 1) * len(fx) / K)] for i in range(K)]
+    a = "y" if k.get("eksen") == "Y" else "x"
+    n = len({float(f.get(a) or 0) for f in fx})
+    n = n if 1 < n < len(fx) else len(fx)  # matris: sütun sayısı
+    K = max(B, (min(GECIS_HUCRE, n) // B) * B) if n >= B else n
+    return _sutun_bol(fx, a, K)
 
 
 def dolma_komutlari(k, g, dimmer=False, fn=None):
@@ -1782,15 +1817,29 @@ def dolma_komutlari(k, g, dimmer=False, fn=None):
         return None
     K = len(hc)
     F = kare_sayisi(fn, k)
+    xs = [kare_x(k, i, K, fn) for i in range(K)]
+    ofs = [0.0] * K
+    yf = float(k.get("kyfaz") or 0) % 360
+    if yf:  # Y faz: her hücre satırlarına bölünür, alttaki satırlar zamanda kayar (satır sayısı en çok 8)
+        ys = sorted({float(f.get("y") or 0) for c in hc for f in c})
+        if 1 < len(ys) <= 8:
+            yh, yx, yo = [], [], []
+            for i, c in enumerate(hc):
+                for r, yy in enumerate(ys):
+                    p_ = [f for f in c if float(f.get("y") or 0) == yy]
+                    if p_:
+                        yh.append(p_), yx.append(xs[i]), yo.append(r / len(ys) * yf / 360)
+            hc, xs, ofs, K = yh, yx, yo, len(yh)
     if dimmer:
-        tablo = [[round(fn(k, (i + 0.5) / K, f / F)[0] * (k["yog"] - k["alt"]) + k["alt"]) for f in range(F)] for i in range(K)]
+        tablo = [[round(fn(k, xs[i], (f / F - ofs[i]) % 1)[0] * (k["yog"] - k["alt"]) + k["alt"]) for f in range(F)] for i in range(K)]
     else:
-        tb = kare_tablosu(k, K, fn)
+        tb = kare_tablosu(k, K, fn, xs, ofs)
         if not tb:
             return None
         tablo = tb[1]
     dimsiz = dimmersiz_mi(g)
-    ayna = fn in (dolma_deger, bounce_deger, vu_deger, dolup_bosalma_deger) and k.get("yayilim") in ("dis", "merkez")
+    ayna = fn in (dolma_deger, bounce_deger, vu_deger, dolup_bosalma_deger) and k.get("yayilim") in ("dis", "merkez") \
+        and not k.get("kgrup", 1) > 1 and not int(k.get("kwings") or 0) >= 2 and not any(ofs)
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2 if ayna else K):
         fx = hc[i] + (hc[K - 1 - i] if ayna and K - 1 - i != i else [])
