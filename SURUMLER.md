@@ -165,6 +165,7 @@ Eklenen: Efekt kutuları: Konsol → "📦 Kutuya kaydet" (istersen All preset 2
 Eklenen: Relative tabanı: relative dimmer (titreme, Dimmer relative) olan gruba önce absolute Dimmer 100 (ya da seçilen dimmer preset) verilir, efekt üstüne kurulur. Programmer, cue ve All preset'e aynı.
 Eklenen: ⌨ Command wing penceresi (grandMA3 onPC sağ yarısı): tuşlarla komut satırı, Please konsola gönderir; Go, Pause, Blind, Highlight, Solo, Freeze, Preview, Page, Oops, Clear, Full hemen gider. Sürüklenir, köşeden büyür, klavye çalışır. Encoder / fader / X tuşları şimdilik görüntü.
 Değişen: Konsol ekranı programmer düzeni: gruplar (Ctrl ile çoklu) | presetler satır satır (Dimmer, Position, Gobo, Color, Beam; tıkla = seçili gruplara At Preset) + önizleme | PROGRAMMER listesi (At, preset, efekt) + efekt ayarı | galeri. Kutu artık programmer'ı da saklar (efektsiz look da olur); cue / All preset'e preset + At + efekt birlikte yazılır.
+Eklenen: Konsol üstünde müzik şeridi (bölümler, RGB dalga, kutulu cue'lar, çalma çizgisi; tıkla / sürükle: oraya git), Çal ve Video düğmesi. Önizleme Ctrl ile seçili grupların hepsini yan yana gösterir; programmer'daki renk preset'i ve At değeri önizlemeye yansır.
 Düzeltilen: Art-Net TC eksik kare, + Phaser yanlış grup, Tornado / Strike M Wash görünmesi.
 Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı (biraz yavaş).
 Çıkan: yok.

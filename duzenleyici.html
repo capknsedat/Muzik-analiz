@@ -99,7 +99,7 @@ body.suruk #insp,body.suruk #vs,body.suruk #msg{pointer-events:none}
 #gq{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:600px;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:10;box-shadow:0 6px 24px #000a}#gq h3{margin:0 0 6px;font-size:14px}#gq .ud_b{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}#ud,#gq{width:660px}.ud_c{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;padding:5px 8px;font-size:12.5px;border-bottom:1px solid #2a2d33}.ud_c:last-child{border-bottom:0}.ud_c b{color:#eee;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ud_c span{color:#ccc}.ud_sil{margin-top:10px;border:1px solid #6b3a3a;border-radius:6px;background:#2a1818}.ud_sil h4{margin:0;padding:6px 8px;font-size:12.5px;color:#ff9b9b;border-bottom:1px solid #4a2a2a;display:flex;align-items:center;gap:8px}.ud_sil h4 small{color:#c99;font-weight:400}.ud_sil h4 .ts{margin-left:auto}.ud_sil .ud_c{border-bottom-color:#3a2222}.ts{display:flex;border:1px solid #555;border-radius:5px;overflow:hidden;flex:none}.ts button{border:0;border-radius:0;padding:2px 10px;font-size:12px;background:#222;color:#bbb;margin:0}.ts button.on{background:#e2be3c;color:#111;font-weight:600}.ts button.on.sil{background:#c0392b;color:#fff}.ud_sil .ud_c{grid-template-columns:96px 1fr 130px 130px}.ts button{white-space:nowrap}.ud_bas .ts button{padding:2px 7px}.ud_ik{display:flex;flex-direction:column;align-items:center;gap:2px}.ud_ik>span{font-size:10.5px;color:#c99}.ud_bas{background:#331d1d}.ts.dis{opacity:.35}.ud_not{display:block;color:#999;margin-top:6px;font-size:11.5px;line-height:1.5}
 #gd{position:fixed;left:50%;top:60px;transform:translateX(-50%);width:1000px;max-height:calc(100vh - 80px);overflow:auto;max-width:calc(100vw - 28px);background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;display:none;z-index:9;box-shadow:0 6px 24px #000a}#gd h3{margin:0 0 6px;font-size:14px}#gd .gdf{display:grid;grid-template-columns:repeat(4,minmax(0,150px));gap:8px;margin-top:8px}#gd label{font-size:12px;color:var(--mut)}#gd input{width:100%;margin-top:3px}
 #kilitbant{display:none;position:fixed;top:6px;right:10px;z-index:8;background:#3a2e08;border:1px solid #8a7420;color:#e2be3c;font-size:12px;padding:3px 12px;border-radius:4px;pointer-events:auto}
-#vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:6;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
+#vkut{position:fixed;right:14px;bottom:14px;width:320px;background:#000;border:1px solid #333;border-radius:4px;z-index:9;display:none;resize:both;overflow:hidden;min-width:160px;min-height:100px}
 #vkut video{width:100%;height:calc(100% - 20px);display:block;object-fit:contain;background:#000}
 #vkut .bas{height:20px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;font-size:11px;color:#aaa;background:#151515;cursor:move;user-select:none}
 #vkut .bas button{background:none;border:0;color:#aaa;cursor:pointer;font-size:13px;padding:0 2px}
@@ -147,6 +147,8 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.onzbuyuk #ef_a_onz{grid-area:1/1/4/3}#ef .body.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef .body.onzbuyuk #ef_cv{flex:1;min-height:0;height:auto!important}/* büyük önizleme: bütün pencere */#ef_onzb{margin-left:6px;padding:1px 8px;font-size:11.5px}#ef_cv{cursor:zoom-in}#ef .body.onzbuyuk #ef_cv{cursor:zoom-out}#ef .body.galkapali #ef_galeri{display:none}
 #ef .body.galkapali #ef_a_gal,#ef .body.galkapali #ef_a_tip{overflow:hidden;padding-top:6px;padding-bottom:6px}#ef .body.galkapali #ef_a_tip{display:flex;align-items:center;gap:8px}#ef .body.galkapali #ef_a_tip h4{margin:0}#ef .body.galkapali #ef_a_tip .row{flex:1;margin:0}
 /* v7.1 programmer düzeni: gruplar | presetler + önizleme | programmer + efekt ayarı, altta galeri */
+#ef_tlw{display:flex;align-items:center;gap:8px;padding:6px 12px 0}#ef_tlw button{padding:4px 10px}#ef_cal{min-width:76px}#ef_zm{font-family:'JetBrains Mono',monospace;font-size:13px;min-width:76px}
+#ef_tl{flex:1;height:44px!important;max-height:44px;min-width:0;background:#15171b;border:1px solid #262930;border-radius:3px;cursor:pointer}
 #ef .body.v2{grid-template-columns:230px minmax(0,1fr) 460px!important;grid-template-rows:minmax(120px,max-content) minmax(0,1fr) minmax(44px,30%)!important}
 #ef .body.v2.galkapali{grid-template-rows:minmax(120px,max-content) minmax(0,1fr) 44px!important}
 #ef .body.v2 #ef_a_grp{grid-area:1/1/3/2!important}#ef .body.v2 #ef_a_pr{grid-area:1/2!important;max-height:40vh}#ef .body.v2 #ef_a_onz{grid-area:2/2!important}
@@ -295,6 +297,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 <div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
 <div id="ef"><header><b>Konsol</b><span class="mut" style="font-size:12px">masaya canlı bağlı: grupları / layoutları okur, programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="ef_cwb" style="margin-left:auto" title="Command wing: tuşlarla MA3 komut satırı (Please gönderir)">⌨ Command wing</button><button id="efx">Kapat</button></header>
+  <div id="ef_tlw"><button id="ef_cal" class="main" title="Müziği çal / durdur (Boşluk)">▶ Çal</button><span id="ef_zm">0:00.000</span><button id="ef_vid" title="Video penceresi (müzikle senkron)">🎬 Video</button><canvas id="ef_tl" title="Tıkla: müziğin o yerine git"></canvas></div>
   <div class="body">
     <div class="box" id="ef_a_grp"><h4>GRUPLAR <button id="ef_oku" style="margin-left:auto">MA3'ten al</button></h4>
       <div id="ef_gruplar" class="note">Henüz okunmadı. "MA3'ten al" grupları, grid dizilimini ve fikstür tiplerini getirir.</div><div id="ef_presetler"></div></div>
@@ -2528,34 +2531,45 @@ function galeriAnim(t){const el=$('#ef_galeri');if(!el)return;const k0=efKatmanl
       x.fillStyle=`rgb(${o.col.map(v=>Math.round(v*o.dim*255)).join(',')})`;if(o.beam!=null){const hh=4+18*o.beam;x.fillRect(i*w+1,13-hh/2,w-2,hh)}else x.fillRect(i*w+1,2,w-2,22);
       if(o.pz){x.fillStyle='#000';x.fillRect(i*w+w/2-3+o.pz[0]*w*.4,10-o.pz[1]*8,6,6);x.fillStyle='#ffd166';x.fillRect(i*w+w/2-2+o.pz[0]*w*.4,11-o.pz[1]*8,4,4)}})})}
 function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFrame(efAnim);
-  galeriAnim(au.paused?performance.now()/1000:au.currentTime);
-  const c=$('#ef_cv'),x=c.getContext('2d');{const _r=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*_r),Hc=Math.round(c.clientHeight*_r);if(W>50&&Hc>50&&(c.width!==W||c.height!==Hc)){c.width=W;c.height=Hc}}x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);const g=EF.rig[EF.onz];
-  if(!g||!(g.fikstur||[]).length){x.fillStyle='#777';x.font='26px Inter,system-ui';x.fillText('Konsoldan grup okununca grid burada görünür',30,150);return}
+  galeriAnim(au.paused?performance.now()/1000:au.currentTime);try{efTlCiz()}catch(e){}
+  const c=$('#ef_cv'),x=c.getContext('2d');{const _r=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*_r),Hc=Math.round(c.clientHeight*_r);if(W>50&&Hc>50&&(c.width!==W||c.height!==Hc)){c.width=W;c.height=Hc}}x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+  // seçili grupların hepsi (Ctrl ile çoklu): her grup kendi kutusunda
+  const G=(EF.sec&&EF.sec.size>1?[...EF.sec]:[EF.onz]).filter(i=>EF.rig[i]&&(EF.rig[i].fikstur||[]).length);
+  if(!G.length){x.fillStyle='#777';x.font='26px Inter,system-ui';x.fillText('Konsoldan grup okununca grid burada görünür',30,150);return}
+  const n=G.length,cols=n<=3?n:Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),cw=c.width/cols,ch=c.height/rows;
+  G.forEach((gi,j)=>{x.save();const ox=Math.floor((j%cols)*cw),oy=Math.floor(Math.floor(j/cols)*ch);x.translate(ox,oy);x.beginPath();x.rect(0,0,cw-4,ch-4);x.clip();
+    const ust=n>1?22*Math.min(2,devicePixelRatio||1):0;if(n>1){x.strokeStyle='#2c2f36';x.strokeRect(.5,.5,cw-5,ch-5);x.fillStyle='#9aa0aa';x.font=`600 ${Math.round(ust*.55)}px Inter,system-ui`;x.fillText(EF.rig[gi].no+'. '+EF.rig[gi].ad,8,ust*.72)}
+    efGrupOnz(x,{width:cw-4,height:ch-4-ust,top:ust,tek:n===1,c},gi);x.restore()});
+  if(EF.bos){x.fillStyle='#e9c46a';x.font='600 20px Inter,system-ui';x.textAlign='right';x.fillText('Programmer temizlendi',c.width-14,30);x.textAlign='left'}}
+function efGrupOnz(x,c,gi){const g=EF.rig[gi],Y0=c.top||0;
   const L=efKatmanlar().flatMap(komboAc).flatMap(hazirAc).filter(k=>k.acik!==false&&String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));
   const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
   const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(260,(c.width-20)/W,(c.height-20)/Hh);
   const pos=L.map(k=>[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]);
-  const izA=JSON.stringify([L,EF.onz]);if(EF._izA!==izA){EF._izA=izA;EF._kuy={};const pk=pos.filter(([k])=>pozVar(k));
-    EF._iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
-      for(let s=0;s<=N;s++){const o={};for(const [k,ph] of pk)katmanCikti(k,null,i,s/N*T/(+k.vurus||1),ph[i],o);if(o.pz)out.push(o.pz)}return out}):null;EF._izAll=(EF._iz||[]).flat()}
-  const LYT=efLayout(c),csG=cs;
+  const C=(EF._izC=EF._izC||{})[gi]=(EF._izC[gi]||{});
+  const izA=JSON.stringify([L,gi]);if(C.izA!==izA){C.izA=izA;C.kuy={};const pk=pos.filter(([k])=>pozVar(k));
+    C.iz=pk.length?fx.map((f,i)=>{const N=64,T=Math.max(...pk.map(([k])=>(+k.vurus||1)*(k.tur==='kombo'?Math.max(1,+k.poz_kat||1):1))),out=[];
+      for(let s=0;s<=N;s++){const o={};for(const [k,ph] of pk)katmanCikti(k,null,i,s/N*T/(+k.vurus||1),ph[i],o);if(o.pz)out.push(o.pz)}return out}):null;C.izAll=(C.iz||[]).flat()}
+  // programmer'daki look (preset / At): efekt katmanı yoksa taban renk ve dimmer
+  const pg=(EF.prog||{})[g.ad]||{},pr4=pg.pr&&pg.pr[4],tabanCol=pr4?rgbOf('P'+pr4.v).map(v=>v/100):[1,1,1],tabanDim=pg.at!=null?pg.at/100:1;
+  const LYT=c.tek?efLayout(c.c):null,csG=cs;
   if(LYT)for(const e of LYT.hepsi)if(!LYT.grup.has(e.fid)){const q=LYT.yer(e);x.fillStyle='#1d1d1d';x.strokeStyle='#333';x.fillRect(q.cx-q.r,q.cy-q.r,2*q.r,2*q.r);x.strokeRect(q.cx-q.r,q.cy-q.r,2*q.r,2*q.r)}  // gruptaki olmayanlar sönük
-  fx.forEach((f,i)=>{const o={dim:1,col:[1,1,1],pz:null,beam:null};const le=LYT&&LYT.m.get(String(f.fid)),lq=le&&LYT.yer(le),cs=lq?lq.r/.4:csG;
+  fx.forEach((f,i)=>{const o={dim:tabanDim,col:tabanCol.slice(),pz:null,beam:null};const le=LYT&&LYT.m.get(String(f.fid)),lq=le&&LYT.yer(le),cs=lq?lq.r/.4:csG;
     for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);if(EF.bos){o.dim=0;o.pz=null}const {dim,col,pz}=o;  // Programmer temizlendi: masadaki gibi karanlık
-    const cx=lq?lq.cx:10+(f.x-x0+.5)*cs,cy=lq?lq.cy:10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
+    const cx=lq?lq.cx:10+(f.x-x0+.5)*cs,cy=lq?lq.cy:Y0+10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
     if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
-      const R2=cs*.44,S=R2*.85*izOlcek(EF._izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
-      const iz=EF._iz&&EF._iz[i];if(iz&&iz.length>1){x.strokeStyle='#555';x.beginPath();iz.forEach((q,j)=>{const a=cx+PZK(q[0])*S,b=cy-PZK(q[1])*S;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
-      const kuy=(EF._kuy=EF._kuy||{})[i]=(EF._kuy[i]||[]).concat([pz]).slice(-14);
+      const R2=cs*.44,S=R2*.85*izOlcek(C.izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
+      const iz=C.iz&&C.iz[i];if(iz&&iz.length>1){x.strokeStyle='#555';x.beginPath();iz.forEach((q,j)=>{const a=cx+PZK(q[0])*S,b=cy-PZK(q[1])*S;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
+      const kuy=C.kuy[i]=(C.kuy[i]||[]).concat([pz]).slice(-14);
       kuy.forEach((q,j)=>{x.globalAlpha=(j+1)/kuy.length*.5;x.fillStyle='#ffd166';x.beginPath();x.arc(cx+PZK(q[0])*S,cy-PZK(q[1])*S,2,0,7);x.fill()});x.globalAlpha=1;
       const a=cx+PZK(pz[0])*S,b=cy-PZK(pz[1])*S;x.fillStyle=`rgb(${col.map(v=>Math.round(v*Math.max(dim,.3)*255)).join(',')})`;x.beginPath();x.arc(a,b,Math.max(4,cs*.09),0,7);x.fill();x.strokeStyle='#ffd166';x.lineWidth=2;x.stroke();x.lineWidth=1}
-    if(cs>22){x.fillStyle='#888';x.font='11px Inter,system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}});if(EF.bos){x.fillStyle='#e9c46a';x.font='600 20px Inter,system-ui';x.textAlign='right';x.fillText('Programmer temizlendi',c.width-14,30);x.textAlign='left'}}
+    if(cs>22){x.fillStyle='#888';x.font='11px Inter,system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
 // ---- Layout önizlemesi (onaylı taslak): masadaki layout (MA3'ten al ile gelir); seçilmezse grid ----
 let LAYSEC=(()=>{try{return localStorage.getItem('ef_lay')||''}catch(_){return ''}})();
 function layDol(){const s=$('#ef_lay');if(!s)return;const L=EF.layoutlar||[];s.style.display=L.length?'':'none';
   s.innerHTML='<option value="">Grid</option>'+L.map(l=>`<option value="${esc(l.no)}">Layout ${esc(l.no)} · ${esc(l.ad)}</option>`).join('');if(!L.some(l=>String(l.no)===LAYSEC))LAYSEC='';s.value=LAYSEC;
-  s.onchange=()=>{LAYSEC=s.value;try{localStorage.setItem('ef_lay',LAYSEC)}catch(_){}EF._izA=null}}
+  s.onchange=()=>{LAYSEC=s.value;try{localStorage.setItem('ef_lay',LAYSEC)}catch(_){}EF._izC={}}}
 function efLayout(c){if(!LAYSEC)return null;const l=(EF.layoutlar||[]).find(l=>String(l.no)===LAYSEC);if(!l||!l.eleman.length)return null;const g=EF.rig[EF.onz];
   const E=l.eleman,ws=E.map(e=>e.w||1),hs=E.map(e=>e.h||1),x0=Math.min(...E.map((e,i)=>e.x-ws[i]/2)),x1=Math.max(...E.map((e,i)=>e.x+ws[i]/2)),y0=Math.min(...E.map((e,i)=>e.y-hs[i]/2)),y1=Math.max(...E.map((e,i)=>e.y+hs[i]/2));
   const s=Math.min((c.width-24)/Math.max(1e-6,x1-x0),(c.height-24)/Math.max(1e-6,y1-y0)),ox=(c.width-(x1-x0)*s)/2,oy=(c.height-(y1-y0)*s)/2;
@@ -2923,7 +2937,7 @@ const PR_RENK={1:'#ffd166',2:'#06d6a0',3:'#4cc9f0',5:'#c77dff'};
 function efSecAdlar(){const L=[...EF.sec].filter(i=>EF.rig[i]).map(i=>EF.rig[i].ad);return L.length?L:(EF.rig[EF.onz]?[EF.rig[EF.onz].ad]:[])}
 const grKom=g=>/^\d+(\.\d+)?$/.test(g)?'Group '+g:'Group "'+String(g).replace(/"/g,'')+'"';
 function efSecIsaretle(){const el=$('#ef_gruplar');if(el)el.querySelectorAll('.grp').forEach(d=>{const i=+d.dataset.gi;d.classList.toggle('sec2',EF.sec.has(i)&&i!==EF.onz)});
-  const b=$('#ef_prbil');if(b)b.textContent=EF.rig.length?'seçili: '+efSecAdlar().join(', ')+' · tıkla: At Preset · Ctrl+tık grup: çoklu':''}
+  if(EF.sec.size>1&&$('#ef_onzad')){$('#ef_onzad').textContent=EF.sec.size+' grup';$('#ef_onzbil').textContent=efSecAdlar().join(' · ')}const b=$('#ef_prbil');if(b)b.textContent=EF.rig.length?'seçili: '+efSecAdlar().join(', ')+' · tıkla: At Preset · Ctrl+tık grup: çoklu':''}
 function efPrSatirCiz(){const el=$('#ef_prsat');if(!el)return;const P=EF.presetler||[];if(!P.length){el.className='note';el.textContent='"MA3\'ten al" ile gelir.';return}el.className='';
   const son=new Set(efSecAdlar().flatMap(g=>Object.values((EF.prog[g]||{}).pr||{}).map(x=>x.v)));
   el.innerHTML=[1,2,3,4,5].filter(h=>P.some(p=>p.havuz===h)).map(h=>`<div class="prs"><b>${(PR_HAVUZ[h]||'').toUpperCase()}</b>${P.filter(p=>p.havuz===h).map(p=>{const v=p.havuz+'.'+p.no;
@@ -2955,4 +2969,25 @@ function progWing(k){const m=/^(.*?)\s+At\s+(Full|\d+(?:\.\d+)?)\s*$/i.exec(k||'
 {const eskiP=efPresetCiz;efPresetCiz=function(){try{eskiP()}catch(e){}const o=$('#ef_presetler');if(o)o.style.display='none';efPrSatirCiz()}}
 {const eskiC=efCiz;efCiz=function(){const r=eskiC.apply(this,arguments);try{progCiz()}catch(e){}return r}}
 setTimeout(()=>{const b=$('#ef .body');if(b)b.classList.add('v2');progCiz();efPrSatirCiz()},0);
+
+// ---- Konsol: müzik şeridi (bölümler, RGB dalga, kutulu cue'lar, çalma çizgisi), Çal / Video ----
+const TLC={w:0,img:null,anahtar:''};
+function efTlCiz(){const c=$('#ef_tl');if(!c||!D)return;const r=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*r),H=Math.round(c.clientHeight*r);if(W<50)return;
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}const sure=D.sure||au.duration||1,x=c.getContext('2d'),X_=t=>t/sure*W;
+  const an=[W,H,!!DALGA,(D.bolumler||[]).length,sure,D.seritler.reduce((a,s)=>a+s.olaylar.filter(e=>e.kutu).length,0)].join();
+  if(TLC.anahtar!==an){TLC.anahtar=an;const o=TLC.img=document.createElement('canvas');o.width=W;o.height=H;const y=o.getContext('2d'),bh=Math.round(H*.3);
+    y.fillStyle='#15171b';y.fillRect(0,0,W,H);
+    (D.bolumler||[]).forEach(b=>{const cl=b.renk||SEC_COL[b.etiket]||SEC_COL[(b.etiket||'').split(' ')[0]]||'#888';y.fillStyle=cl;y.fillRect(X_(b.bas),0,Math.max(1,X_(b.bit)-X_(b.bas)-1),bh);
+      y.fillStyle='#111';y.font=`600 ${Math.round(bh*.7)}px Inter,system-ui`;y.save();y.beginPath();y.rect(X_(b.bas),0,X_(b.bit)-X_(b.bas)-2,bh);y.clip();y.fillText(b.ad||b.etiket||'',X_(b.bas)+4,bh*.78);y.restore()});
+    const yo=bh+(H-bh)/2,hh=(H-bh)/2-2;
+    if(DALGA){const d=DALGA,nb=d.mx.length,bs=sure*1000/W;for(let px=0;px<W;px++){const j0=Math.floor(px*bs),j1=Math.min(nb,Math.floor((px+1)*bs));if(j0>=nb)break;let m=0;for(let j=j0;j<j1;j++){const q=Math.max(d.mx[j],-d.mn[j]);if(q>m)m=q}
+      const a=m*d.k*hh;y.fillStyle=dalgaRenk(j0,j1);y.fillRect(px,yo-a,1,Math.max(1,2*a))}}
+    else if(peaks&&peaks.length){const n=peaks.length;y.fillStyle='#5b6170';for(let px=0;px<W;px++){const v=peaks[Math.floor(px/W*n)]||0,a=Math.abs(+v||0)*hh;y.fillRect(px,yo-a,1,Math.max(1,2*a))}}
+    D.seritler.forEach(s=>s.olaylar.forEach(e=>{if(!e.kutu)return;const q=X_(e.bas);y.fillStyle=e.kutu.renk||'#c77dff';y.fillRect(q,bh,Math.max(2,r*2),H-bh)}))}
+  x.drawImage(TLC.img,0,0);const p=X_(au.currentTime||0);x.fillStyle='#19c98a';x.fillRect(p-r,0,2*r,H);
+  const zm=$('#ef_zm');if(zm)zm.textContent=fmt(au.currentTime||0);const cb=$('#ef_cal');if(cb){const tx=au.paused?'▶ Çal':'⏸ Dur';if(cb.textContent!==tx)cb.textContent=tx}}
+$('#ef_tl').addEventListener('mousedown',e=>{if(!D)return;const c=$('#ef_tl'),rc=c.getBoundingClientRect(),sure=D.sure||au.duration||1;const git=ev=>{au.currentTime=Math.max(0,Math.min(sure,(ev.clientX-rc.left)/rc.width*sure));try{syncCh(true)}catch(_){}try{videoSenk(true)}catch(_){}};git(e);
+  const mm=ev=>git(ev),mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu)};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+$('#ef_cal').onclick=()=>toggle();
+$('#ef_vid').onclick=()=>{if(!VIDEO_URL){msg('Bu şarkının videosu yok',2500);return}videoGoster(vkut.style.display==='none'||!vkut.style.display)};
 </script></body></html>
