@@ -399,6 +399,7 @@ def test_cihaz_tani():
     assert m.cihaz_tani("X", {"ozellik": ["Pan", "Tilt"], "hucre": 0})["aile"] == "hareketli"
     sm = m.cihaz_tani("Chauvet Color STRIKE M", {"hucre": 14})
     assert sm["aile"] == "strike" and sm["kategori"] == "Strike" and sm["hucre"] == 14
+    assert m.cihaz_tani("Acme Super Dotline")["kategori"] == "Pixel line" and m.cihaz_tani("Dotline", {"hucre": 22})["hucre"] == 22
     assert m.cihaz_tani("PXL Bar 16")["kategori"] == "Pixel line" and m.cihaz_tani("Volero")["kategori"] == "Wave"
     for tip in ("Chauvet Color STRIKE M", "Acme Tornado"):  # wash değil, efekt
         assert m.cihaz_rol("Grup", [tip], tip, m.cihaz_tani(tip), "wash") == "efekt"

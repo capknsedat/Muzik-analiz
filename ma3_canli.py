@@ -1383,6 +1383,8 @@ CIHAZLAR = (
                     "not": "5 kafa: her birinde pan / tilt, RGBL, zoom ve 8 bloklu LED halka"}),
     (("gemini",), {"ad": "Acme Gemini", "aile": "hucre_strobe", "hucre": 5,
                    "not": "ön yüz 5 RGBW hücre + zoom, arka yüz 18 bölgeli beyaz strobe"}),
+    (("dotline", "tb 1060", "tb1060"), {"ad": "Acme Super Dotline", "aile": "pixel_bar", "hucre": 10,
+                   "not": "1 m bar: 10 RGBW ana hücre (zoom 2.8-31°) + arka şerit 12 bölge CW/WW + RGB, bütün bar tek tilt 202°"}),
     (("strike m", "strikem", "color strike"), {"ad": "Chauvet Color STRIKE M", "aile": "strike", "hucre": 14,
                    "not": "14 RGB plate piksel + 2 beyaz tüpte 28 beam piksel, motorlu tilt 180°"
                           " (74CH: plate RGB ch5-46, beam ch47-74)"}),
