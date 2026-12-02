@@ -450,6 +450,58 @@ def test_kare_grup_wings_yfaz():
     assert c0 and c1 and sum(x.startswith("Fixture ") for x in c1) == 30 and sum(x.startswith("Fixture ") for x in c0) == 10
 
 
+def _akilli_veri():
+    bpm = 128.0
+    bar = 240 / bpm
+    ob = [round(i * bar, 3) for i in range(72)]
+    bol = [("Intro", "intro", 0, 8, 3), ("Build", "buildup", 8, 24, 6), ("Drop", "drop", 24, 56, 9), ("Breakdown", "breakdown", 56, 72, 3)]
+    en = []
+    for _, _, a, b, e_ in bol:
+        en += [e_] * (b - a)
+    return {"bpm": bpm, "sure": 72 * bar, "olcu_baslari": ob, "enerji": en,
+            "bolumler": [{"ad": a, "etiket": et, "bas": ob[x], "bit": x2 * bar, "enerji": e_} for a, et, x, x2, e_ in bol],
+            "seritler": [{"ad": "Kick", "olaylar": [{"bas": i * bar / 4, "bit": i * bar / 4 + .1} for i in range(24 * 4, 56 * 4)]},
+                         {"ad": "IMPACT", "olaylar": [{"bas": ob[40], "bit": ob[40] + .2}]},
+                         {"ad": "BLACKOUT", "olaylar": [{"bas": ob[23] + bar / 2, "bit": ob[24]}]}]}
+
+
+AKILLI_GRUP = [
+    {"ad": "Spot", "rol": "spot", "yetenek": ["Pan", "Tilt", "Dimmer", "RGB"], "fikstur": [{"x": i, "y": 0} for i in range(8)]},
+    {"ad": "Wash", "rol": "wash", "yetenek": ["Dimmer", "RGB"], "fikstur": [{"x": i, "y": 0} for i in range(6)]},
+    {"ad": "Strike M", "rol": "efekt", "yetenek": ["Tilt", "Dimmer", "RGBW", "Strobe"], "cihaz": {"aile": "strike"},
+     "fikstur": [{"x": i, "y": 0} for i in range(4)]},
+    {"ad": "Strobe", "rol": "strobe", "yetenek": ["Dimmer"], "fikstur": [{"x": i, "y": 0} for i in range(4)]},
+]
+
+
+def test_akilli_oner():
+    import akilli
+    import efekt
+    d = _akilli_veri()
+    c = akilli.cumleler(d)
+    assert [x["anahtar"] for x in c] == ["intro", "build-up", "build-up", "drop", "drop", "drop", "drop", "breakdown", "breakdown"]
+    o = akilli.akilli_oner(d, AKILLI_GRUP, tohum=3)
+    assert o == akilli.akilli_oner(d, AKILLI_GRUP, tohum=3)  # aynı tohum aynı sonuç
+    assert o != akilli.akilli_oner(d, AKILLI_GRUP, tohum=4)
+    for b in o:  # her katman efekt.temizle'den geçer, türü / şekli korunur
+        for k in b["katmanlar"]:
+            t = efekt.temizle(k)
+            assert t["tur"] == k["tur"] and t["sekil"] == k["sekil"] and t["gruplar"] == [b["grup"]], k
+    ana = [b for b in o if b["tip"] == "ana"]
+    hz = lambda g, a: [next(k["vurus"] for k in b["katmanlar"] if k["tur"] == "dimmer") for b in ana if b["grup"] == g and b["bolum"] == a]
+    assert hz("Spot", "Build") == [2, 1]  # build cümle cümle hızlanır
+    assert hz("Spot", "Drop")[0] < hz("Spot", "Intro")[0]
+    poz = lambda g: [k for b in ana if b["grup"] == g for k in b["katmanlar"] if k["tur"] == "pozisyon"]
+    assert poz("Spot") and not poz("Wash") and all(k["sekil"] in ("tilt", "step_flyout") for k in poz("Strike M"))
+    assert not [b for b in ana if b["grup"] == "Strobe" and b["bolum"] in ("Intro", "Breakdown")]
+    sp = [next(k["sekil"] for k in b["katmanlar"] if k["tur"] == "dimmer") for b in ana if b["grup"] == "Spot"]
+    assert all(a != b for a, b in zip(sp, sp[1:]))  # art arda aynı efekt yok
+    vg = [b for b in o if b["tip"] == "vurgu"]
+    assert any(b["neden"] == "drop başı vurgu" for b in vg) and any(b["neden"] == "impact" and b["grup"] == "Strobe" for b in vg)
+    assert sum(b["neden"] == "drop öncesi karartma" for b in vg) == 4
+    assert akilli.akilli_oner(d, []) == []
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

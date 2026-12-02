@@ -160,6 +160,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 ## v7.1 (2 Aralık, derlenmedi)
 
 Eklenen: cihaza göre efekt (Strike M dahil), Efekt görevi, Reaper gibi zaman çizgisi (zoom, RGB dalga, nokta atışı, Guide), README.
+Yapımda: Akıllı öneri motoru (akilli.py): bölüm + enerji + 8 ölçülük cümle + kick / vokal + grup rolüne göre grup grup dimmer + pozisyon + renk phaser önerir, build cümle cümle hızlanır, drop başı / impact vurgu, karartma. Ekrana henüz bağlı değil.
 Düzeltilen: Art-Net TC eksik kare, + Phaser yanlış grup, Tornado / Strike M Wash görünmesi.
 Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı (biraz yavaş).
 Çıkan: yok.
