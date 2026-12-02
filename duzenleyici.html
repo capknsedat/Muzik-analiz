@@ -54,6 +54,8 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .yu{position:absolute;border-radius:50%;background:#57575c;color:#f2f2f2;font:700 11px Inter;display:flex;align-items:center;justify-content:center;opacity:.55}
 #cw .fd{position:absolute;width:20px;background:#57575c;opacity:.55}#cw .fk{position:absolute;width:46px;height:54px;background:#d6d6da;opacity:.55}
 #cw .lw{position:absolute;background:#57575c;opacity:.55;border-radius:2px}
+#cw .cwok{background:#3a3218;color:#e2be3c;border-color:#e2be3c;z-index:2}#cw .cwok:hover{background:#4a4020}
+#cw .fdr{position:absolute;cursor:ns-resize}#cw .fdr i{position:absolute;left:19px;top:0;bottom:0;width:10px;background:#57575c;border-radius:2px}#cw .fdr b{position:absolute;left:0;width:48px;height:54px;background:#d6d6da;border-radius:2px;box-shadow:0 2px 4px #000}#cw .fdr span{position:absolute;left:0;right:0;bottom:-24px;text-align:center;font:700 13px Inter;color:#ccc}
 #ef_cwb.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}#ktb.on{background:#2a2410;border-color:#e2be3c;color:#e2be3c}
 #brp{position:fixed;left:50%;top:110px;transform:translateX(-50%);width:300px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:12px 14px;z-index:20;box-shadow:0 6px 24px #000a}#brp h3{margin:0 0 6px;font-size:14px}#brp .brs{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}#brp .brs input{width:40px;height:24px;padding:0;border:0;background:none}#brp .brs span{flex:1}#labels .brb{cursor:pointer;margin-left:auto;font-weight:normal}
 #labels .l.lsec{background:#3a3f5c!important;box-shadow:inset 3px 0 0 #ffd166}
@@ -2973,7 +2975,7 @@ $('#ktb').onclick=()=>ktAc(!KT.acik);
 if(KT.acik)setTimeout(()=>ktAc(true),0);
 
 // ---- Command wing (grandMA3 onPC): sağ yarı. Komut satırını burada yazarsın, Please konsola gönderir (OSC). Faderlar / encoder'lar şimdilik görüntü ----
-const CW={satir:'',ma:false,son:[]};
+const CW={satir:'',ma:false,son:[],gec:[],genis:(()=>{try{return localStorage.getItem('ed_cwg')==='1'}catch(_){return false}})()};
 /* wing ayrı pencereye (2. ekrana) taşınınca öğeleri orada da bul */var CWP=null;function cwq(s){return $(s)||(CWP&&!CWP.closed?CWP.document.querySelector(s):null)}
 // [etiket, x, y, w, h, tür, değer]  tür: k=anahtar kelime (satıra), a=hemen gönder, n=sayı/işaret, p=please, c=clear, e=esc, f=full, o=oops, m=MA, x=pasif
 const CW_TUS=(()=>{const T=[],X0=760,S=(l,x,y,w,h,t,v)=>T.push([l,x-X0,y,w,h,t,v]);
@@ -2998,7 +3000,24 @@ function cwKur(){const y=cwq('#cw_y');let h='';
   [806,870].forEach(x=>{h+=`<div class="fd" style="left:${x-10-760}px;top:290px;height:420px"></div><div class="fk" style="left:${x-23-760}px;top:657px"></div>`});
   h+=`<div class="lw" style="left:${1923-760}px;top:663px;width:61px;height:184px" title="Level wheel (görüntü)"></div>`;
   CW_TUS.forEach(([l,x,yy,w,hh,t],i)=>{h+=`<div class="t${t==='x'?' pas':''}${t==='m'?' ma':''}" data-i="${i}" style="left:${x}px;top:${yy}px;width:${w}px;height:${hh}px" title="${t==='x'?'şimdilik görüntü':''}">${l}</div>`});
-  y.innerHTML=h;y.querySelectorAll('.t[data-i]').forEach(d=>{d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])};d.onmouseup=d.onmouseleave=()=>{const T=CW_TUS[+d.dataset.i];if(T[5]==='X')cwTus(T,false)}});cwSatir();cwOlcek()}
+  /* ◀ ok: sol yarı (10 fader, executor butonları, knoblar) açılır / kapanır */
+  const G=!!CW.genis,OX=G?760:0;h+=`<div class="t cwok" style="left:-14px;top:440px;width:26px;height:130px;font-size:15px" title="${G?'Fader bölümünü kapat':'Fader bölümünü aç (10 fader, executor butonları)'}">${G?'▶':'◀'}</div>`;
+  let sol='';if(G){const X=[16,79,142,206,269,366,429,492,556,619];
+    X.forEach((x,i)=>{const n=i+1,k=x+31;
+      sol+=`<div class="yu" style="left:${k-16}px;top:84px;width:32px;height:32px">${400+n}</div><div class="t ex" data-ex="${400+n}" style="left:${x}px;top:143px;width:63px;height:62px">${400+n}</div>`;
+      sol+=`<div class="yu" style="left:${k-16}px;top:242px;width:32px;height:32px">${300+n}</div><div class="t ex" data-ex="${300+n}" style="left:${x}px;top:299px;width:63px;height:62px">${300+n}</div>`;
+      const v=(CW.fd||{})[200+n]||0;sol+=`<div class="fdr" data-fd="${200+n}" style="left:${k-24}px;top:452px;width:48px;height:290px" title="Executor ${200+n} fader"><i></i><b style="top:${Math.round((1-v/100)*236)}px"></b><span>${Math.round(v)}</span></div>`;
+      sol+=`<div class="t ex" data-ex="${200+n}" style="left:${x}px;top:799px;width:63px;height:62px">${200+n}</div><div class="t ex" data-ex="${100+n}" style="left:${x}px;top:892px;width:63px;height:62px">${100+n}</div>`})}
+  y.style.width=(G?2000:1240)+'px';h=sol+`<div style="position:absolute;left:${OX}px;top:0;width:1240px;height:960px">${h}</div>`;
+  y.innerHTML=h;y.querySelector('.cwok').onmousedown=e=>{e.preventDefault();CW.genis=!G;try{localStorage.setItem('ed_cwg',CW.genis?'1':'0')}catch(_){}cwKur();try{CW.genisOlay&&CW.genisOlay(CW.genis)}catch(_){}};
+  y.querySelectorAll('.t.ex').forEach(d=>{const n=d.dataset.ex;d.onmousedown=e=>{e.preventDefault();cwTus(['',0,0,0,0,'X',n])};d.onmouseup=d.onmouseleave=()=>cwTus(['',0,0,0,0,'X',n],false)});
+  y.querySelectorAll('.fdr').forEach(d=>{const n=d.dataset.fd,b=d.querySelector('b'),sp=d.querySelector('span');let son=0,zm=null;
+    const yaz=v=>{CW.fd=CW.fd||{};CW.fd[n]=v;b.style.top=Math.round((1-v/100)*236)+'px';sp.textContent=Math.round(v)};
+    const gon=()=>{zm=null;son=performance.now();efPost('efekt',{islem:'komut',komut:`FaderMaster Executor ${n} At ${Math.round(CW.fd[n])}`}).catch(()=>{})};
+    d.onmousedown=e=>{e.preventDefault();const r=d.getBoundingClientRect();const al=ev=>{const v=Math.max(0,Math.min(100,(1-(ev.clientY-r.top-27)/(r.height-54))*100));yaz(v);
+        if(performance.now()-son>120)gon();else if(!zm)zm=setTimeout(gon,120)};al(e);
+      const W=d.ownerDocument.defaultView,mu=()=>{W.removeEventListener('mousemove',al);W.removeEventListener('mouseup',mu);if(zm){clearTimeout(zm)}gon();CW.gec.unshift({k:`Executor ${n} fader ${Math.round(CW.fd[n])}`,ok:true});cwEkrCiz()};W.addEventListener('mousemove',al);W.addEventListener('mouseup',mu)}});
+  y.querySelectorAll('.t[data-i]').forEach(d=>{d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])};d.onmouseup=d.onmouseleave=()=>{const T=CW_TUS[+d.dataset.i];if(T[5]==='X')cwTus(T,false)}});cwSatir();cwOlcek()}
 function cwSatir(){const el=cwq('#cw_cl');if(!el)return;el.innerHTML=(CW.satir?CW.satir.replace(/</g,'&lt;'):'<s>'+(CW.son[0]?'son: '+CW.son[0]:'komut satırı')+'</s>')+'<span style="animation:none">_</span>';cwq('#cw').querySelectorAll('.t.ma').forEach(d=>d.classList.toggle('on',CW.ma))}
 function cwEkle(t){let s=CW.satir;if(/^[A-Za-z]/.test(t)&&s&&!/\s$/.test(s))s+=' ';CW.satir=(s+t).replace(/\s{2,}/g,' ');cwSatir()}
 async function cwGonder(k){k=String(k||'').trim();if(!k)return;CW.son.unshift(k);CW.son=CW.son.slice(0,20);
@@ -3018,7 +3037,7 @@ function cwTus([l,,,,,t,v],bas=true){if(t==='x')return;
   if(t==='o'){CW.satir='';cwGonder('Oops');return}
   if(t==='e'){CW.satir='';cwSatir();return}
   if(t==='c'){if(CW.satir){CW.satir='';cwSatir()}else cwGonder('Clear');return}}
-function cwOlcek(){const a=cwq('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/1240,a.clientHeight/960);cwq('#cw_y').style.transform=`scale(${s})`}
+function cwOlcek(){const a=cwq('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/(CW.genis?2000:1240),a.clientHeight/960);cwq('#cw_y').style.transform=`scale(${s})`}
 function cwAc(v){const w=cwq('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);$('#ef_cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
     let p={x:innerWidth-660,y:90,w:640,h:560};try{Object.assign(p,JSON.parse(localStorage.getItem('ed_cw')||'{}'))}catch(e){}
     Object.assign(w.style,{left:Math.max(0,Math.min(innerWidth-200,p.x))+'px',top:Math.max(0,Math.min(innerHeight-60,p.y))+'px',width:p.w+'px',height:p.h+'px'})}
@@ -3196,7 +3215,9 @@ const LNC={k:'',img:null,sat:[]};
   cc.innerHTML='<div class="rs" title="Sürükle: wing\'i büyüt / küçült"></div><h4>COMMAND WING <span class="bos"></span><button type="button" data-w="-" title="Küçült">−</button><button type="button" data-w="+" title="Büyüt">+</button><button type="button" data-w="d" title="Ayrı pencere (2. ekrana taşı)">⧉</button><button type="button" data-w="x" title="Kapat">✕</button></h4>';
   b.appendChild(cc);const cw=cwq('#cw'),cwEv=cw.parentNode;
   let cww=480;try{cww=+localStorage.getItem('ef_cww')||480}catch(_){}
-  const genis=v=>{cww=Math.max(300,Math.min(Math.round(innerWidth*.6),v));ef.style.setProperty('--cww',cww+'px');try{localStorage.setItem('ef_cww',cww)}catch(_){}setTimeout(()=>{try{cwOlcek()}catch(_){}},30)};genis(cww);
+  /* fader bölümü açılınca gömülü wing genişler (sol yarı da sığsın), kapanınca eski genişliğine döner */CW.genisOlay=g=>{if(!cw.classList.contains('gomuk'))return;if(g){CW.eskiW=cww;genis(Math.max(cww,Math.round(genW()*.62)))}else if(CW.eskiW){genis(CW.eskiW);CW.eskiW=null}};
+  const genW=()=>{try{if(frameElement)return frameElement.ownerDocument.defaultView.innerWidth}catch(_){}return innerWidth};/* gömülü modda konsol ana pencere genişliğinde */
+  const genis=v=>{cww=Math.max(300,Math.min(Math.round(genW()*.62),v));ef.style.setProperty('--cww',cww+'px');try{localStorage.setItem('ef_cww',cww)}catch(_){}setTimeout(()=>{try{cwOlcek()}catch(_){}},30)};genis(cww);
   let disari=false;try{disari=localStorage.getItem('ef_cwd')==='1'}catch(_){}
   // ⧉: wing ayrı tarayıcı penceresine taşınır (2. ekrana sürüklenir); pencere kapanınca konsola döner
   const popAc=()=>{if(CWP&&!CWP.closed)return CWP;let g={w:720,h:600,x:80,y:80};try{Object.assign(g,JSON.parse(localStorage.getItem('ef_cwp')||'{}'))}catch(_){}
