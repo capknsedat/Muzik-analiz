@@ -1256,6 +1256,22 @@ class Motor:
         c = dj.takip_deck()
         bpm = round((c or {}).get("bpm") and c["bpm"] * c["hiz"] or 0, 2)
         m = self.ayar["ma3"]
+        anah = ((c or {}).get("no"), (c or {}).get("anahtar"), i)
+        if m.get("ip") and anah != getattr(self, "_dj_yazi", None):  # deck / parça değişti: MA3 komut satırına yaz
+            self._dj_yazi = anah
+            it = self.setlist["parcalar"][i]
+            bilgi = dj.bilgi.get(anah[1]) or {}
+            pa = " – ".join(x for x in (bilgi.get("sanatci"), bilgi.get("ad")) if x)
+            yazi = f"DJ LINK: Deck {anah[0]} · {it.get('ad') or ''}" + (f" ({pa})" if pa and pa != it.get("ad") else "") + f" · TC {it.get('tc')}"
+            yazi = re.sub(r"['\"\\\n\r%]", " ", yazi)[:120]
+
+            def yaz(y=yazi):
+                try:
+                    import ma3_canli
+                    ma3_canli.Baglanti(m["ip"], int(m.get("port") or 8000), m.get("prefix", "gma3")).komut(f"Lua \"Printf('{y}')\"")
+                except Exception:
+                    pass
+            threading.Thread(target=yaz, daemon=True).start()
         son = getattr(self, "_dj_bpm", (0.0, 0.0))
         if bpm and m.get("bpm_master") and m.get("ip") and abs(bpm - son[0]) >= 0.1 and simdi - son[1] >= 0.5:
             self._dj_bpm = (bpm, simdi)
