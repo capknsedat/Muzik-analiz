@@ -154,7 +154,8 @@ body.ayar #ayarlar{height:100vh}
   </div><p class="note">Atamak için "Map"e bas: atanabilen düğmeler (şarkıların ▶'ı, Önceki / Çal / Dur / Sonraki) mor olur. Birine tıkla, cihazda pad / tuşa bas: kodu düğmenin üstüne yazılır. Bitince Map'i kapat. Sağ tık atamayı siler. Nota, CC ve Program Change olur; aynı tuş başka işe atanmışsa oradan kalkar. Ağdan MIDI için Windows'ta rtpMIDI kur; oturum açınca burada port olarak görünür.</p></div></div>
   <div class="mawin"><div class="mt">Dış senkron (chase)</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_chase_acik"> Açık</label>
-    <label>Kaynak<select id="a_chase_kaynak"><option value="ltc">LTC (ses girişi)</option><option value="artnet">Art-Net timecode (ağ)</option><option value="mtc">MIDI Timecode (MTC)</option></select></label>
+    <label>Kaynak<select id="a_chase_kaynak"><option value="ltc">LTC (ses girişi)</option><option value="artnet">Art-Net timecode (ağ)</option><option value="mtc">MIDI Timecode (MTC)</option><option value="pdjl">Pro DJ Link (Pioneer çalarlar)</option></select></label>
+    <p class="note pdjlgir" style="margin:-4px 0 8px">DJ'in çaldığı parça ve konumu setlistteki şarkıya çevrilir; müzik DJ'den gelir, exe yalnız timecode üretir. Cihazlar, parça eşleme ve ağ kartı üstteki <b>Pro DJ Link</b> sekmesinde.</p>
     <label style="grid-column:1/-1" class="mtcgir">MIDI girişi<select id="a_chase_midi_port" class="midig"></select></label>
     <label style="grid-column:1/-1" class="ltcgir">Giriş cihazı<select id="a_chase_cihaz"></select></label>
     <label class="ltcgir">Giriş kanalı<input id="a_chase_kanal" type="number" min="1" step="1"></label>
@@ -209,7 +210,7 @@ function kanalCiz(){
   const n=Math.max(2,CIH.length?(c.cikis||2):8,+A.muzik_sol||0,+A.muzik_sag||0,+A.ltc_kanal||0);
   document.querySelectorAll('select.kan').forEach(s=>{const v=s.value;s.innerHTML='<option value="0">kapalı</option>'+Array.from({length:n},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');if(v)s.value=v});
 }
-function kaynakGoster(){const k=el('chase_kaynak').value;[['ltcgir','ltc'],['artgir','artnet'],['mtcgir','mtc']].forEach(([c,v])=>document.querySelectorAll('.'+c).forEach(e=>e.style.display=k===v?'':'none'))}
+function kaynakGoster(){const k=el('chase_kaynak').value;[['ltcgir','ltc'],['artgir','artnet'],['mtcgir','mtc'],['pdjlgir','pdjl']].forEach(([c,v])=>document.querySelectorAll('.'+c).forEach(e=>e.style.display=k===v?'':'none'))}
 async function ayarYolla(){
   const a={};AYAR.forEach(k=>a[k]=deger(el(k)));for(const g in ALT){a[g]={};ALT[g].forEach(k=>a[g][k]=deger(el(g+'_'+k)))}
   A=Object.assign(A,a);try{goster(await api('ayar',a))}catch(e){hata(e.message)}
@@ -370,7 +371,7 @@ function goster(d){if(A&&A.ma3&&d&&'ma3_ip' in d){A.ma3.ip=d.ma3_ip;A.ma3.oto_pl
     const ak=(AG.find(k=>k.ip===o.artnet_kart)||{}).ad;
     P('p_art',A.artnet.gonder,A.artnet.gonder?'Art-Net: '+(o.artnet_kart?(ak||o.artnet_kart)+' kartı, ':'')+(o.artnet_ip||'yayın'):'Art-Net: kapalı','Art-Net timecode çıkışı');
     P('p_mtc',o.mtc&&o.mtc_acik,!o.mtc?'MTC: kapalı':o.mtc_acik?'MTC: '+o.mtc_port:'MTC: port açılamadı','MIDI timecode çıkışı',o.mtc&&!o.mtc_acik?' e':'');
-    const KA={ltc:'LTC',artnet:'Art-Net',mtc:'MTC'}[o.kaynak]||'',ky=o.kaynak==='mtc'?o.giris_port:o.kaynak==='artnet'?((AG.find(k=>k.ip===o.giris_ip)||{}).ad||(o.giris_ip&&o.giris_ip!=='0.0.0.0'?o.giris_ip:'tüm kartlar')):'ses girişi';
+    const KA={ltc:'LTC',artnet:'Art-Net',mtc:'MTC',pdjl:'Pro DJ Link'}[o.kaynak]||'',ky=o.kaynak==='mtc'?o.giris_port:o.kaynak==='artnet'?((AG.find(k=>k.ip===o.giris_ip)||{}).ad||(o.giris_ip&&o.giris_ip!=='0.0.0.0'?o.giris_ip:'tüm kartlar')):o.kaynak==='pdjl'?'Pioneer ağı':'ses girişi';
     P('p_chase',A.chase.acik&&d.dis_tc,!A.chase.acik?'Dış senkron: kapalı':'Dış senkron: '+KA+', '+(ky||'?')+(d.dis_tc?' · geliyor ●':' · sinyal yok'),'Dış senkron (chase) girişi',A.chase.acik&&!d.dis_tc?' w':'')}
   $('#dis').textContent=d.dis_tc?`Gelen ${d.dis_kaynak}: ${d.dis_tc} @ ${d.dis_fps} fps`:'';
   // Ayarlar › Dış senkron: gelen saat canlı görünür; setlistteki In TC buna göre yazılır

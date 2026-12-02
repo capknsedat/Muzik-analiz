@@ -78,7 +78,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 #ilerleme ul{color:#999;margin:10px 0 0;padding-left:18px;max-height:60vh;overflow:auto}
 #ilerleme pre{color:#ff9a9a;white-space:pre-wrap;font-size:12px}
 #ayarlar{grid-template-columns:380px 1fr}#ayarlar>.col{overflow-y:auto}
-#rcp{grid-template-columns:1fr}
+#rcp,#pdjl{grid-template-columns:1fr}
 .f label{display:block;color:#aaa;font-size:12px;margin-bottom:9px}
 .f label input{display:block;width:100%;margin-top:3px;padding:6px 8px}
 .f label.cb{display:flex;gap:7px;align-items:flex-start;color:#ddd}
@@ -86,7 +86,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 .note{color:#888;font-size:12px;line-height:1.5}
 #alt{position:absolute;bottom:0;left:0;right:0;height:28px;background:#1a1a1a;border-top:1px solid #000;display:flex;align-items:center;gap:10px;padding:0 10px;color:#9a9a9a;font-size:12px}
 #alt b{font-weight:500}
-#r_dur.ok{color:var(--ma-green)}#r_dur.e{color:#ff7a7a}
+#r_dur.ok,#p_dur.ok{color:var(--ma-green)}#r_dur.e,#p_dur.e{color:#ff7a7a}
 #alt .ok{color:var(--ma-green)}#alt .w{color:var(--ma-gold)}#alt .e{color:#ff7a7a}
 </style></head><body>
 <div id="top">
@@ -94,6 +94,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
   <button id="t_muzik" class="on" data-s="muzik">Müzik</button>
   <button id="t_ayar" data-s="ayarlar">Ayarlar</button>
   <button id="t_rcp" data-s="rcp" title="Resolume Control Panel: Resolume klip ızgarası, layer'lar, tempo, sahneler">RCP</button>
+  <button id="t_pdjl" data-s="pdjl" title="Pro DJ Link: Pioneer çalarlar, parça ↔ setlist eşleme, DJ'i takip eden timecode">Pro DJ Link</button>
   <span class="sp"></span>
   <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="ttc">--:--:--:--</span><span id="tdis" title="Dışarıdan gelen timecode (chase)"><i></i><b></b></span>
   <button id="b_setlist" class="on" title="Sağdaki Live setlist panelini aç / kapat">Live setlist</button>
@@ -134,10 +135,17 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
       <label class="cb"><input type="checkbox" id="r_djbpm"> BPM'i Pro DJ Link'ten al, barın 1. vuruşunda RESYNC</label>
       <p class="note"><span id="r_dur">…</span> · Klip ızgarası, layer'lar ve sahneler üstteki <b>RCP</b> sekmesinde.</p>
     </div></div>
+    <div class="mawin"><div class="mt">Pro DJ Link (Pioneer)</div><div class="mb f">
+      <label class="cb"><input type="checkbox" id="p_acik"> Pioneer çalarları dinle (exe ağa sanal CDJ olarak katılır)</label>
+      <label>Pioneer ağ kartı<select id="p_kart" style="display:block;width:100%;margin-top:3px;padding:5px"></select></label>
+      <label class="cb"><input type="checkbox" id="p_chase"> Timecode DJ'i takip etsin (Dış senkron kaynağı: Pro DJ Link)</label>
+      <p class="note"><span id="p_dur">…</span> · Cihazlar ve parça ↔ setlist eşleme üstteki <b>Pro DJ Link</b> sekmesinde. Pioneer DJ / AlphaTheta ile uyumludur, resmi ürünü değildir.</p>
+    </div></div>
   </div>
   <iframe id="ayarf" title="Ses ve senkron ayarları"></iframe>
 </div>
 <div id="rcp" class="sayfa"><iframe id="rcpf" title="Resolume Control Panel"></iframe></div>
+<div id="pdjl" class="sayfa"><iframe id="pdjlf" title="Pro DJ Link"></iframe></div>
 <div id="alt"><span class="malogo" style="width:24px;height:18px;font-size:10px">M<i>A</i></span><span id="a_durum">Hazır</span><span id="a_ses"></span><span class="sp" style="flex:1"></span><span id="a_hata" class="e"></span></div>
 
 <script src="/ekran.js"></script>
@@ -155,6 +163,7 @@ document.querySelectorAll('#top [data-s]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.sayfa').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
   if(b.dataset.s==='ayarlar'&&!$('#ayarf').src)$('#ayarf').src='/canli?bolum=ayar';
   if(b.dataset.s==='rcp'&&!$('#rcpf').src)$('#rcpf').src='/rcp';
+  if(b.dataset.s==='pdjl'&&!$('#pdjlf').src)$('#pdjlf').src='/pdjl';
 });
 // Ayarlar > Resolume (RCP): RCP sekmesiyle aynı ayar dosyası
 (()=>{const yaz=async d=>{try{const a=await (await fetch('/api/rcp/ayar',{method:'POST',body:JSON.stringify(d)})).json();goster(a);dene()}catch(e){}};
@@ -164,6 +173,16 @@ document.querySelectorAll('#top [data-s]').forEach(b=>b.onclick=()=>{
   $('#t_ayar').addEventListener('click',async()=>{try{goster(await (await fetch('/api/rcp/ayar')).json());dene()}catch(e){}});
   $('#r_host').onchange=$('#r_port').onchange=()=>yaz({host:$('#r_host').value,port:$('#r_port').value});
   $('#r_djbpm').onchange=()=>yaz({dj_bpm:$('#r_djbpm').checked,dj_resync:$('#r_djbpm').checked})})();
+// Ayarlar > Pro DJ Link
+(()=>{const P=(y,d)=>fetch('/api/pdjl/'+y,{method:'POST',body:JSON.stringify(d)});
+  const goster=async()=>{try{const [d,k]=await Promise.all([(await fetch('/api/pdjl/durum')).json(),(await fetch('/api/pdjl/kartlar')).json()]);
+    $('#p_kart').innerHTML='<option value="">Otomatik (169.254 ya da ilk kart)</option>'+k.map(x=>`<option value="${esc(x.ip)}">${esc(x.ad||'kart')} · ${esc(x.ip)}</option>`).join('');
+    $('#p_kart').value=d.ayar.kart||'';$('#p_acik').checked=d.acik;$('#p_chase').checked=d.chase;
+    const n=d.cihazlar.length;$('#p_dur').textContent=!d.acik?'kapalı':n?'● '+n+' cihaz görünüyor':'dinliyor, cihaz yok';$('#p_dur').className=d.acik&&n?'ok':d.acik?'':'e'}catch(e){}};
+  $('#t_ayar').addEventListener('click',goster);
+  $('#p_acik').onchange=()=>P('ayar',{acik:$('#p_acik').checked}).then(goster);
+  $('#p_kart').onchange=()=>P('ayar',{kart:$('#p_kart').value}).then(goster);
+  $('#p_chase').onchange=()=>P('chase',{acik:$('#p_chase').checked}).then(()=>{const f=$('#ayarf');if(f.src)f.contentWindow.location.reload();goster()})})();
 // sol liste ve sağdaki Live setlist kenarından sürüklenip genişletilir (genişlik hatırlanır)
 function ayiracKur(id,degisken,vars,min,maxf,yon){
   const el=$('#'+id),m=$('#muzik'),uygula=w=>m.style.setProperty(degisken,w+'px');

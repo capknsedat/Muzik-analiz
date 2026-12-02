@@ -83,6 +83,12 @@ def _yayin(ip, onek):
 _AG = {"t": 0.0, "l": []}
 
 
+def ag_kartlari_tum():
+    """169.254.x (link-local) kartlar dahil: Pioneer cihazları DHCP'siz ağda bu adresleri alır."""
+    ag_kartlari()
+    return _AG.get("tum") or _AG["l"]
+
+
 def ag_kartlari():
     """Bilgisayardaki IPv4 ağ kartları: [{ad, ip, onek, yayin}]. 15 sn önbellekli."""
     if time.monotonic() - _AG["t"] < 15 and _AG["l"]:
@@ -115,9 +121,10 @@ def ag_kartlari():
             pass
         if not any(x["ip"] == "127.0.0.1" for x in l):
             l.append({"ad": "Loopback", "ip": "127.0.0.1", "onek": 8})
-    l = [x for x in l if x["ip"] and not x["ip"].startswith("169.254.")] or l
     for x in l:
         x["yayin"] = _yayin(x["ip"], x["onek"])
+    _AG["tum"] = [x for x in l if x["ip"]]  # Pro DJ Link ağları çoğu zaman 169.254.x (DHCP'siz): onlar için hepsi
+    l = [x for x in l if x["ip"] and not x["ip"].startswith("169.254.")] or l
     l.sort(key=lambda x: (x["ip"].startswith("127."), x["ad"]))
     _AG.update(t=time.monotonic(), l=l)
     return l
@@ -583,6 +590,14 @@ class Motor:
                 self.hata = (self.hata + " · " if self.hata else "") + f"LTC girişi açılamadı: {e}"
         if c["acik"] and c["kaynak"] == "artnet":
             self._artnet_dinle_ac(c.get("artnet_ip") or "0.0.0.0")
+        if c["acik"] and c["kaynak"] == "pdjl":
+            try:
+                dj = self.djlink()
+                if not dj.ayar.get("acik"):
+                    dj.ayar_yaz({"acik": True})
+                dj.baslat()
+            except Exception as e:
+                self.hata = (self.hata + " · " if self.hata else "") + f"Pro DJ Link açılamadı: {e}"
         if c["acik"] and c["kaynak"] == "mtc":
             try:
                 import mtc
@@ -762,6 +777,8 @@ class Motor:
         mp = pos - mo
         # müzik
         g = 10 ** ((float(a["muzik_db"]) + float((it or {}).get("db") or 0)) / 20)
+        if a["chase"]["acik"] and a["chase"].get("kaynak") == "pdjl":
+            g = 0.0  # Pro DJ Link: müzik DJ'den geliyor, biz yalnız timecode (LTC / MTC / Art-Net) üretiyoruz
         a0, a1 = max(mp, 0), min(mp + frames, n, hz)
         if a1 > a0:
             o0 = a0 - mp
@@ -1218,8 +1235,49 @@ class Motor:
         # Art-Net paketi karenin başını bildirir; geldiği an o karenin başı sayılır
         self.dis = (tc, time.monotonic(), fps, "Art-Net")
 
+    def djlink(self):
+        import prodjlink
+        return prodjlink.ornek(os.path.dirname(self.kok))
+
+    def _djlink_hedef(self):
+        """Pro DJ Link kaynağı: takip edilen deck'in parçası + konumu -> (setlist sırası, konum) ya da None.
+        Üst çubukta görünsün diye o şarkının Out TC'si + konum 'gelen' saat olarak da yazılır; BPM MA3 speed master'a."""
+        dj = self.djlink()
+        r = dj.hedef(self.setlist["parcalar"])
+        if r is None:
+            return None
+        i, konum = r
+        fps = int(self.ayar["fps"])
+        simdi = time.monotonic()
+        self.dis = (tc_saniye(self.setlist["parcalar"][i]["tc"], fps) + konum, simdi, fps, "DJ Link")
+        c = dj.takip_deck()
+        bpm = round((c or {}).get("bpm") and c["bpm"] * c["hiz"] or 0, 2)
+        m = self.ayar["ma3"]
+        son = getattr(self, "_dj_bpm", (0.0, 0.0))
+        if bpm and m.get("bpm_master") and m.get("ip") and abs(bpm - son[0]) >= 0.1 and simdi - son[1] >= 0.5:
+            self._dj_bpm = (bpm, simdi)
+            k = ma3_bpm_komutu(m.get("bpm_master"), bpm)
+
+            def yolla(k=k):
+                try:
+                    import ma3_canli
+                    ma3_canli.Baglanti(m["ip"], int(m.get("port") or 8000), m.get("prefix", "gma3")).komut(k)
+                except Exception as e:
+                    self.hata = f"MA3 BPM gönderilemedi: {e}"
+            if k:
+                threading.Thread(target=yolla, daemon=True).start()
+        return i, konum
+
     def chase_adim(self):
         """Dış timecode'a göre şarkı / konum seçer. Döngüden ~100 kez/sn çağrılır."""
+        if self.ayar["chase"].get("kaynak") == "pdjl":
+            hedef = self._djlink_hedef()
+            if hedef is None:
+                self.dis = None
+                if self.durum in ("caliyor", "duraklat"):
+                    self.durum = "bekliyor"
+                return
+            return self._chase_kilit(*hedef)
         dis = self._dis()
         if dis is None:
             if self.durum == "caliyor":
@@ -1241,7 +1299,10 @@ class Motor:
             if self.durum in ("caliyor", "duraklat"):
                 self.durum = "bekliyor"
             return
-        i, konum = hedef
+        return self._chase_kilit(*hedef)
+
+    def _chase_kilit(self, i, konum):
+        fps = int(self.ayar["fps"])
         # ses kartı tamponu: yazdığımız örnek ~gecikme kadar sonra duyulur; duyulan ses gelen TC ile aynı olsun
         lat = min(float(getattr(self.stream, "latency", 0) or 0), 0.5) if self.stream is not None else 0.0
         konum += lat

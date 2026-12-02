@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pro DJ Link</title>
+<link rel="stylesheet" href="/ma3.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-size:13px}
+#kok{position:absolute;inset:0;display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr;gap:3px;padding:3px}
+.b{padding:10px;overflow:auto;min-height:0}
+.decks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dk{background:#1c1d20;border:1px solid #33363c;border-radius:4px;padding:8px;min-width:0}.dk.air{border-color:#19c98a}.dk.mas{box-shadow:inset 0 0 0 1px var(--ma-gold)}.dk.tk{outline:2px solid var(--ma-gold);outline-offset:1px}
+.dk .h{display:flex;align-items:center;gap:6px;font-weight:600}.dk .h small{color:#8a909a;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:10px;font-weight:700;padding:1px 5px;border-radius:2px;white-space:nowrap}.oa{background:#0f3d2a;color:#3ddc97}.ms{background:#3a3218;color:var(--ma-gold)}.pl{background:#24272d;color:#9aa}
+.tr{margin:6px 0 2px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ar{color:#8a909a;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:20px;background:#0b0b0c;border:1px solid #2a2d33;border-radius:2px;position:relative;margin-top:6px;overflow:hidden}.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1f6f8b,#3aa7c9)}
+.bt{display:flex;gap:3px;margin-top:5px}.bt i{flex:1;height:5px;border-radius:2px;background:#2a2a2a}.bt i.on{background:#ffb35c}
+.mt{display:flex;justify-content:space-between;margin-top:5px;font:600 12px var(--ma-mono)}.mt .g{color:#19c98a}
+.bos{color:#777;padding:18px;line-height:1.7}
+table.map{width:100%;border-collapse:collapse}.map th{text-align:left;font-weight:600;color:#aaa;font-size:11.5px;padding:5px 6px;border-bottom:1px solid #333}.map td{padding:5px 6px;border-bottom:1px solid #222;vertical-align:middle}
+.map tr.cal{background:#10251c}.map select{max-width:200px;padding:3px}.map input{width:48px;padding:3px 5px}
+.ok{color:#3ddc97}.no{color:#e86a6a}.mono{font-family:var(--ma-mono)}
+.f label{display:block;color:#aaa;margin:10px 0 3px;font-size:12px}.f select{width:100%;padding:5px}
+.f .cb{display:flex;gap:7px;align-items:flex-start;color:#ddd;margin:8px 0}
+.note{color:#888;font-size:11.5px;line-height:1.5;margin:8px 0 0}
+.big{font:700 30px var(--ma-mono);color:#19c98a;letter-spacing:2px}.big.yok{color:#555}
+.anah{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#b_ac.on{background:var(--ma-gold)!important;color:#111!important;font-weight:600}
+#b_chase.on{background:#0f3d2a!important;border-color:#19c98a!important;color:#3ddc97!important;font-weight:600}
+</style></head><body>
+<div id="kok">
+ <div class="mawin" style="grid-column:1/-1"><div class="mt">Ağdaki Pioneer cihazları <span id="dur" class="tag pl">kapalı</span><span class="sp"></span><small id="kartbilgi"></small></div>
+  <div class="b"><div class="decks" id="decks"></div><div class="bos" id="decks_bos"></div></div></div>
+ <div class="mawin" style="min-height:0"><div class="mt">Parça → setlist eşleme<span class="sp"></span><small>DJ'in parçası çalınca o şarkının setlist TC'si gider</small></div>
+  <div class="b"><table class="map"><thead><tr><th>Pioneer parçası</th><th>BPM · süre</th><th>Setlist şarkısı</th><th title="Rekordbox'ın 1. beat'i analizdeki kaçıncı vuruş (kayıksa düzelt)">Beat ofs.</th><th>TC</th></tr></thead><tbody id="map"></tbody></table>
+  <p class="note">Bir parça çalınca buraya düşer. Yanındaki listeden setlistteki şarkısını seç; eşleme kaydedilir, aynı USB'deki parça bir dahaki sefere tanınır. CDJ-3000 / XDJ-AZ parçanın süresini de verdiği için süre + BPM tutan tek şarkıyla kendiliğinden eşlenir. Eşleşmeyen parça çalınca TC gitmez.</p>
+  <p class="note">Konum: CDJ-3000 / XDJ-AZ ms ms verir. CDJ-2000 / NXS / NXS2 / XZ'de "kaçıncı beat" + bizim analizdeki vuruşlar ile hesaplanır; TC bir beat kayık giderse Beat ofs.'u ±1 yap.</p></div></div>
+ <div class="mawin" style="min-height:0"><div class="mt">Timecode kaynağı</div><div class="b f">
+  <div class="anah"><div><div style="color:#aaa;font-size:11.5px" id="tc_lbl">Şu an giden</div><div class="big yok" id="tc">--:--:--:--</div></div>
+   <div style="display:flex;flex-direction:column;gap:6px"><button id="b_ac" title="Pioneer cihazlarını dinle (sanal CDJ olarak ağa katıl)">Pro DJ Link: kapalı</button>
+   <button id="b_chase" title="Dış senkron kaynağı Pro DJ Link olsun: LTC / MTC / Art-Net çıkışı DJ'in parçasını takip eder">TC'yi DJ'e bağla</button></div></div>
+  <label>Hangi deck takip edilsin</label><select id="a_deck"><option value="oto">On Air + Master (önerilen)</option><option value="master">Yalnız Master</option><option value="1">Deck 1</option><option value="2">Deck 2</option><option value="3">Deck 3</option><option value="4">Deck 4</option><option value="5">Deck 5</option><option value="6">Deck 6</option></select>
+  <label>Pioneer ağ kartı</label><select id="a_kart"></select>
+  <div class="note" style="margin-top:3px">Art-Net / MA3 başka kartta olabilir. Pioneer ağı DHCP'siz ise 169.254.x adresli kart.</div>
+  <label>Exe'nin sanal CDJ numarası</label><select id="a_no"><option>5</option><option>6</option><option>7</option><option>8</option></select>
+  <div class="cb"><input type="checkbox" id="a_dur"> <span>Deck durunca TC de dursun (kapalıysa son kare tutulur)</span></div>
+  <p class="note">Çıkış: Ayarlar'daki LTC / MTC / Art-Net. BPM, Ayarlar'da speed master yazılıysa MA3'e, RCP'de "DJ Link sync" açıksa Resolume'a gider (barın 1. vuruşunda RESYNC). Bu modda exe müzik çalmaz, ses DJ'den gelir. DJ ileri sararsa TC de oraya atlar.</p>
+  <p class="note" id="hata" style="color:#ff7a7a"></p>
+ </div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=t=>t==null?'–':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const fmt1=t=>t==null?'–':Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
+function tcs(s){const p=String(s||'').split(':').map(Number);return p.length===4?p[0]*3600+p[1]*60+p[2]:0}
+function tcYaz(sn,fps){fps=Math.round(fps||30);let k=Math.floor(Math.max(0,sn)*fps+1e-6);const f=k%fps;k=(k-f)/fps;const q=n=>String(n).padStart(2,'0');return q(Math.floor(k/3600))+':'+q(Math.floor(k/60)%60)+':'+q(k%60)+':'+q(f)}
+let D=null,KART=[],MAPSON='';
+async function post(y,d){return (await fetch('/api/pdjl/'+y,{method:'POST',body:JSON.stringify(d)})).json()}
+async function kartlar(){try{KART=await (await fetch('/api/pdjl/kartlar')).json()}catch(e){KART=[]}
+  $('#a_kart').innerHTML='<option value="">Otomatik (169.254 ya da ilk kart)</option>'+KART.map(k=>`<option value="${esc(k.ip)}">${esc(k.ad||'kart')} · ${esc(k.ip)}</option>`).join('')}
+$('#b_ac').onclick=async()=>{await post('ayar',{acik:!(D&&D.acik)});yenile()};
+$('#b_chase').onclick=async()=>{await post('chase',{acik:!(D&&D.chase)});yenile()};
+['a_deck','a_kart','a_no'].forEach(id=>$('#'+id).onchange=()=>post('ayar',{[id==='a_deck'?'deck':id==='a_kart'?'kart':'no']:id==='a_no'?+$('#'+id).value:$('#'+id).value}));
+$('#a_dur').onchange=()=>post('ayar',{durunca_dur:$('#a_dur').checked});
+$('#map').addEventListener('change',e=>{const r=e.target.closest('tr');if(!r)return;const s=r.querySelector('select').value;
+  post('esle',{anahtar:r.dataset.k,sira:s===''?null:+s,ofs:+r.querySelector('input').value||0}).then(()=>{MAPSON='';yenile()})});
+function ciz(){const d=D,SL=d.setlist||[];
+  $('#b_ac').classList.toggle('on',d.acik);$('#b_ac').textContent='Pro DJ Link: '+(d.acik?'açık':'kapalı');
+  $('#b_chase').classList.toggle('on',d.chase);$('#b_chase').textContent=d.chase?'● TC DJ\'i takip ediyor':'TC\'yi DJ\'e bağla';
+  const ad=d.ayar||{};for(const[i,k]of[['a_deck','deck'],['a_kart','kart'],['a_no','no']])if(document.activeElement!==$('#'+i))$('#'+i).value=String(ad[k]??'');$('#a_dur').checked=ad.durunca_dur!==false;
+  const C=d.cihazlar.filter(c=>c.bpm!=null||c.anahtar||c.beat!=null);
+  $('#dur').className='tag '+(d.calis&&C.length?'oa':'pl');$('#dur').textContent=!d.acik?'kapalı':C.length?'● bağlı · '+C.length+' çalar':'dinliyor · cihaz yok';
+  $('#kartbilgi').textContent=d.kart?'Ağ kartı: '+(d.kart.ad||'')+' ('+d.kart.ip+') · exe ağa "sanal CDJ '+(ad.no||5)+'" olarak katıldı':'';
+  $('#hata').textContent=d.hata||'';
+  $('#decks').innerHTML=C.map(c=>{const sa=c.sira!=null?SL[c.sira]:null,es=(d.goruldu.find(g=>g.anahtar===c.anahtar)||{}).esle;
+    const tag=(c.master?'<span class="tag ms">MASTER</span>':'')+(c.onair?'<span class="tag oa">ON AIR</span>':'')+(!c.caliyor?'<span class="tag pl">DUR</span>':'');
+    const sure=sa?sa.sure:c.uzunluk,yuz=c.konum!=null&&sure?Math.min(100,c.konum/sure*100):0;
+    return `<div class="dk${c.onair?' air':''}${c.master?' mas':''}${c.takip?' tk':''}"><div class="h">Deck ${c.no} <small>${esc(c.ad)}</small><span style="flex:1"></span>${tag}</div>
+      <div class="tr">${sa?esc((c.sira+1)+'. '+sa.ad):c.anahtar?'<span class="no">eşleşmedi</span>':'<span style="color:#666">parça yok</span>'}</div>
+      <div class="ar">${c.bpm?(c.bpm*c.hiz).toFixed(1)+' BPM · '+((c.hiz-1)*100>=0?'+':'')+((c.hiz-1)*100).toFixed(1)+'%':'–'}${c.kesin?' · kesin konum':c.beat!=null?' · beat '+c.beat:''}</div>
+      <div class="bar"><i style="width:${yuz}%"></i></div><div class="bt">${[1,2,3,4].map(b=>`<i class="${c.caliyor&&c.bar===b?'on':''}"></i>`).join('')}</div>
+      <div class="mt"><span>${fmt1(c.konum)} / ${fmt(sure)}</span><span class="g">${sa&&c.konum!=null?'→ '+tcYaz(tcs(sa.tc)+c.konum,d.fps):''}</span></div></div>`}).join('');
+  $('#decks_bos').innerHTML=C.length?'':!d.acik?'Pro DJ Link kapalı. Sağdaki <b>Pro DJ Link: kapalı</b> düğmesine bas.':'Cihaz görünmüyor. Çalarlar ve bu bilgisayar aynı ağda mı (switch)? Doğru ağ kartı seçili mi? rekordbox açıksa kapat (aynı portları kullanıyor).';
+  const opts=k=>'<option value="">— eşleşmedi, seç —</option>'+SL.map((s,i)=>`<option value="${i}"${k===i?' selected':''}>${i+1}. ${esc(s.ad)}</option>`).join('');
+  const satir=d.goruldu.map(g=>{const e=g.esle,si=e?SL.findIndex(s=>(e.analiz&&s.analiz===e.analiz)||(!e.analiz&&s.ad===e.ad)):-1,cal=d.cihazlar.some(c=>c.anahtar===g.anahtar&&c.caliyor);
+    return [g.anahtar,si,e&&e.ofs,cal,g.bpm,g.uzunluk,g.deck]});
+  const ms=JSON.stringify([satir,SL.map(s=>s.ad)]);if(ms!==MAPSON&&!$('#map').contains(document.activeElement)){MAPSON=ms;
+    $('#map').innerHTML=satir.length?satir.map(([k,si,ofs,cal,bpm,uz,dk])=>`<tr data-k="${esc(k)}" class="${cal?'cal':''}"><td>Deck ${dk} · parça #${esc(k.split(':')[2])} <small style="color:#777">(${['','USB','SD','CD','?','Coll.'][+k.split(':')[1]]||'slot '+k.split(':')[1]} @ çalar ${esc(k.split(':')[0])})</small>${cal?' <span class="tag oa">çalıyor</span>':''}</td>
+      <td>${bpm?bpm.toFixed(1):'–'} · ${fmt(uz)}</td><td><select>${opts(si)}</select></td><td><input type="number" value="${ofs||0}" step="1"></td><td class="mono ${si>=0?'ok':'no'}">${si>=0?esc(SL[si].tc):'TC yok'}</td></tr>`).join(''):'<tr><td colspan="5" style="color:#777;padding:14px 6px">Henüz parça çalınmadı.</td></tr>'}
+  const t=C.find(c=>c.takip),ts=t&&t.sira!=null&&t.konum!=null?SL[t.sira]:null;
+  $('#tc').textContent=ts?tcYaz(tcs(ts.tc)+t.konum,d.fps):'--:--:--:--';$('#tc').classList.toggle('yok',!ts||!t.caliyor);
+  $('#tc_lbl').textContent=ts?'Şu an '+(d.chase?'giden':'hesaplanan')+' (Deck '+t.no+' · '+ts.ad+')':'Şu an giden';
+}
+async function yenile(){try{D=await (await fetch('/api/pdjl/durum',{cache:'no-store'})).json();ciz()}catch(e){}}
+kartlar().then(()=>{yenile();setInterval(yenile,200)});
+</script>
+</body></html>

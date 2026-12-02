@@ -1100,11 +1100,53 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200 if 200 <= kod < 300 else 502, ic if kod >= 300 else b'{"ok":true}')
         return self.send(404, '{"hata":"yok"}')
 
+    def pdjl_api(self, yontem, ne):
+        """Pro DJ Link: durum (cihazlar, görülen parçalar), ayar, parça eşleme, ağ kartları."""
+        import prodjlink
+        dj = prodjlink.ornek(OUT_ROOT)
+        govde = {}
+        if yontem == "POST":
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                govde = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 1024 * 1024 else {}
+            except Exception:
+                govde = {}
+        try:
+            pl = motor().setlist.get("parcalar") or []
+        except Exception:
+            pl = []
+        if ne == "durum":
+            d = dj.durum(pl)
+            m = motor()
+            c = m.ayar.get("chase") or {}
+            d["chase"] = bool(c.get("acik")) and c.get("kaynak") == "pdjl"
+            d["fps"] = int(m.ayar.get("fps") or 30)
+            d["setlist"] = [{"ad": p.get("ad"), "analiz": p.get("analiz") or "", "tc": p.get("tc"), "bpm": p.get("bpm"),
+                             "sure": p.get("sure")} for p in pl]
+            return self.send(200, json.dumps(d, ensure_ascii=False), extra={"Cache-Control": "no-store"})
+        if ne == "kartlar":
+            import canli
+            return self.send(200, json.dumps(canli.ag_kartlari_tum(), ensure_ascii=False))
+        if ne == "ayar" and yontem == "POST":
+            return self.send(200, json.dumps(dj.ayar_yaz(govde), ensure_ascii=False))
+        if ne == "esle" and yontem == "POST":
+            sira = govde.get("sira")
+            it = pl[int(sira)] if isinstance(sira, int) and 0 <= sira < len(pl) else {}
+            dj.esle(str(govde.get("anahtar") or ""), it.get("analiz") or "", it.get("ad") or "", govde.get("ofs") or 0)
+            return self.send(200, '{"ok":true}')
+        if ne == "chase" and yontem == "POST":  # Dış senkron kaynağını Pro DJ Link yap / kapat
+            ch = {"acik": bool(govde.get("acik"))}
+            if govde.get("acik"):
+                ch["kaynak"] = "pdjl"
+            motor().ayarla({"chase": ch})
+            return self.send(200, '{"ok":true}')
+        return self.send(404, '{"hata":"yok"}')
+
     def do_GET(self):
         u = urlparse(self.path)
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
-        if u.path in ("/", "/video", "/canli", "/ma3.css", "/ekran.js", "/rcp"):
-            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js", "/rcp": "rcp.html"}[u.path]
+        if u.path in ("/", "/video", "/canli", "/ma3.css", "/ekran.js", "/rcp", "/pdjl"):
+            f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js", "/rcp": "rcp.html", "/pdjl": "pdjl.html"}[u.path]
             ct = "text/css; charset=utf-8" if f.endswith(".css") else "text/html; charset=utf-8"
             return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
         if len(parts) == 2 and parts[0] == "font" and re.fullmatch(r"[A-Za-z0-9-]+\.(otf|ttf)", parts[1]):  # yazı tipleri (Inter, JetBrains Mono)
@@ -1114,6 +1156,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, f.read(), "font/otf" if fp.endswith(".otf") else "font/ttf", {"Cache-Control": "max-age=86400"})
         if len(parts) == 3 and parts[:2] == ["api", "rcp"]:
             return self.rcp_api("GET", parts[2], parse_qs(u.query))
+        if len(parts) == 3 and parts[:2] == ["api", "pdjl"]:
+            return self.pdjl_api("GET", parts[2])
         if u.path == "/api/program_surum":  # ikinci kopya, açık olanın sürümünü buradan sorar
             return self.send(200, json.dumps({"surum": _surum()}), extra={"Cache-Control": "no-store"})
         if u.path == "/klasik":
@@ -1241,6 +1285,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in u.path.strip("/").split("/")]
         if len(parts) == 3 and parts[:2] == ["api", "rcp"]:
             return self.rcp_api("POST", parts[2], parse_qs(u.query))
+        if len(parts) == 3 and parts[:2] == ["api", "pdjl"]:
+            return self.pdjl_api("POST", parts[2])
         if u.path in ("/api/reaper/oku", "/api/reaper/ac"):
             return self.reaper_proje(u.path.rsplit("/", 1)[1], {k: v[0] for k, v in parse_qs(u.query).items()})
         if len(parts) == 3 and parts[:2] == ["api", "ma3al"]:
@@ -1808,6 +1854,13 @@ def main():
     print(f"MuzikAnaliz {_sv} · Hazır: {url}   (durdurmak için Ctrl+C)\nSonuçlar: {OUT_ROOT}")
     if not a.tarayici_yok:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    def _dj_ac():  # Pro DJ Link açık bırakıldıysa açılışta cihazları dinlemeye başla
+        try:
+            import prodjlink
+            prodjlink.ornek(OUT_ROOT)
+        except Exception as e:
+            print("Pro DJ Link:", e)
+    threading.Timer(1.5, _dj_ac).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

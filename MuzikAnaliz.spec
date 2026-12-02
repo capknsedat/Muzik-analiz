@@ -19,12 +19,12 @@ for pkg in ("librosa", "madmom", "demucs", "sklearn", "omegaconf", "ml_collectio
 hidden += ["utils.settings", "utils.model_utils", "models.scnet", "models.scnet.scnet", "models.demucs4ht",
            "models.bs_roformer", "models.bs_roformer.bs_roformer", "models.bs_roformer.attend",
            "models.bs_roformer.bs_conformer", "models.bs_roformer.mel_band_roformer", "models.bs_roformer.mel_band_conformer"]
-hidden += ["arsiv", "rcp", "sahne", "davul_uzunluk", "canli", "efekt", "efekt_hazir", "ltc", "mtc", "ma3_canli", "rtmidi", "sounddevice", "ses", "tc_gorsel", "blok_gorsel", "kurgu", "analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
+hidden += ["arsiv", "rcp", "prodjlink", "sahne", "davul_uzunluk", "canli", "efekt", "efekt_hazir", "ltc", "mtc", "ma3_canli", "rtmidi", "sounddevice", "ses", "tc_gorsel", "blok_gorsel", "kurgu", "analiz", "uygulama", "serit", "reaper", "pdf_rapor", "ma3", "yapi", "vurus", "ritim", "ton", "stil",
            "isik", "kural", "cikti", "harita", "oneri", "ayristir", "ekstra", "enstruman", "melodi", "coklu", "yaml", "tqdm", "tqdm.auto"]
 # vendor/aio (All-In-One + madmom_infer + demucs_infer): çalışırken sys.path'e eklenir
 for pkg in ("allin1_infer", "madmom_infer", "demucs_infer", "eat_mn"):
     hidden += collect_submodules(pkg)
-datas += [("duzenleyici.html", "."), ("canli.html", "."), ("ana.html", "."), ("video.html", "."), ("rcp.html", "."), ("ma3.css", "."), ("font", "font"), ("ekran.js", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", "."), ("tc_lua.lua", ".")]
+datas += [("duzenleyici.html", "."), ("canli.html", "."), ("ana.html", "."), ("video.html", "."), ("rcp.html", "."), ("pdjl.html", "."), ("ma3.css", "."), ("font", "font"), ("ekran.js", "."), ("model", "model"), ("vendor", "vendor"), ("rehber.md", "."), ("efekt_lua.lua", "."), ("tc_lua.lua", ".")]
 
 a = Analysis(["MuzikAnaliz.py"], pathex=[".", "vendor/msst", "vendor/aio", "vendor/eat"], binaries=binaries, datas=datas,
              hiddenimports=hidden, excludes=["tkinter", "PyQt5", "PySide6", "IPython", "torchaudio"],
