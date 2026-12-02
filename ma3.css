@@ -1,11 +1,12 @@
+@font-face{font-family:"Inter";src:url(/font/Inter-Regular.otf) format("opentype");font-weight:400;font-display:swap}@font-face{font-family:"Inter";src:url(/font/Inter-Medium.otf) format("opentype");font-weight:500;font-display:swap}@font-face{font-family:"Inter";src:url(/font/Inter-SemiBold.otf) format("opentype");font-weight:600;font-display:swap}@font-face{font-family:"Inter";src:url(/font/Inter-Bold.otf) format("opentype");font-weight:700;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(/font/JetBrainsMono-Medium.ttf) format("truetype");font-weight:500;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(/font/JetBrainsMono-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
 /* grandMA3 görünümü: tüm sayfalar (ana sayfa, düzenleyici, canlı mod, video) bu dosyayı en son yükler.
    Renkler timecode PNG'si (tc_gorsel.py) ile aynı. */
 :root{
   --bg:#000;--panel:#111;--line:#2c2c2c;--tx:#ebebeb;--mut:#a5a5a5;--acc:#e2be3c;--ok:#3cdc3c;--err:#e04040;--warn:#e2be3c;
   --ma-title:#5e5e5e;--ma-box:#3a3a3a;--ma-box2:#4e4e4e;--ma-head:#282828;--ma-cell:#1e1e1e;--ma-sep:#0c0c0c;
-  --ma-gold:#e2be3c;--ma-green:#28ff28;--ma-navy:#0e165c;--ma-font:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --ma-gold:#e2be3c;--ma-green:#28ff28;--ma-navy:#0e165c;--ma-font:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;--ma-mono:"JetBrains Mono",Consolas,ui-monospace,monospace;
 }
-html,body{background:#000!important;color:var(--tx);font-family:var(--ma-font)!important;color-scheme:dark}
+html,body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01";background:#000!important;color:var(--tx);font-family:var(--ma-font)!important;color-scheme:dark}
 ::selection{background:var(--ma-gold);color:#000}
 /* butonlar: MA3'ün gri, hafif yuvarlak tuşları */
 button,.btn,select{background:var(--ma-box)!important;color:var(--tx)!important;border:1px solid #1a1a1a!important;border-radius:4px!important;

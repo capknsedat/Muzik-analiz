@@ -1021,6 +1021,11 @@ class Handler(BaseHTTPRequestHandler):
             f = {"/": "ana.html", "/video": "video.html", "/canli": "canli.html", "/ma3.css": "ma3.css", "/ekran.js": "ekran.js"}[u.path]
             ct = "text/css; charset=utf-8" if f.endswith(".css") else "text/html; charset=utf-8"
             return self.send(200, open(os.path.join(HERE, f), encoding="utf-8").read(), ct, {"Cache-Control": "no-cache"})
+        if len(parts) == 2 and parts[0] == "font" and re.fullmatch(r"[A-Za-z0-9-]+\.(otf|ttf)", parts[1]):  # yazı tipleri (Inter, JetBrains Mono)
+            fp = os.path.join(HERE, "font", parts[1])
+            if os.path.isfile(fp):
+                with open(fp, "rb") as f:
+                    return self.send(200, f.read(), "font/otf" if fp.endswith(".otf") else "font/ttf", {"Cache-Control": "max-age=86400"})
         if u.path == "/api/program_surum":  # ikinci kopya, açık olanın sürümünü buradan sorar
             return self.send(200, json.dumps({"surum": _surum()}), extra={"Cache-Control": "no-store"})
         if u.path == "/klasik":
