@@ -146,6 +146,22 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 /* galeri açık: galeri alt satırda tam genişlik büyür, Bölüm grupların altına geçer */#ef .body:not(.galkapali) #ef_a_grp{grid-area:1/1}#ef .body:not(.galkapali) #ef_a_tip{grid-area:2/1}#ef .body:not(.galkapali) #ef_a_gal{grid-area:3/1/4/3}
 #ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.onzbuyuk #ef_a_onz{grid-area:1/1/4/3}#ef .body.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef .body.onzbuyuk #ef_cv{flex:1;min-height:0;height:auto!important}/* büyük önizleme: bütün pencere */#ef_onzb{margin-left:6px;padding:1px 8px;font-size:11.5px}#ef_cv{cursor:zoom-in}#ef .body.onzbuyuk #ef_cv{cursor:zoom-out}#ef .body.galkapali #ef_galeri{display:none}
 #ef .body.galkapali #ef_a_gal,#ef .body.galkapali #ef_a_tip{overflow:hidden;padding-top:6px;padding-bottom:6px}#ef .body.galkapali #ef_a_tip{display:flex;align-items:center;gap:8px}#ef .body.galkapali #ef_a_tip h4{margin:0}#ef .body.galkapali #ef_a_tip .row{flex:1;margin:0}
+/* v7.1 programmer düzeni: gruplar | presetler + önizleme | programmer + efekt ayarı, altta galeri */
+#ef .body.v2{grid-template-columns:230px minmax(0,1fr) 460px!important;grid-template-rows:minmax(120px,max-content) minmax(0,1fr) minmax(44px,30%)!important}
+#ef .body.v2.galkapali{grid-template-rows:minmax(120px,max-content) minmax(0,1fr) 44px!important}
+#ef .body.v2 #ef_a_grp{grid-area:1/1/3/2!important}#ef .body.v2 #ef_a_pr{grid-area:1/2!important;max-height:40vh}#ef .body.v2 #ef_a_onz{grid-area:2/2!important}
+#ef .body.v2 #ef_a_ayar{grid-area:1/3/3/4!important}#ef .body.v2 #ef_a_tip{grid-area:3/1!important}#ef .body.v2 #ef_a_gal{grid-area:3/2/4/4!important}
+#ef .body.v2.onzbuyuk #ef_a_onz{grid-area:1/1/4/4!important}
+#ef_prsat .prs{display:flex;align-items:center;gap:4px;margin-bottom:4px;flex-wrap:nowrap;overflow-x:auto}#ef_prsat .prs>b{flex:0 0 64px;font-size:10.5px;letter-spacing:.05em;color:#9aa0aa}
+#ef_prsat .pt{flex:0 0 66px;height:36px;border-radius:3px;background:#1f2229;border:1px solid #343944;padding:2px 5px;font-size:10.5px;line-height:1.15;position:relative;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;user-select:none}
+#ef_prsat .pt:hover{background:#2a2e37}#ef_prsat .pt s{text-decoration:none;font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#8a909a;display:block}#ef_prsat .pt.on{box-shadow:0 0 0 2px #e2be3c}
+#ef_prsat .pt i{position:absolute;right:3px;bottom:3px;width:11px;height:11px;border-radius:2px}
+#ef_progl .pg{display:flex;gap:6px;align-items:flex-start;padding:4px 6px;border-radius:3px;background:#1b1e24;margin-bottom:3px;font-size:11.5px}#ef_progl .pg>b{flex:0 0 74px;color:#e2be3c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ef_progl .tg{display:inline-block;padding:0 5px;border-radius:3px;font-size:10.5px;margin:1px 2px;border:1px solid;cursor:pointer}#ef_progl .tg:hover{text-decoration:line-through}
+#ef .body.v2 #ef_prog{position:sticky;top:0;z-index:3;box-shadow:0 6px 10px #111}
+#ef .body.v2 #ef_gruplar .grp{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:1px 6px;align-items:center}#ef .body.v2 #ef_gruplar .grp>b{grid-column:1;max-width:none!important;width:auto!important;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ef .body.v2 #ef_gruplar .grp>span.mut{grid-column:1/3;grid-row:2;font-size:10.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#ef .body.v2 #ef_gruplar .grp>select{grid-column:2;grid-row:1;font-size:10.5px;padding:0 1px;width:58px!important;min-width:0!important}
+#ef .grp.sec2{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c88}
 #ef_a_gal h4{display:flex;align-items:center;gap:6px}#ef_galac{margin-left:auto}
 #ef_a_onz canvas{flex:1;min-height:0;height:auto!important}#ef_a_ayar>.box{margin-bottom:8px}
 #ef_a_ayar .box.k:not(.akt){display:none}
@@ -287,7 +303,8 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
       <div id="ef_hedef" class="note" style="display:none"></div></div>
-    <div id="ef_a_ayar"><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button><div id="ef_cihazef"></div>
+    <div class="box" id="ef_a_pr"><h4>PRESETLER <span class="mut" style="font-weight:400;font-size:11px" id="ef_prbil"></span></h4><div id="ef_prsat" class="note">"MA3'ten al" ile gelir.</div></div>
+    <div id="ef_a_ayar"><div class="box" id="ef_prog"><h4>PROGRAMMER <span class="mut" style="font-weight:400;font-size:11px">kutuya bu kaydedilir</span><button id="ef_progc" style="margin-left:auto;padding:1px 8px;font-size:11.5px" title="MA3 programmer'ını temizler (ClearAll) ve bu listeyi boşaltır">Clear</button></h4><div id="ef_progl"></div></div><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button><div id="ef_cihazef"></div>
       <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div></div>
       <div class="box" id="ef_apoz" style="display:none;border:1px dashed #e9c46a"></div><div class="box" id="ef_grad" style="display:none;border:1px dashed #c77dff"></div>
       <div id="ef_katmanlar"></div>
@@ -2180,7 +2197,7 @@ function efAdet(k){const g=EF.rig.find(g=>String(k.grup).split(',')[0].trim()===
 // (İki gönderim üst üste binince konsolda eski / yeni komutlar karışıp renkler yarım güncelleniyordu.)
 let EF_GIDIYOR=false,EF_BEKLE=false;
 async function efGonder(){EF.bos=false;if(EF_GIDIYOR){EF_BEKLE=true;return}EF_GIDIYOR=true;
-  try{do{EF_BEKLE=false;const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam()});
+  try{do{EF_BEKLE=false;const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam(),temel:progTemel()});
     if(!ok){efLog(j.hata||'gönderilemedi');break}efLog(j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}while(EF_BEKLE)}finally{EF_GIDIYOR=false}}
 $('#ef_gonder').onclick=efGonder;
 /* LIVE açıkken MA3 ekranında '<kullanıcı> bağlı, konsola dokunmayın' çubuğu; LIVE kapanınca / ekran kapanınca / sayfa kapanınca kalkar */
@@ -2789,8 +2806,8 @@ async function ktYukle(){try{const {ok,j}=await efPost('efekt',{islem:'kutu_list
 async function ktKaydet(){const {ok,j}=await efPost('efekt',{islem:'kutu_kaydet',kutular:KT.liste});if(!ok){msg('Kutular kaydedilemedi: '+(j.hata||''),4000);return false}KT.liste=j.kutular||KT.liste;ktCizListe();return true}
 function ktAc(v){KT.acik=v;document.body.classList.toggle('ktacik',v);$('#ktb').classList.toggle('on',v);try{localStorage.setItem('ed_kt',v?'1':'0')}catch(e){}if(v&&!KT.yuklendi){KT.yuklendi=true;ktYukle()}else ktCizListe()}
 function ktCizListe(){const el=$('#kt');if(!el)return;
-  el.innerHTML='<div class="kth"><b>📦 Kutular</b>sürükle → cue</div>'+(KT.liste.length?KT.liste.map((k,i)=>{const g=[...new Set((k.katmanlar||[]).map(x=>x.grup).filter(Boolean))].join(', ');
-    return `<div class="ktk" draggable="true" data-i="${i}" style="--kr:${k.renk||'#c77dff'}" title="${(k.ad||'').replace(/"/g,'')}\n${(k.katmanlar||[]).map(x=>x.tur+': '+ktKatAd(x)+(x.vurus?' · '+x.vurus+' vuruş':'')).join('\n')}\n\nSürükle: MA3'E GİDEN satırında bir vuruşun üstüne bırak · çift tık: ad · sağ tık: sil"><b>${k.ad||'Kutu'}</b><span>${(k.katmanlar||[]).map(x=>{const t=KT_TR[x.tur]||['?','#aaa'];return `<i style="color:${t[1]}">${t[0]}</i>${ktKatAd(x)}`}).join(' ')}</span><span>${g||'grup yok'}${k.preset?' · P21.'+k.preset:''}</span></div>`}).join(''):'<div class="ktbos">Henüz kutu yok. Konsol → katmanları kur → "📦 Kutuya kaydet".</div>');
+  el.innerHTML='<div class="kth"><b>📦 Kutular</b>sürükle → cue</div>'+(KT.liste.length?KT.liste.map((k,i)=>{const g=[...new Set((k.katmanlar||[]).map(x=>x.grup).concat(((k.temel||{}).prog||[]).map(x=>x.grup)).filter(Boolean))].join(', ');
+    return `<div class="ktk" draggable="true" data-i="${i}" style="--kr:${k.renk||'#c77dff'}" title="${(k.ad||'').replace(/"/g,'')}\n${(k.katmanlar||[]).map(x=>x.tur+': '+ktKatAd(x)+(x.vurus?' · '+x.vurus+' vuruş':'')).join('\n')}\n\nSürükle: MA3'E GİDEN satırında bir vuruşun üstüne bırak · çift tık: ad · sağ tık: sil"><b>${k.ad||'Kutu'}</b><span>${((k.temel||{}).prog||[]).length?'<i style="color:#e2be3c">L</i>'+k.temel.prog.map(x=>[x.at!=null?'At '+x.at:'',...x.presetler].filter(Boolean).join(' ')).join(' · ')+' ':''}${(k.katmanlar||[]).map(x=>{const t=KT_TR[x.tur]||['?','#aaa'];return `<i style="color:${t[1]}">${t[0]}</i>${ktKatAd(x)}`}).join(' ')}</span><span>${g||'grup yok'}${k.preset?' · P21.'+k.preset:''}</span></div>`}).join(''):'<div class="ktbos">Henüz kutu yok. Konsol → katmanları kur → "📦 Kutuya kaydet".</div>');
   el.querySelectorAll('.ktk').forEach(d=>{const i=+d.dataset.i;
     d.ondragstart=e=>{KT.suruk=KT.liste[i];d.classList.add('surukle');try{e.dataTransfer.setData('text/plain','kutu:'+i);e.dataTransfer.effectAllowed='copy'}catch(_){}};
     d.ondragend=()=>{KT.suruk=null;KT.hedef=null;d.classList.remove('surukle');draw()};
@@ -2827,11 +2844,11 @@ async function ktSor(k,h,cx,cy){const p=$('#ktp');let q;
     p.style.display='none';if(!r.ok){msg('Yazılamadı: '+(r.j.hata||''),5000);return}
     try{snapshot()}catch(e){}h.e.kutu={id:k.id,ad:k.ad,renk:k.renk,seq:q.seq,cue:q.cue};dirty=true;draw();msg(`📦 ${k.ad} → Sequence ${q.seq} Cue ${q.cue} yazıldı (${r.j.adet} komut)`,4000)}}
 const KT_RENK=['#c77dff','#4cc9f0','#ffd166','#06d6a0','#ef476f','#f8961e','#90be6d'];
-$('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false);if(!L.length){efLog('Önce bir katman ekle');return}
+$('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false),TM=(typeof progTemel==='function')?progTemel():null;if(!L.length&&!TM){efLog('Programmer boş: grup seç, preset ver ya da efekt ekle');return}
   if(L.some(k=>!k.grup)){efLog('Her katmanın grubu seçili olmalı (kutu o gruba yazar)');return}
-  const vars=L.map(ktKatAd).join(' + ').slice(0,30),ad=prompt('Kutunun adı',vars);if(ad==null)return;
+  const vars=(L.map(ktKatAd).join(' + ')||(TM?TM.prog.map(x=>x.presetler.join(' ')).join(' · '):'')).slice(0,30),ad=prompt('Kutunun adı',vars);if(ad==null)return;
   if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
-  const k={id:Math.random().toString(16).slice(2,12),ad:(ad.trim()||vars).slice(0,30),renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:JSON.parse(JSON.stringify(L.map(k=>({...k,adet:efAdet(k)})))),tarih:Date.now()};
+  const k={id:Math.random().toString(16).slice(2,12),ad:(ad.trim()||vars).slice(0,30),renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:JSON.parse(JSON.stringify(L.map(k=>({...k,adet:efAdet(k)})))),temel:TM?JSON.parse(JSON.stringify(TM)):null,tarih:Date.now()};
   const bos=Math.max(0,...KT.liste.map(x=>+x.preset||0))+1,pn=prompt("MA3'te All preset'e de kaydedilsin mi? Numara yaz (21.x). Boş bırak: yalnız exe'de dursun",KT.liste.some(x=>x.preset)?String(bos):'');
   if(pn&&+pn>0){const {ok,j}=await efPost('efekt',{islem:'kutu_preset',katmanlar:k.katmanlar,bpm:D.bpm,speed_master:hizParam(),no:+pn,ad:k.ad,temel:k.temel||null});
     if(!ok){efLog('Preset yazılamadı: '+(j.hata||'')+' · kutu yalnız exe\'de kaydedildi')}else k.preset=+pn}
@@ -2899,4 +2916,43 @@ function cwKaydetYer(){const w=$('#cw');try{localStorage.setItem('ed_cw',JSON.st
     else if(e.key==='Backspace'){e.preventDefault();e.stopImmediatePropagation();CW.satir=CW.satir.slice(0,-1);cwSatir()}
     else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();cwEkle(e.key)}},true);
   try{if(localStorage.getItem('ed_cw_ac')==='1')setTimeout(()=>cwAc(true),0)}catch(e){}})();
+
+// ---- v7.1 programmer düzeni: çoklu grup seçimi (Ctrl), preset satırları (tıkla: seçili gruplara), programmer listesi ----
+EF.sec=EF.sec||new Set();EF.prog=EF.prog||{};
+const PR_RENK={1:'#ffd166',2:'#06d6a0',3:'#4cc9f0',5:'#c77dff'};
+function efSecAdlar(){const L=[...EF.sec].filter(i=>EF.rig[i]).map(i=>EF.rig[i].ad);return L.length?L:(EF.rig[EF.onz]?[EF.rig[EF.onz].ad]:[])}
+const grKom=g=>/^\d+(\.\d+)?$/.test(g)?'Group '+g:'Group "'+String(g).replace(/"/g,'')+'"';
+function efSecIsaretle(){const el=$('#ef_gruplar');if(el)el.querySelectorAll('.grp').forEach(d=>{const i=+d.dataset.gi;d.classList.toggle('sec2',EF.sec.has(i)&&i!==EF.onz)});
+  const b=$('#ef_prbil');if(b)b.textContent=EF.rig.length?'seçili: '+efSecAdlar().join(', ')+' · tıkla: At Preset · Ctrl+tık grup: çoklu':''}
+function efPrSatirCiz(){const el=$('#ef_prsat');if(!el)return;const P=EF.presetler||[];if(!P.length){el.className='note';el.textContent='"MA3\'ten al" ile gelir.';return}el.className='';
+  const son=new Set(efSecAdlar().flatMap(g=>Object.values((EF.prog[g]||{}).pr||{}).map(x=>x.v)));
+  el.innerHTML=[1,2,3,4,5].filter(h=>P.some(p=>p.havuz===h)).map(h=>`<div class="prs"><b>${(PR_HAVUZ[h]||'').toUpperCase()}</b>${P.filter(p=>p.havuz===h).map(p=>{const v=p.havuz+'.'+p.no;
+    return `<div class="pt${son.has(v)?' on':''}" draggable="true" data-v="${v}" data-ad="${String(p.ad).replace(/"/g,'')}" title="${v} ${String(p.ad).replace(/"/g,'')}\nTıkla: seçili gruplara At Preset ${v}\nSürükle: renk kartına"><s>${v}</s>${p.ad}<i style="background:${h===4?rgbHex('P'+v):PR_RENK[h]}"></i></div>`}).join('')}</div>`).join('');
+  el.querySelectorAll('.pt').forEach(c=>{c.onclick=()=>efPresetVer(c.dataset.v,c.dataset.ad);
+    c.ondragstart=e=>{PR_SURUK='P'+c.dataset.v;try{e.dataTransfer.setData('text/plain','P'+c.dataset.v);e.dataTransfer.effectAllowed='copy'}catch(_){}};c.ondragend=()=>{PR_SURUK=null}});efSecIsaretle()}
+async function efPresetVer(v,ad){const G=efSecAdlar();if(!G.length){msg('Önce grup seç (MA3\'ten al)',3000);return}
+  const h=+v.split('.')[0];G.forEach(g=>{const o=EF.prog[g]=EF.prog[g]||{pr:{}};o.pr=o.pr||{};o.pr[h]={v,ad}});progCiz();efPrSatirCiz();
+  const k=G.map(grKom).join(' + ')+' At Preset '+v;try{const {ok,j}=await efPost('efekt',{islem:'komut',komut:k});msg(ok?'⌨ '+k:'Gönderilemedi: '+(j.hata||''),ok?1800:5000)}catch(e){msg('Gönderilemedi: '+e,5000)}}
+function progTemel(){const L=Object.entries(EF.prog).map(([g,o])=>({grup:g,presetler:Object.keys(o.pr||{}).sort().map(h=>o.pr[h].v),at:o.at??null})).filter(x=>x.presetler.length||x.at!=null);return L.length?{prog:L}:null}
+function progCiz(){const el=$('#ef_progl');if(!el)return;const fx={};(D?efKatmanlar():[]).filter(k=>k.acik!==false).forEach(k=>String(k.grup||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(g=>(fx[g]=fx[g]||[]).push(k)));
+  const gs=[...new Set([...Object.keys(EF.prog),...Object.keys(fx)])];
+  if(!gs.length){el.innerHTML='<div class="note" style="margin:0">Boş. Grup seç, presete tıkla ya da Command wing\'den At yaz; efekt ekle.</div>';return}
+  el.innerHTML=gs.map(g=>{const o=EF.prog[g]||{},t=[];if(o.at!=null)t.push(`<span class="tg" data-g="${g}" data-s="at" style="border-color:#ffd166;color:#ffd166">At ${o.at}</span>`);
+    Object.keys(o.pr||{}).sort().forEach(h=>{const p=o.pr[h];t.push(`<span class="tg" data-g="${g}" data-s="${h}" style="border-color:${+h===4?rgbHex('P'+p.v):PR_RENK[h]};color:${+h===4?rgbHex('P'+p.v):PR_RENK[h]}">${p.v} ${p.ad}</span>`)});
+    (fx[g]||[]).forEach(k=>t.push(`<span class="tg" style="border-color:#4cc9f0;color:#4cc9f0;cursor:default" title="efekt katmanı">FX ${ktKatAd(k)}</span>`));
+    return `<div class="pg"><b title="${g}">${g}</b><span>${t.join('')}</span></div>`}).join('');
+  el.querySelectorAll('.tg[data-s]').forEach(t=>t.onclick=()=>{const o=EF.prog[t.dataset.g];if(!o)return;if(t.dataset.s==='at')delete o.at;else delete (o.pr||{})[t.dataset.s];progCiz();efPrSatirCiz();msg('Listeden çıkarıldı (MA3 programmer\'ında değer kalır: Clear ile temizle)',3500)})}
+$('#ef_progc').onclick=async()=>{EF.prog={};progCiz();efPrSatirCiz();try{await efPost('efekt',{islem:'komut',komut:'ClearAll'})}catch(e){}msg('Programmer temizlendi',2000)};
+// Command wing'den giden "Group ... At n" satırı programmer listesine yazılır
+function progWing(k){const m=/^(.*?)\s+At\s+(Full|\d+(?:\.\d+)?)\s*$/i.exec(k||'');if(/^(Clear|ClearAll)$/i.test(k||'')&&false)return;
+  let G=[];if(m&&/Group/i.test(m[1])){G=m[1].split(/\s*\+\s*/).map(x=>x.replace(/^Group\s+/i,'').replace(/"/g,'').trim()).map(x=>{const g=EF.rig.find(r=>String(r.no)===x||r.ad===x);return g?g.ad:x})}
+  else if(m&&!m[1].trim())G=efSecAdlar();if(!m||!G.length)return;const v=/full/i.test(m[2])?100:Math.max(0,Math.min(100,+m[2]));
+  G.forEach(g=>{(EF.prog[g]=EF.prog[g]||{pr:{}}).at=v});progCiz()}
+{const eski=cwGonder;cwGonder=async k=>{progWing(String(k||'').trim());return eski(k)}}
+// grup tıklama: Ctrl/Cmd = çoklu seçim
+(()=>{const el=$('#ef_gruplar');if(!el)return;el.addEventListener('click',e=>{const d=e.target.closest('.grp');if(!d||e.target.closest('select'))return;const i=+d.dataset.gi;
+  if(e.ctrlKey||e.metaKey){if(EF.sec.has(i))EF.sec.delete(i);else EF.sec.add(i);if(!EF.sec.size)EF.sec.add(i)}else{EF.sec=new Set([i])}efSecIsaretle();efPrSatirCiz()},true)})();
+{const eskiP=efPresetCiz;efPresetCiz=function(){try{eskiP()}catch(e){}const o=$('#ef_presetler');if(o)o.style.display='none';efPrSatirCiz()}}
+{const eskiC=efCiz;efCiz=function(){const r=eskiC.apply(this,arguments);try{progCiz()}catch(e){}return r}}
+setTimeout(()=>{const b=$('#ef .body');if(b)b.classList.add('v2');progCiz();efPrSatirCiz()},0);
 </script></body></html>

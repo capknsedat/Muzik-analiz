@@ -813,6 +813,21 @@ def temel_komutlari(katmanlar, temel=None):
     temel: {"dim_preset": "1.1"} -> kutunun bütün gruplarına o preset; yoksa relative dimmer'lı gruplara Dimmer 100.
     Döner: ClearAll ile başlayan seçim + değer satırları (efekt komutları bunun üstüne ClearAll'sız eklenir) ya da []."""
     temel = temel if isinstance(temel, dict) else {}
+    # Programmer'da elle verilenler (Konsol: preset satırları / Command wing): grup grup preset çağrıları + absolute dimmer
+    prog = []
+    for x in (temel.get("prog") or [])[:16]:
+        if not isinstance(x, dict) or not _grup_komutu(x.get("grup") or ""):
+            continue
+        prs = [str(p).strip() for p in (x.get("presetler") or [])[:12]
+               if str(p).strip().count(".") == 1 and all(y.isdigit() for y in str(p).strip().split("."))]
+        at = x.get("at")
+        try:
+            at = None if at in (None, "") else max(0, min(100, float(at)))
+        except (TypeError, ValueError):
+            at = None
+        if prs or at is not None:
+            prog.append((str(x["grup"]).strip(), prs, at))
+    elle = {g for g, prs, at in prog if at is not None or any(p.startswith("1.") for p in prs)}
     pr = str(temel.get("dim_preset") or "").strip()
     if pr and not all(x.isdigit() for x in pr.split(".")) or pr.count(".") > 1:
         pr = ""
@@ -822,11 +837,17 @@ def temel_komutlari(katmanlar, temel=None):
     for k in katmanlar or []:
         if pr or _rel_dimmer(k):
             for g in str(k.get("grup") or "").split(","):
-                if g.strip() and g.strip() not in gr:
+                if g.strip() and g.strip() not in gr and g.strip() not in elle:  # elle dimmer verildiyse o kalır
                     gr.append(g.strip())
-    if not gr:
+    if not gr and not prog:
         return []
     out = ["ClearAll"]
+    for g, prs, at in prog:
+        out.append(_grup_komutu(g))
+        out += [f"At Preset {p}" for p in prs]
+        if at is not None:
+            out.append(f'Attribute "Dimmer" At {at:g}')
+        out.append("ClearSelection")
     for g in gr[:16]:
         out += [_grup_komutu(g), f"At Preset {pr}" if pr else 'Attribute "Dimmer" At 100', "ClearSelection"]
     return out

@@ -530,6 +530,16 @@ def test_relative_taban():
         ['Group "A"', 'Attribute "Dimmer" At 100', "ClearSelection", 'Group "B"', 'Attribute "Dimmer" At 100', "ClearSelection"]
 
 
+def test_programmer_tabani():
+    import efekt
+    t = {"prog": [{"grup": "Spot", "presetler": ["4.3", "2.2", "bozuk", "1"], "at": 100}, {"grup": "Wash", "presetler": ["1.1"]}, {"grup": "", "at": 5}]}
+    k = efekt.temel_komutlari([{"tur": "dimmer", "sekil": "titreme", "grup": "Spot"}, {"tur": "dimmer", "sekil": "titreme", "grup": "Strike"}], t)
+    assert k == ["ClearAll", 'Group "Spot"', "At Preset 4.3", "At Preset 2.2", 'Attribute "Dimmer" At 100', "ClearSelection",
+                 'Group "Wash"', "At Preset 1.1", "ClearSelection", 'Group "Strike"', 'Attribute "Dimmer" At 100', "ClearSelection"]
+    k = efekt.sequence_komutlari([], 120, 3, 2, temel=t)  # efektsiz look da cue'ya yazılır
+    assert k[0] == "ClearAll" and "At Preset 4.3" in k and "Store Sequence 3 Cue 2 /o /nc" in k
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):
