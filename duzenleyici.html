@@ -272,6 +272,44 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #ef_gruplar .yet{display:block;white-space:normal;font-size:10.5px;color:var(--acc);opacity:.85;margin-top:1px}
 #ef_cihaz:empty{display:none}#ef_cihaz{flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-top:4px;padding:3px 8px;border:1px solid #333;border-radius:4px;background:#141414;font-size:11.5px;white-space:nowrap;overflow:hidden;cursor:help}
 #ef_cihaz b{color:var(--acc)}#ef_cihaz>span:first-of-type{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;color:#bbb}#ef_cihaz .uyar{color:#ffc04d;flex:0 0 auto}#ef_cihaz button{flex:0 0 auto;padding:1px 8px;font-size:11px}
+
+/* ---- v7.1 Büyük konsol (tam ekran): müzik üstte, MA3'e giden + kutular altında; Gruplar | Preset pool + Efekt tipleri | Önizleme + Programmer | Command wing ---- */
+#ef.tam{left:0!important;right:0!important;bottom:0!important;width:auto!important;max-width:none!important;border-radius:0;border:0;border-top:2px solid #e2be3c;box-shadow:none}
+#ef.tam #ef_ray,#ef.tam .tut,#ef.tam .esek,#ef.tam>header>.mut{display:none!important}
+#ef.tam>header{cursor:default;gap:8px;min-height:36px}
+#ef .tamb{display:none}#ef.tam .tamb{display:inline-flex}#ef .cekb{display:none}#ef.cekmece .cekb{display:inline-flex}
+#ef.tam #ef_tlw{display:flex!important;flex-wrap:wrap;padding:6px 8px 0;gap:6px 8px}
+#ef.tam #ef_tlw .tlad{font-size:11px;font-weight:700;letter-spacing:.06em;color:#b9bdc5}
+#ef.tam #ef_tl{flex:1 1 100%;order:9;height:64px!important;max-height:64px}
+#ef_lnw{display:none}#ef.tam #ef_lnw{display:block;padding:4px 8px 0}
+#ef_lnh{font-size:11px;font-weight:700;letter-spacing:.06em;color:#b9bdc5;cursor:pointer;user-select:none;display:flex;gap:8px;align-items:center}#ef_lnh .mut{font-weight:400;letter-spacing:0}
+#ef_ln{display:block;width:100%;background:#15171b;border:1px solid #262930;border-radius:3px;margin-top:3px}#ef_ln.hedef{outline:2px dashed #e2be3c}
+#ef_lnw.kapali #ef_ln{display:none}
+#ef.tam .body.v2{margin-left:0!important;padding:6px 8px;gap:6px;grid-template-columns:200px minmax(0,1fr) minmax(0,.85fr) var(--cww,480px)!important;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto!important}
+#ef.tam.cwyok .body.v2{grid-template-columns:200px minmax(0,1fr) minmax(0,1fr)!important}
+#ef.tam .body.v2>*{display:none!important}
+#ef.tam .body.v2 #ef_a_kt,#ef.tam .body.v2 #ef_a_grp,#ef.tam .body.v2 #ef_a_pr,#ef.tam .body.v2 #ef_a_ayar,#ef.tam .body.v2 #ef_a_prog,#ef.tam .body.v2 #ef_a_tip,#ef.tam .body.v2 #ef_a_gal{display:block!important}
+#ef.tam .body.v2 #ef_a_onz{display:flex!important}#ef.tam:not(.cwyok) .body.v2 #ef_a_cw{display:flex!important}
+#ef.tam .body.v2 #ef_a_kt{grid-area:1/1/2/-1!important;display:flex!important;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px 8px}
+#ef.tam .body.v2 #ef_a_kt h4{margin:0!important;white-space:nowrap;flex:none}#ef.tam .body.v2 #ef_a_kt h4 .mut{display:none}
+#ef.tam .body.v2 #ef_a_kt #ef_kt{display:flex;flex-wrap:nowrap;gap:6px}#ef.tam .body.v2 #ef_a_kt .ktk{width:150px;flex:none;margin:0}
+#ef.tam .body.v2 #ef_a_grp{grid-area:2/1/4/2!important}
+#ef.tam .body.v2 #ef_a_pr{grid-area:2/2!important;max-height:none!important}
+#ef.tam .body.v2 #ef_a_ayar{grid-area:3/2!important}
+#ef.tam .body.v2 #ef_a_onz{grid-area:2/3!important}
+#ef.tam .body.v2 #ef_a_prog{grid-area:3/3!important;overflow:auto}
+#ef.tam .body.v2 #ef_a_tip{grid-area:4/1!important;padding-top:4px;padding-bottom:4px}
+#ef.tam .body.v2 #ef_a_gal{grid-area:4/2/5/4!important;padding-top:4px;padding-bottom:4px;overflow:hidden}
+#ef.tam .body.v2 #ef_a_cw{grid-area:2/4/5/5!important;flex-direction:column;position:relative;padding:0;overflow:visible}
+#ef.tam .body.v2.onzbuyuk>*{display:none!important}#ef.tam .body.v2.onzbuyuk #ef_a_onz{display:flex!important;grid-area:2/1/5/-1!important}
+#ef_a_cw>h4{display:flex;align-items:center;gap:5px;margin:0;padding:4px 8px}#ef_a_cw>h4 button{padding:1px 8px;font-size:12px}#ef_a_cw>h4 .bos{flex:1}
+#ef_a_cw .rs{position:absolute;left:-6px;top:0;bottom:0;width:9px;cursor:ew-resize;z-index:3;display:flex;align-items:center;justify-content:center}#ef_a_cw .rs:after{content:"";width:3px;height:44px;border-radius:2px;background:#e2be3c;opacity:.7}
+#cw.gomuk{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;flex:1;min-width:0!important;min-height:0!important;resize:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;display:flex!important;flex-direction:column;z-index:0}
+#cw.gomuk>header{display:none}
+#cw_ekr{flex:0 0 auto;margin:5px 6px 0;background:#000;border:1px solid #333;border-radius:3px;padding:4px 8px;font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.45;color:#9aa0aa;min-height:22px;max-height:92px;overflow:hidden}
+#cw_ekr .ok{color:#5fd07a}#cw_ekr .er{color:#ff6b6b}#cw_ekr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ef.tam #ef_livel{margin-left:6px}
+#ef.tam #ef_prog h4>.mut{display:none}#ef.cekmece #ef_prog h4{flex-wrap:wrap}#ef.tam #ef_prog h4 button{white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -2912,14 +2950,22 @@ async function ktYaz0(k,h,q){const p=$('#ktp');
     let r;try{r=k.preset?await efPost('efekt',{islem:'cue_preset',gruplar:gr,no:k.preset,seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad})
       :await efPost('efekt',{islem:'sequence',katmanlar:L,bpm:D.bpm,speed_master:hizParam(),seq:q.seq,cue:String(q.cue),ad:q.ad||k.ad,temel:k.temel||null})}catch(e){r={ok:false,j:{hata:String(e)}}}
     p.style.display='none';if(!r.ok){msg('Yazılamadı: '+(r.j.hata||''),5000);return}
-    try{snapshot()}catch(e){}h.e.kutu={id:k.id,ad:k.ad,renk:k.renk,seq:q.seq,cue:q.cue};dirty=true;draw();msg(`📦 ${k.ad} → Sequence ${q.seq} Cue ${q.cue} yazıldı (${r.j.adet} komut)`,4000)}
+    try{snapshot()}catch(e){}h.e.kutu={id:k.id,ad:k.ad,renk:k.renk,seq:q.seq,cue:q.cue};dirty=true;draw();msg(`📦 ${k.ad} → Sequence ${q.seq} Cue ${q.cue} yazıldı (${r.j.adet} komut)`,4000);
+    try{await ktYerAdi(k,h.s,q)}catch(e){}}
+/* v7.1: kutu (ve preset'i) bırakıldığı sequence + cue'nun adını alır; ikinci, üçüncü cue'ya bırakılınca adın sonuna eklenir ("Lead Cue 7 + Drop Cue 2") */
+async function ktYerAdi(k,s,q){const sa=(s&&s.ad)||('Seq '+q.seq),ca=q.ad&&q.ad.trim()?q.ad.trim():'Cue '+q.cue,yer=(ca.toLowerCase().startsWith(sa.toLowerCase())?ca:sa+' '+ca).replace(/["\\]/g,'').trim();
+  const K=KT.liste.find(x=>x.id===k.id)||k;K.yerler=K.yerler||[];if(K.yerler.includes(yer))return;K.yerler.push(yer);
+  K.ad=K.yerler.join(' + ');if(K.ad.length>60)K.ad=K.ad.slice(0,59)+'…';
+  D.seritler.forEach(L=>L.olaylar.forEach(e=>{if(e.kutu&&e.kutu.id===K.id)e.kutu.ad=K.ad}));
+  await ktKaydet();if(K.preset)try{await efPost('efekt',{islem:'komut',komut:`Label Preset 21.${K.preset} "${K.ad.slice(0,30)}"`})}catch(e){}
+  try{ktCizKonsol()}catch(e){}TLC.anahtar='';draw()}
 const KT_RENK=['#c77dff','#4cc9f0','#ffd166','#06d6a0','#ef476f','#f8961e','#90be6d'];
 $('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false),TM=(typeof progTemel==='function')?progTemel():null;if(!L.length&&!TM){efLog('Programmer boş: grup seç, preset ver ya da efekt ekle');return}
   if(L.some(k=>!k.grup)){efLog('Her katmanın grubu seçili olmalı (kutu o gruba yazar)');return}
   const vars=(L.map(ktKatAd).join(' + ')||(TM?TM.prog.map(x=>x.presetler.join(' ')).join(' · '):'')).slice(0,30),ad=prompt('Kutunun adı',vars);if(ad==null)return;
   if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
   const k={id:Math.random().toString(16).slice(2,12),ad:(ad.trim()||vars).slice(0,30),renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:JSON.parse(JSON.stringify(L.map(k=>({...k,adet:efAdet(k)})))),temel:TM?JSON.parse(JSON.stringify(TM)):null,tarih:Date.now()};
-  const bos=Math.max(0,...KT.liste.map(x=>+x.preset||0))+1,pn=prompt("MA3'te All preset'e de kaydedilsin mi? Numara yaz (21.x). Boş bırak: yalnız exe'de dursun",KT.liste.some(x=>x.preset)?String(bos):'');
+  const bos=Math.max(0,...KT.liste.map(x=>+x.preset||0))+1,pn=String(bos);/* v7.1: her kutu kendiliğinden All preset 21.x'e gider (sorulmaz) */
   if(pn&&+pn>0){const {ok,j}=await efPost('efekt',{islem:'kutu_preset',katmanlar:k.katmanlar,bpm:D.bpm,speed_master:hizParam(),no:+pn,ad:k.ad,temel:k.temel||null});
     if(!ok){efLog('Preset yazılamadı: '+(j.hata||'')+' · kutu yalnız exe\'de kaydedildi')}else k.preset=+pn}
   KT.liste.push(k);if(await ktKaydet()){efLog(`📦 "${k.ad}" kutuya kaydedildi (${L.length} katman${k.preset?', Preset 21.'+k.preset:''}). Timeline'da 📦 Kutular'dan cue'ya sürükle.`);if(!KT.acik)ktAc(true)}};
@@ -2928,6 +2974,7 @@ if(KT.acik)setTimeout(()=>ktAc(true),0);
 
 // ---- Command wing (grandMA3 onPC): sağ yarı. Komut satırını burada yazarsın, Please konsola gönderir (OSC). Faderlar / encoder'lar şimdilik görüntü ----
 const CW={satir:'',ma:false,son:[]};
+/* wing ayrı pencereye (2. ekrana) taşınınca öğeleri orada da bul */var CWP=null;function cwq(s){return $(s)||(CWP&&!CWP.closed?CWP.document.querySelector(s):null)}
 // [etiket, x, y, w, h, tür, değer]  tür: k=anahtar kelime (satıra), a=hemen gönder, n=sayı/işaret, p=please, c=clear, e=esc, f=full, o=oops, m=MA, x=pasif
 const CW_TUS=(()=>{const T=[],X0=760,S=(l,x,y,w,h,t,v)=>T.push([l,x-X0,y,w,h,t,v]);
   [['PREV',776,16,'a','Previous'],['NEXT',839,16,'a','Next'],['SET',776,80,'x'],['UP',839,80,'x'],['SELFIX',776,143,'k','SelFix'],['DOWN',839,143,'x']].forEach(([l,x,y,t,v])=>S(l,x,y,63,63,t,v));
@@ -2944,7 +2991,7 @@ const CW_TUS=(()=>{const T=[],X0=760,S=(l,x,y,w,h,t,v)=>T.push([l,x-X0,y,w,h,t,v
   S('XKEYS',1803,343,62,62,'x');S('LIST',1803,426,62,62,'x');S('MENU',1910,343,62,62,'x');
   [['PAUSE',1256,'a','Pause'],['GO-',1320,'a','Go-'],['GO',1384,'a','Go+']].forEach(([l,x,t,v])=>S(l,x,533,63,62,t,v));
   S('MA',1488,533,62,62,'m');S('LEARN',1592,533,63,62,'x');S('<<<',1656,533,63,62,'a','<<<');S('>>>',1720,533,63,62,'a','>>>');return T})();
-function cwKur(){const y=$('#cw_y');let h='';
+function cwKur(){const y=cwq('#cw_y');let h='';
   [915,1120,1325,1530,1735].forEach(x=>{h+=`<div class="enc" style="left:${x-760}px;top:16px;width:190px;height:190px"><i></i><b></b></div><div class="t pas" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px">PUSH</div>`});
   [1288,1352,1416,1480,1561,1625,1689,1753].forEach((x,i)=>{h+=`<div class="yu" style="left:${x-16-760}px;top:285px;width:32px;height:32px">${291+i}</div>`});
   h+=`<div class="yu" style="left:${1924-760}px;top:285px;width:32px;height:32px">GM</div>`;
@@ -2952,10 +2999,10 @@ function cwKur(){const y=$('#cw_y');let h='';
   h+=`<div class="lw" style="left:${1923-760}px;top:663px;width:61px;height:184px" title="Level wheel (görüntü)"></div>`;
   CW_TUS.forEach(([l,x,yy,w,hh,t],i)=>{h+=`<div class="t${t==='x'?' pas':''}${t==='m'?' ma':''}" data-i="${i}" style="left:${x}px;top:${yy}px;width:${w}px;height:${hh}px" title="${t==='x'?'şimdilik görüntü':''}">${l}</div>`});
   y.innerHTML=h;y.querySelectorAll('.t[data-i]').forEach(d=>d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])});cwSatir();cwOlcek()}
-function cwSatir(){const el=$('#cw_cl');if(!el)return;el.innerHTML=(CW.satir?CW.satir.replace(/</g,'&lt;'):'<s>'+(CW.son[0]?'son: '+CW.son[0]:'komut satırı')+'</s>')+'<span style="animation:none">_</span>';$('#cw').querySelectorAll('.t.ma').forEach(d=>d.classList.toggle('on',CW.ma))}
+function cwSatir(){const el=cwq('#cw_cl');if(!el)return;el.innerHTML=(CW.satir?CW.satir.replace(/</g,'&lt;'):'<s>'+(CW.son[0]?'son: '+CW.son[0]:'komut satırı')+'</s>')+'<span style="animation:none">_</span>';cwq('#cw').querySelectorAll('.t.ma').forEach(d=>d.classList.toggle('on',CW.ma))}
 function cwEkle(t){let s=CW.satir;if(/^[A-Za-z]/.test(t)&&s&&!/\s$/.test(s))s+=' ';CW.satir=(s+t).replace(/\s{2,}/g,' ');cwSatir()}
 async function cwGonder(k){k=String(k||'').trim();if(!k)return;CW.son.unshift(k);CW.son=CW.son.slice(0,20);
-  try{const {ok,j}=await efPost('efekt',{islem:'komut',komut:k});msg(ok?'⌨ '+k:'Gönderilemedi: '+(j.hata||''),ok?1800:5000)}catch(e){msg('Gönderilemedi: '+e,5000)}cwSatir()}
+  CW.sonH=null;try{const {ok,j}=await efPost('efekt',{islem:'komut',komut:k});if(!ok)CW.sonH=j.hata||'gönderilemedi';msg(ok?'⌨ '+k:'Gönderilemedi: '+(j.hata||''),ok?1800:5000)}catch(e){CW.sonH=String(e);msg('Gönderilemedi: '+e,5000)}cwSatir()}
 function cwTus([l,,,,,t,v]){if(t==='x')return;
   if(t==='m'){CW.ma=!CW.ma;cwSatir();return}
   if(t==='n'){cwEkle(v);return}
@@ -2966,14 +3013,14 @@ function cwTus([l,,,,,t,v]){if(t==='x')return;
   if(t==='o'){CW.satir='';cwGonder('Oops');return}
   if(t==='e'){CW.satir='';cwSatir();return}
   if(t==='c'){if(CW.satir){CW.satir='';cwSatir()}else cwGonder('Clear');return}}
-function cwOlcek(){const a=$('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/1240,a.clientHeight/960);$('#cw_y').style.transform=`scale(${s})`}
-function cwAc(v){const w=$('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);$('#ef_cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
+function cwOlcek(){const a=cwq('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/1240,a.clientHeight/960);cwq('#cw_y').style.transform=`scale(${s})`}
+function cwAc(v){const w=cwq('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);$('#ef_cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
     let p={x:innerWidth-660,y:90,w:640,h:560};try{Object.assign(p,JSON.parse(localStorage.getItem('ed_cw')||'{}'))}catch(e){}
     Object.assign(w.style,{left:Math.max(0,Math.min(innerWidth-200,p.x))+'px',top:Math.max(0,Math.min(innerHeight-60,p.y))+'px',width:p.w+'px',height:p.h+'px'})}
     setTimeout(cwOlcek,0)}
   try{localStorage.setItem('ed_cw_ac',v?'1':'0')}catch(e){}}
-function cwKaydetYer(){const w=$('#cw');try{localStorage.setItem('ed_cw',JSON.stringify({x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight}))}catch(e){}}
-(()=>{const w=$('#cw'),h=$('#cw_h');let d=null;
+function cwKaydetYer(){const w=cwq('#cw');try{localStorage.setItem('ed_cw',JSON.stringify({x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight}))}catch(e){}}
+(()=>{const w=cwq('#cw'),h=$('#cw_h');let d=null;
   h.addEventListener('mousedown',e=>{if(e.target.id==='cw_x')return;d={x:e.clientX-w.offsetLeft,y:e.clientY-w.offsetTop};e.preventDefault()});
   addEventListener('mousemove',e=>{if(!d)return;w.style.left=Math.max(0,Math.min(innerWidth-80,e.clientX-d.x))+'px';w.style.top=Math.max(0,Math.min(innerHeight-30,e.clientY-d.y))+'px'});
   addEventListener('mouseup',()=>{if(d){d=null;cwKaydetYer()}});
@@ -3082,14 +3129,14 @@ setTimeout(()=>{try{ktCizKonsol()}catch(e){}},0);
   [['look','Look'],['efekt','Efekt'],['kutu','📦 Kutular']].forEach(([k,a])=>{const e=document.createElement('span');e.className='esek';e.dataset.t=k;e.textContent=a;hd.insertBefore(e,$('#ef_cwb'));e.onclick=()=>efSekme(k)});
   let h=0;try{h=+localStorage.getItem('ef_h')||0}catch(_){}const yuk=v=>{v=Math.max(220,Math.min(innerHeight-120,v));document.documentElement.style.setProperty('--efh',v+'px');try{localStorage.setItem('ef_h',v)}catch(_){}yer()};
   // gömülü (ana ekran) modda çekmece sadece orta sütunu kaplar: soldaki müzikler ve sağdaki video/setlist açık kalır
-  const yer=()=>{const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--efh'))||innerHeight*.5;ef.style.setProperty('height',v+'px','important');requestAnimationFrame(()=>ef.classList.toggle('dar',ef.offsetWidth>0&&ef.offsetWidth<1250));
+  const yer=()=>{if(ef.classList.contains('tam'))return;const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--efh'))||innerHeight*.5;ef.style.setProperty('height',v+'px','important');requestAnimationFrame(()=>ef.classList.toggle('dar',ef.offsetWidth>0&&ef.offsetWidth<1250));
     let F=null;try{F=document.body.classList.contains('gomulu')&&frameElement}catch(_){}if(!F)return;const r=F.getBoundingClientRect(),W=F.ownerDocument.defaultView;
     ef.style.setProperty('left',r.left+'px','important');ef.style.setProperty('right',(W.innerWidth-r.right)+'px','important');ef.style.setProperty('bottom',(W.innerHeight-r.bottom)+'px','important')};
   try{if(frameElement)frameElement.ownerDocument.defaultView.addEventListener('resize',yer)}catch(_){}addEventListener('resize',yer);
   yuk(h||Math.round(innerHeight*.5));
-  hd.addEventListener('mousedown',e=>{if(e.target.closest('button,.esek,select,input'))return;e.preventDefault();const y0=e.clientY,h0=ef.offsetHeight;
+  hd.addEventListener('mousedown',e=>{if(ef.classList.contains('tam')||e.target.closest('button,.esek,select,input,label'))return;e.preventDefault();const y0=e.clientY,h0=ef.offsetHeight;
     const mm=ev=>yuk(h0+(y0-ev.clientY)),mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu);try{resize()}catch(_){}};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
-  hd.addEventListener('dblclick',e=>{if(e.target.closest('button,.esek'))return;yuk(ef.offsetHeight>innerHeight*.6?innerHeight*.4:innerHeight*.75)});
+  hd.addEventListener('dblclick',e=>{if(ef.classList.contains('tam')||e.target.closest('button,.esek'))return;yuk(ef.offsetHeight>innerHeight*.6?innerHeight*.4:innerHeight*.75)});
   new MutationObserver(()=>{const a=ef.style.display==='flex';if(a)yer();document.body.classList.toggle('efacik',a);try{resize()}catch(_){}}).observe(ef,{attributes:true,attributeFilter:['style']});
   const ray=document.createElement('nav');ray.id='ef_ray';ef.insertBefore(ray,b);
   ray.innerHTML=[['look','1','Grup + Look','grup seç, At, renk, pozisyon'],['efekt','2','Efekt','dimmer, renk, pozisyon efekti'],['kutu','3','Kutular','kaydet, timeline\'a sürükle']].map(([k,n,a,i])=>`<div class="ad" data-t="${k}"><span class="n">${n}</span><b>${a}</b><i>${i}</i></div>`).join('<div class="ok3">▾</div>')
@@ -3120,4 +3167,99 @@ setTimeout(()=>{try{ktCizKonsol()}catch(e){}},0);
   let t='look';try{t=localStorage.getItem('ef_sek')||'look'}catch(_){}efSekme(t)})();
 function efSekme(k){const b=$('#ef .body');if(!b)return;['look','efekt','kutu'].forEach(x=>b.classList.toggle('t-'+x,x===k));b.getRootNode().querySelectorAll('#ef .esek,#ef_ray .ad[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===k));try{localStorage.setItem('ef_sek',k)}catch(_){}
   if(k==='kutu')try{ktCizKonsol()}catch(_){}EF._izC={}}
+
+const LNC={k:'',img:null,sat:[]};
+// ---- v7.1 Büyük konsol (tam ekran, onaylı taslak): müzik üstte, ▾ MA3'E GİDEN şeritleri + kutular, Gruplar | Preset pool + Efekt tipleri | Önizleme + Programmer | Command wing ----
+(()=>{const ef=$('#ef'),hd=$('#ef>header'),b=$('#ef .body');if(!ef||!hd||!b)return;
+  let tam=true;try{tam=localStorage.getItem('ef_tam')!=='0'}catch(_){}
+  // üst bar: LIVE + MA3'e gönder, Büyük ekran / Küçült
+  const gon=document.createElement('button');gon.className='main tamb';gon.textContent="MA3'e gönder";gon.title="Bütün MA3'e giden şeritleri masaya gönderir (timeline'daki MA3'e gönder ile aynı)";gon.onclick=()=>{try{$('#gonder').click()}catch(_){}};
+  const kuc=document.createElement('button');kuc.className='tamb';kuc.textContent='⤡ Küçült';kuc.title='Çekmeceye dön (timeline üstte görünür)';
+  const buy=document.createElement('button');buy.className='cekb';buy.textContent='⤢ Büyük ekran';buy.title='Konsolu tam ekran aç';
+  const sp=document.createElement('span');sp.className='tamb';sp.style.flex='1';
+  const cwb=$('#ef_cwb');hd.insertBefore(sp,cwb);hd.insertBefore(gon,sp);hd.insertBefore(buy,cwb);hd.insertBefore(kuc,cwb);
+  const livel=$('#ef_livel'),liveYer=livel&&livel.parentNode,liveSon=livel&&livel.nextSibling;
+  // müzik şeridinin başlığı
+  const tlw=$('#ef_tlw');if(tlw){const a=document.createElement('span');a.className='tlad tamb';a.textContent='MÜZİK';tlw.insertBefore(a,tlw.firstChild)}
+  // MA3'E GİDEN şeritleri (aç / kapa), kutu cue'ya buradan da bırakılır
+  const lw=document.createElement('div');lw.id='ef_lnw';lw.innerHTML='<div id="ef_lnh"><span id="ef_lnok">▾</span> MA3\'E GİDEN <span class="mut">aç / kapat · kutuyu bir cue\'nun üstüne bırak: o sequence\'ın o cue\'suna yazılır</span></div><canvas id="ef_ln"></canvas>';
+  ef.insertBefore(lw,b);let lnAc=true;try{lnAc=localStorage.getItem('ef_ln')!=='0'}catch(_){}
+  const lnDurum=()=>{lw.classList.toggle('kapali',!lnAc);$('#ef_lnok').textContent=lnAc?'▾':'▸';try{localStorage.setItem('ef_ln',lnAc?'1':'0')}catch(_){}};lnDurum();
+  $('#ef_lnh').onclick=()=>{lnAc=!lnAc;lnDurum();LNC.k=''};
+  // wing hücresi
+  const cc=document.createElement('div');cc.className='box';cc.id='ef_a_cw';
+  cc.innerHTML='<div class="rs" title="Sürükle: wing\'i büyüt / küçült"></div><h4>COMMAND WING <span class="bos"></span><button type="button" data-w="-" title="Küçült">−</button><button type="button" data-w="+" title="Büyüt">+</button><button type="button" data-w="d" title="Ayrı pencere (2. ekrana taşı)">⧉</button><button type="button" data-w="x" title="Kapat">✕</button></h4>';
+  b.appendChild(cc);const cw=cwq('#cw'),cwEv=cw.parentNode;
+  let cww=480;try{cww=+localStorage.getItem('ef_cww')||480}catch(_){}
+  const genis=v=>{cww=Math.max(300,Math.min(Math.round(innerWidth*.6),v));ef.style.setProperty('--cww',cww+'px');try{localStorage.setItem('ef_cww',cww)}catch(_){}setTimeout(()=>{try{cwOlcek()}catch(_){}},30)};genis(cww);
+  let disari=false;try{disari=localStorage.getItem('ef_cwd')==='1'}catch(_){}
+  // ⧉: wing ayrı tarayıcı penceresine taşınır (2. ekrana sürüklenir); pencere kapanınca konsola döner
+  const popAc=()=>{if(CWP&&!CWP.closed)return CWP;let g={w:720,h:600,x:80,y:80};try{Object.assign(g,JSON.parse(localStorage.getItem('ef_cwp')||'{}'))}catch(_){}
+    const w=window.open('','mawing',`popup,width=${g.w},height=${g.h},left=${g.x},top=${g.y}`);if(!w)return null;
+    let css='';for(const sh of document.styleSheets){let R;try{R=sh.cssRules}catch(_){continue}for(const r of R)if(r.selectorText&&/#cw/.test(r.selectorText))css+=r.cssText+'\n'}
+    try{const kok=ef.getRootNode();if(kok.host)for(const st of kok.querySelectorAll('style'))for(const r of (st.sheet&&st.sheet.cssRules)||[])if(r.selectorText&&/#cw/.test(r.selectorText))css+=r.cssText+'\n'}catch(_){}
+    w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Command wing</title><style>html,body{margin:0;height:100%;background:#0b0b0c;color:#ddd;font-family:Inter,system-ui,sans-serif;overflow:hidden}'+css.replace(/:root/g,'html')+'#cw.pop{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;display:flex!important;flex-direction:column;border:0!important;border-radius:0!important;resize:none!important;min-width:0!important;min-height:0!important}#cw.pop>header{display:none}</style></head><body></body></html>');w.document.close();
+    w.addEventListener('resize',()=>{try{cwOlcek()}catch(_){}try{localStorage.setItem('ef_cwp',JSON.stringify({w:w.outerWidth,h:w.outerHeight,x:w.screenX,y:w.screenY}))}catch(_){}});
+    w.addEventListener('pagehide',()=>{if(cw.ownerDocument===w.document||cw.parentNode&&cw.parentNode.ownerDocument===w.document){cw.classList.remove('pop');const ev=document.adoptNode?document.adoptNode(cw):cw;(ef.parentNode||cwEv).appendChild(ev)}CWP=null;disari=false;try{localStorage.setItem('ef_cwd','0')}catch(_){}setTimeout(wingYer,0)});
+    CWP=w;return w};
+  const wingYer=()=>{const ac=cw.classList.contains('ac'),ic=tam&&ac&&!disari;
+    if(ac&&disari){const w=popAc();if(w){if(cw.ownerDocument!==w.document){cw.classList.remove('gomuk');cw.classList.add('pop');w.document.body.appendChild(w.document.adoptNode(cw))}ef.classList.add('cwyok');setTimeout(()=>{try{cwOlcek()}catch(_){}try{resize()}catch(_){}},60);return}
+      disari=false;msg('Ayrı pencere açılamadı (açılır pencere engellendi): wing konsolda kaldı',4000)}
+    if(CWP&&!CWP.closed&&cw.ownerDocument===CWP.document){cw.classList.remove('pop');(ef.parentNode||cwEv).appendChild(document.adoptNode(cw));try{CWP.close()}catch(_){}CWP=null}
+    if(ic&&cw.parentNode!==cc){cc.appendChild(cw);cw.classList.add('gomuk')}else if(!ic&&cw.parentNode===cc){cw.classList.remove('gomuk');(ef.parentNode||cwEv).appendChild(cw)}/* gömülü modda #ef ana pencerenin katmanında: wing de oraya (iframe'in içine dönerse konsolun arkasında kalıyordu) */
+    ef.classList.toggle('cwyok',!ic);setTimeout(()=>{try{cwOlcek()}catch(_){}try{resize()}catch(_){}},30)};
+  {const eski=cwAc;cwAc=function(v){eski(v);wingYer()}}
+  cc.querySelectorAll('h4 button').forEach(x=>x.onclick=()=>{const w=x.dataset.w;if(w==='-')genis(cww-80);else if(w==='+')genis(cww+80);
+    else if(w==='d'){disari=true;try{localStorage.setItem('ef_cwd','1')}catch(_){}wingYer()}else cwAc(false)});
+  cc.querySelector('.rs').addEventListener('mousedown',e=>{e.preventDefault();const x0=e.clientX,w0=cww;const mm=ev=>genis(w0+(x0-ev.clientX)),mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu)};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+  // ayrı penceredeyken wing'in başlığına "⇲ içeri al"
+  {const h=$('#cw_h'),g=document.createElement('span');g.textContent='⇲ Konsola al';g.title='Wing\'i büyük konsolun sağına geri koy';g.style.cssText='margin-left:auto;cursor:pointer;padding:0 6px;font-weight:400';h.insertBefore(g,$('#cw_x'));$('#cw_x').style.marginLeft='0';
+    g.onclick=()=>{disari=false;try{localStorage.setItem('ef_cwd','0')}catch(_){}if(!tam)modYap(true);else wingYer()}}
+  // komut ekranı: basılan komutlar + MA3'ün cevabı
+  {const e=document.createElement('div');e.id='cw_ekr';cw.insertBefore(e,cwq('#cw_cl'))}
+  // mod
+  const modYap=v=>{tam=v;try{localStorage.setItem('ef_tam',v?'1':'0')}catch(_){}ef.classList.toggle('tam',v);ef.classList.toggle('cekmece',!v);
+    if(livel){if(v){hd.insertBefore(livel,gon)}else if(liveYer){liveYer.insertBefore(livel,liveSon)}}
+    if(v){efSekme('look');konum()}else{['left','right','bottom','top','height'].forEach(k=>ef.style.removeProperty(k));window.dispatchEvent(new Event('resize'))}
+    wingYer();LNC.k='';TLC.anahtar='';setTimeout(()=>{try{resize()}catch(_){}try{efAnim()}catch(_){}},60)};
+  // tam ekran yeri: gömülü modda ana pencerenin üst barı (saat, gelen / giden TC) açık kalır, altı tamamen konsol
+  const konum=()=>{if(!tam)return;let F=null;try{F=document.body.classList.contains('gomulu')&&frameElement}catch(_){}let ust=0;
+    if(F){try{const t=F.ownerDocument.getElementById('top');if(t)ust=t.getBoundingClientRect().bottom}catch(_){}}
+    ef.style.setProperty('top',ust+'px','important');ef.style.setProperty('left','0px','important');ef.style.setProperty('right','0px','important');ef.style.setProperty('bottom','0px','important');ef.style.setProperty('height','auto','important')};
+  try{if(frameElement)frameElement.ownerDocument.defaultView.addEventListener('resize',()=>{if(tam){konum();setTimeout(()=>{try{cwOlcek()}catch(_){}},30)}})}catch(_){}
+  addEventListener('resize',()=>{if(tam)konum()});
+  {let gor='';new MutationObserver(()=>{const d=ef.style.display;if(d===gor)return;gor=d;if(d==='flex'&&tam)konum()}).observe(ef,{attributes:true,attributeFilter:['style']})}/* yalnız açılınca: konum() da style yazar, her yazışta çağırmak sonsuz döngüydü */
+  kuc.onclick=()=>modYap(false);buy.onclick=()=>modYap(true);
+  // programmer başlığına "→ Gönder" ve "Temizle" adları
+  {const pk=$('#ef_progk');if(pk){pk.textContent='📦 Kutuya';const g=document.createElement('button');g.textContent='→ Gönder';g.title="Programmer'a gönder (efekt katmanları dahil)";g.style.cssText='padding:1px 9px;font-size:11.5px';g.onclick=()=>$('#ef_gonder').click();pk.parentNode.insertBefore(g,pk)}
+   const pc=$('#ef_progc');if(pc)pc.textContent='Temizle'}
+  modYap(tam);setTimeout(()=>{if(tam)efSekme('look')},0)})();
+// MA3'E GİDEN şeritleri: üstteki müzik şeridiyle aynı zaman ölçeği
+function efLnCiz(){const c=$('#ef_ln');if(!c||!D||!$('#ef').classList.contains('tam')||$('#ef_lnw').classList.contains('kapali'))return;
+  const S=D.seritler.filter(s=>!s.bulgu&&s.acik!==false),n=S.length,rh=n>8?Math.max(12,Math.floor(150/n)):20,Hc=Math.max(24,n*rh+4);
+  if(Math.abs(c.clientHeight-Hc)>1)c.style.height=Hc+'px';const r=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*r),H=Math.round(Hc*r);if(W<50)return;
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}const sure=D.sure||au.duration||1,X_=t=>t/sure*W,x=c.getContext('2d');
+  const an=[W,H,n,sure,S.reduce((a,s)=>a+s.olaylar.length+s.olaylar.filter(e=>e.kutu).length*1000,0),S.map(s=>s.ad+s.renk).join('|'),KT.lnH?KT.lnH.i+':'+KT.lnH.t.toFixed(2):''].join();
+  if(LNC.k!==an){LNC.k=an;const o=LNC.img=document.createElement('canvas');o.width=W;o.height=H;const y=o.getContext('2d');y.fillStyle='#15171b';y.fillRect(0,0,W,H);LNC.sat=S;
+    const R=rh*r;y.font=`600 ${Math.round(Math.min(11,rh*.6)*r)}px Inter,system-ui`;y.textBaseline='middle';
+    S.forEach((s,i)=>{const y0=2*r+i*R,cl=s.renk||'#888';y.fillStyle=i%2?'#181a1f':'#1b1e23';y.fillRect(0,y0,W,R-r);
+      s.olaylar.forEach(e=>{if(e.haric)return;const a=X_(e.bas),bb=Math.max(a+2*r,X_(e.bit||e.bas+.05));y.fillStyle=cl;y.globalAlpha=.85;y.fillRect(a,y0+R*.2,Math.min(bb-a,8*r),R*.6);y.globalAlpha=1});
+      s.olaylar.forEach(e=>{if(!e.kutu)return;const a=X_(e.bas),t='📦 '+(e.kutu.ad||'kutu'),tw=y.measureText(t).width+8*r,kr=e.kutu.renk||'#c77dff';
+        y.fillStyle=kr+'44';y.fillRect(a,y0+1*r,tw,R-3*r);y.strokeStyle=kr;y.lineWidth=r;y.strokeRect(a+.5,y0+1*r+.5,tw-1,R-3*r-1);y.fillStyle=kr;y.fillText(t,a+4*r,y0+R/2)});
+      const lb=`${s.ad||'şerit'}`;const lw_=y.measureText(lb).width+14*r;y.fillStyle='#15171bdd';y.fillRect(0,y0,lw_,R-r);y.fillStyle=cl;y.fillRect(2*r,y0+R*.25,5*r,R*.5);y.fillStyle='#ddd';y.fillText(lb,10*r,y0+R/2)});
+    if(KT.lnH){const s=S[KT.lnH.i];if(s){const e=tlVurus(s,KT.lnH.t),y0=2*r+KT.lnH.i*R;if(e){const a=X_(e.bas);y.setLineDash([4*r,3*r]);y.strokeStyle='#e2be3c';y.lineWidth=1.5*r;y.strokeRect(a-3*r,y0,12*r,R-r);y.setLineDash([])}}}}
+  x.drawImage(LNC.img,0,0);const p=X_(au.currentTime||0);x.fillStyle='#19c98a';x.fillRect(p-r,0,2*r,H)}
+{const eskiT=efTlCiz;efTlCiz=function(){eskiT();try{efLnCiz()}catch(e){}}}
+(()=>{const c=$('#ef_ln');if(!c)return;const yer=ev=>{const rc=c.getBoundingClientRect(),S=LNC.sat,n=S.length;if(!n)return null;const rh=(rc.height-4)/n,i=Math.max(0,Math.min(n-1,Math.floor((ev.clientY-rc.top-2)/rh))),sure=D.sure||au.duration||1;
+    return {i,s:S[i],t:Math.max(0,Math.min(sure,(ev.clientX-rc.left)/rc.width*sure))}};
+  c.addEventListener('dragover',ev=>{if(!KT.suruk||!D)return;const h=yer(ev);if(!h)return;ev.preventDefault();KT.lnH={i:h.i,t:h.t};c.classList.add('hedef')});
+  c.addEventListener('dragleave',()=>{KT.lnH=null;c.classList.remove('hedef')});
+  c.addEventListener('drop',ev=>{if(!KT.suruk||!D)return;ev.preventDefault();const k=KT.suruk,h=yer(ev);KT.suruk=null;KT.lnH=null;c.classList.remove('hedef');if(!h)return;KT.sonSerit=h.s.id;ktSorTl(k,h.t,ev.clientX,ev.clientY)});
+  c.addEventListener('mousedown',e=>{if(!D)return;const h=yer(e);if(h){au.currentTime=h.t;try{syncCh(true)}catch(_){}try{videoSenk(true)}catch(_){}}})})();
+// wing komut ekranı: son komutlar ve MA3 cevabı
+CW.gec=CW.gec||[];
+function cwEkrCiz(){const e=cwq('#cw_ekr');if(!e)return;e.innerHTML=CW.gec.length?CW.gec.slice(0,5).map(g=>`<div>${esc(g.k)} <span class="${g.ok?'ok':'er'}">${g.ok?'OK':esc(g.h||'hata')}</span></div>`).join(''):'<div>komutlar burada görünür</div>'}
+{const eskiG=cwGonder;cwGonder=async k=>{k=String(k||'').trim();if(!k)return;const g={k,ok:true};CW.gec.unshift(g);CW.gec=CW.gec.slice(0,20);cwEkrCiz();
+  await eskiG(k);if(CW.sonH){g.ok=false;g.h=CW.sonH}cwEkrCiz()}}
+setTimeout(cwEkrCiz,0);
 </script></body></html>
