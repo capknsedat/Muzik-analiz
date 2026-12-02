@@ -45,7 +45,8 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #ktp b{color:#e2be3c}#ktp .row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}#ktp .mut{color:#9aa0aa;font-size:11.5px;margin-top:4px}
 #cw{position:fixed;z-index:30;display:none;background:#0b0b0c;border:1px solid #5c6068;border-radius:6px;box-shadow:0 12px 44px #000e;resize:both;overflow:hidden;min-width:420px;min-height:260px}
 #cw.ac{display:flex;flex-direction:column}#cw header{flex:0 0 26px;display:flex;align-items:center;gap:8px;padding:0 8px;background:linear-gradient(#5a5e66,#44474e);cursor:move;font-weight:600;font-size:12px;color:#fff;user-select:none}
-#cw header .x{margin-left:auto;cursor:pointer;padding:0 6px}#cw .cl{flex:0 0 auto;margin:5px 6px;background:#000;border:1px solid #333;border-radius:3px;padding:4px 7px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#19c98a;min-height:24px;white-space:nowrap;overflow:hidden}
+#cw header .x{margin-left:auto;cursor:pointer;padding:0 6px}#cw_encbar{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:0 6px 5px}#cw_encbar div{background:#1b1d22;border:1px solid #333;border-radius:3px;padding:2px 6px;text-align:center;color:#e2be3c;font:600 11px/1.3 system-ui,sans-serif}#cw_encbar small{display:block;color:#ddd;font-weight:500}
+#cw .cl{flex:0 0 auto;margin:5px 6px;background:#000;border:1px solid #333;border-radius:3px;padding:4px 7px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#19c98a;min-height:24px;white-space:nowrap;overflow:hidden}
 #cw .cl s{text-decoration:none;color:#8a909a}#cw .alan{flex:1;position:relative;min-height:0}#cw .yuz{position:absolute;left:0;top:0;width:1240px;height:960px;transform-origin:0 0}
 #cw .t{position:absolute;display:flex;align-items:center;justify-content:center;background:#57575c;color:#f2f2f2;font:700 13px Inter,system-ui;border:1px solid #0b0b0c;cursor:pointer;user-select:none;text-align:center;line-height:1.1}
 #cw .t:hover{background:#6b6b72}#cw .t:active,#cw .t.bas{background:#e2be3c;color:#111}#cw .t.pas{opacity:.45;cursor:default}#cw .t.pas:hover{background:#57575c}
@@ -423,7 +424,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <pre id="ef_log" style="display:none"></pre></div></div>
     <div class="box" id="ef_a_gal"><h4>Galeri <span class="mut" style="font-weight:400;font-size:11.5px">seçili katmana tek tıkla uygula</span><button id="ef_galac" type="button">▸ Galeriyi aç</button></h4><div id="ef_galeri"></div></div>
   </div></div>
-<div id="cw"><header id="cw_h">⌨ Command wing <span class="mut" style="font-weight:400;font-size:11px;color:#ddd">Please: konsola gönder · klavye de çalışır</span><span class="x" id="cw_x">✕</span></header><div class="cl" id="cw_cl"></div><div class="alan" id="cw_a"><div class="yuz" id="cw_y"></div></div></div><div id="kt"></div><div id="ktp"></div>
+<div id="cw"><header id="cw_h">⌨ Command wing <span class="mut" style="font-weight:400;font-size:11px;color:#ddd">Please: konsola gönder · klavye de çalışır</span><span class="x" id="cw_x">✕</span></header><div class="cl" id="cw_cl"></div><div id="cw_encbar"></div><div class="alan" id="cw_a"><div class="yuz" id="cw_y"></div></div></div><div id="kt"></div><div id="ktp"></div>
 <div id="msg"></div>
 <audio id="au" preload="auto"></audio>
 <div id="gy"><b id="gy_b">MA3'e gönderiliyor…</b><div id="gy_c"><i></i></div><span id="gy_s"></span><button id="gy_x" type="button">Kapat</button></div>
@@ -3028,7 +3029,7 @@ const CW_ENC=[{ad:'DIMMER',at:'Dimmer',adim:2,t:'Dimmer: çevir = seçili fikst�
 CW.enc={Dimmer:0,Pan:0,Tilt:0};CW.ft={Fade:[0,1],Delay:[0,1]};CW.encBek={};
 const cwSn=v=>String(Math.round(v*100)/100);
 function cwFtKomut(f){const [a,b]=CW.ft[f];return a===b?`At ${f} ${cwSn(b)}`:`At ${f} ${cwSn(a)} Thru ${cwSn(b)}`}
-function cwEncCiz(){CW_ENC.forEach((E,i)=>{const el=cwq(`[data-encad="${i}"]`);if(!el)return;
+function cwEncCiz(){const bar=cwq('#cw_encbar');if(bar&&!bar.children.length)bar.innerHTML=CW_ENC.map((E,i)=>`<div data-encad="${i}" title="${E.t}"></div>`).join('');CW_ENC.forEach((E,i)=>{const el=cwq(`#cw_encbar [data-encad="${i}"]`);if(!el)return;
   el.innerHTML=E.ft?`${E.ad}<small>${cwSn(CW.ft[E.ft][0])} › ${cwSn(CW.ft[E.ft][1])} sn</small>`:`${E.ad}<small>${CW.enc[E.at]>0?'+':''}${CW.enc[E.at]}</small>`;
   const R=(CW.rot||{})[i]||[0,0],k=cwq(`[data-enc="${i}"] s`),kb=cwq(`[data-enc="${i}"] u`);if(k)k.style.transform=`rotate(${R[0]*15}deg)`;if(kb)kb.style.transform=`rotate(${R[1]*15}deg)`})}
 function cwEnc(i,n,shift){const E=CW_ENC[i];CW.rot=CW.rot||{};const R=CW.rot[i]=CW.rot[i]||[0,0];if(Math.abs(n)<1)R[0]+=n*10;else R[1]+=n;  /* dış halka (fine) ve iç düğme (kaba) ayrı döner */
@@ -3041,7 +3042,7 @@ function cwPush(i){const E=CW_ENC[i];let k;
   if(E.ft)k=cwFtKomut(E.ft);else{k=E.at==='Dimmer'?'Attribute "Dimmer" At Full':`Attribute "${E.at}" At 0`;CW.enc[E.at]=0;cwEncCiz()}
   cwGonder(k)}
 function cwKur(){const y=cwq('#cw_y');let h='';
-  [915,1120,1325,1530,1735].forEach((x,i)=>{const E=CW_ENC[i];h+=`<div class="enc aktif" data-enc="${i}" style="left:${x-760}px;top:16px;width:190px;height:190px" title="${E.t}"><i></i><u></u><b></b><s></s></div><div class="encad" data-encad="${i}" style="left:${x-760+40}px;top:212px;width:110px"></div><div class="t" data-push="${i}" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px" title="${E.pt}">PUSH</div>`});
+  [915,1120,1325,1530,1735].forEach((x,i)=>{const E=CW_ENC[i];h+=`<div class="enc aktif" data-enc="${i}" style="left:${x-760}px;top:16px;width:190px;height:190px" title="${E.t}"><i></i><u></u><b></b><s></s></div><div class="t" data-push="${i}" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px" title="${E.pt}">PUSH</div>`});
   [1288,1352,1416,1480,1561,1625,1689,1753].forEach((x,i)=>{h+=`<div class="yu" style="left:${x-16-760}px;top:285px;width:32px;height:32px">${291+i}</div>`});
   h+=`<div class="yu" style="left:${1924-760}px;top:285px;width:32px;height:32px">GM</div>`;
   [806,870].forEach(x=>{h+=`<div class="fd" style="left:${x-10-760}px;top:290px;height:420px"></div><div class="fk" style="left:${x-23-760}px;top:657px"></div>`});
