@@ -1044,6 +1044,14 @@ def ma3_efekt_post(h, kind, job, fp, j):
             ad = ""
         ma3_canli.ma3_bagli_uyari(bg, bool(j.get("ac")), ad)
         return h.send(200, json.dumps({"ok": True}, ensure_ascii=False))
+    if islem == "akilli":  # akıllı öneri: şarkının bölüm / cümle / enerji / kick / impact bilgisine göre grup grup karışık efekt
+        import akilli
+        try:
+            tohum = int(j.get("tohum") or 1)
+        except (TypeError, ValueError):
+            tohum = 1
+        return h.send(200, json.dumps({"oneri": akilli.akilli_oner(json.load(open(fp, encoding="utf-8")), j.get("gruplar") or [], tohum)},
+                                      ensure_ascii=False))
     if islem == "oner":
         return h.send(200, json.dumps({"katmanlar": efekt.oner(str(j.get("bolum") or ""), j.get("gruplar") or [])},
                                       ensure_ascii=False))

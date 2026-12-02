@@ -51,6 +51,11 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .t:hover{background:#6b6b72}#cw .t:active,#cw .t.bas{background:#e2be3c;color:#111}#cw .t.pas{opacity:.45;cursor:default}#cw .t.pas:hover{background:#57575c}
 #cw .t.on{box-shadow:inset 0 0 0 3px #e2be3c}#cw .t.ma.on{background:#e2be3c;color:#111}
 #cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:2px;width:5px;height:22px;margin-left:-2px;background:#e2be3c;border-radius:2px}
+#akp .akb{display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:12px;color:#9aa}#akp .akb button{padding:2px 10px}
+#akp .akg{display:grid;gap:4px;font-size:11.5px}#akp .akh{padding:3px 6px;border-radius:3px;color:#111;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#akp .akr{color:#ddd;font-weight:600;align-self:center;font-size:12px}#akp .akc{background:#22252b;border:1px solid #333a44;border-radius:4px;padding:4px 6px;cursor:pointer;line-height:1.45;min-height:44px}
+#akp .akc:hover{border-color:#e2be3c}#akp .akc.uyg{border-color:#4caf50;background:#1f2a20}#akp .akc .d{color:#e9c46a}#akp .akc .p{color:#2ec4b6}#akp .akc .r{color:#c77dff}#akp .akc .v{color:#fff;font-size:10.5px}
+#akp .akn{color:#8a909a;font-size:11px;margin-top:8px}
 #ef_uyari{margin:6px 0 0;padding:6px 9px;border:1px solid #6b5420;background:#2a2312;border-radius:4px;font-size:12px;color:#e9c46a;max-height:110px;overflow:auto}#ef_uyari b{display:block;margin-bottom:2px}#ef_uyari div{cursor:pointer;color:#d8c9a0;padding:1px 0}#ef_uyari div:hover{color:#fff}
 #cw .encad{position:absolute;text-align:center;color:#e2be3c;font:600 17px/1.2 system-ui,sans-serif;pointer-events:none}#cw .encad small{display:block;color:#ddd;font-weight:500;font-size:15px}
 #cw .yu{position:absolute;border-radius:50%;background:#57575c;color:#f2f2f2;font:700 11px Inter;display:flex;align-items:center;justify-content:center;opacity:.55}
@@ -191,10 +196,10 @@ body.efacik{padding-bottom:var(--efh,50vh)}body.efacik #kt{display:none!importan
 #ef.cekmece .body.v2.t-efekt #ef_a_grp{grid-area:1/1!important}#ef.cekmece .body.v2.t-efekt #ef_a_tip{grid-area:2/1!important}#ef.cekmece .body.v2.t-efekt #ef_a_ayar{grid-area:1/2!important}#ef.cekmece .body.v2.t-efekt #ef_a_onz{grid-area:1/3!important}#ef.cekmece .body.v2.t-efekt #ef_a_gal{grid-area:2/2/3/4!important}
 #ef.cekmece .body.v2.t-efekt.galkapali{grid-template-rows:minmax(0,1fr) 44px!important}
 /* çekmecede galeri ayrı, sürüklenir / boyutlanır pencerede (sedat seçimi): çekmece düzeni bozulmaz */
-#galp,#app{position:fixed;z-index:45;display:none;flex-direction:column;background:#17191d;border:1px solid #e2be3c;border-radius:6px;box-shadow:0 10px 40px #000d;resize:both;overflow:hidden;min-width:320px;min-height:220px;pointer-events:auto}
-#galp>header,#app>header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#2c2f35,#24272c);cursor:move;user-select:none;font-weight:600;color:#e2be3c}
-#galp>header .mut,#app>header .mut{font-weight:400;font-size:11.5px;color:#8a909a}#galp>header button,#app>header button{margin-left:auto;padding:2px 9px}
-#app .gbody{flex:1;min-height:0;overflow:auto;padding:6px 8px}#app #ef_apoz{display:block!important;border:0!important;margin:0}
+#galp,#app,#akp{position:fixed;z-index:45;display:none;flex-direction:column;background:#17191d;border:1px solid #e2be3c;border-radius:6px;box-shadow:0 10px 40px #000d;resize:both;overflow:hidden;min-width:320px;min-height:220px;pointer-events:auto}
+#galp>header,#app>header,#akp>header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#2c2f35,#24272c);cursor:move;user-select:none;font-weight:600;color:#e2be3c}
+#galp>header .mut,#app>header .mut,#akp>header .mut{font-weight:400;font-size:11.5px;color:#8a909a}#galp>header button,#app>header button,#akp>header button{margin-left:auto;padding:2px 9px}
+#akp .gbody{flex:1;min-height:0;overflow:auto;padding:6px 8px}#app .gbody{flex:1;min-height:0;overflow:auto;padding:6px 8px}#app #ef_apoz{display:block!important;border:0!important;margin:0}
 #galp .gbody{flex:1;min-height:0;overflow:auto;padding:6px 8px}#galp #ef_galeri{display:block!important}
 #galp .gtiles{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important}#galp .gt canvas{height:auto!important;aspect-ratio:16/9}
 #ef.cekmece .body.v2.t-kutu{grid-template-columns:minmax(0,1fr) 300px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
@@ -400,7 +405,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
       <div id="ef_hedef" class="note" style="display:none"></div></div>
     <div class="box" id="ef_a_pr"><h4>PRESETLER <span class="mut" style="font-weight:400;font-size:11px" id="ef_prbil"></span></h4><div id="ef_prsat" class="note">"MA3'ten al" ile gelir.</div></div>
-    <div id="ef_a_ayar"><div class="box" id="ef_prog"><h4>PROGRAMMER <span class="mut" style="font-weight:400;font-size:11px">kutuya bu kaydedilir</span><button id="ef_progk" class="main" style="margin-left:auto;padding:1px 9px;font-size:11.5px" title="Programmer'daki her şeyi (preset, At, efekt) kutuya kaydet; istersen All preset 21.x'e de">📦 Kutuya kaydet</button><button id="ef_progc" style="padding:1px 8px;font-size:11.5px" title="MA3 programmer'ını temizler (ClearAll) ve bu listeyi boşaltır">Clear</button></h4><div id="ef_progl"></div></div><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button><div id="ef_cihazef"></div>
+    <div id="ef_a_ayar"><div class="box" id="ef_prog"><h4>PROGRAMMER <span class="mut" style="font-weight:400;font-size:11px">kutuya bu kaydedilir</span><button id="ef_progk" class="main" style="margin-left:auto;padding:1px 9px;font-size:11.5px" title="Programmer'daki her şeyi (preset, At, efekt) kutuya kaydet; istersen All preset 21.x'e de">📦 Kutuya kaydet</button><button id="ef_progc" style="padding:1px 8px;font-size:11.5px" title="MA3 programmer'ını temizler (ClearAll) ve bu listeyi boşaltır">Clear</button></h4><div id="ef_progl"></div></div><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button><button id="ef_akilli_ac" title="Akıllı öneri: şarkının bölümlerine, enerjisine, kick ve impact'lerine bakıp her gruba 8 ölçülük cümle cümle karışık efekt (dimmer + pozisyon + renk) önerir. Tıkla: o bölüme uygula">✨ Akıllı öneri</button><div id="ef_cihazef"></div>
       <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div><div id="ef_uyari" style="display:none"></div></div>
       <div class="box" id="ef_apoz" style="display:none;border:1px dashed #e9c46a"></div><div class="box" id="ef_grad" style="display:none;border:1px dashed #c77dff"></div>
       <div id="ef_katmanlar"></div>
@@ -2224,6 +2229,7 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   $('#ap_fpaket').onclick=()=>{const P=[];FAN_PAN.forEach((f,i)=>FAN_TILT.forEach((t,j)=>{const Q={...AP,aile:'fan',V:'A',FP:i,FT:j};P.push({liste:apMasa('fan',Q),kaydet:AP.no,ad:fanKisa(Q)})}));yolla({poz_paket:P,liste:P[0].liste},P.length+' fan preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
 function apAc(ac){const el=$('#ef_apoz');if(!el)return;if(ac&&$('#ef_grad')&&$('#ef_grad').style.display!=='none'){$('#ef_grad').style.display='none';$('#ef_grad_ac').classList.remove('on')}el.style.display=ac?'block':'none';const k=$('#ef_katmanlar');if(k)k.style.display=ac?'none':'';$('#ef_apoz_ac').classList.toggle('on',ac);if(ac)apCiz()}
 $('#ef_apoz_ac').onclick=()=>apAc($('#ef_apoz').style.display==='none');
+$('#ef_akilli_ac').onclick=()=>akAc(!$('#ef_akilli_ac').classList.contains('on'));
 // ---- v7.1 Gradient renk (Gradient++ gibi): 2-6 renk, RGB / HSV / OKLab, renk arası orta nokta (tune), 9 yön, aynalı ----
 const GR_YON=[['sag','→ Soldan sağa'],['sol','← Sağdan sola'],['asagi','↓ Yukarıdan aşağı'],['yukari','↑ Aşağıdan yukarı'],['c1','↘ Çapraz'],['c2','↙ Çapraz'],['c3','↗ Çapraz'],['c4','↖ Çapraz'],['dis','✳ Merkezden dışa'],['ic','◎ Dıştan merkeze']];
 const GR_HAZIR=[['Gün batımı',['#ff1e00','#ff7a00','#ffd000']],['Okyanus',['#00e5ff','#0050ff','#7a00ff']],['Gökkuşağı',['#ff0000','#ff9900','#ffff00','#00ff00','#0066ff','#9900ff']],['Ateş',['#ff0000','#ff5500','#ffaa00']],['Buz',['#ffffff','#7fdcff','#0040ff']],['Pembe mor',['#ff0080','#b000ff']],['Kırmızı mavi',['#ff0000','#0000ff']],['Yeşil cyan',['#00ff40','#00ffff']],['Amber beyaz',['#ffb000','#ffffff']],['Polis',['#ff0000','#ffffff','#0000ff']]];
@@ -3246,8 +3252,47 @@ setTimeout(()=>{try{ktCizKonsol()}catch(e){}},0);
     apAc=function(ac){const el=$('#ef_apoz');if(!el)return;if(ac&&$('#ef_grad')&&$('#ef_grad').style.display!=='none'){$('#ef_grad').style.display='none';$('#ef_grad_ac').classList.remove('on')}
       el.style.display=ac?'block':'none';if(ac&&ap.style.display!=='flex'){ayer();ap.style.display='flex'}if(!ac)ap.style.display='none';$('#ef_apoz_ac').classList.toggle('on',ac);if(ac)apCiz()};
     new MutationObserver(()=>{if(ef.style.display!=='flex'&&ap.style.display==='flex')apAc(false)}).observe(ef,{attributes:true,attributeFilter:['style']})}
+  // Akıllı öneri: ayrı pencere, cümle (8 ölçü) × grup ızgarası (onaylı akilli_oneri.png). Hücreye tıkla: o grubun katmanları o bölüme
+  const akp=document.createElement('div');akp.id='akp';akp.innerHTML='<header>✨ Akıllı öneri <span class="mut">8 ölçülük cümleler · hücreye tıkla: o grubun efekti o bölüme · başlığa tıkla: bütün gruplar</span><button type="button" title="Kapat">✕</button></header><div class="gbody"></div>';gkok.appendChild(akp);window.AK_EL=akp.querySelector('.gbody');
+  {const ayaz=()=>{try{localStorage.setItem('ed_akp',JSON.stringify({x:akp.offsetLeft,y:akp.offsetTop,w:akp.offsetWidth,h:akp.offsetHeight}))}catch(_){}};
+    akp.querySelector('header').addEventListener('mousedown',e=>{if(e.target.closest('button'))return;e.preventDefault();const x0=e.clientX-akp.offsetLeft,y0=e.clientY-akp.offsetTop;
+      const mm=ev=>{akp.style.left=(ev.clientX-x0)+'px';akp.style.top=Math.max(0,ev.clientY-y0)+'px'},mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu);ayaz()};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+    new ResizeObserver(()=>{if(akp.style.display==='flex')ayaz()}).observe(akp);
+    akp.querySelector('header button').onclick=()=>akAc(false);
+    AK_AC=function(ac){if(!ac){akp.style.display='none';$('#ef_akilli_ac').classList.remove('on');return}
+      let g=null;try{g=JSON.parse(localStorage.getItem('ed_akp')||'null')}catch(_){}let VW=innerWidth,VH=innerHeight;try{const v=frameElement.ownerDocument.defaultView;VW=v.innerWidth;VH=v.innerHeight}catch(_){}
+      g=g||{w:Math.min(1200,VW*.85),h:Math.min(520,VH*.6),x:VW*.07,y:70};akp.style.width=g.w+'px';akp.style.height=g.h+'px';akp.style.left=Math.max(0,Math.min(VW-120,g.x))+'px';akp.style.top=Math.max(0,Math.min(VH-60,g.y))+'px';
+      akp.style.display='flex';$('#ef_akilli_ac').classList.add('on');akYukle()};
+    new MutationObserver(()=>{if(ef.style.display!=='flex'&&akp.style.display==='flex')akAc(false)}).observe(ef,{attributes:true,attributeFilter:['style']})}
   new MutationObserver(()=>{if(ef.style.display!=='flex')gp.style.display='none'}).observe(ef,{attributes:true,attributeFilter:['style']});
   let t='look';try{t=localStorage.getItem('ef_sek')||'look'}catch(_){}efSekme(t)})();
+// ---- Akıllı öneri penceresi ----
+const AK={tohum:1,o:null,uyg:{}};var AK_AC;function akAc(ac){if(AK_AC)AK_AC(ac)}
+const akEl=()=>window.AK_EL;
+async function akYukle(){const el=akEl();if(!el)return;if(!EF.rig.length){el.innerHTML='<div class="akn">Önce Gruplar\'da "MA3\'ten al" ile grupları al. Öneri grupların rolüne ve fikstür tipine göre yapılır.</div>';return}
+  el.innerHTML='<div class="akn">hesaplanıyor…</div>';const {ok,j}=await efPost('efekt',{islem:'akilli',gruplar:EF.rig,tohum:AK.tohum});
+  if(!ok){el.innerHTML='<div class="akn">Öneri yapılamadı: '+String((j&&j.hata)||'').replace(/</g,'&lt;')+'</div>';return}AK.o=j.oneri||[];akCiz()}
+function akCiz(){const el=akEl();if(!el||!AK.o)return;const q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const ana=AK.o.filter(b=>b.tip==='ana'),cum=[...new Map(ana.map(b=>[b.bas,{bas:b.bas,bit:b.bit,bolum:b.bolum}])).values()].sort((a,b)=>a.bas-b.bas),G=[...new Set(ana.map(b=>b.grup))];
+  if(!cum.length){el.innerHTML='<div class="akn">Bu şarkı için öneri çıkmadı (bölüm / ölçü bilgisi yok).</div>';return}
+  const BR=(D.bolumler||[]);const renk=b=>{const x=BR.find(r=>r.ad===b);return (x&&x.renk)||'#9aa'};const en=b=>{const x=BR.find(r=>r.ad===b);return x&&x.enerji!=null?' enerji '+Math.round(x.enerji):''};
+  const kis=k=>{const t=k.tur;const ad=(k.sekil||'').replace(/_/g,' ');return t==='dimmer'?`<div class="d">D ${q(ad)} <span class="v">${+k.vurus||1}</span></div>`:t==='pozisyon'?`<div class="p">P ${q(ad)} <span class="v">${+k.vurus||1}</span></div>`:t==='renk'?`<div class="r">R ${q(k.renk1||'')}/${q(k.renk2||'')} <span class="v">${+k.vurus||1}</span></div>`:`<div>${q(t)} ${q(ad)}</div>`};
+  const vg=[...new Map(AK.o.filter(b=>b.tip==='vurgu').map(b=>[b.bas+'|'+b.neden,b])).values()];
+  let h=`<div class="akb"><button id="ak_yeni" title="Aynı şarkı için başka bir karışım">🎲 Başka öneri</button><button id="ak_hepsi" title="Her bölüme o bölümün ilk cümlesinin önerisini koyar (o bölümdeki katmanların yerine)">Hepsini uygula</button><span>${cum.length} cümle · ${G.length} grup · ${vg.length} vurgu (drop başı, impact, karartma)</span></div>`;
+  h+=`<div class="akg" style="grid-template-columns:90px repeat(${cum.length},minmax(110px,1fr))"><div></div>`+cum.map((c,ci)=>`<div class="akh" data-c="${ci}" style="background:${renk(c.bolum)}" title="Tıkla: bu cümlenin bütün grupları ${q(c.bolum)} bölümüne">${q(c.bolum)}${en(c.bolum)} · ${fmtSn(c.bas)}</div>`).join('');
+  G.forEach(g=>{h+=`<div class="akr">${q(g)}</div>`+cum.map((c,ci)=>{const b=ana.find(x=>x.grup===g&&x.bas===c.bas);if(!b)return '<div></div>';const u=AK.uyg[c.bolum+'|'+g]===c.bas;
+    return `<div class="akc${u?' uyg':''}" data-c="${ci}" data-g="${q(g)}" title="${q(b.neden)}${u?' · uygulandı':''}">${b.katmanlar.map(kis).join('')}</div>`}).join('')});
+  h+='</div><div class="akn">D dimmer · P pozisyon · R renk · sayı = kaç vuruşta bir tur. Bölümde bir grubun katmanları uygulanınca o grubun eski katmanları değişir, diğer gruplarınki kalır. Vurgular (flaş / karartma) şimdilik yalnız listede: '+(vg.slice(0,6).map(b=>fmtSn(b.bas)+' '+q(b.neden)).join(', ')||'yok')+'</div>';
+  el.innerHTML=h;
+  const uygula=(ci,gs)=>{const c=cum[ci];D.efektler=D.efektler||{};const L=D.efektler[c.bolum]=(D.efektler[c.bolum]||[]).filter(k=>!gs.includes(String(k.grup)));
+    gs.forEach(g=>{const b=ana.find(x=>x.grup===g&&x.bas===c.bas);if(b){L.push(...JSON.parse(JSON.stringify(b.katmanlar)));AK.uyg[c.bolum+'|'+g]=c.bas}});
+    dirty=true;if($('#ef_bolum').value!==c.bolum&&[...$('#ef_bolum').options].some(o=>o.value===c.bolum)){$('#ef_bolum').value=c.bolum;$('#ef_bolum').dispatchEvent(new Event('change'))}
+    efCiz();efDegisti(true);akCiz();msg(c.bolum+': '+gs.join(', ')+' için öneri uygulandı',2500)};
+  el.querySelectorAll('.akc[data-g]').forEach(d=>d.onclick=()=>uygula(+d.dataset.c,[d.dataset.g]));
+  el.querySelectorAll('.akh').forEach(d=>d.onclick=()=>uygula(+d.dataset.c,G));
+  el.querySelector('#ak_yeni').onclick=()=>{AK.tohum++;AK.uyg={};akYukle()};
+  el.querySelector('#ak_hepsi').onclick=()=>{const g={};cum.forEach((c,ci)=>{if(!(c.bolum in g))g[c.bolum]=ci});Object.values(g).forEach(ci=>uygula(ci,G))}}
+const fmtSn=t=>{t=Math.max(0,+t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 function efSekme(k){const b=$('#ef .body');if(!b)return;['look','efekt','kutu'].forEach(x=>b.classList.toggle('t-'+x,x===k));b.getRootNode().querySelectorAll('#ef .esek,#ef_ray .ad[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===k));try{localStorage.setItem('ef_sek',k)}catch(_){}
   if(k==='kutu')try{ktCizKonsol()}catch(_){}EF._izC={}}
 
