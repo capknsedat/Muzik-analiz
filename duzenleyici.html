@@ -50,7 +50,7 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .t{position:absolute;display:flex;align-items:center;justify-content:center;background:#57575c;color:#f2f2f2;font:700 13px Inter,system-ui;border:1px solid #0b0b0c;cursor:pointer;user-select:none;text-align:center;line-height:1.1}
 #cw .t:hover{background:#6b6b72}#cw .t:active,#cw .t.bas{background:#e2be3c;color:#111}#cw .t.pas{opacity:.45;cursor:default}#cw .t.pas:hover{background:#57575c}
 #cw .t.on{box-shadow:inset 0 0 0 3px #e2be3c}#cw .t.ma.on{background:#e2be3c;color:#111}
-#cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif.ince{box-shadow:0 0 0 4px #2ec4b6}#cw .enc.aktif.ince i{border-color:#2ec4b6}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:-1px;width:5px;height:20px;margin-left:-2px;background:#e2be3c;border-radius:2px}#cw .enc.aktif b{transition:transform .08s}#cw .enc.aktif b:after{content:'';position:absolute;left:50%;top:3px;width:5px;height:14px;margin-left:-2px;background:#e2be3c;border-radius:2px}
+#cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif.ince{box-shadow:0 0 0 4px #2ec4b6}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:-1px;width:5px;height:20px;margin-left:-2px;background:#e2be3c;border-radius:2px}#cw .enc u{position:absolute;inset:20%;border-radius:50%;transition:transform .08s;pointer-events:none}#cw .enc.aktif u:after{content:'';position:absolute;left:50%;top:0;width:5px;height:16px;margin-left:-2px;background:#e2be3c;border-radius:2px}#cw .enc.aktif.push b{background:#e2be3c55;cursor:pointer}
 #akp .akb{display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:12px;color:#9aa}#akp .akb button{padding:2px 10px}
 #akp .akg{display:grid;gap:4px;font-size:11.5px}#akp .akh{padding:3px 6px;border-radius:3px;color:#111;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #akp .akr{color:#ddd;font-weight:600;align-self:center;font-size:12px}#akp .akc{background:#22252b;border:1px solid #333a44;border-radius:4px;padding:4px 6px;cursor:pointer;line-height:1.45;min-height:44px}
@@ -3020,17 +3020,17 @@ const CW_TUS=(()=>{const T=[],X0=760,S=(l,x,y,w,h,t,v)=>T.push([l,x-X0,y,w,h,t,v
   [['PAUSE',1256,'a','Pause'],['GO-',1320,'a','Go-'],['GO',1384,'a','Go+']].forEach(([l,x,t,v])=>S(l,x,533,63,62,t,v));
   S('MA',1488,533,62,62,'m');S('LEARN',1592,533,63,62,'k','Learn');S('<<<',1656,533,63,62,'a','<<<');S('>>>',1720,533,63,62,'a','>>>');return T})();
 // 5 büyük encoder: Dimmer / Pan / Tilt seçili fikstürleri göreli çevirir (At + n), Fade / Delay "a Thru b" yayar (PUSH gönderir)
-const CW_ENC=[{ad:'DIMMER',at:'Dimmer',adim:2,t:'Dimmer: çevir = seçili fikstürlerde Dimmer + / − (tekerlek ya da yukarı-aşağı sürükle). Dış halka: ince (fine, 1/10). PUSH = Full',pt:'Dimmer At Full'},
-  {ad:'PAN',at:'Pan',adim:2,t:'Pan: çevir = Pan + / − derece. Dış halka: ince (fine, 1/10). PUSH = Pan 0 (orta)',pt:'Pan At 0'},
-  {ad:'TILT',at:'Tilt',adim:2,t:'Tilt: çevir = Tilt + / − derece. Dış halka: ince (fine, 1/10). PUSH = Tilt 0 (orta)',pt:'Tilt At 0'},
-  {ad:'FADE',ft:'Fade',t:'Fade: çevir = bitiş (sn), Shift ile başlangıç. Dış halka: ince (fine, 1/10). PUSH = seçili fikstürlere At Fade a Thru b (soldan sağa yayılır)',pt:'At Fade a Thru b gönder'},
-  {ad:'DELAY',ft:'Delay',t:'Delay: çevir = bitiş (sn), Shift ile başlangıç. Dış halka: ince (fine, 1/10). PUSH = seçili fikstürlere At Delay a Thru b (soldan sağa yayılır)',pt:'At Delay a Thru b gönder'}];
+const CW_ENC=[{ad:'DIMMER',at:'Dimmer',adim:2,t:'Dimmer: çevir = seçili fikstürlerde Dimmer + / − (tekerlek ya da yukarı-aşağı sürükle). Orta: PUSH, onun dışı: kaba, en dış halka: ince (fine, 1/10). PUSH = Full',pt:'Dimmer At Full'},
+  {ad:'PAN',at:'Pan',adim:2,t:'Pan: çevir = Pan + / − derece. Orta: PUSH, onun dışı: kaba, en dış halka: ince (fine, 1/10). PUSH = Pan 0 (orta)',pt:'Pan At 0'},
+  {ad:'TILT',at:'Tilt',adim:2,t:'Tilt: çevir = Tilt + / − derece. Orta: PUSH, onun dışı: kaba, en dış halka: ince (fine, 1/10). PUSH = Tilt 0 (orta)',pt:'Tilt At 0'},
+  {ad:'FADE',ft:'Fade',t:'Fade: çevir = bitiş (sn), Shift ile başlangıç. Orta: PUSH, onun dışı: kaba, en dış halka: ince (fine, 1/10). PUSH = seçili fikstürlere At Fade a Thru b (soldan sağa yayılır)',pt:'At Fade a Thru b gönder'},
+  {ad:'DELAY',ft:'Delay',t:'Delay: çevir = bitiş (sn), Shift ile başlangıç. Orta: PUSH, onun dışı: kaba, en dış halka: ince (fine, 1/10). PUSH = seçili fikstürlere At Delay a Thru b (soldan sağa yayılır)',pt:'At Delay a Thru b gönder'}];
 CW.enc={Dimmer:0,Pan:0,Tilt:0};CW.ft={Fade:[0,1],Delay:[0,1]};CW.encBek={};
 const cwSn=v=>String(Math.round(v*100)/100);
 function cwFtKomut(f){const [a,b]=CW.ft[f];return a===b?`At ${f} ${cwSn(b)}`:`At ${f} ${cwSn(a)} Thru ${cwSn(b)}`}
 function cwEncCiz(){CW_ENC.forEach((E,i)=>{const el=cwq(`[data-encad="${i}"]`);if(!el)return;
   el.innerHTML=E.ft?`${E.ad}<small>${cwSn(CW.ft[E.ft][0])} › ${cwSn(CW.ft[E.ft][1])} sn</small>`:`${E.ad}<small>${CW.enc[E.at]>0?'+':''}${CW.enc[E.at]}</small>`;
-  const R=(CW.rot||{})[i]||[0,0],k=cwq(`[data-enc="${i}"] i`),kb=cwq(`[data-enc="${i}"] b`);if(k)k.style.transform=`rotate(${R[0]*15}deg)`;if(kb)kb.style.transform=`rotate(${R[1]*15}deg)`})}
+  const R=(CW.rot||{})[i]||[0,0],k=cwq(`[data-enc="${i}"] i`),kb=cwq(`[data-enc="${i}"] u`);if(k)k.style.transform=`rotate(${R[0]*15}deg)`;if(kb)kb.style.transform=`rotate(${R[1]*15}deg)`})}
 function cwEnc(i,n,shift){const E=CW_ENC[i];CW.rot=CW.rot||{};const R=CW.rot[i]=CW.rot[i]||[0,0];if(Math.abs(n)<1)R[0]+=n*10;else R[1]+=n;  /* dış halka (fine) ve iç düğme (kaba) ayrı döner */
   if(E.ft){const v=CW.ft[E.ft],j=shift?0:1;v[j]=Math.max(0,Math.min(60,Math.round((v[j]+n*.1)*100)/100));if(!shift&&v[1]<v[0])v[0]=v[1];if(shift&&v[0]>v[1])v[1]=v[0];cwEncCiz();return}
   const d=Math.round(n*E.adim*100)/100;CW.enc[E.at]=Math.round((CW.enc[E.at]+d)*100)/100;cwEncCiz();
@@ -3041,7 +3041,7 @@ function cwPush(i){const E=CW_ENC[i];let k;
   if(E.ft)k=cwFtKomut(E.ft);else{k=E.at==='Dimmer'?'Attribute "Dimmer" At Full':`Attribute "${E.at}" At 0`;CW.enc[E.at]=0;cwEncCiz()}
   cwGonder(k)}
 function cwKur(){const y=cwq('#cw_y');let h='';
-  [915,1120,1325,1530,1735].forEach((x,i)=>{const E=CW_ENC[i];h+=`<div class="enc aktif" data-enc="${i}" style="left:${x-760}px;top:16px;width:190px;height:190px" title="${E.t}"><i></i><b></b></div><div class="encad" data-encad="${i}" style="left:${x-760+40}px;top:212px;width:110px"></div><div class="t" data-push="${i}" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px" title="${E.pt}">PUSH</div>`});
+  [915,1120,1325,1530,1735].forEach((x,i)=>{const E=CW_ENC[i];h+=`<div class="enc aktif" data-enc="${i}" style="left:${x-760}px;top:16px;width:190px;height:190px" title="${E.t}"><i></i><u></u><b></b></div><div class="encad" data-encad="${i}" style="left:${x-760+40}px;top:212px;width:110px"></div><div class="t" data-push="${i}" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px" title="${E.pt}">PUSH</div>`});
   [1288,1352,1416,1480,1561,1625,1689,1753].forEach((x,i)=>{h+=`<div class="yu" style="left:${x-16-760}px;top:285px;width:32px;height:32px">${291+i}</div>`});
   h+=`<div class="yu" style="left:${1924-760}px;top:285px;width:32px;height:32px">GM</div>`;
   [806,870].forEach(x=>{h+=`<div class="fd" style="left:${x-10-760}px;top:290px;height:420px"></div><div class="fk" style="left:${x-23-760}px;top:657px"></div>`});
@@ -3066,10 +3066,10 @@ function cwKur(){const y=cwq('#cw_y');let h='';
       const W=d.ownerDocument.defaultView,mu=()=>{W.removeEventListener('mousemove',al);W.removeEventListener('mouseup',mu);if(zm){clearTimeout(zm)}gon();CW.gec.unshift({k:`Executor ${n} fader ${Math.round(CW.fd[n])}`,ok:true});cwEkrCiz()};W.addEventListener('mousemove',al);W.addEventListener('mouseup',mu)}});
   y.querySelectorAll('.enc[data-enc]').forEach(d=>{const i=+d.dataset.enc;
     /* dış halka = ince (fine, 1/10 adım), iç düğme = kaba; MA3 encoder'ı gibi */
-    const dis=e=>{const r=d.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);return Math.hypot(dx,dy)>r.width*.5*.58};
-    d.onmousemove=e=>d.classList.toggle('ince',dis(e));d.onmouseleave=()=>d.classList.remove('ince');
+    /* bölge: 0 = orta (PUSH), 1 = onun dışı (kaba), 2 = en dış halka (fine) */const bol=e=>{const r=d.getBoundingClientRect(),q=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))/(r.width/2);return q<.42?0:q<.8?1:2},dis=e=>bol(e)===2;
+    d.onmousemove=e=>{const b=bol(e);d.classList.toggle('ince',b===2);d.classList.toggle('push',b===0)};d.onmouseleave=()=>d.classList.remove('ince','push');
     d.onwheel=e=>{e.preventDefault();cwEnc(i,(e.deltaY<0?1:-1)*(dis(e)||e.altKey?.1:1),e.shiftKey)};
-    d.onmousedown=e=>{e.preventDefault();const k=dis(e)?.1:1;let y0=e.clientY,top=0;const W=d.ownerDocument.defaultView,mv=ev=>{top+=(y0-ev.clientY)/6;y0=ev.clientY;const n=Math.trunc(top);if(n){top-=n;cwEnc(i,n*k,ev.shiftKey)}},
+    d.onmousedown=e=>{e.preventDefault();if(bol(e)===0){cwPush(i);return}const k=dis(e)?.1:1;let y0=e.clientY,top=0;const W=d.ownerDocument.defaultView,mv=ev=>{top+=(y0-ev.clientY)/6;y0=ev.clientY;const n=Math.trunc(top);if(n){top-=n;cwEnc(i,n*k,ev.shiftKey)}},
       mu=()=>{W.removeEventListener('mousemove',mv);W.removeEventListener('mouseup',mu)};W.addEventListener('mousemove',mv);W.addEventListener('mouseup',mu)}});
   y.querySelectorAll('.t[data-push]').forEach(d=>d.onmousedown=e=>{e.preventDefault();cwPush(+d.dataset.push,e.shiftKey)});cwEncCiz();
   y.querySelectorAll('.t[data-i]').forEach(d=>{d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])};d.onmouseup=d.onmouseleave=()=>{const T=CW_TUS[+d.dataset.i];if(T[5]==='X')cwTus(T,false)}});cwSatir();cwOlcek()}
