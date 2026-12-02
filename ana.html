@@ -345,7 +345,7 @@ async function edKaydet(){try{const w=$('#ed').contentWindow;if(w&&w.save){const
 // Üst bardaki Konsol kısayolu: Müzik sekmesine geçer, açık şarkının Konsol'unu aç / kapat
 $('#t_konsol').onclick=async()=>{$('#t_muzik').click();
   if(!SEC||$('#ed').style.display==='none'){const ilk=SEC&&LISTE.sarkilar.find(x=>x.id===SEC)?SEC:(LISTE.sarkilar[0]||{}).id;if(!ilk)return hata('Önce bir şarkı analiz et ya da aç');await sec(ilk)}
-  const ed=$('#ed');for(let i=0;i<100;i++){try{const d=ed.contentWindow.document,b=d.getElementById('efb');if(b&&d.readyState==='complete'&&ed.contentWindow.efAc){b.click();return}}catch(e){}await new Promise(r=>setTimeout(r,100))}
+  const ed=$('#ed');for(let i=0;i<100;i++){try{const d=ed.contentWindow.document,b=d.getElementById('efb');if(b&&d.readyState==='complete'&&ed.contentWindow.efAc&&ed.contentWindow.eval('typeof D!=="undefined"&&!!D')){b.click();return}}catch(e){}await new Promise(r=>setTimeout(r,100))}
   hata('Konsol açılamadı (şarkı yüklenmedi)')};
 async function sec(id){
   if(SEC&&SEC!==id&&edKirli()){const ad=(LISTE.sarkilar.find(x=>x.id===SEC)||{}).ad||'';if(!await edKaydet()){hata('Açık şarkı kaydedilemedi, geçilmedi: '+ad);return}durum(ad+' kaydedildi')}
