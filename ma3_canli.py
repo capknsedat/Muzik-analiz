@@ -1330,11 +1330,19 @@ CIHAZLAR = (
                     "not": "5 kafa: her birinde pan / tilt, RGBL, zoom ve 8 bloklu LED halka"}),
     (("gemini",), {"ad": "Acme Gemini", "aile": "hucre_strobe", "hucre": 5,
                    "not": "ön yüz 5 RGBW hücre + zoom, arka yüz 18 bölgeli beyaz strobe"}),
+    (("strike m", "strikem", "color strike"), {"ad": "Chauvet Color STRIKE M", "aile": "strike", "hucre": 14,
+                   "not": "14 RGB plate piksel + 2 beyaz tüpte 28 beam piksel, motorlu tilt 180°"
+                          " (74CH: plate RGB ch5-46, beam ch47-74)"}),
 )
 
 AILE_AD = {"kafa_tilt": "Çok kafalı tilt", "kafa_tilt_zoom": "Çok kafalı tilt + zoom", "kafa_pantilt": "Çok kafalı pan / tilt",
            "pixel_bar": "Pixel bar", "hucre_strobe": "Hücre + strobe", "hareketli": "Hareketli kafa", "wash": "Wash / par",
-           "strobe": "Strobe", "diger": "Diğer"}
+           "strobe": "Strobe", "strike": "Strike (RGB plate + beyaz beam)", "diger": "Diğer"}
+
+# aileler kategoriye: Pixel line, Wave (çok kafalı), Strike (strobe), Hareketli, Wash, Diğer
+KATEGORI = {"pixel_bar": "Pixel line", "kafa_tilt": "Wave", "kafa_tilt_zoom": "Wave", "kafa_pantilt": "Wave",
+            "hucre_strobe": "Strike", "strike": "Strike", "strobe": "Strike", "hareketli": "Hareketli", "wash": "Wash",
+            "diger": "Diğer"}
 
 # aileye göre önerilen efekt türleri (düzenleyicide "Bu cihaza uygun" diye öne çıkar)
 AILE_ONERI = {
@@ -1346,6 +1354,7 @@ AILE_ONERI = {
     "hareketli": ["Fan / align", "Step flyout", "Pan / tilt dalgası"],
     "wash": ["Dimmer chase", "Renk chase", "Magic color"],
     "strobe": ["Strobe chase", "Bounce / VU"],
+    "strike": ["Comet (plate)", "Dolup boşalma + strobe (beam)", "Bounce / VU", "Magic color (plate)"],
     "diger": [],
 }
 
@@ -1379,6 +1388,7 @@ def cihaz_tani(tip_ad, bil=None):
             aile = "diger"
         d = {"ad": tip_ad or "", "aile": aile, "hucre": hc, "not": ""}
     d["aile_ad"] = AILE_AD.get(d["aile"], d["aile"])
+    d["kategori"] = KATEGORI.get(d["aile"], "Diğer")
     d["oneri"] = AILE_ONERI.get(d["aile"], [])
     if bil.get("mod"):
         d["mod"] = bil["mod"]
@@ -1600,7 +1610,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         if tl:  # en çok fikstürü olan tipe göre cihaz
             ana_tip = max(tl, key=lambda t: sum(1 for f in g["fikstur"] if f["tip"] == t))
             g["cihaz"] = cihaz_tani(ana_tip, tipler.get(ana_tip))
-            if g["cihaz"].get("aile") in ("kafa_tilt", "kafa_tilt_zoom", "pixel_bar", "hucre_strobe") and \
+            if g["cihaz"].get("aile") in ("kafa_tilt", "kafa_tilt_zoom", "pixel_bar", "hucre_strobe", "strike") and \
                     _rol_ad((g["ad"] + " " + " ".join(tl)).lower()) == "diger":
                 g["rol"] = "pixel"  # çok hücreli cihaz: hücre efektleri (comet, bounce ...) pixel gibi
         g["grid_oneri"] = grid_oneri(g, tipler)

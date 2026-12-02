@@ -52,7 +52,7 @@ button.main{background:var(--acc);color:#10242b;border-color:var(--acc);font-wei
 #labels div.ch{font-size:12px}
 #labels .l.hdr.hedef{background:#2e2a12;box-shadow:inset 0 0 0 2px var(--ma-gold)}
 #labels div.bulgu{opacity:.85}#labels div.bulgu b{font-weight:600}#labels .mal{margin-left:4px;padding:0 6px;font-size:10.5px}
-#labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
+#labels div.hdr .gdb{margin-left:auto;padding:0 7px;font-size:10.5px;line-height:15px;border-radius:3px;background:#1c1c1c;border:1px solid #555;color:#aaa;cursor:pointer}#labels div.hdr .gdb.on{background:#3a2f0c;border-color:var(--ma-gold);color:var(--ma-gold)}#labels div.hdr{background:#000;border-bottom:2px solid #444;font-size:11.5px;letter-spacing:.04em}#labels div.hdr .ty{font-size:10.5px}
 #b_uz.on{border-color:var(--acc);color:var(--acc)}#lwayr{width:6px;margin-left:-3px;margin-right:-3px;flex:none;cursor:col-resize;z-index:5;position:relative}#lwayr:hover,#lwayr.on{background:#e9c46a66}
 #scroller{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
 .efyenik{outline:2px solid var(--acc);box-shadow:0 0 0 4px #e8c54755;transition:outline-color .3s}
@@ -130,7 +130,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef_a_ayar .box.k:not(.akt){display:none}
 #ef .prw{margin-top:10px;border-top:1px solid #333;padding-top:8px}#ef .prw h4{display:flex;align-items:center;margin:0 0 6px}#ef .prt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}#ef .prl{display:flex;flex-wrap:wrap;gap:5px}#ef .prc{display:inline-flex;align-items:center;gap:5px;border:1px solid #444;border-radius:3px;padding:3px 7px;background:#1a1a1a;cursor:grab;font-size:12px;user-select:none}#ef .prc i{width:12px;height:12px;border:1px solid #666}#ef .prt .gf.on{background:#e9c46a;color:#000;border-color:#e9c46a}#ef .prhedef{outline:2px dashed #e9c46a!important;background:#2a2410!important}
 #ef .grp{cursor:pointer;padding:5px 6px;border-radius:3px;border-bottom:0;margin-bottom:2px;background:#151515}#ef .grp:hover{background:#1e1e1e}#ef .grp.on{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}
-#ef .row.efyeni{margin-top:0}#ef .row.efyeni>button{padding:6px 11px;background:#1f2c35;border-color:#3d6b85;color:#cfe8f7}#ef_liste{display:flex;flex-wrap:wrap;gap:4px}
+#ef_cihazef:empty{display:none}#ef_cihazef{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11.5px}#ef_cihazef>span{color:#999}#ef_cihazef button{padding:3px 9px;font-size:11.5px;background:#2a2238;border-color:#6b4f8a;color:#e6d8f7}#ef .row.efyeni{margin-top:0}#ef .row.efyeni>button{padding:6px 11px;background:#1f2c35;border-color:#3d6b85;color:#cfe8f7}#ef_liste{display:flex;flex-wrap:wrap;gap:4px}
 #ef_liste .kl{display:flex;gap:6px;align-items:center;padding:5px 10px;border-radius:3px;border:1px solid #333;background:#181818;cursor:pointer;font-size:12px}#ef_liste .note{margin:0}
 #ef .fwkartlar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}#ef .cskartlar{grid-template-columns:repeat(4,1fr)}#ef .csw{margin-left:auto;width:26px;height:16px;border:1px solid #666}#ef .segb.csbar{height:28px}#ef .segb.csbar i:not(:last-child){border-right-width:5px}#ef .csbar i{position:relative}#ef .csbar .cst{position:absolute;left:4px;top:5px;white-space:nowrap;font:600 11px system-ui;color:#000;background:#fffc;border-radius:3px;padding:1px 4px;pointer-events:none}#ef .fwk{border:1px solid #333;border-radius:3px;padding:5px 7px;background:#151515}#ef .fwk b{color:#e9c46a}#ef .fwk input[type=color]{width:30px;height:22px;padding:0;border:1px solid #444}#ef .fwgizli{display:none!important}#ef_liste .kl b{flex:none!important;max-width:220px}#ef_liste .kl.akt{background:#2a2410;box-shadow:inset 0 0 0 1px #e2be3c}#ef_liste .kl.off{opacity:.45}#ef_liste .kl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ef_liste .kl span{color:var(--mut);font-size:11px}
 #ef_a_gal .gtiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}#ef_a_gal .gsec{grid-column:1/-1;font-size:11.5px;font-weight:600;color:var(--mut,#9aa);border-bottom:1px solid #ffffff22;padding:6px 0 2px;margin-top:2px}#ef_a_gal .gt canvas{height:34px}
@@ -211,7 +211,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <span class="gb">Düzenle</span>
   <button id="sqb" title="Bulunan riff, desen ve break bloklarına karar ver">Bloklar</button>
   <button id="b_uz" title="Vuruşları uzunluklu göster: başı koyu çizgi, devamı sesin süresi kadar soluk kutu (MA3'te o kadar basılı kalır)">▮▭ Uzunluk</button>
-  <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option></select></label>
+  <label class="mut">Izgara <select id="snap"><option value="0">kapalı</option><option value="1">vuruş</option><option value="4" selected>16'lık</option><option value="16">ölçü</option><option value="-1">kare (30 fps)</option></select></label>
   <span class="gb">Time shift</span>
   <span class="zsh" title="TIME SHIFT: müziği ve olayları kaydır. Sayı sn ya da kare yazılır (2 · 1.5 · 15k = 15 kare, 30 fps). Çizelgenin üstündeki yeşil (müzik) / turuncu (olaylar) tutamaçlardan da çekilir. Ctrl+Z geri alır."><label class="zp zpm">Müzik: <input id="z_m" spellcheck="false"></label><label class="zp zpo">Olaylar: <input id="z_o" spellcheck="false"></label><button id="z_k" style="display:none"></button><button id="ra_b" title="Exe bir yerde vuruş bulamadıysa: cetvelde iki çizgi çek, o aralıkta exe'nin bulduklarını yeniden tarar (kanal ayırma tekrar yapılmaz)">🔍 Yeniden analiz</button></span>
   <span class="bosluk"></span>
@@ -264,7 +264,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
       <div id="ef_hedef" class="note" style="display:none"></div></div>
-    <div id="ef_a_ayar"><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button>
+    <div id="ef_a_ayar"><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button><div id="ef_cihazef"></div>
       <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div></div>
       <div class="box" id="ef_apoz" style="display:none;border:1px dashed #e9c46a"></div><div class="box" id="ef_grad" style="display:none;border:1px dashed #c77dff"></div>
       <div id="ef_katmanlar"></div>
@@ -382,6 +382,7 @@ function kilitUyar(){msg('🔒 Şarkı kilitli: değiştirmek için soldaki list
 addEventListener('error',e=>{if(e.message&&e.message.includes('KILITLI'))e.preventDefault()});addEventListener('unhandledrejection',e=>{if(String(e.reason&&e.reason.message).includes('KILITLI'))e.preventDefault()});
 function snapshot(){if(KILIT){kilitUyar();throw new Error('KILITLI')}undo.push(JSON.stringify({s:D.seritler,b:D.bloklar||[],z:D.zaman||null,bo:D.bolumler,m:D.ma3}));if(undo.length>80)undo.shift();dirty=true}
 function grid(){const n=+$('#snap').value;if(!n)return null;const b=D.vuruslar,out=[];
+  if(n===-1){const f=KARE_FPS();for(let i=0;i<=(D.sure+2)*f;i++)out.push(i/f);return out}
   if(n===16){return D.olcu_baslari}
   for(let i=0;i<b.length;i++){const p=(b[i+1]??b[i]+(b[i]-b[i-1]))-b[i];for(let k=0;k<n;k++)out.push(b[i]+p*k/n)}return out}
 let G=null;
@@ -473,7 +474,7 @@ function kanalSirada(){if(KQB)return;const i=KQ.shift();if(i==null)return;const 
   document.addEventListener('click',e=>{const i=e.target;if(!(i instanceof HTMLInputElement)||i.type!=='color'||i.dataset.rsIc)return;e.preventDefault();e.stopPropagation();ac_(i)},true);}
 async function load(){
   const r=await fetch('/api/serit/'+JID);if(!r.ok){document.body.innerHTML='<p style="padding:20px">Bu analiz bulunamadı.</p>';return}
-  const j=await r.json();D=j.data;zamanVars();katmanSirala();peaks=j.peaks;au.src=medyaUrl(j.ses);videoKur(medyaUrl(j.video));kilitAyarla(KILIT||!!D.kilit);
+  const j=await r.json();D=j.data;zamanVars();katmanSirala();peaks=j.peaks;au.src=medyaUrl(j.ses);dalgaYukle(au.src);videoKur(medyaUrl(j.video));kilitAyarla(KILIT||!!D.kilit);
   KBASE=j.ses.slice(0,j.ses.lastIndexOf('/')+1);kanallariKur();
   $('#title').textContent=D.parca+' · '+D.bpm+' BPM';document.title=D.parca+' · şeritler';G=grid();
   brBuild();labels();resize();yakinlikGeri();
@@ -618,7 +619,10 @@ function labels(){
   LB.querySelector('.katb').onclick=()=>katDegis('muz');
   LB.querySelector('.katb').addEventListener('contextmenu',e=>sagMenu(e,[['Müzik',null,'b'],['Yukarı taşı',()=>katTasi('muz',-1)],['Aşağı taşı',()=>katTasi('muz',1)],siraDegisik()&&['Katları varsayılan sıraya al',()=>siraKoy([...SIRA0])]]));
   const bas=(t,alt,k)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b class="katb" title="Tıkla: katla / aç">${k&&KAT[k]?'▸':'▾'} ${t}</b><span class="ty">${alt}</span>`;
-    if(k)d.querySelector('.katb').onclick=()=>katDegis(k);L.appendChild(d)};
+    if(k)d.querySelector('.katb').onclick=()=>katDegis(k);
+    if(k==='ma3'){d.insertAdjacentHTML('beforeend',`<button class="gdb${GUIDE?' on':''}" title="Guide: MA3'e giden bütün cue'ların başlangıç çizgisi yukarı müzik satırına kadar iner (dalgayla hizayı görmek için)">Guide</button>`);
+      d.querySelector('.gdb').onclick=ev=>{ev.stopPropagation();GUIDE=!GUIDE;try{localStorage.setItem('ed_guide',GUIDE?'1':'0')}catch(_){}ev.target.classList.toggle('on',GUIDE);draw()}}
+    L.appendChild(d)};
   bas('KANALLAR',KAT.ses?K.length+' kanal':'','ses');
   {const hd=L.lastChild,gz=(D.kanallar||[]).filter(k=>k.gizli);hd.addEventListener('contextmenu',e=>sagMenu(e,[['Kanallar',null,'b'],['Yukarı taşı',()=>katTasi('ses',-1)],['Aşağı taşı',()=>katTasi('ses',1)],siraDegisik()&&['Katları varsayılan sıraya al',()=>siraKoy([...SIRA0])],gz.length?['Gizli kanalları geri getir ('+gz.length+')',()=>{gz.forEach(k=>delete k.gizli);dirty=true;kanallariKur();labels();resize();draw()}]:['Gizli kanal yok',null,'b']]));if(gz.length)hd.querySelector('.ty').textContent+=(KAT.ses?' · ':'')+gz.length+' gizli'}
   if(!KAT.ses)chLabels(L,null);
@@ -762,6 +766,26 @@ function baslik(y,w,t,c){ctx.fillStyle='#000';ctx.fillRect(0,y,w,H.hdr);ctx.fill
   ctx.save();ctx.font='600 11.5px system-ui';ctx.fillStyle=c;ctx.textBaseline='middle';ctx.fillText(t,8,y+H.hdr/2);ctx.restore()}
 function renkKoyu(c){const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return false;const v=parseInt(m[1],16);return (0.299*(v>>16)+0.587*(v>>8&255)+0.114*(v&255))<140}
 function bandCiz(w,h,t0,t1){cetvelCiz(w);ctx.save();ctx.translate(0,H.zc);try{bandCiz0(w,h-H.zc,t0,t1)}finally{ctx.restore()}}
+// Reaper gibi ince ayar: kare hızı, yüksek çözünürlüklü dalga (ses tarayıcıda çözülür), cetvel yazısı
+const KARE_FPS=()=>+(D&&D.fps)||30;
+let DALGA=null,DALGA_G=1;try{DALGA_G=+localStorage.getItem('ed_dalga_g')||1}catch(_){}
+function zamanEt(t,ana){const f=KARE_FPS(),m=Math.floor(t/60+1e-9),s=t-m*60;if(ana>=1)return m+':'+String(Math.round(s)).padStart(2,'0');
+  if(Math.abs(ana*f-Math.round(ana*f))<1e-6){const k=Math.round(t*f);return m+':'+String(Math.floor(s+1e-9)).padStart(2,'0')+'.'+String(k%f).padStart(2,'0')+'k'}
+  const d=ana>=.1?1:ana>=.01?2:3;return m+':'+s.toFixed(d).padStart(3+d,'0')}
+async function dalgaYukle(url){DALGA=null;if(!url)return;try{const r=await fetch(url);if(!r.ok)return;const ab=await r.arrayBuffer();
+  const ac=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100),b=await ac.decodeAudioData(ab);
+  const n=b.length,v=new Float32Array(n),c=b.numberOfChannels;for(let j=0;j<c;j++){const d=b.getChannelData(j);for(let i=0;i<n;i++)v[i]+=d[i]/c}
+  let m=0;for(let i=0;i<n;i+=7){const q=Math.abs(v[i]);if(q>m)m=q}const sr=b.sampleRate;
+  // RGB dalga (Rekordbox gibi): 1 ms'lik kutularda bas (<150 Hz) kırmızı, orta yeşil, tiz (>2,5 kHz) mavi
+  const B=Math.max(1,Math.round(sr/1000)),nb=Math.ceil(n/B),lo=new Float32Array(nb),mi=new Float32Array(nb),hi=new Float32Array(nb),mx=new Float32Array(nb),mn=new Float32Array(nb);
+  const a1=Math.exp(-2*Math.PI*150/sr),a2=Math.exp(-2*Math.PI*2500/sr);let l1=0,l2=0;
+  for(let i=0;i<n;i++){const q=v[i];l1=a1*l1+(1-a1)*q;l2=a2*l2+(1-a2)*q;const j=(i/B)|0;lo[j]+=l1*l1;mi[j]+=(l2-l1)*(l2-l1);hi[j]+=(q-l2)*(q-l2);if(q>mx[j])mx[j]=q;if(q<mn[j])mn[j]=q}
+  const tavan=A=>{const c=Float32Array.from(A).sort();return c[Math.floor(c.length*.995)]||1};for(let j=0;j<nb;j++){lo[j]=Math.sqrt(lo[j]/B);mi[j]=Math.sqrt(mi[j]/B);hi[j]=Math.sqrt(hi[j]/B)}
+  const tl=tavan(lo),tm=tavan(mi),th=tavan(hi);for(let j=0;j<nb;j++){lo[j]/=tl;mi[j]/=tm;hi[j]/=th}
+  DALGA={v,sr,k:m?.98/m:1,B,lo,mi,hi,mx,mn};draw()}catch(e){console.warn('dalga çözülemedi',e)}}
+// bir aralığın rengi: bas / orta / tiz oranı (en güçlüsü tam parlak)
+function dalgaRenk(j0,j1){const d=DALGA;let r=0,g=0,b=0;j1=Math.min(d.lo.length,Math.max(j0+1,j1));for(let j=j0;j<j1;j++){r+=d.lo[j];g+=d.mi[j];b+=d.hi[j]}
+  const m=Math.max(r,g,b)||1,c=q=>Math.round(30+225*Math.pow(q/m,2.2));return `rgb(${c(r)},${c(g)},${c(b)})`}
 function bandCiz0(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper marker'ları, dalga, enerji (h: dikey çizgilerin boyu)
   // ölçü çizgileri + numara
   ctx.font='11px system-ui';ctx.textBaseline='middle';
@@ -769,6 +793,13 @@ function bandCiz0(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper mar
     if(pps*(D.olcu_baslari[1]-D.olcu_baslari[0])<14&&!big&&i%4)return;
     ctx.fillStyle=big?'#4a505a':'#30343b';ctx.fillRect(x,H.ruler,1,h-H.ruler);
     ctx.fillStyle='#9aa0a8';ctx.fillText(String(i+(D.bolumler[0]?.ilk_olcu??1)),x+3,H.ruler/2)});
+  // yaklaşınca cetvelde zaman: saniye / kare / milisaniye çizgileri (ölçü numarası üstte kalır)
+  if(pps>=120){const f=KARE_FPS(),ad=[1,.5,.25,.1,1/f,.01,.005,.001].find(a=>a*pps<=60&&a*pps>=6)||(pps>3000?.001:1);
+    const ana=[1,.5,.1,5/f,1/f,.05,.01,.005,.001].filter(a=>a>=ad-1e-9).reverse().find(a=>a*pps>=70)||1;
+    ctx.save();ctx.font='10px system-ui';ctx.textBaseline='bottom';const a0=Math.floor(T(0)/ad)-1,a1=Math.ceil(T(w)/ad)+1;
+    for(let i=a0;i<=a1;i++){const t=i*ad;if(t<0)continue;const x=X(t),bu=Math.abs(t/ana-Math.round(t/ana))<1e-6;
+      ctx.fillStyle=bu?'#8a929c':'#4a505a';ctx.fillRect(Math.round(x),H.ruler-(bu?8:4),1,bu?8:4);
+      if(bu){ctx.fillStyle='#7d8590';ctx.fillText(zamanEt(t,ana),x+3,H.ruler-1)}}ctx.restore()}
   // bölümler
   let y=H.ruler;
   // Reaper projesinden açıldıysa bölüm satırında Reaper'daki region'lar (adı ve rengiyle) görünür
@@ -784,10 +815,20 @@ function bandCiz0(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper mar
     if(tw>8){ctx.beginPath();ctx.rect(x+2,0,tw+1,H.ruler);ctx.clip();ctx.fillStyle='#000';ctx.fillRect(x+2,1,tw+1,H.ruler-2);ctx.fillStyle=c;ctx.fillText(m.ad,x+5,H.ruler/2)}
     ctx.restore()})}
   y+=H.sec;
-  // dalga
-  if(peaks&&H.wave){const n=peaks.v.length,fps=peaks.fps||100,mid=y+H.wave/2;ctx.fillStyle='#5c6b7a';
-    for(let x=0;x<w;x++){const i0=Math.floor(T(x)*fps),i1=Math.max(i0+1,Math.floor(T(x+1)*fps));let m=0;
-      for(let i=i0;i<i1&&i<n;i++)if(i>=0&&peaks.v[i]>m)m=peaks.v[i];const hh=m*H.wave/2;ctx.fillRect(x,mid-hh,1,hh*2||1)}}
+  // dalga: uzakta saniyede 100 tepe; yaklaşınca (DALGA hazırsa) gerçek örnekler, çok yakında çizgi (Reaper gibi). DALGA_G: dikey büyütme (Shift + tekerlek)
+  if(H.wave&&(peaks||DALGA)){const mid=y+H.wave/2,A=H.wave/2*DALGA_G,sr=DALGA&&DALGA.sr;ctx.save();ctx.beginPath();ctx.rect(0,y,w,H.wave);ctx.clip();
+    ctx.fillStyle='#30343b';ctx.fillRect(0,mid,w,1);
+    if(DALGA){const d=DALGA,v=d.v,n=v.length,spp=sr/pps,K=d.k*DALGA_G,BB=d.B;
+      if(spp<3){const i0=Math.max(0,Math.floor(T(0)*sr)-1),i1=Math.min(n-1,Math.ceil(T(w)*sr)+1),Y=i=>mid-Math.max(-1,Math.min(1,v[i]*K))*H.wave/2;
+        ctx.lineWidth=1.4;for(let a=i0;a<i1;a+=BB){const b=Math.min(i1,a+BB);ctx.strokeStyle=dalgaRenk((a/BB)|0,((a/BB)|0)+1);ctx.beginPath();ctx.moveTo(X(a/sr),Y(a));for(let i=a+1;i<=b;i++)ctx.lineTo(X(i/sr),Y(i));ctx.stroke()}
+        if(spp<.6){ctx.fillStyle='#e8eef3';for(let i=i0;i<=i1;i++)ctx.fillRect(X(i/sr)-1.5,Y(i)-1.5,3,3)}}
+      else for(let x=0;x<w;x++){const i0=Math.max(0,Math.floor(T(x)*sr)),i1=Math.min(n,Math.max(i0+1,Math.floor(T(x+1)*sr)));if(i0>=n)break;if(T(x+1)<=0)continue;let lo=0,hi=0;
+        if(i1-i0<4*BB){for(let i=i0;i<i1;i++){const q=v[i];if(q<lo)lo=q;else if(q>hi)hi=q}}else{for(let j=(i0/BB)|0,j1=Math.ceil(i1/BB);j<j1;j++){if(d.mn[j]<lo)lo=d.mn[j];if(d.mx[j]>hi)hi=d.mx[j]}}
+        const a=Math.min(1,hi*K),b=Math.max(-1,lo*K);ctx.fillStyle=dalgaRenk((i0/BB)|0,Math.ceil(i1/BB));ctx.fillRect(x,mid-a*H.wave/2,1,Math.max(1,(a-b)*H.wave/2))}}
+    else if(peaks){const n=peaks.v.length,fps=peaks.fps||100;ctx.fillStyle='#5c6b7a';
+      for(let x=0;x<w;x++){const i0=Math.floor(T(x)*fps),i1=Math.max(i0+1,Math.floor(T(x+1)*fps));let m=0;
+        for(let i=i0;i<i1&&i<n;i++)if(i>=0&&peaks.v[i]>m)m=peaks.v[i];const hh=Math.min(H.wave/2,m*A);ctx.fillRect(x,mid-hh,1,hh*2||1)}}
+    ctx.restore()}
   y+=H.wave;
   // enerji
   // enerji: düşük mavi → yeşil → sarı → yüksek kırmızı; altı aynı renkte soluk dolu
@@ -886,7 +927,7 @@ function draw0(){
   // Müzik bandı sabit: sayfa aşağı kayınca bant başlığın hemen altında yeniden çizilir
   const off=bandOff();if(off>0){const bh=bandH();ctx.save();ctx.translate(0,off);ctx.fillStyle='#16181c';ctx.fillRect(0,0,w,bh);ctx.beginPath();ctx.rect(0,0,w,bh);ctx.clip();
     bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
-  zamanCiz(w,h,off);raCiz(w,h,off);kilavuzCiz(w,h,off);
+  zamanCiz(w,h,off);raCiz(w,h,off);guideCiz(w,h,off);kilavuzCiz(w,h,off);
   // oynatma çizgisi
   if(!TAKIP){const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h)}  // setlist takipte çizgi ayrı katmanda (#tkc)
 }
@@ -970,6 +1011,12 @@ const RA={aktif:false,a:null,b:null,tut:null,mesgul:false};
 const raX=t=>XS(t+ZM()),raT=x=>(x+sc.scrollLeft)/pps-PAD-ZM();
 // Cue / vuruş sürüklenirken dalgaya kadar uzanan kılavuz çizgisi (Reaper'daki gibi: müziğin tam yerine koymak için)
 let KLV=false;try{KLV=localStorage.getItem('ed_klv')==='1'}catch(_){}  // G: seçili cue'nun kılavuz çizgisi hep açık
+// Guide (MA3'e giden başlığında aç / kapa): bütün MA3 cue'larının başlangıç çizgisi, şerit renginde, müzik satırından aşağı
+let GUIDE=false;try{GUIDE=localStorage.getItem('ed_guide')==='1'}catch(_){}
+function guideCiz(w,h,off){if(!GUIDE||!D)return;ctx.save();ctx.globalAlpha=.55;const y0=off+H.zc+H.ruler;
+  for(const s of D.seritler){if(s.bulgu||s.acik===false)continue;ctx.fillStyle=s.renk||'#c77dff';
+    for(const e of s.olaylar){if(e.haric)continue;const x=Math.round(((e.bas+ZM()+PAD+DE())*pps)-sc.scrollLeft);if(x<-1||x>w+1)continue;ctx.fillRect(x,y0,1,h-y0)}}
+  ctx.restore()}
 function kilavuzCiz(w,h,off){const sur=drag&&drag.asil&&drag.yatay!==false;if(!sur&&!(KLV&&sel&&sel.e&&D.seritler.includes(sel.s)))return;const e=sur?drag.asil:sel.e,t=sur&&drag.part==='r'?e.bit:e.bas;
   const x=((t+ZM()+PAD+DE())*pps)-sc.scrollLeft;if(x<-2||x>w+2)return;ctx.save();ctx.fillStyle='rgba(255,255,255,.9)';ctx.fillRect(Math.round(x),off,1,h-off);
   ctx.font='600 11px system-ui';ctx.textBaseline='middle';const et=fmt(t),tw=ctx.measureText(et).width,ty=off+H.zc+10;ctx.fillStyle='rgba(16,18,22,.92)';ctx.beginPath();ctx.roundRect(x+4,ty-8,tw+8,16,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(et,x+8,ty);ctx.restore()}
@@ -1224,7 +1271,7 @@ cv.addEventListener('mousedown',()=>{SONTIK=null;if(KOPYA)KOPYA_IS=true},true); 
 function canliEkle(ln){if(!ln){msg('Önce bir şeride tıkla (ya da 1-9 tuşlarıyla şerit seç).',3000);return}
   const t=oynT()||0;aktif=ln;XOFF=DE();let te;try{te=Math.max(0,snapT(t-DE(),null))}finally{XOFF=0}addAt(ln,te,au.paused&&!TAKIP);msg(ln.ad+' şeridine eklendi: '+fmt(t),1200)}
 // Yakınlık: kaydırıcı logaritmik (en uzak = şarkı ekrana sığar, en yakın 400 px/sn); yakınlaşırken çalma imleci (görünüyorsa) ya da fare yerinde kalır
-const ZMAX=400,zMin=()=>Math.max(1,Math.min(10,(sc.clientWidth-40)/Math.max(1,D?D.sure+1.5+Math.max(ZM(),ZO()):60)));
+const ZMAX=8000,zMin=()=>Math.max(1,Math.min(10,(sc.clientWidth-40)/Math.max(1,D?D.sure+1.5+Math.max(ZM(),ZO()):60)));
 const z2s=v=>Math.round(1000*Math.log(v/zMin())/Math.log(ZMAX/zMin())),s2z=k=>zMin()*Math.pow(ZMAX/zMin(),k/1000);
 // yakınlık şarkıdan şarkıya geçince korunur, kaydırma yeri her şarkıda ayrı hatırlanır
 const lsG=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},lsS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -1233,7 +1280,10 @@ function yakinlikGeri(){const z=lsG('ed_pps',null);if(z){pps=Math.min(ZMAX,Math.
 let kayT=0;sc.addEventListener('scroll',()=>{clearTimeout(kayT);kayT=setTimeout(()=>lsS('ed_kay2_'+JID,Math.round(sc.scrollLeft)),300)});
 function zoomTo(v,x){v=Math.min(ZMAX,Math.max(zMin(),v));if(x==null){const px=X(au.currentTime);x=(px>=0&&px<=sc.clientWidth)?px:sc.clientWidth/2}
   const t=T(x);pps=v;lsS('ed_pps',pps);$('#zoom').value=z2s(pps);resize();sc.scrollLeft=Math.max(0,SX(t)-x);draw()}
-cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=cv.getBoundingClientRect();
+cv.addEventListener('wheel',ev=>{const r=cv.getBoundingClientRect();
+  if(ev.shiftKey&&!ev.ctrlKey&&!ev.metaKey){const y=ev.clientY-r.top,o=bandOff()+H.zc+H.ruler+H.sec;if(y>=o&&y<o+H.wave){ev.preventDefault();
+    DALGA_G=Math.min(16,Math.max(.5,DALGA_G*((ev.deltaY||ev.deltaX)<0?1.25:1/1.25)));try{localStorage.setItem('ed_dalga_g',DALGA_G)}catch(_){}draw();msg('Dalga yüksekliği ×'+DALGA_G.toFixed(1),1200);return}}
+  if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();
   zoomTo(pps*(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left)},{passive:false});
 $('#zm').onclick=()=>zoomTo(pps/1.5);$('#zp').onclick=()=>zoomTo(pps*1.5);$('#zf').onclick=()=>{zoomTo(zMin(),0);sc.scrollLeft=(PAD-1)*pps;draw()};
 sc.addEventListener('scroll',draw);window.addEventListener('resize',()=>D&&resize());
@@ -1480,6 +1530,7 @@ window.addEventListener('keyup',ev=>{if(ev.code!=='KeyC')return;const kisa=KOPYA
 window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes(ev.target.tagName))return;
   if(ev.code==='KeyC'&&!ev.ctrlKey&&!ev.metaKey){if(!KOPYA&&!ev.repeat){KOPYA=true;KOPYA_IS=false;KOPYA_T=performance.now()}return}
   if(ev.code==='Space'){ev.preventDefault();toggle()}
+  else if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&!ev.ctrlKey&&!ev.metaKey&&(sel||MS.size)){ev.preventDefault();ittir(ev.key==='ArrowLeft'?-1:1,ev)}
   else if(ev.code==='KeyF'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();otoKoy(!OTO)}
   else if(ev.code==='KeyG'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();KLV=!KLV;try{localStorage.setItem('ed_klv',KLV?'1':'0')}catch(_){}draw();msg(KLV?'Kılavuz çizgisi açık (G): seçili cue\'nun çizgisi dalgaya kadar iner':'Kılavuz çizgisi kapalı (G) · sürüklerken yine çıkar',2500)}
   else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
@@ -1493,6 +1544,12 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
   else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();del()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();doUndo()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();save()}});
+// Nokta atışı: seçili cue'lar ok tuşuyla 1 kare kayar · Shift: ızgara adımı (yoksa 1 vuruş) · Alt: 1 ms (Reaper'daki nudge gibi)
+function ittir(yon,ev){const o=MS.size?[...MS.keys()]:[sel.e];if(!o.length)return;try{snapshot()}catch(e){return}
+  let d=1/KARE_FPS(),ad='1 kare';if(ev.altKey){d=.001;ad='1 ms'}else if(ev.shiftKey){const n=+$('#snap').value,b=60/(D.bpm||120);d=n===16?b*4:n===4?b/4:n===-1?1/KARE_FPS():b;ad=n===16?'1 ölçü':n===4?'16\'lık':n===-1?'1 kare':'1 vuruş'}
+  const lo=Math.min(...o.map(e=>e.bas));if(yon<0&&lo-d<0)d=lo;
+  for(const e of o){e.bas=+(e.bas+yon*d).toFixed(4);if(e.bit!=null)e.bit=+(e.bit+yon*d).toFixed(4)}
+  dirty=true;insp();draw();const t=o[0].bas,m=Math.floor(t/60);msg((yon<0?'← ':'→ ')+ad+' · '+m+':'+(t-m*60).toFixed(3).padStart(6,'0'),1200)}
 function doUndo(){const u=undo.pop();if(!u)return;MS.clear();const o=JSON.parse(u);if(Array.isArray(o))D.seritler=o;else{D.seritler=o.s;D.bloklar=o.b;if(o.bo)D.bolumler=o.bo;if(o.m)D.ma3=o.m;if('z' in o){D.zaman=o.z||{muzik:0,olay:0,kilit:true};zGuncelle();resize()}}BSEL=null;HL=null;sqDraw();sel=null;insp();labels();draw()}
 $('#undo').onclick=doUndo;
 $('#b_uz').onclick=()=>{UZ=!UZ;try{localStorage.setItem('uz',UZ?'1':'0')}catch(_){}$('#b_uz').classList.toggle('on',UZ);draw()};$('#b_uz').classList.toggle('on',UZ);
@@ -1723,6 +1780,22 @@ function efGrupCiz(){const el=$('#ef_gruplar');if(!EF.rig.length)return;
   el.querySelectorAll('.grp').forEach(d=>d.onclick=e=>{if(e.target.closest('select'))return;efOnzSec(+d.dataset.gi)});
   const o=$('#ef_onz');o.innerHTML=EF.rig.map((g,i)=>`<option value="${i}">${g.ad}</option>`).join('');efOnzSec(EF.onz<EF.rig.length?EF.onz:0)}
 // Tipe göre: konsoldan okunan fikstür tipinden cihaz (Volero, Tornado ...), uygun efektler ve grid önerisi
+// Cihaza göre efekt: soldan seçili grubun cihaz ailesine uygun hazır katmanlar (tıklayınca o gruba eklenir)
+const CIHAZ_EF={
+  pixel_bar:[['Comet','firework',{}],['Comet bounce','firework',{bounce:true}],['Bounce','piksel',{sekil:'bounce'}],['VU','piksel',{sekil:'vu'}],['Dolup boşalma','piksel',{sekil:'dolup_bosalma'}],['Color shift','piksel',{sekil:'kuyruklu'}]],
+  strike:[['Comet (plate)','firework',{}],['Beam dolup boşalma + strobe','dimmer',{sekil:'dolup_bosalma',dstrobe:'beyaz',blok:6}],['Bounce','dimmer',{sekil:'bounce'}],['VU','dimmer',{sekil:'vu'}],['Strobe patlaması','dimmer',{sekil:'strobe_patlama'}]],
+  hucre_strobe:[['Chase','dimmer',{sekil:'chase'}],['Strobe patlaması','dimmer',{sekil:'strobe_patlama'}],['Bounce','dimmer',{sekil:'bounce'}],['VU','dimmer',{sekil:'vu'}],['Color shift','piksel',{sekil:'kuyruklu'}]],
+  kafa_tilt:[['Comet','firework',{}],['Bounce','piksel',{sekil:'bounce'}],['Dolup boşalma','dimmer',{sekil:'dolup_bosalma'}],['Dalga','dimmer',{sekil:'dalga'}]],
+  kafa_tilt_zoom:[['Comet','firework',{}],['Bounce','piksel',{sekil:'bounce'}],['Dolup boşalma','dimmer',{sekil:'dolup_bosalma'}],['Dalga','dimmer',{sekil:'dalga'}]],
+  kafa_pantilt:[['Color shift','piksel',{sekil:'kuyruklu'}],['Comet','firework',{}],['Chase','dimmer',{sekil:'chase'}]],
+  hareketli:[['Dalga','dimmer',{sekil:'dalga'}],['Chase','dimmer',{sekil:'chase'}]],
+  wash:[['Chase','dimmer',{sekil:'chase'}],['Color shift','piksel',{sekil:'kuyruklu'}],['Dalga','dimmer',{sekil:'dalga'}]],
+  strobe:[['Strobe patlaması','dimmer',{sekil:'strobe_patlama'}],['Bounce','dimmer',{sekil:'bounce'}],['VU','dimmer',{sekil:'vu'}]]};
+function efCihazEfCiz(g){const el=$('#ef_cihazef');if(!el)return;const c=g&&g.cihaz,L=c&&CIHAZ_EF[c.aile];
+  if(!L||!L.length){el.innerHTML='';return}
+  el.innerHTML=`<span title="${esc((c.ad||'')+' · '+(c.aile_ad||''))}">${esc(c.kategori||c.aile_ad||'')} için:</span>`+L.map(([ad,t],i)=>`<button data-i="${i}" title="${esc(g.ad)} grubuna yeni katman: ${esc(ad)}">${esc(ad)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const [ad,t,pr]=L[+b.dataset.i];efYeni(t);const k=efKatmanlar()[EF.aktif];if(!k)return;
+    k.grup=g.ad;Object.assign(k,pr);dirty=true;efCiz();efDegisti();msg(g.ad+': '+ad+' eklendi',2500)})}
 function efCihazCiz(g){const el=$('#ef_cihaz');if(!el)return;const c=g&&g.cihaz,o=g&&g.grid_oneri,ms=g&&g.master;if(!c&&!(o&&o.yazi)&&!ms){el.innerHTML='';return}
   const uy=o&&(o.durum==='ana'||o.durum==='karisik'),bil=c?[c.ad+(c.mod?' · mod '+c.mod:''),c.aile_ad+(c.hucre>1?' · '+c.hucre+' hücre':''),c.not,c.oneri&&c.oneri.length?'Uygun efektler: '+c.oneri.join(', '):''].filter(Boolean).join('\n'):'';
   el.title=bil+(o&&o.yazi?'\nGrid: '+o.yazi:'');
@@ -1735,7 +1808,7 @@ function efCihazCiz(g){const el=$('#ef_cihaz');if(!el)return;const c=g&&g.cihaz,
     if(!ok){msg(j.hata||'Olmadı',5000);return}msg('Group '+j.no+' yazıldı. MA3\'ten al ile yeniden çek',5000)}}
 function efOnzSec(i){EF.onz=i;setTimeout(apCiz,0);const g=EF.rig[i];if($('#ef_onz'))$('#ef_onz').value=i;const el=$('#ef_gruplar');if(el)el.querySelectorAll('.grp').forEach(d=>d.classList.toggle('on',+d.dataset.gi===i));
   if(!g)return;const fx=g.fikstur||[],xs=new Set(fx.map(f=>f.x)),ys=new Set(fx.map(f=>f.y)),tip=[...new Set(fx.map(f=>f.tip).filter(Boolean))].slice(0,2).join(', ');
-  efCihazCiz(g);$('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}${(g.yetenek||[]).length?' · '+g.yetenek.join(', '):''}${g.hucre>1?' · '+g.hucre+' hücre':''}`}
+  efCihazCiz(g);efCihazEfCiz(g);$('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}${(g.yetenek||[]).length?' · '+g.yetenek.join(', '):''}${g.hucre>1?' · '+g.hucre+' hücre':''}`}
 $('#ef_oku').onclick=async()=>{$('#ef_gruplar').textContent='Konsoldan okunuyor… (birkaç saniye)';
   const {ok,j}=await efPost('efekt',{islem:'oku'});if(!ok){$('#ef_gruplar').textContent=j.hata||'Okunamadı';return}
   EF.rig=j.gruplar;EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();efGrupCiz();efPresetCiz();efCiz();if(j.hata)msg(j.hata,6000);else msg(EF.rig.length+' grup okundu')};
@@ -2069,7 +2142,7 @@ function grAc(ac){const el=$('#ef_grad');if(!el)return;if(ac)apAc(false);el.styl
 $('#ef_grad_ac').onclick=()=>grAc($('#ef_grad').style.display==='none');
 
 $('#ef_ekle_h').onclick=()=>efYeni('hazir');$('#ef_ekle_f').onclick=()=>efYeni('firework');$('#ef_ekle_c').onclick=()=>efYeni('piksel');$('#ef_ekle_a').onclick=()=>efYeni('adim');
-$('#ef_ekle').onclick=()=>{efKatmanlar().push({grup:EF.rig[0]?.ad||'',tur:'dimmer',sekil:'dalga',yog:100,alt:0,vurus:2,faz:360});EF.aktif=efKatmanlar().length-1;EF.galKat=null;dirty=true;efCiz();efDegisti();efVurgula(efKatmanlar().length-1)};
+$('#ef_ekle').onclick=()=>efYeni('dimmer');  // soldan seçili gruba (eskiden hep 1. grup)
 $('#ef_oner').onclick=async()=>{if(!EF.rig.length){msg('Öneri için önce "Konsoldan oku" ile grupları al (ya da elle katman ekle).',4000);return}
   const {ok,j}=await efPost('efekt',{islem:'oner',bolum:$('#ef_bolum').value,gruplar:EF.rig});if(!ok)return;
   D.efektler=D.efektler||{};D.efektler[$('#ef_bolum').value]=j.katmanlar;dirty=true;efCiz();efDegisti(true);msg(j.katmanlar.length+' katman önerildi')};

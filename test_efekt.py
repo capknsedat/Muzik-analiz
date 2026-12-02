@@ -397,6 +397,9 @@ def test_cihaz_tani():
     assert m.cihaz_tani("X", {"ozellik": ["Tilt", "Zoom", "ColorAdd_R"], "hucre": 12})["aile"] == "kafa_tilt_zoom"
     assert m.cihaz_tani("X", {"ozellik": ["ColorAdd_R"], "hucre": 16})["aile"] == "pixel_bar"
     assert m.cihaz_tani("X", {"ozellik": ["Pan", "Tilt"], "hucre": 0})["aile"] == "hareketli"
+    sm = m.cihaz_tani("Chauvet Color STRIKE M", {"hucre": 14})
+    assert sm["aile"] == "strike" and sm["kategori"] == "Strike" and sm["hucre"] == 14
+    assert m.cihaz_tani("PXL Bar 16")["kategori"] == "Pixel line" and m.cihaz_tani("Volero")["kategori"] == "Wave"
     T = {"V": {"hucre": 8}}
     o = m.grid_oneri({"fikstur": [{"fid": "301", "tip": "V", "x": 0, "y": 0}, {"fid": "302", "tip": "V", "x": 1, "y": 0}]}, T)
     assert o["durum"] == "ana" and o["komut_sec"] == "301.1 Thru 301.8 + 302.1 Thru 302.8"
