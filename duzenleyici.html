@@ -161,7 +161,14 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef_ray .ad .n{font-size:10px;color:#777;font-weight:600}
 #ef_ray .ad.on{border-color:#e2be3c;background:#2a2410}#ef_ray .ad.on b{color:#e2be3c}
 #ef_ray .ad.ok .n{color:#5fd07a}#ef_ray .ad.ok .n:before{content:'✓ '}
-#ef_ray .ok2{margin-top:auto}#ef_ray .ok3{text-align:center;color:#555;font-size:11px;line-height:1}
+#ef_ray .ok2{margin-top:auto}
+/* dar çekmece (ana ekranda orta sütun): önizleme programmer'ın altına iner */
+#ef.cekmece.dar .body.v2.t-look{grid-template-columns:190px minmax(0,1fr) 270px!important;grid-template-rows:auto minmax(0,1fr)!important}
+#ef.cekmece.dar .body.v2.t-look #ef_a_grp{grid-area:1/1/3/2!important}#ef.cekmece.dar .body.v2.t-look #ef_a_pr{grid-area:1/2/3/3!important}#ef.cekmece.dar .body.v2.t-look #ef_a_prog{grid-area:1/3!important;max-height:45%;overflow:auto}#ef.cekmece.dar .body.v2.t-look #ef_a_onz{grid-area:2/3!important}
+#ef.cekmece.dar .body.v2.t-efekt{grid-template-columns:190px minmax(0,1fr) 270px!important}
+#ef.cekmece.dar .body.v2.t-kutu{grid-template-columns:minmax(0,1fr) 250px 270px!important}
+#ef.cekmece.dar #ef_ray{width:86px}#ef.cekmece.dar .body.v2{margin-left:86px}#ef.cekmece.dar #ef_ray .ad i{display:none}
+#ef_ray .ok3{text-align:center;color:#555;font-size:11px;line-height:1}
 
 /* v7.1 C düzeni: Konsol alt çekmece, timeline üstte görünür. Sekmeler: Look | Efekt | Kutular (+ Wing penceresi) */
 #ef.cekmece{left:0!important;right:0!important;top:auto!important;bottom:0!important;height:var(--efh,50vh);width:auto!important;max-width:none!important;border-radius:0;border-left:0;border-right:0;border-top:2px solid #e2be3c;box-shadow:0 -8px 30px #000c}
@@ -3065,11 +3072,17 @@ setTimeout(()=>{try{ktCizKonsol()}catch(e){}},0);
   kb.innerHTML='<h4>📦 KUTULAR <span class="mut" style="font-weight:400;font-size:11px;margin-left:8px">tut, yukarıdaki timeline\'da bir vuruşun üstüne bırak · çift tık: ad · sağ tık: sil</span></h4>';if(kh)kh.remove();kb.appendChild($('#ef_kt'));b.appendChild(kb);
   const tut=document.createElement('span');tut.className='tut';tut.title='Sürükle: çekmeceyi büyüt / küçült';hd.insertBefore(tut,hd.children[1]);
   [['look','Look'],['efekt','Efekt'],['kutu','📦 Kutular']].forEach(([k,a])=>{const e=document.createElement('span');e.className='esek';e.dataset.t=k;e.textContent=a;hd.insertBefore(e,$('#ef_cwb'));e.onclick=()=>efSekme(k)});
-  let h=0;try{h=+localStorage.getItem('ef_h')||0}catch(_){}const yuk=v=>{v=Math.max(220,Math.min(innerHeight-120,v));document.documentElement.style.setProperty('--efh',v+'px');try{localStorage.setItem('ef_h',v)}catch(_){}};yuk(h||Math.round(innerHeight*.5));
+  let h=0;try{h=+localStorage.getItem('ef_h')||0}catch(_){}const yuk=v=>{v=Math.max(220,Math.min(innerHeight-120,v));document.documentElement.style.setProperty('--efh',v+'px');try{localStorage.setItem('ef_h',v)}catch(_){}yer()};
+  // gömülü (ana ekran) modda çekmece sadece orta sütunu kaplar: soldaki müzikler ve sağdaki video/setlist açık kalır
+  const yer=()=>{const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--efh'))||innerHeight*.5;ef.style.setProperty('height',v+'px','important');requestAnimationFrame(()=>ef.classList.toggle('dar',ef.offsetWidth>0&&ef.offsetWidth<1250));
+    let F=null;try{F=document.body.classList.contains('gomulu')&&frameElement}catch(_){}if(!F)return;const r=F.getBoundingClientRect(),W=F.ownerDocument.defaultView;
+    ef.style.setProperty('left',r.left+'px','important');ef.style.setProperty('right',(W.innerWidth-r.right)+'px','important');ef.style.setProperty('bottom',(W.innerHeight-r.bottom)+'px','important')};
+  try{if(frameElement)frameElement.ownerDocument.defaultView.addEventListener('resize',yer)}catch(_){}addEventListener('resize',yer);
+  yuk(h||Math.round(innerHeight*.5));
   hd.addEventListener('mousedown',e=>{if(e.target.closest('button,.esek,select,input'))return;e.preventDefault();const y0=e.clientY,h0=ef.offsetHeight;
     const mm=ev=>yuk(h0+(y0-ev.clientY)),mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu);try{resize()}catch(_){}};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
   hd.addEventListener('dblclick',e=>{if(e.target.closest('button,.esek'))return;yuk(ef.offsetHeight>innerHeight*.6?innerHeight*.4:innerHeight*.75)});
-  new MutationObserver(()=>{const a=ef.style.display==='flex';document.body.classList.toggle('efacik',a);try{resize()}catch(_){}}).observe(ef,{attributes:true,attributeFilter:['style']});
+  new MutationObserver(()=>{const a=ef.style.display==='flex';if(a)yer();document.body.classList.toggle('efacik',a);try{resize()}catch(_){}}).observe(ef,{attributes:true,attributeFilter:['style']});
   const ray=document.createElement('nav');ray.id='ef_ray';ef.insertBefore(ray,b);
   ray.innerHTML=[['look','1','Grup + Look','grup seç, At, renk, pozisyon'],['efekt','2','Efekt','dimmer, renk, pozisyon efekti'],['kutu','3','Kutular','kaydet, timeline\'a sürükle']].map(([k,n,a,i])=>`<div class="ad" data-t="${k}"><span class="n">${n}</span><b>${a}</b><i>${i}</i></div>`).join('<div class="ok3">▾</div>')
     +'<div class="ad ok2" data-w="1"><b>⌨ Wing</b><i>command wing</i></div>';
@@ -3077,6 +3090,6 @@ setTimeout(()=>{try{ktCizKonsol()}catch(e){}},0);
   setInterval(()=>{if(ef.style.display!=='flex')return;const d={look:!!(EF.prog&&Object.keys(EF.prog).length),efekt:!!(typeof D!=='undefined'&&D&&efKatmanlar().length),kutu:!!(KT.liste&&KT.liste.length)};
     ray.querySelectorAll('.ad[data-t]').forEach(e=>e.classList.toggle('ok',!!d[e.dataset.t]))},800);
   let t='look';try{t=localStorage.getItem('ef_sek')||'look'}catch(_){}efSekme(t)})();
-function efSekme(k){const b=$('#ef .body');if(!b)return;['look','efekt','kutu'].forEach(x=>b.classList.toggle('t-'+x,x===k));document.querySelectorAll('#ef .esek,#ef_ray .ad[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===k));try{localStorage.setItem('ef_sek',k)}catch(_){}
+function efSekme(k){const b=$('#ef .body');if(!b)return;['look','efekt','kutu'].forEach(x=>b.classList.toggle('t-'+x,x===k));b.getRootNode().querySelectorAll('#ef .esek,#ef_ray .ad[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===k));try{localStorage.setItem('ef_sek',k)}catch(_){}
   if(k==='kutu')try{ktCizKonsol()}catch(_){}EF._izC={}}
 </script></body></html>

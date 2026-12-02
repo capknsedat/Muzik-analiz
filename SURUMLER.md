@@ -158,7 +158,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
 ## v7.1 (2 Aralık, derlenmedi)
-- Konsol yeni düzen: timeline üstte, Konsol altta büyütülüp küçültülen çekmece. Solda adım rayı: 1 Grup + Look, 2 Efekt, 3 Kutular (+ Wing). Biten adımda ✓ çıkar.
+- Konsol yeni düzen: timeline üstte, Konsol altta büyütülüp küçültülen çekmece. Solda adım rayı: 1 Grup + Look, 2 Efekt, 3 Kutular (+ Wing). Biten adımda ✓ çıkar. Ana ekranda çekmece sadece orta sütunu kaplar; soldaki müzikler ve sağdaki video/setlist açık kalır.
 
 Eklenen: cihaza göre efekt (Strike M dahil), Efekt görevi, Reaper gibi zaman çizgisi (zoom, RGB dalga, nokta atışı, Guide), README.
 Yapımda: Akıllı öneri motoru (akilli.py): bölüm + enerji + 8 ölçülük cümle + kick / vokal + grup rolüne göre grup grup dimmer + pozisyon + renk phaser önerir, build cümle cümle hızlanır, drop başı / impact vurgu, karartma. Ekrana henüz bağlı değil.
