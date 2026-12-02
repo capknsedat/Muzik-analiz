@@ -157,6 +157,17 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 | Cue'yu sürüklerken müziğe kadar inen çizgi (Reaper marker'ı gibi, tam yerine koymak için) | v6.5 | ✓ sonraki sürüm (sürüklerken beyaz çizgi dalgadan geçer, üstünde saniye yazar; kutunun sonunu çekerken sonun çizgisi; G tuşu: seçili cue'nun çizgisi hep açık / kapalı, hatırlanır; şeritlerde fare + yerine ok (ucu tam noktayı gösterir); test edildi; derlenmedi) |
 | Blok penceresinde dinle yok; Bloklar panelinde tek dinle | v6.4 | ✓ v6.5 (Solo dinle + Dinle, döngüde; Kapat en sağda) |
 
+## v7.1 (2 Aralık, derlenmedi)
+
+Eklenen: cihaza göre efekt (Strike M dahil), Efekt görevi, Reaper gibi zaman çizgisi (zoom, RGB dalga, nokta atışı, Guide), README.
+Düzeltilen: Art-Net TC eksik kare, + Phaser yanlış grup, Tornado / Strike M Wash görünmesi.
+Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı (biraz yavaş).
+Çıkan: yok.
+
+## v7.0 iki (2 Aralık, `274e3c2`)
+
+v7.0 adıyla ikinci derleme (sürüm no unutuldu). MIDI Map, cihaz tanıma + Store Default, Magic color, dolup boşalma strobe, kare grup / wings / Y faz, galeri varyasyonları, Hepsini eşleştir.
+
 ## v6.5 (29 Kasım): setlist Auto play, cue başına mod, kat sırası
 - Setlist başlığında Auto play düğmesi (açıkken yeşil): açınca diğer timecode'lar Off, çalan parçanın timecode'u Select. Parça değişince önceki Off Timecode, yenisi Select Timecode. Off Sequence yok (Playbacks Off ayarı kapatıyor).
 - MA3'e gönder penceresinde Auto play hep kapalı açılır, "bütün şeritler" hep seçili.
@@ -328,3 +339,12 @@ v4-v6.1 özellikleri (TIME SHIFT, video boyutu, sütun genişlikleri, akıcı sa
 | Pixel master (Store Default) | v7.0 | Yapıldı (sonraki derleme): hücreli cihazda hücrelerin özellikleri ve ana fikstürün master Dimmer / Shutter'ı ayrı okunur (grupta yalnız hücre varsa ana fikstür ayrıca seçilip denenir; okuma iki Lua satırı). Hücrede dimmer yok, anada varsa "⚠ master ana cihazda" uyarısı. "Master'ı aç (Store Default)": ana cihazların Dimmer'ı 100, gruptaki hücrelerin rengi 0, Store Default /Merge (MA3 2.x Default keyword). Geri almak: masada Store Default /Remove |
 | MIDI kontrol (setlist) | v7.0 | Yapıldı (sonraki derleme), Resolume shortcut gibi: Ayarlar > MIDI kontrol: MIDI cihazı seçilir (USB ya da ağdan rtpMIDI), gelen nota / CC / kanal ekranda görünür. "Map" açılınca panelde atanabilen düğmeler (her şarkının ▶'ı, Önceki / Çal / Dur / Sonraki) mor olur; düğmeye tıkla, cihazda tuşa bas: kodu (ör. N15) düğmenin üstüne yazılır. Map kapatılır, tuş artık o düğme. Sağ tık siler, Ayarlar'daki listeden de silinir. Şarkı play'i: o şarkı çalıyorsa bir şey yapmaz (baştan başlatmaz), duraklatılmışsa kaldığı yerden, başka şarkı çalıyor / durmuşsa o şarkıya geçip baştan. Pad tekrarları 0,25 sn içinde yok sayılır. Chase MTC girişi aynı porttaysa port paylaşılır |
 | Gönderim yarıda kesilirse | v7.0 | Yapıldı (sonraki derleme): uzak konsolda her 4 Lua paketi / 12 komut onaylı, onay 15 sn gelmezse grup bir kez daha gider, yine gelmezse exe "N grubun onayı gelmedi" der. Exe kapanır / ağ koparsa MA3'teki kutu 30 sn ilerleme görmeyince "GONDERIM YARIDA KALDI - tekrar gonderin" yazar. Sequence gönderimi ClearAll ile başladığı için tekrar göndermek temiz kurar |
+| Cihaza göre efekt (Strike M, Volero, Tornado, Gemini...) | v7.0 iki | Yapıldı (v7.1): efekt düğmelerinin altında seçili grubun ailesine göre hazır katmanlar ("Strike için: Comet (plate), Beam dolup boşalma + strobe..."). Kategoriler: Pixel line, Wave, Strike, Hareketli, Wash. Chauvet Color STRIKE M eklendi (14 RGB plate + 28 beyaz beam) |
+| Strike M ve Tornado Wash görünüyordu | v7.0 iki | Yapıldı (v7.1): yeni görev "Efekt"; tanınan efekt cihazları adına bakmadan Efekt, öneriler pixel gibi hücre efektleri |
+| + Phaser hep 1. gruba ekliyordu | v7.0 iki | Düzeltildi (v7.1): soldan seçili gruba ekler |
+| Zaman çizgisi Reaper gibi ince olsun | v7.0 iki | Yapıldı (v7.1, sedat onayladı: 26_zaman_cizgisi_reaper.gif): zoom 8000 px/sn, yakında gerçek ses dalgası çizgi, cetvelde kare / ms, ok tuşu 1 kare (Alt 1 ms, Shift ızgara), Shift + tekerlek dalga yüksekliği, ızgarada "kare (30 fps)" |
+| RGB dalga | v7.0 iki | Yapıldı (v7.1): bas kırmızı, orta yeşil, tiz mavi (ses tarayıcıda çözülür) |
+| Guide: bütün cue çizgileri müzik satırına | v7.0 iki | Yapıldı (v7.1): MA3'e giden başlığında Guide aç / kapa |
+| Art-Net timecode eksik kare gidiyordu (30 fps'te ~22) | v7.0 iki | Düzeltildi (v7.1): kendi iş parçacığında saat gibi kare kare; ölçüm: yük altında 30 fps = 30 kare/sn |
+| Setlist çalarken analiz takılma yapmasın | v7.0 iki | Yapıldı (v7.1): analiz çalarken Windows en düşük öncelik (Idle), yoksa normal altı; en az 2 çekirdek boş. Bedeli: analiz biraz yavaş |
+| Kullanım kılavuzu | v7.0 iki | Yapıldı (v7.1): README.md (ma3-touch düzeninde) |
