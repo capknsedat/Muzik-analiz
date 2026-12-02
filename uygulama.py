@@ -87,6 +87,10 @@ def _tc_yazi(sn, fps=30):
 def _analiz_cocuk(path, outdir, opts, rp, slug_, q, ma3al=None):
     """AYRI İŞLEMDE çalışır: analiz, Reaper, zip, dalga ve PDF. Setlist / ses / arayüz ana işlemde kalır;
     analiz işlemciyi (Python GIL'i) ne kadar meşgul ederse etsin müzik, Dur ve setlist düğmeleri beklemez."""
+    # bütün çekirdekleri almasın: ses, video, timecode ve arayüze en az 2 çekirdek kalsın (kütüphaneler yüklenmeden önce)
+    _n = str(max(2, (os.cpu_count() or 4) - 2))
+    for _k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ.setdefault(_k, _n)
     if os.name == "nt":
         try:  # analiz düşük öncelikte: işlemciyi önce setlist ve ses kullansın
             import ctypes
@@ -103,6 +107,12 @@ def _analiz_cocuk(path, outdir, opts, rp, slug_, q, ma3al=None):
         import onnxruntime  # noqa: F401
     except Exception:
         pass
+    if not (ma3al and not ma3al.get("analiz", True)):  # torch da çekirdek sınırına uysun (onnxruntime'dan SONRA)
+        try:
+            import torch
+            torch.set_num_threads(int(_n))
+        except Exception:
+            pass
     log = lambda s: q.put(("log", str(s)))
     try:
         if ma3al and not ma3al.get("analiz", True):  # MA3'ten al, analizsiz: yalnız tempo + MA3'ten gelenler
@@ -138,6 +148,31 @@ def _analiz_cocuk(path, outdir, opts, rp, slug_, q, ma3al=None):
         log("PDF rapor yazılamadı: " + traceback.format_exc()[-300:])
 
 
+def surec_onceligi(pid, en_dusuk):
+    """Analiz işleminin önceliği: setlist çalarken en düşük (Windows IDLE), yoksa normalin altı (BELOW_NORMAL).
+    Böylece müzik, video, timecode ve MIDI işlemciyi hep önce alır; analiz boşta kalan zamanda ilerler."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.windll.kernel32
+            h = k.OpenProcess(0x0200, False, int(pid))  # PROCESS_SET_INFORMATION
+            if h:
+                k.SetPriorityClass(h, 0x40 if en_dusuk else 0x4000)  # IDLE / BELOW_NORMAL
+                k.CloseHandle(h)
+        else:
+            os.setpriority(os.PRIO_PROCESS, int(pid), 19 if en_dusuk else 10)
+        return True
+    except Exception:
+        return False
+
+
+def _setlist_caliyor():
+    try:
+        return _MOTOR is not None and _MOTOR.durum in ("caliyor", "bekliyor")
+    except Exception:
+        return False
+
+
 def run_job(job, path, outdir, opts, rp=None, ma3al=None):
     job["durum"] = "sirada"
     import contextlib
@@ -157,7 +192,12 @@ def run_job(job, path, outdir, opts, rp=None, ma3al=None):
             job["hata"] = "analiz işlemi başlatılamadı: " + traceback.format_exc()[-1200:]
             job["bitti"] = time.time()
             return
+        oncelik = None
         while True:
+            dus = _setlist_caliyor()
+            if dus != oncelik and pr.pid and surec_onceligi(pr.pid, dus):
+                oncelik = dus
+                job["oncelik"] = "en düşük (setlist çalıyor)" if dus else "düşük"
             try:
                 m = q.get(timeout=0.5)
             except _queue.Empty:

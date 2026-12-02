@@ -205,6 +205,31 @@ def _oncelik_ver(surec=False):
     return
 
 
+def kare_zamanlayici(fps_fn, gonder, dur, gec_sinir=0.25):
+    """Saat gibi kare kare çağırır: n. kare t0 + n/fps'te (son tarihli; eski yol 10 ms döngüde aralığa bakıyordu, kayıyor ve
+    yük altında 30 fps yerine ~22 kare gidiyordu). Uyanma gecikse bile kare sayısı kaymaz; çok gecikirse (gec_sinir sn,
+    uyku / askı) saati şimdiye alır, kaçan kareleri art arda basmaz. fps değişince yeniden başlar. gonder(n, hedef_zaman)."""
+    fps = float(fps_fn() or 25)
+    t0, n = time.monotonic(), 0
+    while not dur():
+        f = float(fps_fn() or 25)
+        if f != fps:
+            fps, t0, n = f, time.monotonic(), 0
+        hedef = t0 + n / fps
+        kalan = hedef - time.monotonic()
+        if kalan > 0:
+            time.sleep(kalan)
+            continue
+        if -kalan > gec_sinir:
+            t0, n = time.monotonic(), 0
+            continue
+        try:
+            gonder(n, hedef)
+        except Exception:
+            pass
+        n += 1
+
+
 DOGRUDAN_OKU = (".mp3", ".wav", ".flac", ".ogg", ".aif", ".aiff")
 
 
@@ -387,6 +412,7 @@ class Motor:
         threading.Thread(target=self._isit, daemon=True).start()
         threading.Thread(target=self._video_sesleri_hazirla, daemon=True).start()
         threading.Thread(target=self._mtc_dongu, daemon=True).start()
+        threading.Thread(target=self._artnet_dongu, daemon=True).start()
         threading.Thread(target=self._dongu, daemon=True).start()
         threading.Thread(target=self.kontrol_ac, daemon=True).start()
 
@@ -1198,7 +1224,6 @@ class Motor:
     # ---- arka plan döngüsü: otomatik devam, Art-Net, chase ----
     def _dongu(self):
         _oncelik_ver()
-        son_artnet = 0.0
         bosluk_bitis = None
         while self._calis:
             time.sleep(0.01)
@@ -1217,17 +1242,22 @@ class Motor:
                     bosluk_bitis = None
                     if self.durum == "bekliyor":
                         self.git(self.indeks + 1, cal=True)
-                an = a["artnet"]
-                fps = int(a["fps"])
-                kendi = a["chase"]["acik"] and a["chase"]["kaynak"] == "artnet"  # kendi paketimizi geri okumayalım
-                if an["gonder"] and not kendi and time.monotonic() - son_artnet >= 1.0 / fps:
-                    son_artnet = time.monotonic()
-                    it = self._oge()
-                    if it is not None and (self.durum == "caliyor" or an["hep"]):
-                        self._artnet_yolla(tc_saniye(it["tc"], fps) + self.duyulan_sn(), fps, an["ip"], an.get("kart") or "")
             except Exception:
                 self.hata = "döngü: " + traceback.format_exc()[-300:]
                 time.sleep(0.5)
+
+    def _artnet_dongu(self):
+        """Art-Net timecode: kendi iş parçacığında, kare kare saat gibi (kare_zamanlayici)."""
+        def gonder(n, hedef):
+            a = self.ayar
+            an = a["artnet"]
+            if not an["gonder"] or (a["chase"]["acik"] and a["chase"]["kaynak"] == "artnet"):  # kendi paketimizi geri okumayalım
+                return
+            it = self._oge()
+            if it is not None and (self.durum == "caliyor" or an["hep"]):
+                fps = int(a["fps"])
+                self._artnet_yolla(tc_saniye(it["tc"], fps) + self.duyulan_sn(), fps, an["ip"], an.get("kart") or "")
+        kare_zamanlayici(lambda: int(self.ayar["fps"]), gonder, lambda: not self._calis)
 
     def _mtc_dongu(self):
         """MTC çeyrek kareleri: saniyede fps*4 mesaj, ses saatine bağlı. Atlamada tam kare SysEx."""

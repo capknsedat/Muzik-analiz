@@ -416,6 +416,28 @@ def test_cihaz_tani():
 
 
 
+def test_kare_zamanlayici():
+    import threading, time, canli
+    t, dur = [], threading.Event()
+    threading.Timer(1.0, dur.set).start()
+    canli.kare_zamanlayici(lambda: 30, lambda n, h: t.append(time.monotonic()), dur.is_set)
+    assert 29 <= len(t) <= 32  # eski yol (10 ms döngü) ~22 kare gönderiyordu
+    iv = [b - a for a, b in zip(t, t[1:])]
+    assert abs(sum(iv) / len(iv) - 1 / 30) < 0.002
+
+
+def test_analiz_onceligi():
+    import multiprocessing as mp, os, time, uygulama
+    p = mp.get_context("spawn").Process(target=time.sleep, args=(3,), daemon=True)
+    p.start()
+    try:
+        assert uygulama.surec_onceligi(p.pid, True)
+        if os.name != "nt":
+            assert os.getpriority(os.PRIO_PROCESS, p.pid) == 19
+    finally:
+        p.terminate()
+
+
 def test_kare_grup_wings_yfaz():
     k = e.temizle({"tur": "dimmer", "sekil": "dolup_bosalma", "grup": "Mx", "blok": 5, "kwings": 2})
     xs = [round(e.kare_x(k, i, 10), 3) for i in range(10)]
