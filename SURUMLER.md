@@ -162,6 +162,7 @@ Her bildirilen hata ve istek burada: hangi sürümde görüldü, hangi sürümde
 - Düzeltme: düzenleyicide RGB dalga gri kalıyordu (v6.2den beri ses 127.0.0.1 adresinden geliyor, tarayıcı çapraz adres yüzünden okumayı engelliyordu). Sunucu artık kendi iki adresine izin veriyor; RGB dalga ve kanal sesleri yine geliyor.
 - Live ses sağlamlığı: sıradaki şarkı artık ayrı, düşük öncelikli süreçte çözülüp önbelleğe yazılıyor (çalan şarkının sesi takılmasın). Varsayılan ses tamponu 512 -> 1024. Stres testi (4K60 video + şarkı yükleme): takılma 11-20 -> 0, LTC 0 hata.
 - Konsol yeni düzen: timeline üstte, Konsol altta büyütülüp küçültülen çekmece. Solda adım rayı: 1 Grup + Look, 2 Efekt, 3 Kutular (+ Wing). Biten adımda ✓ çıkar. Ana ekranda çekmece sadece orta sütunu kaplar; soldaki müzikler ve sağdaki video/setlist açık kalır.
+- Auto position çizimi: robotlar üstte (upstage truss), ışıklar seyirciye doğru; kenardaki ışıklar çerçeveye çarpıp tek noktaya yığılmıyor (çizim sığdırılıyor). Masaya giden değerler değişmedi.
 
 Eklenen: cihaza göre efekt (Strike M dahil), Efekt görevi, Reaper gibi zaman çizgisi (zoom, RGB dalga, nokta atışı, Guide), README.
 Yapımda: Akıllı öneri motoru (akilli.py): bölüm + enerji + 8 ölçülük cümle + kick / vokal + grup rolüne göre grup grup dimmer + pozisyon + renk phaser önerir, build cümle cümle hızlanır, drop başı / impact vurgu, karartma. Ekrana henüz bağlı değil.
