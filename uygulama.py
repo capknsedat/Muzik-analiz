@@ -823,6 +823,17 @@ def ma3_efekt_post(h, kind, job, fp, j):
             return h.send(400, json.dumps({"hata": "Grupta FID'si olan fikstür yok (MA3'ten al ile grupları yeniden çek)"}, ensure_ascii=False))
         bg.komutlar(kl, ara=0.03)
         return h.send(200, json.dumps({"adet": len(kl), "adres": hedef}, ensure_ascii=False))
+    if islem == "hucre_grup":  # tipe göre: ana cihazlardan hücre grubu (grid tek satır) boş bir gruba yazılır
+        sec = str(j.get("sec") or "").strip()
+        if not re.fullmatch(r"[0-9. +Thru]+", sec):
+            return h.send(400, json.dumps({"hata": "Hücre seçimi okunamadı"}, ensure_ascii=False))
+        try:
+            nolar = [int(float(g.get("no"))) for g in json.load(open(_rig_yol(), encoding="utf-8")).get("gruplar") or []]
+        except Exception:
+            nolar = []
+        no = max(nolar or [0]) + 1
+        bg.komutlar(ma3_canli.hucre_grup_komutlari(sec, no, j.get("ad") or "Hucreler"), ara=0.05)
+        return h.send(200, json.dumps({"no": no, "adres": hedef}, ensure_ascii=False))
     if islem == "gradyan":  # Gradient renk: programmer'a (ve istenirse Color preset'e)
         kl, n = efekt.gradyan_komutlari(j.get("liste") or [], j.get("kaydet"), str(j.get("ad") or ""))
         if not n:

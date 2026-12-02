@@ -1278,6 +1278,117 @@ def yetenek(oz):
 SON_TIP = {}
 
 
+# ---------------- Cihaz tanıma (tipe göre efekt) ----------------
+# Fikstür tipi adından bilinen cihazlar; bilinmeyenler konsoldan okunan özelliklerden (aile) tanınır.
+# aile: kafa_tilt (hücre başına tilt), kafa_tilt_zoom, kafa_pantilt (hücre başına pan/tilt), pixel_bar, hucre_strobe,
+#       hareketli (tek kafa pan/tilt), wash, strobe, diger
+CIHAZLAR = (
+    (("volero",), {"ad": "Claypaky Volero Wave", "aile": "kafa_tilt", "hucre": 8,
+                   "not": "8 ayna, her birinin tilti ayrı; renk / dimmer ortak (pixel modunda 8 piksel)"}),
+    (("fusion 8fx", "fusion8fx", "8fx"), {"ad": "SSP Fusion 8FX", "aile": "kafa_tilt", "hucre": 8, "sonsuz": True,
+                                          "not": "8 RGBW kafa, sonsuz tilt, kafada şerit efekti"}),
+    (("pxl curve", "pxlcurve"), {"ad": "Chauvet COLORado PXL Curve", "aile": "kafa_tilt_zoom", "hucre": 12,
+                                 "not": "12 hücre: her birinde tilt, zoom, dimmer, RGBW"}),
+    (("pxl bar", "pxlbar"), {"ad": "Chauvet COLORado PXL Bar", "aile": "pixel_bar", "hucre": 16,
+                             "not": "16 RGBW hücre, bütün bar tek tilt, 2 zoom bölgesi"}),
+    (("tornado",), {"ad": "Acme Tornado", "aile": "kafa_pantilt", "hucre": 5,
+                    "not": "5 kafa: her birinde pan / tilt, RGBL, zoom ve 8 bloklu LED halka"}),
+    (("gemini",), {"ad": "Acme Gemini", "aile": "hucre_strobe", "hucre": 5,
+                   "not": "ön yüz 5 RGBW hücre + zoom, arka yüz 18 bölgeli beyaz strobe"}),
+)
+
+AILE_AD = {"kafa_tilt": "Çok kafalı tilt", "kafa_tilt_zoom": "Çok kafalı tilt + zoom", "kafa_pantilt": "Çok kafalı pan / tilt",
+           "pixel_bar": "Pixel bar", "hucre_strobe": "Hücre + strobe", "hareketli": "Hareketli kafa", "wash": "Wash / par",
+           "strobe": "Strobe", "diger": "Diğer"}
+
+# aileye göre önerilen efekt türleri (düzenleyicide "Bu cihaza uygun" diye öne çıkar)
+AILE_ONERI = {
+    "kafa_tilt": ["Tilt dalgası (hücreler)", "Step flyout (hücreler)", "Comet / bounce (renk)", "Gradient"],
+    "kafa_tilt_zoom": ["Tilt dalgası (hücreler)", "Zoom dalgası", "Comet / bounce", "Gradient"],
+    "kafa_pantilt": ["Fan / align (kafalar)", "Step flyout (kafalar)", "Halka comet", "Renk chase"],
+    "pixel_bar": ["Comet", "Bounce / VU", "Dolup boşalma", "Gradient"],
+    "hucre_strobe": ["Renk chase (hücreler)", "Strobe bölge chase", "Bounce / VU (strobe)"],
+    "hareketli": ["Fan / align", "Step flyout", "Pan / tilt dalgası"],
+    "wash": ["Dimmer chase", "Renk chase", "Gradient"],
+    "strobe": ["Strobe chase", "Bounce / VU"],
+    "diger": [],
+}
+
+
+def cihaz_tani(tip_ad, bil=None):
+    """Tip adı + okunan özellikler -> {ad, aile, aile_ad, hucre, not, oneri}."""
+    a = (tip_ad or "").lower()
+    bil = bil or {}
+    oz = set(bil.get("ozellik") or [])
+    hc = int(bil.get("hucre") or 0)
+    for anahtar, pr in CIHAZLAR:
+        if any(x in a for x in anahtar):
+            d = dict(pr)
+            d["hucre"] = hc if hc > 1 else d["hucre"]
+            break
+    else:
+        renk = bool(oz & {"ColorRGB_R", "ColorAdd_R", "ColorRGB_C"})
+        if hc > 1 and {"Pan", "Tilt"} <= oz:
+            aile = "kafa_pantilt"
+        elif hc > 1 and "Tilt" in oz:
+            aile = "kafa_tilt_zoom" if "Zoom" in oz else "kafa_tilt"
+        elif hc > 1:
+            aile = "hucre_strobe" if "Shutter1" in oz and not renk else "pixel_bar"
+        elif {"Pan", "Tilt"} <= oz:
+            aile = "hareketli"
+        elif renk:
+            aile = "wash"
+        elif "Shutter1" in oz:
+            aile = "strobe"
+        else:
+            aile = "diger"
+        d = {"ad": tip_ad or "", "aile": aile, "hucre": hc, "not": ""}
+    d["aile_ad"] = AILE_AD.get(d["aile"], d["aile"])
+    d["oneri"] = AILE_ONERI.get(d["aile"], [])
+    if bil.get("mod"):
+        d["mod"] = bil["mod"]
+    return d
+
+
+def _fid_say(f):
+    a, _, b = str(f).partition(".")
+    try:
+        return int(a), (int(b) if b else 0)
+    except ValueError:
+        return 10 ** 9, 0
+
+
+def grid_oneri(g, tipler):
+    """Grubun hücre durumu ve grid önerisi. Dönüş {durum: tamam|ana|karisik|tek, yazi, ana_fidler, hucre, komut_sec}."""
+    fx = [f for f in g.get("fikstur") or [] if str(f.get("fid") or "").strip()]
+    if not fx:
+        return {"durum": "tek", "yazi": ""}
+    hc = max([int((tipler.get(f.get("tip")) or {}).get("hucre") or 0) for f in fx] or [0])
+    alt = [f for f in fx if "." in str(f["fid"])]
+    ana = sorted({str(f["fid"]).split(".")[0] for f in fx}, key=lambda x: _fid_say(x))
+    xs, ys = {f["x"] for f in fx}, {f["y"] for f in fx}
+    if hc <= 1:
+        return {"durum": "tek", "yazi": f"Grid {len(xs)}×{len(ys)}"}
+    if not alt:
+        sec = " + ".join(f"{a}.1 Thru {a}.{hc}" for a in ana)
+        return {"durum": "ana", "hucre": hc, "ana_fidler": ana, "komut_sec": sec,
+                "yazi": f"Grupta ana cihazlar var ({len(ana)} adet), hücreler yok. Hücre efekti için {len(ana)}×{hc} = {len(ana) * hc} hücrelik "
+                        f"grup önerilir: grid {len(ana) * hc}×1 (cihazlar yan yana, hücreler soldan sağa)"}
+    sira = sorted(fx, key=lambda f: (f.get("y", 0), f.get("x", 0)))
+    dogru = [_fid_say(f["fid"]) for f in sira] == sorted(_fid_say(f["fid"]) for f in fx)
+    if dogru:
+        return {"durum": "tamam", "hucre": hc, "yazi": f"Hücre grubu, grid {len(xs)}×{len(ys)}: sıra doğru"}
+    sec = " + ".join(f"{a}.1 Thru {a}.{hc}" for a in ana)
+    return {"durum": "karisik", "hucre": hc, "ana_fidler": ana, "komut_sec": sec,
+            "yazi": f"Hücrelerin grid sırası fixture sırasıyla aynı değil. Öneri: grid {len(ana) * hc}×1 (cihazlar yan yana)"}
+
+
+def hucre_grup_komutlari(sec, no, ad):
+    """Hücre grubunu konsolda boş bir gruba yazar (seçim sırası = grid: tek satır, soldan sağa)."""
+    ad = str(ad).replace('"', "")[:40] or "Hucreler"
+    return ["ClearAll", f"Fixture {sec}", f"Store Group {int(no)}", f'Label Group {int(no)} "{ad}"', "ClearAll"]
+
+
 ROLLER = ("wash", "spot", "beam", "strobe", "pixel", "blinder", "diger")
 
 
@@ -1431,6 +1542,13 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         g["ozellik"], g["yetenek"] = oz, yetenek(oz)
         g["hucre"] = max([(tipler.get(t) or {}).get("hucre", 0) for t in tl] or [0])
         g["rol"] = rol_tahmin(g["ad"], tl, oz)
+        if tl:  # en çok fikstürü olan tipe göre cihaz
+            ana_tip = max(tl, key=lambda t: sum(1 for f in g["fikstur"] if f["tip"] == t))
+            g["cihaz"] = cihaz_tani(ana_tip, tipler.get(ana_tip))
+            if g["cihaz"].get("aile") in ("kafa_tilt", "kafa_tilt_zoom", "pixel_bar", "hucre_strobe") and \
+                    _rol_ad((g["ad"] + " " + " ".join(tl)).lower()) == "diger":
+                g["rol"] = "pixel"  # çok hücreli cihaz: hücre efektleri (comet, bounce ...) pixel gibi
+        g["grid_oneri"] = grid_oneri(g, tipler)
         dm = [f.get("dimmer") for f in g["fikstur"]]
         g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
         out.append(g)

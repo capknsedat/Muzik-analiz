@@ -139,6 +139,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef input[type=number]{width:56px}#ef label{font-size:11.5px;color:var(--mut);display:flex;gap:4px;align-items:center}
 #ef .grp{display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #222;font-size:12px}
 #ef .grp b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ef .grp b{flex:0 1 auto;min-width:50px;max-width:38%}#ef .grp>span.mut{flex:1;min-width:0}
 #ef .k{border-left:3px solid var(--acc)}#ef .k.off{opacity:.45}
 #ef canvas{position:static;background:#000;border:1px solid #2c2c2c;width:100%;height:150px}
 #ef .note{color:var(--mut);font-size:11.5px;margin:4px 0}
@@ -180,6 +181,8 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #ef_apoz .apfp,#ef_grad .apfp{border:1px solid #333;background:#151515;border-radius:3px;padding:2px 7px;font-size:11px;cursor:pointer;color:#bbb}#ef_apoz .apfp.on,#ef_grad .apfp.on{border-color:#e9c46a;background:#2a2410;color:#ffe08a}#ef_apoz .apa{display:grid;grid-template-columns:1fr 1fr;gap:4px}#ef_apoz .apa div{border:1px solid #333;background:#151515;border-radius:3px;padding:4px 7px;font-size:11.5px;cursor:pointer}#ef_apoz .apa div.on{border-color:#e9c46a;background:#2a2410}
 #ef_apoz .apl{display:grid;grid-template-columns:96px 1fr 40px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0}#ef_apoz .apl input{width:100%;margin:0}#ef_apoz .apv span{border:1px solid #444;border-radius:3px;padding:2px 8px;color:#aaa;font-size:11.5px;cursor:pointer}#ef_apoz .apv span.on{border-color:#e9c46a;color:#ffe08a}
 #ef_gruplar .yet{display:block;white-space:normal;font-size:10.5px;color:var(--acc);opacity:.85;margin-top:1px}
+#ef_cihaz:empty{display:none}#ef_cihaz{flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-top:4px;padding:3px 8px;border:1px solid #333;border-radius:4px;background:#141414;font-size:11.5px;white-space:nowrap;overflow:hidden;cursor:help}
+#ef_cihaz b{color:var(--acc)}#ef_cihaz>span:first-of-type{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;color:#bbb}#ef_cihaz .uyar{color:#ffc04d;flex:0 0 auto}#ef_cihaz button{flex:0 0 auto;padding:1px 8px;font-size:11px}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -256,7 +259,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div class="body">
     <div class="box" id="ef_a_grp"><h4>GRUPLAR <button id="ef_oku" style="margin-left:auto">MA3'ten al</button></h4>
       <div id="ef_gruplar" class="note">Henüz okunmadı. "MA3'ten al" grupları, grid dizilimini ve fikstür tiplerini getirir.</div><div id="ef_presetler"></div></div>
-    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select><button id="ef_onzb" title="Önizlemeyi büyüt / küçült (önizlemeye çift tıklamak da olur)">⤢ Büyüt</button></h4><canvas id="ef_cv" width="900" height="300"></canvas>
+    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select><button id="ef_onzb" title="Önizlemeyi büyüt / küçült (önizlemeye çift tıklamak da olur)">⤢ Büyüt</button></h4><canvas id="ef_cv" width="900" height="300"></canvas><div id="ef_cihaz"></div>
       <div class="note">Seçili grup, konsoldaki selection grid dizilimiyle; bu bölümdeki katmanlar canlı oynar (faz, wings, yön).</div></div>
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
@@ -1719,9 +1722,17 @@ function efGrupCiz(){const el=$('#ef_gruplar');if(!EF.rig.length)return;
   // gruba tıkla: sağdaki grid önizlemesi o grubu gösterir
   el.querySelectorAll('.grp').forEach(d=>d.onclick=e=>{if(e.target.closest('select'))return;efOnzSec(+d.dataset.gi)});
   const o=$('#ef_onz');o.innerHTML=EF.rig.map((g,i)=>`<option value="${i}">${g.ad}</option>`).join('');efOnzSec(EF.onz<EF.rig.length?EF.onz:0)}
+// Tipe göre: konsoldan okunan fikstür tipinden cihaz (Volero, Tornado ...), uygun efektler ve grid önerisi
+function efCihazCiz(g){const el=$('#ef_cihaz');if(!el)return;const c=g&&g.cihaz,o=g&&g.grid_oneri;if(!c&&!(o&&o.yazi)){el.innerHTML='';return}
+  const uy=o&&(o.durum==='ana'||o.durum==='karisik'),bil=c?[c.ad+(c.mod?' · mod '+c.mod:''),c.aile_ad+(c.hucre>1?' · '+c.hucre+' hücre':''),c.not,c.oneri&&c.oneri.length?'Uygun efektler: '+c.oneri.join(', '):''].filter(Boolean).join('\n'):'';
+  el.title=bil+(o&&o.yazi?'\nGrid: '+o.yazi:'');
+  el.innerHTML=(c?`<b>${esc(c.ad||'')}</b><span>${c.mod?' · '+esc(c.mod):''} · ${esc(c.aile_ad||'')}${c.oneri&&c.oneri.length?' · uygun: '+esc(c.oneri.join(', ')):''}</span>`:'')
+    +(uy?`<span class="uyar">⚠ ${o.durum==='ana'?'hücre grubu yok':'grid sırası karışık'}</span><button id="ef_hgrup" title="${esc(o.yazi)}. Konsolda boş bir gruba yazar: Fixture ${esc(o.komut_sec)} (seçim sırası grid olur, tek satır)">Hücre grubu oluştur</button>`:'');
+  const b=$('#ef_hgrup');if(b)b.onclick=async()=>{b.disabled=true;const {ok,j}=await efPost('efekt',{islem:'hucre_grup',sec:o.komut_sec,ad:(c&&c.ad?c.ad.split(' ').pop():g.ad)+' hucre'});b.disabled=false;
+    if(!ok){msg(j.hata||'Olmadı',5000);return}msg('Group '+j.no+' yazıldı. MA3\'ten al ile yeniden çek',5000)}}
 function efOnzSec(i){EF.onz=i;setTimeout(apCiz,0);const g=EF.rig[i];if($('#ef_onz'))$('#ef_onz').value=i;const el=$('#ef_gruplar');if(el)el.querySelectorAll('.grp').forEach(d=>d.classList.toggle('on',+d.dataset.gi===i));
   if(!g)return;const fx=g.fikstur||[],xs=new Set(fx.map(f=>f.x)),ys=new Set(fx.map(f=>f.y)),tip=[...new Set(fx.map(f=>f.tip).filter(Boolean))].slice(0,2).join(', ');
-  $('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}${(g.yetenek||[]).length?' · '+g.yetenek.join(', '):''}${g.hucre>1?' · '+g.hucre+' hücre':''}`}
+  efCihazCiz(g);$('#ef_onzad').textContent=g.no+'. '+g.ad;$('#ef_onzbil').textContent=`${fx.length} fx · grid ${xs.size}×${ys.size}${tip?' · '+tip:''} · ${ROLAD[g.rol]||''}${(g.yetenek||[]).length?' · '+g.yetenek.join(', '):''}${g.hucre>1?' · '+g.hucre+' hücre':''}`}
 $('#ef_oku').onclick=async()=>{$('#ef_gruplar').textContent='Konsoldan okunuyor… (birkaç saniye)';
   const {ok,j}=await efPost('efekt',{islem:'oku'});if(!ok){$('#ef_gruplar').textContent=j.hata||'Okunamadı';return}
   EF.rig=j.gruplar;EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();efGrupCiz();efPresetCiz();efCiz();if(j.hata)msg(j.hata,6000);else msg(EF.rig.length+' grup okundu')};

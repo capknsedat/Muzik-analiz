@@ -389,6 +389,25 @@ def test_fikstur_tipi():
     assert '"' not in m.tip_oku_lua()[5:-1] and len(m.tip_oku_lua()) < 1900
 
 
+
+def test_cihaz_tani():
+    import ma3_canli as m
+    assert m.cihaz_tani("Claypaky Volero Wave", {"ozellik": ["Tilt"], "hucre": 8})["aile"] == "kafa_tilt"
+    assert m.cihaz_tani("Acme Tornado")["hucre"] == 5
+    assert m.cihaz_tani("X", {"ozellik": ["Tilt", "Zoom", "ColorAdd_R"], "hucre": 12})["aile"] == "kafa_tilt_zoom"
+    assert m.cihaz_tani("X", {"ozellik": ["ColorAdd_R"], "hucre": 16})["aile"] == "pixel_bar"
+    assert m.cihaz_tani("X", {"ozellik": ["Pan", "Tilt"], "hucre": 0})["aile"] == "hareketli"
+    T = {"V": {"hucre": 8}}
+    o = m.grid_oneri({"fikstur": [{"fid": "301", "tip": "V", "x": 0, "y": 0}, {"fid": "302", "tip": "V", "x": 1, "y": 0}]}, T)
+    assert o["durum"] == "ana" and o["komut_sec"] == "301.1 Thru 301.8 + 302.1 Thru 302.8"
+    ters = [{"fid": f"301.{i}", "tip": "V", "x": 8 - i, "y": 0} for i in range(1, 9)]
+    assert m.grid_oneri({"fikstur": ters}, T)["durum"] == "karisik"
+    duz = [{"fid": f"301.{i}", "tip": "V", "x": i, "y": 0} for i in range(1, 9)]
+    assert m.grid_oneri({"fikstur": duz}, T)["durum"] == "tamam"
+    assert m.hucre_grup_komutlari("301.1 Thru 301.8", 20, 'a"b')[2:4] == ["Store Group 20", 'Label Group 20 "ab"']
+
+
 if __name__ == "__main__":
     test_fikstur_tipi()
+    test_cihaz_tani()
     print("tamam")
