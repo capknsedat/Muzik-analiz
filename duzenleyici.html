@@ -51,6 +51,7 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .t:hover{background:#6b6b72}#cw .t:active,#cw .t.bas{background:#e2be3c;color:#111}#cw .t.pas{opacity:.45;cursor:default}#cw .t.pas:hover{background:#57575c}
 #cw .t.on{box-shadow:inset 0 0 0 3px #e2be3c}#cw .t.ma.on{background:#e2be3c;color:#111}
 #cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:2px;width:5px;height:22px;margin-left:-2px;background:#e2be3c;border-radius:2px}
+#ef_uyari{margin:6px 0 0;padding:6px 9px;border:1px solid #6b5420;background:#2a2312;border-radius:4px;font-size:12px;color:#e9c46a;max-height:110px;overflow:auto}#ef_uyari b{display:block;margin-bottom:2px}#ef_uyari div{cursor:pointer;color:#d8c9a0;padding:1px 0}#ef_uyari div:hover{color:#fff}
 #cw .encad{position:absolute;text-align:center;color:#e2be3c;font:600 17px/1.2 system-ui,sans-serif;pointer-events:none}#cw .encad small{display:block;color:#ddd;font-weight:500;font-size:15px}
 #cw .yu{position:absolute;border-radius:50%;background:#57575c;color:#f2f2f2;font:700 11px Inter;display:flex;align-items:center;justify-content:center;opacity:.55}
 #cw .fd{position:absolute;width:20px;background:#57575c;opacity:.55}#cw .fk{position:absolute;width:46px;height:54px;background:#d6d6da;opacity:.55}
@@ -399,7 +400,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
       <div id="ef_hedef" class="note" style="display:none"></div></div>
     <div class="box" id="ef_a_pr"><h4>PRESETLER <span class="mut" style="font-weight:400;font-size:11px" id="ef_prbil"></span></h4><div id="ef_prsat" class="note">"MA3'ten al" ile gelir.</div></div>
     <div id="ef_a_ayar"><div class="box" id="ef_prog"><h4>PROGRAMMER <span class="mut" style="font-weight:400;font-size:11px">kutuya bu kaydedilir</span><button id="ef_progk" class="main" style="margin-left:auto;padding:1px 9px;font-size:11.5px" title="Programmer'daki her şeyi (preset, At, efekt) kutuya kaydet; istersen All preset 21.x'e de">📦 Kutuya kaydet</button><button id="ef_progc" style="padding:1px 8px;font-size:11.5px" title="MA3 programmer'ını temizler (ClearAll) ve bu listeyi boşaltır">Clear</button></h4><div id="ef_progl"></div></div><div class="box" id="ef_ust"><div class="row efyeni"><button id="ef_ekle" title="Kendi phaser'ın: dimmer / renk / pozisyon dalgası">+ Phaser</button><button id="ef_ekle_h" title="Hazır efekt kütüphanesi (Dimmer, Hareket, Renk, Beam, Mix)">+ Hazır efekt</button><button id="ef_ekle_f" title="Comet: 3 adım (kıvılcım, ana, kuyruk), shuffle ile karışık söner">+ Comet</button><button id="ef_ekle_c" title="Piksel line cihazlar için color shift: renkler tek yöne akar (baş, gövde, kuyruk), random, karşılıklı iki">+ Color shift</button><button id="ef_ekle_a" title="Adım adım (phaser editörü gibi): dimmer, pan, tilt, renk, zoom">+ Adım adım</button><button id="ef_grad_ac" title="Magic color: 2-6 renk gridde soldan sağa / çapraz / merkezden dışa yayılır; Programmer'a ya da Color preset'e">Magic color</button><button id="ef_apoz_ac" title="Otomatik pozisyon: grid ve referans presetlerden mantıklı, aynalı pozisyonlar">📐 Auto position</button><div id="ef_cihazef"></div>
-      <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div></div>
+      <span class="mut" style="font-size:12px;margin-left:8px">bu bölümdeki efektler:</span><div id="ef_liste"></div></div><div id="ef_uyari" style="display:none"></div></div>
       <div class="box" id="ef_apoz" style="display:none;border:1px dashed #e9c46a"></div><div class="box" id="ef_grad" style="display:none;border:1px dashed #c77dff"></div>
       <div id="ef_katmanlar"></div>
     <div class="box"><h4>MA3</h4>
@@ -2072,7 +2073,24 @@ function efCiz(){efHedef();const L=efKatmanlar(),el=$('#ef_katmanlar');
     b.addEventListener('pointerdown',()=>{if(EF.aktif!==+b.dataset.i){EF.aktif=+b.dataset.i;EF.galKat=null;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',x===b));efListe();galeriCiz()}})});
   if(EF.aktif==null||EF.aktif<0||EF.aktif>=L.length)EF.aktif=L.length-1;el.querySelectorAll('.box.k').forEach(x=>x.classList.toggle('akt',+x.dataset.i===EF.aktif));efListe();galeriCiz()}
 // sol: bu bölümün katmanları (tıkla: sağda o katmanın ayarları açılır)
-function efListe(){const el=$('#ef_liste');if(!el)return;const L=efKatmanlar(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+// Önizleme uyarıları: önizlemede ya da masada yanlış gidebilecek katmanlar (grup yok, grupta o özellik yok, wings fikstürden fazla...)
+function efUyarilar(){const L=efKatmanlar(),U=[],gor={};
+  const ihtiyac=k=>{const t=k.tur||'dimmer';if(t==='pozisyon')return ['Pan/Tilt','Pan','Tilt'];if(t==='renk'||t==='piksel')return ['RGB','RGBW','CMY','Renk teker'];if(t==='dimmer'||t==='firework')return ['Dimmer'];return null};
+  const tad={dimmer:'dimmer',pozisyon:'pozisyon',renk:'renk',piksel:'color shift',firework:'comet',hazir:'hazır efekt',adim:'adım adım',kombo:'kombo'};
+  L.forEach((k,i)=>{if(k.acik===false)return;const t=k.tur||'dimmer',n=(i+1)+'. '+(tad[t]||t);
+    if(!k.grup){U.push([i,n+': grup seçilmedi, masaya gitmez']);return}
+    const gs=String(k.grup).split(',').map(x=>x.trim()).filter(Boolean);
+    gs.forEach(ga=>{const g=EF.rig.find(r=>r.ad===ga||String(r.no)===ga);if(!g){if(EF.rig.length)U.push([i,n+': "'+ga+'" grubu konsolda yok (MA3\'ten al ile yenile)']);return}
+      const ih=ihtiyac(k),yt=g.yetenek||[],adet=(g.fikstur||[]).length;
+      if(ih&&yt.length&&!ih.some(x=>yt.includes(x)))U.push([i,n+': '+g.ad+' grubunda '+(t==='pozisyon'?'Pan / Tilt':t==='dimmer'||t==='firework'?'Dimmer':'renk')+' yok, efekt görünmez']);
+      const w=Math.round(+k.wings||0);if(adet&&w>adet)U.push([i,n+': wings '+w+', grupta '+adet+' fikstür var (en çok '+adet+')']);
+      if(adet===1&&['chase','dolma','bounce','vu','dolup_bosalma','parilti'].includes(k.sekil))U.push([i,n+': '+g.ad+' tek fikstür, '+k.sekil.replace('_',' ')+' sırayla gitmez (hepsi aynı anda)']);
+      const an=g.ad+'|'+(t==='piksel'||t==='renk'?'renk':t==='firework'?'dimmer':t);if(gor[an]!=null&&t!=='kombo'&&t!=='hazir'&&t!=='adim'&&k.sekil!=='titreme')U.push([i,n+': '+g.ad+' grubunda '+(gor[an]+1)+'. katmanla aynı özellik üst üste (masada sonraki geçerli)']);else gor[an]=i})});
+  return U}
+function efUyariCiz(){const el=$('#ef_uyari');if(!el)return;const U=efUyarilar();
+  el.innerHTML=U.length?'<b>⚠ '+U.length+' uyarı</b>'+U.map(([i,m])=>`<div data-i="${i}" title="Tıkla: o katmanı aç">${String(m).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join(''):'';el.style.display=U.length?'':'none';
+  el.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{const x=$('#ef_liste').querySelector(`.kl[data-i="${d.dataset.i}"]`);if(x)x.click()})}
+function efListe(){efUyariCiz();const el=$('#ef_liste');if(!el)return;const L=efKatmanlar(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const ad=k=>{const t=k.tur||'dimmer';return t==='hazir'?((HAZIR[k.sekil]||{}).ad||k.sekil):t==='piksel'?'color shift':t==='firework'?'comet':t==='adim'?'adım adım':t==='kombo'?'kombo':(SEK[t]&&SEK[t][k.sekil]||t).split(' (')[0]};
   el.innerHTML=L.map((k,i)=>`<div class="kl${i===EF.aktif?' akt':''}${k.acik===false?' off':''}" data-i="${i}" title="Tıkla: aç · sağ tık: sil"><b>${q(k.grup||'grup yok')} · ${q(ad(k))}</b><span>${+k.vurus||1} vuruş</span></div>`).join('')||'<div class="note">Henüz yok: soldaki düğmelerden bir efekt tipi ekle.</div>';
   el.querySelectorAll('.kl').forEach(d=>{const i=+d.dataset.i;d.oncontextmenu=e=>{e.preventDefault();if(!confirm(d.textContent.trim()+' silinsin mi?'))return;L.splice(i,1);if(EF.aktif>=L.length)EF.aktif=L.length-1;dirty=true;efCiz();efDegisti(true)};
