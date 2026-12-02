@@ -50,7 +50,7 @@ body.ktacik #kt{display:flex}body.ktacik{padding-bottom:84px}
 #cw .t{position:absolute;display:flex;align-items:center;justify-content:center;background:#57575c;color:#f2f2f2;font:700 13px Inter,system-ui;border:1px solid #0b0b0c;cursor:pointer;user-select:none;text-align:center;line-height:1.1}
 #cw .t:hover{background:#6b6b72}#cw .t:active,#cw .t.bas{background:#e2be3c;color:#111}#cw .t.pas{opacity:.45;cursor:default}#cw .t.pas:hover{background:#57575c}
 #cw .t.on{box-shadow:inset 0 0 0 3px #e2be3c}#cw .t.ma.on{background:#e2be3c;color:#111}
-#cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif.ince{box-shadow:0 0 0 4px #2ec4b6}#cw .enc.aktif.ince i{border-color:#2ec4b6}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:2px;width:5px;height:22px;margin-left:-2px;background:#e2be3c;border-radius:2px}
+#cw .enc{position:absolute;border-radius:50%;background:#57575c;opacity:.55}#cw .enc i{position:absolute;inset:9%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc b{position:absolute;inset:30%;border-radius:50%;border:5px solid #0b0b0c}#cw .enc.aktif{opacity:1;cursor:ns-resize}#cw .enc.aktif.ince{box-shadow:0 0 0 4px #2ec4b6}#cw .enc.aktif.ince i{border-color:#2ec4b6}#cw .enc.aktif i{transition:transform .08s}#cw .enc.aktif i:after{content:'';position:absolute;left:50%;top:-1px;width:5px;height:20px;margin-left:-2px;background:#e2be3c;border-radius:2px}#cw .enc.aktif b{transition:transform .08s}#cw .enc.aktif b:after{content:'';position:absolute;left:50%;top:3px;width:5px;height:14px;margin-left:-2px;background:#e2be3c;border-radius:2px}
 #akp .akb{display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:12px;color:#9aa}#akp .akb button{padding:2px 10px}
 #akp .akg{display:grid;gap:4px;font-size:11.5px}#akp .akh{padding:3px 6px;border-radius:3px;color:#111;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #akp .akr{color:#ddd;font-weight:600;align-self:center;font-size:12px}#akp .akc{background:#22252b;border:1px solid #333a44;border-radius:4px;padding:4px 6px;cursor:pointer;line-height:1.45;min-height:44px}
@@ -2093,7 +2093,7 @@ function efUyarilar(){const L=efKatmanlar(),U=[],gor={};
       if(adet===1&&['chase','dolma','bounce','vu','dolup_bosalma','parilti'].includes(k.sekil))U.push([i,n+': '+g.ad+' tek fikstür, '+k.sekil.replace('_',' ')+' sırayla gitmez (hepsi aynı anda)']);
       const an=g.ad+'|'+(t==='piksel'||t==='renk'?'renk':t==='firework'?'dimmer':t);if(gor[an]!=null&&t!=='kombo'&&t!=='hazir'&&t!=='adim'&&k.sekil!=='titreme')U.push([i,n+': '+g.ad+' grubunda '+(gor[an]+1)+'. katmanla aynı özellik üst üste (masada sonraki geçerli)']);else gor[an]=i})});
   return U}
-function efUyariCiz(){const el=$('#ef_uyari');if(!el)return;const U=efUyarilar();
+function efUyariCiz(){const el=$('#ef_uyari');if(!el||typeof D==='undefined'||!D)return;const U=efUyarilar();
   el.innerHTML=U.length?'<b>⚠ '+U.length+' uyarı</b>'+U.map(([i,m])=>`<div data-i="${i}" title="Tıkla: o katmanı aç">${String(m).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join(''):'';el.style.display=U.length?'':'none';
   el.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{const x=$('#ef_liste').querySelector(`.kl[data-i="${d.dataset.i}"]`);if(x)x.click()})}
 function efListe(){efUyariCiz();const el=$('#ef_liste');if(!el)return;const L=efKatmanlar(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -3030,8 +3030,8 @@ const cwSn=v=>String(Math.round(v*100)/100);
 function cwFtKomut(f){const [a,b]=CW.ft[f];return a===b?`At ${f} ${cwSn(b)}`:`At ${f} ${cwSn(a)} Thru ${cwSn(b)}`}
 function cwEncCiz(){CW_ENC.forEach((E,i)=>{const el=cwq(`[data-encad="${i}"]`);if(!el)return;
   el.innerHTML=E.ft?`${E.ad}<small>${cwSn(CW.ft[E.ft][0])} › ${cwSn(CW.ft[E.ft][1])} sn</small>`:`${E.ad}<small>${CW.enc[E.at]>0?'+':''}${CW.enc[E.at]}</small>`;
-  const k=cwq(`[data-enc="${i}"] i`);if(k)k.style.transform=`rotate(${E.ft?CW.ft[E.ft][1]*36:CW.enc[E.at]*6}deg)`})}
-function cwEnc(i,n,shift){const E=CW_ENC[i];
+  const R=(CW.rot||{})[i]||[0,0],k=cwq(`[data-enc="${i}"] i`),kb=cwq(`[data-enc="${i}"] b`);if(k)k.style.transform=`rotate(${R[0]*15}deg)`;if(kb)kb.style.transform=`rotate(${R[1]*15}deg)`})}
+function cwEnc(i,n,shift){const E=CW_ENC[i];CW.rot=CW.rot||{};const R=CW.rot[i]=CW.rot[i]||[0,0];if(Math.abs(n)<1)R[0]+=n*10;else R[1]+=n;  /* dış halka (fine) ve iç düğme (kaba) ayrı döner */
   if(E.ft){const v=CW.ft[E.ft],j=shift?0:1;v[j]=Math.max(0,Math.min(60,Math.round((v[j]+n*.1)*100)/100));if(!shift&&v[1]<v[0])v[0]=v[1];if(shift&&v[0]>v[1])v[1]=v[0];cwEncCiz();return}
   const d=Math.round(n*E.adim*100)/100;CW.enc[E.at]=Math.round((CW.enc[E.at]+d)*100)/100;cwEncCiz();
   CW.encBek[E.at]=(CW.encBek[E.at]||0)+d;clearTimeout(CW['encZ'+E.at]);
