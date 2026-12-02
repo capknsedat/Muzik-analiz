@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-size:13px}
 #tdurum{width:10px;height:10px;border-radius:50%;background:#444;display:inline-block}
 #tdurum.on{background:var(--ma-green);box-shadow:0 0 6px var(--ma-green)}
 #tdurum.ed{background:var(--ma-gold);box-shadow:0 0 6px var(--ma-gold)}
-#tgid{font:700 10px/1 Segoe UI,sans-serif;color:#19c98a;letter-spacing:.5px;margin-right:6px;align-self:center}#tdis{display:inline-flex;opacity:.45;align-items:baseline;gap:6px;margin:0 10px 0 2px;padding-left:10px;border-left:1px solid #444}#tdis.on{display:inline-flex;opacity:1}
+#tdis{display:none;align-items:baseline;gap:6px;margin:0 10px 0 2px;padding-left:10px;border-left:1px solid #444}#tdis.on{display:inline-flex}
 #tdis i{font:700 10px/1 Segoe UI,sans-serif;color:#ff6b6b;font-style:normal;letter-spacing:.5px}
 #tdis b{font:600 22px/1 'JetBrains Mono',Consolas,ui-monospace,monospace;color:#ff4d4d;letter-spacing:1px;font-variant-numeric:tabular-nums}
 #ttc.yesil{color:var(--ma-green)}#ttc{color:#9a9a9a}#ttc.sari{color:var(--ma-gold)}
@@ -92,7 +92,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
   <button id="t_muzik" class="on" data-s="muzik">Müzik</button>
   <button id="t_ayar" data-s="ayarlar">Ayarlar</button>
   <span class="sp"></span>
-  <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="tgid" title="Giden timecode (LTC / Art-Net / MTC)">GİDEN</span><span id="ttc">--:--:--:--</span><span id="tdis" title="Dışarıdan gelen timecode (chase). Gelen yoksa sönük durur."><i>GELEN</i><b>--:--:--:--</b></span>
+  <span id="tdurum" title="Canlı çalma"></span><span id="tsarki"></span><span id="ttc">--:--:--:--</span><span id="tdis" title="Dışarıdan gelen timecode (chase)"><i></i><b></b></span>
   <button id="b_setlist" class="on" title="Sağdaki Live setlist panelini aç / kapat">Live setlist</button>
 </div>
 
@@ -375,7 +375,7 @@ const USAAT=akanSaat(),DSAAT=akanSaat();let UD=null;
   const e=$('#ttc');if(e.textContent!==tc)e.textContent=tc;e.className=renk;if($('#tsarki').textContent!==ad)$('#tsarki').textContent=ad;
   $('#tdurum').className=renk==='yesil'?'on':renk==='sari'?'ed':'';$('#tdurum').title=renk==='yesil'?'Live setlist çalıyor':renk==='sari'?'Düzenleyici çalıyor':'Durdu';
   const de=$('#tdis'),dv=UD&&UD.dis_sn!=null?DSAAT.oku():null;de.classList.toggle('on',!!dv);
-  {const lb=dv?'GELEN '+(UD.dis_kaynak||'')+' '+Math.round(UD.dis_fps||0):'GELEN',v=dv||'--:--:--:--';if(de.firstChild.textContent!==lb)de.firstChild.textContent=lb;if(de.lastChild.textContent!==v)de.lastChild.textContent=v}
+  if(dv){const lb=(UD.dis_kaynak||'')+' '+Math.round(UD.dis_fps||0);if(de.firstChild.textContent!==lb)de.firstChild.textContent=lb;if(de.lastChild.textContent!==dv)de.lastChild.textContent=dv}
   requestAnimationFrame(ciz)})();
 // Setlist yeni şarkıya geçince (analizi varsa) soldaki listede o şarkı açılır; düzenleyicide çizgi setlistle yürür.
 // Açık şarkıda kaydedilmemiş iş varsa önce kaydedilir (sec içinde), sonra geçilir.
