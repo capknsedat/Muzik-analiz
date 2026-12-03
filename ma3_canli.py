@@ -544,15 +544,20 @@ def _seq_kur(no, ad, cues, restart=None, sil=()):
         + "end")
 
 
-def _seq_yedek(ad, cues):
+def _seq_yedek(ad, cues, izin=None):
     """Yapı değişti mi (konsoldaki sequence'te exe'de olmayan cue'lar var): önce sequence'in YEDEĞİ boş bir numaraya
     kopyalanır, sonra fazla cue'lar silinir (Go+ eski cue'lara gitmesin). Yedek, kullanıcı silene kadar pool'da kalır.
+    izin: yalnız bu cue'lar silinebilir (exe'nin daha önce gönderdiği, artık olmayanlar); konsolda elle eklenenlere dokunulmaz.
     Ayrı Lua satırı: _seq_kur ile birlikte MA3'ün satır sınırını aşmasın."""
     a = _ad_temiz(ad)
+    iz = ""
+    if izin is not None:
+        iz = _lua_dizi("Z", izin).replace("function R(", "function RZ(").replace(" R(", " RZ(") + "local izn={} for _,k in ipairs(Z) do izn[k]=true end "
+    kosul = " and (izn[k] or izn[k/1000])" if izin is not None else ""
     return _lua(
-        _K_TANIM + _QA + _lua_dizi("C", cues or [1]) + f"local a='{a}' local q=QA(a) if not q then return end "
+        _K_TANIM + _QA + _lua_dizi("C", cues or [1]) + iz + f"local a='{a}' local q=QA(a) if not q then return end "
         "local ist={} for _,k in ipairs(C) do ist[k]=true end local fz={} "
-        "for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k and k>0 and not ist[k] and not ist[k/1000] then fz[#fz+1]=(k>=1000 and k%1000==0) and k/1000 or k end end "
+        f"for _,x in ipairs(K(q)) do local k=tonumber(x.no) if k and k>0 and not ist[k] and not ist[k/1000]{kosul} then fz[#fz+1]=(k>=1000 and k%1000==0) and k/1000 or k end end "
         "if #fz>0 then local y=q.no+1 while DataPool().Sequences[y] do y=y+1 end "
         "local tr='' pcall(function() tr=os.date('%d.%m %H:%M') end) "
         "Cmd('Copy '..q:ToAddr()..' At Sequence '..y..' /nc') Cmd('Label Sequence '..y..' \\034'..a..' YEDEK '..tr..'\\034') "
@@ -895,6 +900,13 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         yeni_kayit = _js.load(open(yeni_yol, encoding="utf-8"))
     except Exception:
         yeni_kayit = {}
+    # exe'nin kurduğu sequence'lerde son gönderilen cue'lar (no -> [ad, fade, çıkış, komut]): ikinci gönderimden sonra
+    # konsoldaki cue'lara yalnız değişen gider (ad / fade elle değiştirildiyse ezilmez), elle eklenen cue'lar silinmez
+    cue_yol = os.path.join(outdir, ".onbellek", f"ma3_cue_kayit_{tc}.json")
+    try:
+        cue_kayit = _js.load(open(cue_yol, encoding="utf-8"))
+    except Exception:
+        cue_kayit = {}
     bolum_app = _bolum_app_kur(spec, out)  # bölüm renkleri her gönderimde (hangi şerit giderse gitsin) önce kurulur
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
@@ -926,8 +938,20 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
             # yalnız ara numaralar (1.5): tam sayılı cue konsolda zaten olabilir (ör. ADIM 3), exe açmamış olabilir, silinmesin
             yeni_kayit[s["ad"]] = sorted({k for k in acilan if k in simdi_no} | {_cue_no(c) for c in s["cues"] if c.get("yeni") and not isinstance(_cue_no(c), int)})
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
+        def _cz(c):
+            return [_ad_temiz(c.get("ad") or ""), round(float(c.get("fade") or 0), 3), round(float(c.get("cikis") or 0), 3), str(c.get("komut") or "")]
+        once = None if s.get("koru") else cue_kayit.get(s["ad"])
         if not s.get("koru"):  # MA3'ten alınan sequence'in konsoldaki cue'ları (TC'de geçmeyenler de) silinmez
-            out.append(_seq_yedek(s["ad"], s["cues"]))
+            if once is None:  # ilk gönderim: sequence exe'nin yapısına getirilir (fazla cue'lar yedeklenip silinir)
+                out.append(_seq_yedek(s["ad"], s["cues"]))
+            elif any(o[1] == "Go+" for o in olaylar):
+                # Go+ sırayla gider: exe'nin daha önce gönderip artık kullanmadığı cue'lar kalırsa sıra kayar; yalnız onlar silinir (yedekle)
+                izin = [_cue_no(float(k)) for k in once if _cue_no(float(k)) not in simdi_no]
+                if izin:
+                    out.append(_seq_yedek(s["ad"], s["cues"], izin))
+            # Goto ile giden sequence: cue yalnız Update penceresinde 'Sil' denirse silinir (cue_sil), Tut denilen konsolda kalır
+            cue_kayit[s["ad"]] = {str(_cue_no(c)): _cz(c) for c in s["cues"]}
+        degisen = (lambda c: True) if once is None else (lambda c: once.get(str(_cue_no(c))) != _cz(c))
         out.extend(renk_k)
         if renk_k and not any("renk kontrol" in x for x in out):
             ano = app0 + 1 + s.get("sira", i - 1)
@@ -944,17 +968,18 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                 n -= max(1, n // 5)
             out.append(_tc_ekle(tc, a, olaylar[i:i + n]))
             i += n
-        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"] if not s.get("koru") or c.get("yeni")]
-                        + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"]]
+        out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"] if (not s.get("koru") and degisen(c)) or c.get("yeni")]
+                        + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"] if degisen(c)]
                            if s.get("komut_var") else [])
                         # fade: CueInFade / CueOutFade anahtar kelimesiyle (Set ... Property "CueInFade" MA3'te Illegal property veriyordu)
                         # fade: exe'de verilen (ANA fade'i, kısa yazım <5> <4B> <TimeToNext>); konsoldan gelen sequence'te yalnız kısa yazımla verilen
                         + [("", f" Cue {c['no']} CueInFade {float(c['fade']):.2f}") for c in s["cues"]
-                           if (c.get("fade") or 0) > 0 and (not s.get("koru") or c.get("kisa_fade"))]
-                        + [("", f" Cue {c['no']} CueOutFade {float(c['cikis']):.2f}") for c in s["cues"] if c.get("cikis")])  # cue adları da güncel kalsın
+                           if (c.get("fade") or 0) > 0 and ((not s.get("koru") and degisen(c)) or (s.get("koru") and c.get("kisa_fade")))]
+                        + [("", f" Cue {c['no']} CueOutFade {float(c['cikis']):.2f}") for c in s["cues"] if c.get("cikis") and degisen(c)])  # cue adları da güncel kalsın
         ozet.append(f"{a}: {len(olaylar)} olay")
     try:
         _js.dump(yeni_kayit, open(yeni_yol, "w", encoding="utf-8"), ensure_ascii=False)
+        _js.dump(cue_kayit, open(cue_yol, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError:
         pass
     if True:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)

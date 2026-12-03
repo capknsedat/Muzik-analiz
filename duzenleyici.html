@@ -2741,7 +2741,7 @@ async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=
     (async()=>{while(!dur){await new Promise(r=>setTimeout(r,300));if(dur)break;try{const r=await fetch('/api/canli_tc/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"ilerleme":true}'});const p=await r.json();if(gy&&p.top&&!dur)gyCiz(p.n,p.top,p.onayli)}catch(_){}}})();
     let ok,j;try{({ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false,bolum}))}catch(e){ok=false;j={hata:'exe cevap vermedi'}}finally{dur=true}
     if(gy)gyBitir(ok,j);
-    if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});D.seritler.forEach(L=>{if(!L.bulgu&&L.acik!==false&&(!liste||liste.includes(L.ad))){const c=cueListe(L);if(c.length||L.ma3_cue_son){L.ma3_cue_son=c;dirty=true}}});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY];CANLI.son[SKEY]=im[SKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
+    if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});D.seritler.forEach(L=>{if(!L.bulgu&&L.acik!==false&&(!liste||liste.includes(L.ad))){const c=cueListe(L);if(c.length||L.ma3_cue_son){L.ma3_cue_son=c;dirty=true}if(L.cue_sil){delete L.cue_sil;dirty=true}/* silme bir kez gitti: aynı numara sonra yeniden kullanılırsa sorulmadan silinmesin */}});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY];CANLI.son[SKEY]=im[SKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
     else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
 /* MA3'e gönder ilerleme penceresi: konsola giden (uzak konsolda konsolun onayladığı) komut sayısıyla dolar, bitince kendisi kapanır */
@@ -2781,7 +2781,7 @@ $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.
   w.style.display='block';$('#ud_x').onclick=()=>{w.style.display='none'};
   $('#ud_ok').onclick=async()=>{const ek=!!($('#ud_ilk')&&$('#ud_ilk').checked);w.style.display='none';
     /* cue Sil: sequence'in cue_sil listesi. Olay Tut: vuruş exe'ye geri konur (konsolda olay kalır). Seçilenler bir daha sorulmaz */
-    for(const x of SIL){if(x.sq&&!x.kul)x.L.cue_sil=[...new Set([...(x.L.cue_sil||[]),x.no])];
+    for(const x of SIL){if(x.sq&&!x.kul)x.L.cue_sil=[...new Set([...(x.L.cue_sil||[]),x.no])];else if(x.L.cue_sil)x.L.cue_sil=x.L.cue_sil.filter(k=>k!==x.no);/* Tut: eski bir Sil kaydı bu numarayı silmesin */
       if(!x.ev){const e={id:Math.random().toString(16).slice(2,12),bas:x.bas,bit:x.bas,cue:x.no,ad:x.ad,fade:0,guc:1};if(x.ek)e.ek={g:'e',k:1,no:x.no,ad:x.ad,tus:'Goto'};else e.cue_sabit=true;x.L.olaylar.push(e);x.L.olaylar.sort((p,q)=>p.bas-q.bas);dirty=true}}
     const b2=[...new Set([...b,...SIL.map(x=>x.L.ad)])];await ma3Gonder(b2,null,ek)}};
 // Şeritler | Efekt sekmesi: Efekt efekt ekranını açar, Şeritler kapatır; sekme ekranın açık olup olmadığını izler
