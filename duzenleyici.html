@@ -3404,8 +3404,12 @@ const KN={sec:null,t0:performance.now(),acik:false,raf:0,gor:'3d'};
 const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş'};
 const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes'};
 function knVars(){D.kinetik=D.kinetik||{};const k=D.kinetik;
-  const v={grup:'',tip:'',nesne:'top',sutun:10,satir:10,aralik:0.5,alt:6,ayna_r:0.3,vmax:0.8,amax:0.5,es:{},sira:[],bolum:{}};for(const a in v)if(k[a]===undefined)k[a]=JSON.parse(JSON.stringify(v[a]));return k}
-function knKonum(k){const o=[];for(let j=0;j<k.satir;j++)for(let i=0;i<k.sutun;i++)o.push([(i-(k.sutun-1)/2)/Math.max(1,(k.sutun-1)/2),(j-(k.satir-1)/2)/Math.max(1,(k.satir-1)/2),i,j]);return o}
+  const v={grup:'',tip:'',nesne:'top',dizilim:'kare',sutun:10,satir:10,aralik:0.5,alt:6,ayna_r:0.2,vmax:0.8,amax:0.5,es:{},sira:[],bolum:{}};for(const a in v)if(k[a]===undefined)k[a]=JSON.parse(JSON.stringify(v[a]));return k}
+// nesnelerin yeri (m; x sağa, y arkaya) ve dönüşü: kare ya da üçgen döşeme (kinetik.yerlesim ile aynı)
+function knYer(k){const o=[],U=k.dizilim==='ucgen',C=k.dizilim==='papyon'||k.dizilim==='baklava',r=+k.ayna_r||0.2,np=Math.ceil(k.sutun/2)||1,[d,sl]=k.dizilim==='papyon'?[r,-90]:[r/2,90];for(let j=0;j<k.satir;j++)for(let i=0;i<k.sutun;i++){const cx=(Math.floor(i/2)-(np-1)/2)*k.aralik;o.push(C?[i%2?cx+d:cx-d,((k.satir-1)/2-j)*k.aralik,i%2?-sl:sl,i,j]:U?[(i-(k.sutun-1)/2)*k.aralik/2,((k.satir-1)/2-j)*k.aralik*Math.sqrt(3)/2,(i+j)%2?180:0,i,j]:[(i-(k.sutun-1)/2)*k.aralik,((k.satir-1)/2-j)*k.aralik,0,i,j])}return o}
+function knKonum(k){const Y=knYer(k),mx=Math.max(1e-9,...Y.map(p=>Math.abs(p[0]))),my=Math.max(1e-9,...Y.map(p=>Math.abs(p[1])));return Y.map(p=>[p[0]/mx,-p[1]/my,p[3],p[4],p[0],p[1],p[2]])}
+const KN_WN={top:1,cubuk:2,ucgen:3,ayna:3,halka:3},KN_NESNE={top:'Top · 1',cubuk:'Çubuk · 2',ucgen:'Üçgen · 3',ayna:'Ayna / panel · 3',halka:'Halka · 3'};
+function knAski(n,r,don){const a=don*Math.PI/180;if(n==='cubuk')return [[-r*Math.cos(a),-r*Math.sin(a)],[r*Math.cos(a),r*Math.sin(a)]];if(n==='ucgen'||n==='ayna'||n==='halka')return [90,210,330].map(d=>[Math.cos((d+don)*Math.PI/180)*r,Math.sin((d+don)*Math.PI/180)*r]);return [[0,0]]}
 const KN_F={duz:(x,y,p)=>p.seviye??0.5,
   dalga:(x,y,p)=>0.5+0.35*Math.sin(Math.PI*(p.dalga||1)*x+(p._faz||0)),
   kure:(x,y)=>0.15+0.7*Math.sqrt(Math.max(0,1-Math.min(1,(x*x+y*y)/2))),
@@ -3415,7 +3419,11 @@ const KN_F={duz:(x,y,p)=>p.seviye??0.5,
     if(govde||kuyruk)return 0.4;if(kanat)return 0.4+ax*ax*(0.3+0.25*(p._kanat||0));return null}};
 function knParam(s,t){const bpm=+D.bpm||120,f=2*Math.PI*(t*bpm/60)/Math.max(0.25,+s.tempo||1),g=+s.genlik||1;
   return s.hareket==='kanat'?{_kanat:g*Math.sin(f)}:(s.hareket==='dalga'||s.hareket==='don')?{_faz:f}:s.hareket==='nefes'?{_nefes:0.1*g*Math.sin(f)}:{}}
-function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;return knKonum(k).map(([x,y,i,j])=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);return {h:Math.min(1,Math.max(0,v)),ic,i,j}})}
+function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;const hm=knKonum(k).map(([x,y,i,j,X,Y,don])=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);return {h:Math.min(1,Math.max(0,v)),ic,i,j,X,Y,don,ex:0,ey:0}});
+  if(k.nesne!=='top'){const I=(i,j)=>Math.min(k.satir-1,Math.max(0,j))*k.sutun+Math.min(k.sutun-1,Math.max(0,i)),eg=s.egim||[0,0],yz=s.yuzey!==false,M=35;
+    hm.forEach(o=>{let gx=0,gy=0;if(yz){const a=hm[I(o.i-1,o.j)],b=hm[I(o.i+1,o.j)],c=hm[I(o.i,o.j+1)],d=hm[I(o.i,o.j-1)];gx=Math.atan((b.h-a.h)*k.alt/((b.X-a.X)||1))*180/Math.PI;gy=Math.atan((d.h-c.h)*k.alt/((d.Y-c.Y)||1))*180/Math.PI}
+      o.ex=Math.max(-M,Math.min(M,(+eg[1]||0)+gx));o.ey=Math.max(-M,Math.min(M,(+eg[0]||0)+gy))})}
+  return hm}
 const knHex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function knRenk(h,s){const R=(s.renkler&&s.renkler.length?s.renkler:['#3a86ff','#c77dff','#ff4fd8']).map(knHex);if(s.renk_mod==='tek')return R[0];
   if(s.renk_mod==='bolum'){const b=(D.bolumler||[]).find(x=>x.ad===KN.sec);if(b&&b.renk)return knHex(b.renk)}
@@ -3426,53 +3434,63 @@ function knGecis(a,b,k){const yol=Math.max(0,...a.map((x,i)=>Math.abs(x.h-b[i].h
 function knCiz(){if(!KN.el||!KN.acik)return;const k=knVars(),s=knS(),t=(performance.now()-KN.t0)/1000,hm=knHarita(k,s,t);
   for(const cv of KN.el.querySelectorAll('.knc canvas'))knCizV(cv,cv.dataset.v,k,s,hm);
   KN.raf=requestAnimationFrame(knCiz)}
+// nesnenin dünyadaki noktaları: askı noktaları (m), z: tavandan aşağı negatif
+function knNokta(o,k){const tx=Math.tan(o.ex*Math.PI/180),ty=Math.tan(o.ey*Math.PI/180),zc=-(o.ic?o.h:0.03)*k.alt,r=+k.ayna_r||0.2,Z=(px,py)=>[o.X+px,o.Y+py,zc-(px*tx+py*ty)];
+  const p=knAski(k.nesne,r,o.don).map(([px,py])=>Z(px,py));
+  // çizgi: nesnenin ışıklı hattı (halka: daire, papyon: iki üçgen ortada birleşir), askı noktalarından ayrı
+  const ciz=k.nesne==='halka'?Array.from({length:28},(_,i)=>Z(Math.cos(i/28*2*Math.PI)*r,Math.sin(i/28*2*Math.PI)*r)):p;
+  return {c:[o.X,o.Y,zc],p,ciz}}
 function knCizV(cv,v,k,s,hm,kucuk){const W=cv.clientWidth||cv.width,H=cv.clientHeight||cv.height;if(!W||!H)return;const R=2;if(cv.width!==W*R||cv.height!==H*R){cv.width=W*R;cv.height=H*R}
-  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#101215';g.fillRect(0,0,W,H);const top=o=>o.ic?knRenk(o.h,s):null;
-  if(v==='ust'){/* kuşbakışı: yukarıdan, aşağı inen top büyür (kameraya uzaklaşır gibi değil: inişi boyutla ve parlaklıkla gösterir) */
-    const pad=kucuk?3:22,us=Math.min((W-pad*2)/k.sutun,(H-pad*2)/k.satir),ox=(W-us*k.sutun)/2,oy=(H-us*k.satir)/2;
-    if(!kucuk){g.strokeStyle='#1d2026';g.lineWidth=1;for(let i=0;i<=k.sutun;i++){g.beginPath();g.moveTo(ox+i*us,oy);g.lineTo(ox+i*us,oy+us*k.satir);g.stroke()}for(let j=0;j<=k.satir;j++){g.beginPath();g.moveTo(ox,oy+j*us);g.lineTo(ox+us*k.sutun,oy+j*us);g.stroke()}
-      g.fillStyle='#5a606b';g.font='10px system-ui';g.textAlign='center';g.fillText('▼ seyirci',W/2,oy+us*k.satir+13)}
-    for(const o of hm){const c=top(o),x=ox+(o.i+.5)*us,y=oy+(o.j+.5)*us;if(!c){g.fillStyle='#262a31';g.beginPath();g.arc(x,y,Math.max(1,us*.1),0,7);g.fill();continue}
-      const r=us*(.18+.22*o.h);if(!kucuk){const gr=g.createRadialGradient(x,y,0,x,y,r*2.6);gr.addColorStop(0,`rgba(${c},.45)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r*2.6,0,7);g.fill()}
-      g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#0d0f12';g.fillRect(0,0,W,H);const rk=o=>o.ic?knRenk(o.h,s):null,n=k.nesne||'top';
+  const Y=hm.map(o=>[o.X,o.Y]),x0=Math.min(...Y.map(p=>p[0])),x1=Math.max(...Y.map(p=>p[0])),y0=Math.min(...Y.map(p=>p[1])),y1=Math.max(...Y.map(p=>p[1])),r=+k.ayna_r||0.2,gen=Math.max(x1-x0,y1-y0)+2*r||1;
+  const sekil=(pts,c,kal,dolu)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(pts.length>2)g.closePath();
+    if(dolu){g.fillStyle=`rgba(${c},.28)`;g.fill()}g.lineWidth=kal;g.strokeStyle=`rgb(${c})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=kucuk?0:kal*3;g.stroke();g.shadowBlur=0};
+  if(v==='ust'){/* kuşbakışı (ortografik): aşağı inen nesne büyür, eğim çubuk / üçgen kenarlarının kalınlığında görünür */
+    const pad=kucuk?3:22,sc=Math.min((W-pad*2)/gen,(H-pad*2-(kucuk?0:12))/gen),ox=W/2-(x0+x1)/2*sc,oy=(H-(kucuk?0:12))/2+(y0+y1)/2*sc,P=(X,Yy)=>[ox+X*sc,oy-Yy*sc];
+    if(!kucuk){g.fillStyle='#5a606b';g.font='10px system-ui';g.textAlign='center';g.fillText('▼ seyirci',W/2,H-5)}
+    for(const o of hm){const c=rk(o),q=knNokta(o,k),cp=P(o.X,o.Y);if(!c){g.fillStyle='#262a31';g.beginPath();g.arc(cp[0],cp[1],Math.max(1,sc*.04),0,7);g.fill();continue}
+      if(n==='top'){const rr=sc*(.12+.16*o.h);if(!kucuk){const gr=g.createRadialGradient(cp[0],cp[1],0,cp[0],cp[1],rr*2.6);gr.addColorStop(0,`rgba(${c},.45)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(cp[0],cp[1],rr*2.6,0,7);g.fill()}g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(cp[0],cp[1],rr,0,7);g.fill()}
+      else sekil(q.ciz.map(p=>P(p[0],p[1])),c,Math.max(1,sc*.035*(1+o.h)),n==='ayna')}
     return}
-  /* ön kamera: seyirciden, göz hizasından; arka sıralar küçük ve yukarıda (perspektif), en ön sıra en büyük */
-  const cam=1.9,camY=-0.1,ar=Math.max(k.sutun,k.satir);
-  const P0=(i,j,Y)=>{const xw=(i-(k.sutun-1)/2)*2/ar*1.4,d=cam+((k.satir-1-j)/Math.max(1,k.satir-1))*1.6,f=1/d;return [xw*f,-(Y-camY)*f,f]};
-  // tuvale sığdır: köşelerin (tavan ve zemin) izdüşümü kutunun %90'ını doldursun
-  const kose=[];for(const i of [0,k.sutun-1])for(const j of [0,k.satir-1])for(const Y of [1,-1.02])kose.push(P0(i,j,Y));
-  const x0=Math.min(...kose.map(p=>p[0])),x1=Math.max(...kose.map(p=>p[0])),y0=Math.min(...kose.map(p=>p[1])),y1=Math.max(...kose.map(p=>p[1]));
-  const sc=Math.min(W*0.92/(x1-x0||1),(H-20)*0.97/(y1-y0||1)),ox=W/2-(x0+x1)/2*sc,oy=12+(H-24)/2-(y0+y1)/2*sc;
-  const P=(i,j,Y)=>{const p=P0(i,j,Y);return [ox+p[0]*sc,oy+p[1]*sc,p[2]*sc]};
-  // tavan çizgileri (her sıranın tavanı)
-  g.strokeStyle='#22262d';g.lineWidth=1;for(let j=0;j<k.satir;j++){const a=P(0,j,1),b=P(k.sutun-1,j,1);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
-  // zemin
-  const z1=P(0,0,-1.25),z2=P(k.sutun-1,0,-1.25),z3=P(k.sutun-1,k.satir-1,-1.25),z4=P(0,k.satir-1,-1.25);g.fillStyle='#14171b';g.beginPath();g.moveTo(z1[0],z1[1]);g.lineTo(z2[0],z2[1]);g.lineTo(z3[0],z3[1]);g.lineTo(z4[0],z4[1]);g.fill();
-  hm.slice().sort((a,b)=>a.j-b.j).forEach(o=>{const c=top(o),Y=1-2*(o.ic?o.h:0.03),a=P(o.i,o.j,1),b=P(o.i,o.j,Y);
-    g.strokeStyle=c?'rgba(150,158,170,.35)':'#23272e';g.lineWidth=.6;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
-    const r=Math.max(1.2,b[2]*0.5/Math.max(k.sutun,k.satir));if(!c){g.fillStyle='#2a2e36';g.beginPath();g.arc(b[0],b[1],r*.7,0,7);g.fill();return}
-    const gr=g.createRadialGradient(b[0],b[1],0,b[0],b[1],r*4);gr.addColorStop(0,`rgba(${c},.5)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(b[0],b[1],r*4,0,7);g.fill();
-    // zemindeki yansıma
-    const z=P(o.i,o.j,-1.25);g.fillStyle=`rgba(${c},.10)`;g.beginPath();g.ellipse(z[0],z[1],r*2.2,r*.7,0,0,7);g.fill();
-    const ic=g.createRadialGradient(b[0]-r*.3,b[1]-r*.3,0,b[0],b[1],r);ic.addColorStop(0,'#fff');ic.addColorStop(.35,`rgb(${c})`);ic.addColorStop(1,`rgb(${c.map(x=>x*.55|0)})`);g.fillStyle=ic;g.beginPath();g.arc(b[0],b[1],r,0,7);g.fill()})}
+  /* 3D kamera: mouse ile döner (sürükle), tekerlekle yaklaşır, çift tık sıfırlar. Varsayılan: seyirci göz hizasından tavana bakar */
+  const C=KN.kam||(KN.kam={yaw:0,pitch:-18,uz:1});const tgt=[(x0+x1)/2,(y0+y1)/2,-k.alt*.42],dist=gen*1.25*C.uz+k.alt*.6;
+  const ya=C.yaw*Math.PI/180,pi=C.pitch*Math.PI/180,pos=[tgt[0]+dist*Math.sin(ya)*Math.cos(pi),tgt[1]-dist*Math.cos(ya)*Math.cos(pi),tgt[2]+dist*Math.sin(pi)];
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const f=nrm(sub(tgt,pos)),rr=nrm(cr(f,[0,0,1])),u=cr(rr,f),F=Math.min(W,H*1.6)*0.95;
+  const P=p=>{const d=sub(p,pos),z=dot(d,f);if(z<0.05)return null;return [W/2+dot(d,rr)/z*F,H/2-dot(d,u)/z*F,F/z]};
+  // tavan çerçevesi ve zemin ızgarası
+  const zz=-k.alt-0.6;g.strokeStyle='#1c2026';g.lineWidth=1;for(let t=0;t<=8;t++){const a=x0-r+(x1-x0+2*r)*t/8,b=y0-r+(y1-y0+2*r)*t/8;[[[a,y0-r,zz],[a,y1+r,zz]],[[x0-r,b,zz],[x1+r,b,zz]]].forEach(([p1,p2])=>{const A=P(p1),B=P(p2);if(A&&B){g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()}})}
+  const T=[[x0-r,y0-r,0],[x1+r,y0-r,0],[x1+r,y1+r,0],[x0-r,y1+r,0]].map(P);if(T.every(Boolean)){g.strokeStyle='#2a2f37';g.beginPath();T.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.stroke()}
+  const L=hm.map(o=>{const q=knNokta(o,k),cc=P(q.c);return {o,q,cc,z:cc?cc[2]:0}}).filter(x=>x.cc).sort((a,b)=>a.z-b.z);
+  for(const {o,q,cc} of L){const c=rk(o);
+    // askı kabloları
+    g.strokeStyle=c?'rgba(150,158,170,.28)':'#20242b';g.lineWidth=.6;for(const p of q.p){const A=P([p[0],p[1],0]),B=P(p);if(A&&B){g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()}}
+    if(!c){g.fillStyle='#2a2e36';g.beginPath();g.arc(cc[0],cc[1],Math.max(1,cc[2]*.03),0,7);g.fill();continue}
+    // zemindeki ışık izi
+    const z=P([o.X,o.Y,zz]);if(z){g.fillStyle=`rgba(${c},.07)`;g.beginPath();g.ellipse(z[0],z[1],Math.max(2,z[2]*r*1.3),Math.max(1,z[2]*r*.45),0,0,7);g.fill()}
+    if(n==='top'){const rad=Math.max(1.2,cc[2]*r*.55);const gr=g.createRadialGradient(cc[0],cc[1],0,cc[0],cc[1],rad*3.5);gr.addColorStop(0,`rgba(${c},.45)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(cc[0],cc[1],rad*3.5,0,7);g.fill();
+      const ic=g.createRadialGradient(cc[0]-rad*.3,cc[1]-rad*.3,0,cc[0],cc[1],rad);ic.addColorStop(0,'#fff');ic.addColorStop(.4,`rgb(${c})`);ic.addColorStop(1,`rgb(${c.map(x=>x*.55|0)})`);g.fillStyle=ic;g.beginPath();g.arc(cc[0],cc[1],rad,0,7);g.fill()}
+    else{const pts=q.ciz.map(P);if(pts.every(Boolean))sekil(pts,c,Math.max(1,cc[2]*.03),n==='ayna')}}}
 function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const gr=(EF.rig||[]).map(g=>`<option value="${q(g.no)}"${String(k.grup)===String(g.no)?' selected':''}>${q(g.no)} ${q(g.ad)} (${(g.fikstur||[]).length})</option>`).join('');
   const tipler=Object.keys(EF.tipler||{});const tp=tipler.map(t=>`<option${k.tip===t?' selected':''}>${q(t)}</option>`).join('');
-  const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];const ROL={'':'—',winch:'Winch (yükseklik)',winch2:'Winch 2',winch3:'Winch 3',hiz:'Winch hızı',kontrol:'Kontrol / enable · exe yazmaz',r:'Kırmızı',g:'Yeşil',b:'Mavi',dimmer:'Dimmer'};
+  const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];const ROL={'':'—',winch:'Winch (yükseklik)',winch2:'Winch 2',winch3:'Winch 3',winch4:'Winch 4',hiz:'Winch hızı',kontrol:'Kontrol / enable · exe yazmaz',r:'Kırmızı',g:'Yeşil',b:'Mavi',dimmer:'Dimmer'};
   const sat=(oz.length?oz:Object.keys(k.es)).map(a=>`<tr><td class="ch">${q(a)}</td><td><select data-es="${q(a)}">${Object.entries(ROL).map(([r,ad])=>`<option value="${r}"${(k.es[a]||'')===r?' selected':''}>${ad}</option>`).join('')}</select></td></tr>`).join('');
   const BL=D.bolumler||[];const hb=k.bolum;
   const tl=BL.map(b=>{const x=hb[b.ad];return `<div class="knbo${b.ad===KN.sec?' on':''}" data-b="${q(b.ad)}" style="flex:${Math.max(1,b.bit-b.bas)}"><i style="background:${q(b.renk||'#6c757d')}">${q(b.ad)}</i><span>${x?q(KN_SEKIL[x.sekil]+(x.hareket&&x.hareket!=='yok'?' · '+KN_HAREKET[x.hareket]:'')):'—'}</span></div>`}).join('');
   // seçili bölüm ile önceki bölüm arasındaki geçiş motorun sınırında mı
   const bi=BL.findIndex(b=>b.ad===KN.sec),onc=bi>0&&hb[BL[bi-1].ad];let uy='';
   if(onc){const tmin=knGecis(knHarita(k,onc,0),knHarita(k,s,0),k);if(tmin>(+s.gecis||0)+1e-6)uy=`⚠ ${q(BL[bi-1].ad)} → ${q(KN.sec)} geçişi motorlar için ${tmin.toFixed(1)} sn gerekiyor (sen ${(+s.gecis||0).toFixed(1)} sn verdin): gönderirken ${tmin.toFixed(1)} sn yapılır.`}
-  el.innerHTML=`<div class="knp"><h4>Kurulum <small>${k.sutun} × ${k.satir} = ${k.sutun*k.satir} ${k.nesne==='ayna'?'ayna':'top'}</small></h4>
+  el.innerHTML=`<div class="knp"><h4>Kurulum <small>${k.sutun} × ${k.satir} = ${k.sutun*k.satir} nesne · ${k.sutun*k.satir*(KN_WN[k.nesne]||1)} winch</small></h4>
    <div class="row"><label>Group</label><select id="kn_grup"><option value="">— elle —</option>${gr}</select></div>
    <div class="row"><label>Fixture type</label><select id="kn_tip"><option value="">—</option>${tp}</select></div>
-   <div class="row"><label>Nesne</label><span class="seg"><button data-ne="top" class="${k.nesne==='top'?'on':''}">Top · 1 winch</button><button data-ne="ayna" class="${k.nesne==='ayna'?'on':''}">Ayna · 3 winch</button></span></div>
+   <div class="row"><label>Nesne</label><span class="seg">${Object.entries(KN_NESNE).map(([a,ad])=>`<button data-ne="${a}" class="${k.nesne===a?'on':''}" title="${KN_WN[a]} winch">${ad}</button>`).join('')}</span></div>
+   <div class="row"><label>Dizilim</label><span class="seg"><button data-dz="kare" class="${!k.dizilim||k.dizilim==='kare'?'on':''}">Kare ızgara</button><button data-dz="ucgen" class="${k.dizilim==='ucgen'?'on':''}" title="Üçgen döşeme: komşu üçgenler ters döner (LED çubuklu üçgen tavanlar)">Üçgen döşeme</button>${k.nesne==='ucgen'||k.nesne==='ayna'?`<button data-dz="papyon" class="${k.dizilim==='papyon'?'on':''}" title="İki üçgen uç uca: papyon">Papyon</button><button data-dz="baklava" class="${k.dizilim==='baklava'?'on':''}" title="İki üçgen taban tabana: baklava">Baklava</button>`:''}</span></div>
+   ${k.nesne!=='top'?`<div class="row"><label>${k.nesne==='cubuk'?'Yarı boy':'Askı yarıçapı'}</label><input id="kn_r" type="number" step="0.05" value="${k.ayna_r}"><span class="tag">m</span></div>`:''}
    <div class="row"><label>Izgara</label><input id="kn_su" type="number" min="1" max="100" value="${k.sutun}">×<input id="kn_sa" type="number" min="1" max="100" value="${k.satir}"><span class="tag">aralık</span><input id="kn_ar" type="number" step="0.05" value="${k.aralik}"><span class="tag">m</span></div>
    <div class="row"><label>En alt</label><input id="kn_alt" type="number" step="0.1" value="${k.alt}"><span class="tag">m (tavandan)</span></div>
    <div class="row"><label>Winch değeri</label><span class="seg"><button data-bi="%" class="${k.birim!=='m'?'on':''}" title="0 = tavanda, 100 = en altta">Yüzde</button><button data-bi="m" class="${k.birim==='m'?'on':''}" title="Fixture'ın winch'i metre cinsindense: 0 = tavanda, en alt = ${k.alt} m">Metre</button></span></div>
-   <h4>Kanallar <small>${k.tip?q(k.tip):'tip seçilmedi'}</small></h4><table>${sat||'<tr><td class="tag">Group ya da fixture type seç: kanallar MA3\'ten gelir (önce Gruplar\'da "MA3\'ten al")</td></tr>'}</table>
+   <h4>Kanallar <small>${k.tip?q(k.tip):'tip seçilmedi'}</small></h4>${(()=>{const n=Object.values(k.es||{}).filter(r=>/^winch\d?$/.test(r)).length,w=KN_WN[k.nesne]||1;return k.tip&&n&&n<w?`<div class="tag" style="color:#e76f51">⚠ ${KN_NESNE[k.nesne].split(' ·')[0]} ${w} winch ister, profilde ${n} winch var: eksik uçlar son winch'i izler</div>`:''})()}<table>${sat||'<tr><td class="tag">Group ya da fixture type seç: kanallar MA3\'ten gelir (önce Gruplar\'da "MA3\'ten al")</td></tr>'}</table>
    <h4>Güvenlik</h4><div class="row"><label>En çok hız</label><input id="kn_v" type="number" step="0.1" value="${k.vmax}"><span class="tag">m/sn</span></div><div class="row"><label>İvme</label><input id="kn_a" type="number" step="0.1" value="${k.amax}"><span class="tag">m/sn²</span></div>
    <div class="row"><label>Hız kanalı</label><input id="kn_hd" type="number" min="0" max="100" step="5" value="${k.hiz_deger??30}"><span class="tag">% (cue'lara yazılır)</span></div>
    <div class="uy">⚠ Kontrol / enable kanalına exe hiçbir zaman değer yazmaz: motorları konsolda sen açarsın, kapalıyken winch'e giden değer motoru oynatmaz. Geçiş hız sınırını aşıyorsa exe süreyi uzatır. Gerçek motorda ilk deneme yavaş.${Object.values(k.es).includes('kontrol')?'':' <b>Bu tipte kontrol kanalı bulunamadı</b>: varsa listeden "Kontrol / enable" seç.'}</div></div>
@@ -3485,7 +3503,8 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    <div class="row"><label>Tempo</label><select id="kn_te">${[[0.5,'yarım vuruş'],[1,'her vuruş'],[2,'2 vuruş'],[4,'1 ölçü'],[8,'2 ölçü'],[16,'4 ölçü']].map(([v,ad])=>`<option value="${v}"${+s.tempo===v?' selected':''}>${ad}</option>`).join('')}</select></div>
    <div class="row"><label>Genlik</label><input id="kn_ge" type="range" min="0" max="1" step="0.05" value="${s.genlik}"></div>
    <div class="row"><label>Geçiş</label><input id="kn_gc" type="number" step="0.5" min="0" value="${s.gecis}"><span class="tag">sn (önceki bölümden)</span></div>
-   ${k.nesne==='ayna'?`<div class="row"><label>Eğim</label><input id="kn_e1" type="number" step="5" value="${s.egim[0]}"><span class="tag">öne</span><input id="kn_e2" type="number" step="5" value="${s.egim[1]}"><span class="tag">yana °</span></div>`:''}
+   ${k.nesne!=='top'?`<div class="row"><label>Yüzey</label><span class="seg"><button data-yz="1" class="${s.yuzey!==false?'on':''}" title="Nesneler şeklin yüzeyine göre eğilir (dalganın üstünde yatar)">Yüzeyi takip et</button><button data-yz="0" class="${s.yuzey===false?'on':''}">Düz kalsın</button></span></div>`:''}
+   ${k.nesne!=='top'?`<div class="row"><label>Eğim</label><input id="kn_e1" type="number" step="5" value="${s.egim[0]}"><span class="tag">öne</span><input id="kn_e2" type="number" step="5" value="${s.egim[1]}"><span class="tag">yana °</span></div>`:''}
    <h4>Renk</h4><div class="seg">${[['yukseklik','Yüksekliğe göre'],['tek','Tek renk'],['bolum','Bölüm rengi']].map(([a,ad])=>`<button data-rm="${a}" class="${s.renk_mod===a?'on':''}">${ad}</button>`).join('')}</div>
    <div class="row">${s.renkler.map((c,i)=>`<input type="color" data-rk="${i}" value="${q(c)}">`).join('')}</div>
    <h4>Gönderim</h4><div class="tag" style="line-height:1.5">MA3: her bölüm bir giriş cue'su (geçiş süresiyle), hareket 4 cue'yla döner (çeyrek turda bir), hepsi timecode'a bağlanır. Motor sınırını aşan hareket gönderirken uyarılır.</div>
@@ -3494,10 +3513,13 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
   el.querySelector('#kn_grup').onchange=e=>ch(()=>{k.grup=e.target.value;const G=(EF.rig||[]).find(g=>String(g.no)===k.grup);if(G){const f=G.fikstur||[];k.tip=(f[0]||{}).tip||k.tip;const iz=knIzgara(f);if(iz){k.sutun=iz.sutun;k.satir=iz.satir;k.aralik=iz.aralik;k.sira=iz.sira}knTipEs(k)}});
   el.querySelector('#kn_tip').onchange=e=>ch(()=>{k.tip=e.target.value;knTipEs(k)});
   el.querySelectorAll('[data-ne]').forEach(b=>b.onclick=()=>ch(()=>k.nesne=b.dataset.ne));
+  el.querySelectorAll('[data-dz]').forEach(b=>b.onclick=()=>ch(()=>k.dizilim=b.dataset.dz));
+  if(el.querySelector('#kn_r'))el.querySelector('#kn_r').onchange=e=>ch(()=>{const v=+e.target.value;if(v>0)k.ayna_r=v});
+  el.querySelectorAll('[data-yz]').forEach(b=>b.onclick=()=>ch(()=>s.yuzey=b.dataset.yz==='1'));
   el.querySelectorAll('[data-bi]').forEach(b=>b.onclick=()=>ch(()=>k.birim=b.dataset.bi));
   [['kn_hd','hiz_deger',0],['kn_su','sutun',1],['kn_sa','satir',1],['kn_ar','aralik',0],['kn_alt','alt',0],['kn_v','vmax',0],['kn_a','amax',0]].forEach(([id,a,tam])=>el.querySelector('#'+id).onchange=e=>ch(()=>{const v=+e.target.value;if(v>0)k[a]=tam?Math.min(100,Math.round(v)):v}));
   el.querySelectorAll('[data-es]').forEach(x=>x.onchange=()=>ch(()=>{if(x.value)k.es[x.dataset.es]=x.value;else delete k.es[x.dataset.es]}));
-  knKutuBagla(el,k,s,ch);
+  knKutuBagla(el,k,s,ch);knKamBagla(el.querySelector('canvas[data-v="on"]'));
   el.querySelectorAll('.knbo').forEach(d=>d.onclick=()=>{KN.sec=d.dataset.b;knPanel()});
   el.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>ch(()=>s.sekil=b.dataset.sk));
   el.querySelectorAll('[data-hr]').forEach(b=>b.onclick=()=>ch(()=>s.hareket=b.dataset.hr));
@@ -3511,6 +3533,11 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
   el.querySelector('#kn_gon').onclick=knGonder;
   cancelAnimationFrame(KN.raf);KN.raf=requestAnimationFrame(knCiz)}
 // fixture type'ın kanallarından roller (kinetik.profil_ozellikten ile aynı)
+function knKamBagla(cv){if(!cv)return;cv.style.cursor='grab';cv.title='Sürükle: döndür · tekerlek: yaklaş / uzaklaş · çift tık: seyirci bakışına dön';
+  cv.onpointerdown=e=>{const C=KN.kam||(KN.kam={yaw:0,pitch:-18,uz:1}),x0=e.clientX,y0=e.clientY,a=C.yaw,b=C.pitch;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';
+    cv.onpointermove=ev=>{C.yaw=a+(ev.clientX-x0)*0.4;C.pitch=Math.max(-80,Math.min(80,b+(ev.clientY-y0)*0.3))};cv.onpointerup=()=>{cv.onpointermove=null;cv.style.cursor='grab'}};
+  cv.onwheel=e=>{e.preventDefault();const C=KN.kam||(KN.kam={yaw:0,pitch:-18,uz:1});C.uz=Math.max(0.35,Math.min(3,C.uz*(e.deltaY>0?1.1:0.9)))};
+  cv.ondblclick=()=>{KN.kam={yaw:0,pitch:-18,uz:1}}}
 async function knKutuYukle(){try{const {ok,j}=await efPost('efekt',{islem:'kn_kutu_liste'});if(ok)KN.kutular=j.kutular||[]}catch(_){}if(KN.acik)knPanel()}
 async function knKutuKaydet(){const {ok,j}=await efPost('efekt',{islem:'kn_kutu_kaydet',kutular:KN.kutular});if(ok)KN.kutular=j.kutular||KN.kutular;else msg('Kutular kaydedilemedi',4000);knPanel()}
 function knKutuBagla(el,k,s,ch){const kl=KN.kutular||[];
@@ -3528,7 +3555,7 @@ function knKutuBagla(el,k,s,ch){const kl=KN.kutular||[];
 function knTipEs(k){const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];if(!oz.length)return;const es={};
   const rol=a=>{const x=a.toLowerCase().replace(/\s/g,'');if(['colorrgb_r','coloradd_r','red'].includes(x))return 'r';if(['colorrgb_g','coloradd_g','green'].includes(x))return 'g';if(['colorrgb_b','coloradd_b','blue'].includes(x))return 'b';if(x==='dimmer')return 'dimmer';if(['control','kontrol','enable','safety','motor','reset','lock','kilit'].some(w=>x.includes(w)))return 'kontrol';
     if(['speed','hiz','msspeed'].some(w=>x.includes(w)))return 'hiz';if(['winch','hoist','lift','height','hub','xyz_z','posz','position_z'].some(w=>x.startsWith(w))||x==='z')return 'winch';return ''};
-  oz.forEach(a=>{const r=rol(a);if(r)es[a]=r});const w=Object.keys(es).filter(a=>es[a]==='winch').sort();w.slice(1,3).forEach((a,i)=>es[a]='winch'+(i+2));k.es=es;k.nesne=w.length>=3?'ayna':'top'}
+  oz.forEach(a=>{const r=rol(a);if(r)es[a]=r});const w=Object.keys(es).filter(a=>es[a]==='winch').sort();w.slice(1,4).forEach((a,i)=>es[a]='winch'+(i+2));k.es=es;if((KN_WN[k.nesne]||1)!==Math.min(4,w.length))k.nesne=w.length>=3?'ayna':w.length===2?'cubuk':'top'}
 function knIzgara(f){f=f.filter(x=>String(x.fid||'').trim());if(!f.length)return null;
   const kume=d=>{const v=[...new Set(f.map(x=>+x[d]||0))].sort((a,b)=>a-b);const ad=Math.min(...v.slice(1).map((x,i)=>x-v[i]).filter(x=>x>0),Infinity);const o=[v[0]];v.slice(1).forEach(x=>{if(!isFinite(ad)||x-o[o.length-1]>ad*.85)o.push(x)});return o};
   const xs=kume('x'),ys=kume('y'),ara=xs.length>1?xs[1]-xs[0]:(ys.length>1?ys[1]-ys[0]:1);
@@ -3551,7 +3578,7 @@ function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().ho
 #knp .knpr{border:1px dashed #6b5520;color:#e9c46a;border-radius:4px;padding:6px 8px;white-space:nowrap}#knp .knpr input{width:48px}#knp .knpr.hedef,#knp .knbo.hedef{border-color:#4caf50!important;background:#1f2a20}#knp .knc{flex:1;position:relative;min-height:0}#knp .knc canvas{position:absolute;left:0;top:0;width:100%;height:100%}#knp .ov,#knp .ov2{z-index:1}#knp .ov{position:absolute;left:10px;top:7px;color:#8a909a}#knp .ov b{color:#ddd}#knp .ov2{position:absolute;right:8px;top:6px;display:flex;gap:4px}
 #knp .kntl{border-top:1px solid #2a2d33;padding:6px 8px}#knp .knbr{display:flex;gap:2px;margin-top:4px}#knp .knbo{min-width:0;cursor:pointer;border:1px solid transparent;border-radius:3px}#knp .knbo.on{border-color:#e2be3c}
 #knp .knbo i{display:block;font-style:normal;color:#111;font-weight:600;padding:2px 5px;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#knp .knbo span{display:block;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
-#knp .knsk{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}</style><header>🪽 Kinetik <span class="mut">winch + RGB top / 3 winch'li ayna · şekil exe'de hesaplanır · başlıktan sürükle</span><button type="button" title="Kapat">✕</button></header><div class="knb"></div>`;
+#knp .knsk{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}</style><header>🪽 Kinetik <span class="mut">winch'e asılı top, çubuk, üçgen, halka, ayna · şekil exe'de hesaplanır · başlıktan sürükle</span><button type="button" title="Kapat">✕</button></header><div class="knb"></div>`;
     kok.appendChild(w);KN.el=w;w.querySelector('header button').onclick=()=>knAc(false);
     w.querySelector('header').addEventListener('mousedown',e=>{if(e.target.closest('button'))return;e.preventDefault();const x0=e.clientX-w.offsetLeft,y0=e.clientY-w.offsetTop;
       const mm=ev=>{w.style.left=(ev.clientX-x0)+'px';w.style.top=Math.max(0,ev.clientY-y0)+'px'},mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu)};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});

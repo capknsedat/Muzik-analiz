@@ -9,23 +9,47 @@ import math
 # ---------------- kurulum ----------------
 
 
-def kurulum(sutun=10, satir=10, aralik=0.5, alt=6.0, nesne="top", ayna_r=0.3, yilan=False):
-    """sutun × satir ızgara; aralik metre; alt: en alt iniş (m); nesne 'top' (1 winch) ya da 'ayna' (3 winch, ayna_r: askı yarıçapı m)."""
+def kurulum(sutun=10, satir=10, aralik=0.5, alt=6.0, nesne="top", ayna_r=0.2, yilan=False, dizilim="kare"):
+    """sutun × satir; aralik metre (kare: nesneler arası, üçgen: üçgen kenarı); alt: en alt iniş (m);
+    nesne 'top' (1 winch), 'cubuk' (2), 'ucgen' / 'ayna' (3); ayna_r: askı yarıçapı (m).
+    dizilim 'kare' ya da 'ucgen' (üçgen döşeme: komşu üçgenler ters döner, LED çubuklu üçgen tavanlar gibi)."""
     return {"sutun": int(sutun), "satir": int(satir), "aralik": float(aralik), "alt": float(alt), "nesne": nesne,
-            "ayna_r": float(ayna_r), "yilan": bool(yilan)}
+            "ayna_r": float(ayna_r), "yilan": bool(yilan), "dizilim": dizilim}
+
+
+def yerlesim(k):
+    """Her nesnenin sahnedeki yeri (m; x sağa, y arkaya) ve dönüşü (derece), satır satır."""
+    su, sa, ar = k["sutun"], k["satir"], k["aralik"]
+    out = []
+    for j in range(sa):
+        for i in range(su):
+            if k.get("dizilim") in ("papyon", "baklava"):
+                # iki üçgen yan yana: papyon = uçlar ortada birleşir, baklava = tabanlar birleşir; çiftler aralık kadar ayrık
+                r, np_ = k.get("ayna_r", 0.2), (su + 1) // 2
+                d, sol = (r, -90.0) if k["dizilim"] == "papyon" else (r / 2, 90.0)
+                cx = (i // 2 - (np_ - 1) / 2) * ar
+                out.append((cx - d if i % 2 == 0 else cx + d, ((sa - 1) / 2 - j) * ar, sol if i % 2 == 0 else -sol))
+            elif k.get("dizilim") == "ucgen":
+                out.append(((i - (su - 1) / 2) * ar / 2, ((sa - 1) / 2 - j) * ar * math.sqrt(3) / 2, 0.0 if (i + j) % 2 == 0 else 180.0))
+            else:
+                out.append(((i - (su - 1) / 2) * ar, ((sa - 1) / 2 - j) * ar, 0.0))
+    return out
 
 
 def konumlar(k):
-    """Her nesnenin ızgaradaki normalize konumu (-1..1) ve sırası (patch sırası: satır satır ya da yılan)."""
+    """Her nesnenin normalize konumu (-1..1; y: -1 arka sıra) ve sırası (patch sırası: satır satır ya da yılan)."""
+    yl = yerlesim(k)
+    mx = max([abs(x) for x, _, _ in yl] + [1e-9])
+    my = max([abs(y) for _, y, _ in yl] + [1e-9])
     out = []
+    su = k["sutun"]
     for j in range(k["satir"]):
-        cols = range(k["sutun"])
+        cols = range(su)
         if k["yilan"] and j % 2:
             cols = reversed(cols)
         for i in cols:
-            x = (i - (k["sutun"] - 1) / 2) / max(1, (k["sutun"] - 1) / 2)
-            y = (j - (k["satir"] - 1) / 2) / max(1, (k["satir"] - 1) / 2)
-            out.append((x, y))
+            x, y, _ = yl[j * su + i]
+            out.append((x / mx, -y / my))
     return out
 
 
@@ -130,6 +154,58 @@ def ayna_winch(inis, one, yana, k):
     return out
 
 
+# ---------------- nesne tipleri: askı noktaları (merkeze göre, r = askı yarıçapı / çubuğun yarı boyu) ----------------
+# top: 1 · cubuk: 2 (iki uç) · ucgen / ayna / halka: 3 (120° aralık). Winch sırası: winch..winch4 (4 winch'li profiller de okunur).
+NESNE_WINCH = {"top": 1, "cubuk": 2, "ucgen": 3, "ayna": 3, "halka": 3}
+
+
+def aski_noktalari(nesne, r, don=0.0):
+    if nesne == "cubuk":
+        a = math.radians(don)
+        return [(-r * math.cos(a), -r * math.sin(a)), (r * math.cos(a), r * math.sin(a))]
+    if nesne in ("ucgen", "ayna", "halka"):
+        return [(math.cos(math.radians(a + don)) * r, math.sin(math.radians(a + don)) * r) for a in (90, 210, 330)]
+    return [(0.0, 0.0)]
+
+
+EN_COK_EGIM = 35.0  # derece: daha fazlası nesneyi devirir / kabloyu sürter
+
+
+def nesne_winch(inis, egx, egy, k, don=0.0):
+    """Merkez iniş (0..1) ve eğim (derece, x: yana, y: öne) -> her askı noktasının winch inişi (0..1).
+    Uç farkı = nokta · tan(eğim), alt'a göre normalize; eğim ±EN_COK_EGIM ile sınırlı."""
+    tx = math.tan(math.radians(max(-EN_COK_EGIM, min(EN_COK_EGIM, egx))))
+    ty = math.tan(math.radians(max(-EN_COK_EGIM, min(EN_COK_EGIM, egy))))
+    return [min(1.0, max(0.0, inis + (px * tx + py * ty) / k["alt"])) for px, py in aski_noktalari(k["nesne"], k["ayna_r"], don)]
+
+
+def yuzey_egimi(hm, k):
+    """Yükseklik haritasının eğimi (derece) her nesne için: komşulardan; nesneler yüzeyi takip eder (dalga üstünde paneller yatar).
+    hm: [(inis, icinde)] satır satır. Dönüş: [(egx, egy)]."""
+    su, sa, alt = k["sutun"], k["satir"], k["alt"]
+    yl = yerlesim(k)
+    h = [x for x, _ in hm]
+    out = []
+
+    def I(ii, jj):
+        return min(sa - 1, max(0, jj)) * su + min(su - 1, max(0, ii))
+    for j in range(sa):
+        for i in range(su):
+            a, b = I(i - 1, j), I(i + 1, j)
+            dx = (h[b] - h[a]) * alt / ((yl[b][0] - yl[a][0]) or 1)
+            a, b = I(i, j + 1), I(i, j - 1)  # j küçük = arka (y+)
+            dy = (h[b] - h[a]) * alt / ((yl[b][1] - yl[a][1]) or 1)
+            out.append((math.degrees(math.atan(dx)), math.degrees(math.atan(dy))))
+    return out
+
+
+def egimler(hm, k, egim=(0.0, 0.0), yuzey=True):
+    """Her nesnenin eğimi: elle verilen (öne, yana) + istenirse yüzeyin eğimi."""
+    one, yana = float(egim[0] or 0), float(egim[1] or 0)
+    yz = yuzey_egimi(hm, k) if yuzey and k["nesne"] != "top" else [(0.0, 0.0)] * len(hm)
+    return [(yana + gx, one + gy) for gx, gy in yz]
+
+
 # ---------------- renk ----------------
 
 
@@ -195,7 +271,7 @@ class Sinirlayici:
 
 
 # ---------------- DMX ----------------
-# profil: [{"rol": "winch"|"winch2"|"winch3"|"hiz"|"r"|"g"|"b"|"dimmer"|"bos", "bit": 8|16}] — MA3'ten çekilir ya da elle seçilir
+# profil: [{"rol": "winch"|"winch2"|"winch3"|"winch4"|"hiz"|"r"|"g"|"b"|"dimmer"|"bos", "bit": 8|16}] — MA3'ten çekilir ya da elle seçilir
 
 
 PROFIL_TOP6 = [{"rol": "winch", "bit": 16}, {"rol": "hiz", "bit": 8}, {"rol": "r", "bit": 8}, {"rol": "g", "bit": 8}, {"rol": "b", "bit": 8}]
@@ -212,7 +288,7 @@ def dmx_nesne(profil, winchler, rgb, hiz=1.0, ters=False):
     wi = 0
     for c in profil:
         r, b16 = c.get("rol"), c.get("bit") == 16
-        if r in ("winch", "winch2", "winch3"):
+        if r in ("winch", "winch2", "winch3", "winch4"):
             v = winchler[min(wi, len(winchler) - 1)]
             wi += 1
             if ters:
@@ -241,22 +317,14 @@ def kare(k, profil, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genl
     """Bir karede bütün nesnelerin DMX'i (patch sırasıyla art arda). Ayna: egim=(öne, yana) derece ya da hareketten (dalga)."""
     hm = harita(k, sekil, p, t, hareket, bpm, tempo, genlik)
     inis = [h for h, _ in hm]
-    if sinirlayici is not None:
-        if k["nesne"] == "ayna":
-            pass  # aynada sınır winch başına aşağıda uygulanır
-        else:
-            inis = sinirlayici.adim(inis, dt)
-    out = []
-    wl = []
-    for (h0, icinde), h in zip(hm, inis):
-        if k["nesne"] == "ayna":
-            one, yana = egim or (0.0, 0.0)
-            wl.append(ayna_winch(h, one, yana, k))
-        else:
-            wl.append([h])
-    if sinirlayici is not None and k["nesne"] == "ayna":
+    nw = NESNE_WINCH.get(k["nesne"], 1)
+    eg = egimler(hm, k, egim or (0.0, 0.0))
+    yl = yerlesim(k)
+    wl = [nesne_winch(h, ex, ey, k, yl[i][2]) for i, ((h, _), (ex, ey)) in enumerate(zip(hm, eg))]
+    if sinirlayici is not None:  # hız / ivme sınırı her winch'e ayrı
         duz = sinirlayici.adim([w for x in wl for w in x], dt)
-        wl = [duz[i * 3:i * 3 + 3] for i in range(len(wl))]
+        wl = [duz[i * nw:i * nw + nw] for i in range(len(wl))]
+    out = []
     for (h0, icinde), w in zip(hm, wl):
         out += dmx_nesne(profil, w, renk(h0, icinde, renk_mod, renkler or ("#3a86ff", "#c77dff", "#ff4fd8")))
     return out
@@ -313,9 +381,9 @@ def profil_ozellikten(ozellik):
         else:
             bos.append(o)
     w = sorted(a for a, r in es.items() if r == "winch")
-    for n, a in enumerate(w[1:3], 2):
+    for n, a in enumerate(w[1:4], 2):
         es[a] = f"winch{n}"
-    return es, ("ayna" if len(w) >= 3 else "top"), bos
+    return es, {0: "top", 1: "top", 2: "cubuk"}.get(len(w), "ayna"), bos
 
 
 def izgara_konumdan(fiksturler, tolerans=0.15):
@@ -350,7 +418,7 @@ def izgara_konumdan(fiksturler, tolerans=0.15):
 
 def _degerler(K, s, t, bolum_renk=None):
     """Bir anda her fikstürün attribute değerleri: [(fid, [değer..])], attribute sırası K['es'] sırasıyla."""
-    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.3))
+    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     hm = harita(kr, s.get("sekil", "duz"), {}, t, None if s.get("hareket") in (None, "yok") else s["hareket"],
                 K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
     renkler = s.get("renkler") or ["#3a86ff", "#c77dff", "#ff4fd8"]
@@ -359,14 +427,15 @@ def _degerler(K, s, t, bolum_renk=None):
         mod, renkler = "tek", [bolum_renk]
     m_birim = K.get("birim") == "m"
     out = []
-    egim = s.get("egim") or [0, 0]
-    for fid, (h, ic) in zip(K.get("sira") or [], hm):
-        w = ayna_winch(h, float(egim[0]), float(egim[1]), kr) if kr["nesne"] == "ayna" else [h]
+    eg = egimler(hm, kr, s.get("egim") or [0, 0], s.get("yuzey", True) is not False)
+    yl = yerlesim(kr)
+    for n, (fid, (h, ic), (ex, ey)) in enumerate(zip(K.get("sira") or [], hm, eg)):
+        w = nesne_winch(h, ex, ey, kr, yl[n][2])
         rgb = renk(h, ic, mod, renkler)
         v = []
         for a, r in K["es"].items():
-            if r in ("winch", "winch2", "winch3"):
-                x = w[min(len(w) - 1, {"winch": 0, "winch2": 1, "winch3": 2}[r])]
+            if r in ("winch", "winch2", "winch3", "winch4"):
+                x = w[min(len(w) - 1, {"winch": 0, "winch2": 1, "winch3": 2, "winch4": 3}[r])]
                 v.append(round(x * kr["alt"], 3) if m_birim else round(x * 100, 1))
             elif r in ("r", "g", "b"):
                 v.append(round(rgb["rgb".index(r)] / 2.55, 1))
@@ -385,7 +454,7 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     if not K.get("es") or not K.get("sira"):
         raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
     K["_bpm"] = float(data.get("bpm") or 120)
-    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.3))
+    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
     K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}  # kontrol (enable) kanalı asla gönderilmez
     adlar = list(K["es"].keys())

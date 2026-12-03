@@ -94,3 +94,51 @@ def test_kontrol_kanali_asla_yazilmaz():
     # Art-Net: kontrol kanalı 0
     b = k.dmx_nesne([{"rol": "kontrol", "bit": 8}, {"rol": "winch", "bit": 8}], [1.0], (0, 0, 0))
     assert b == [0, 255]
+
+
+def test_nesne_tipleri_ve_yuzey_egimi():
+    for n, w in (("top", 1), ("cubuk", 2), ("ucgen", 3), ("ayna", 3), ("halka", 3)):
+        kr = k.kurulum(6, 6, nesne=n)
+        assert len(k.nesne_winch(0.5, 10, 0, kr)) == w
+    kr = k.kurulum(8, 8, aralik=0.5, alt=6, nesne="cubuk", ayna_r=0.25)
+    sol, sag = k.nesne_winch(0.5, 20, 0, kr)
+    assert sag > 0.5 > sol and abs((sag - 0.5) * 6 - 0.25 * math.tan(math.radians(20))) < 1e-9
+    # eğim sınırı: 80° istense de 35° uygulanır
+    a = k.nesne_winch(0.5, 80, 0, kr)
+    assert abs((a[1] - 0.5) * 6 - 0.25 * math.tan(math.radians(35))) < 1e-9
+    # düz yüzeyde eğim yok, dalgada var ve paneller yüzeyi takip eder
+    hm = k.harita(kr, "duz")
+    assert all(abs(x) < 1e-9 and abs(y) < 1e-9 for x, y in k.egimler(hm, kr))
+    hm = k.harita(kr, "dalga", t=0.2, hareket="dalga")
+    eg = k.egimler(hm, kr)
+    assert max(abs(x) for x, _ in eg) > 1
+    d = k.kare(kr, [{"rol": "winch", "bit": 8}, {"rol": "winch2", "bit": 8}, {"rol": "r", "bit": 8}], "dalga", t=0.2, hareket="dalga")
+    assert len(d) == 64 * 3
+
+
+def test_ucgen_dizilim():
+    kr = k.kurulum(9, 4, aralik=1.0, nesne="ucgen", dizilim="ucgen")
+    yl = k.yerlesim(kr)
+    assert yl[0][2] == 0 and yl[1][2] == 180 and yl[9][2] == 180  # komşular ters
+    assert abs((yl[1][0] - yl[0][0]) - 0.5) < 1e-9 and abs((yl[0][1] - yl[9][1]) - math.sqrt(3) / 2) < 1e-9
+    up = k.aski_noktalari("ucgen", 0.3, 0)
+    dn = k.aski_noktalari("ucgen", 0.3, 180)
+    assert abs(up[0][1] - 0.3) < 1e-9 and abs(dn[0][1] + 0.3) < 1e-9
+    d = k.kare(kr, [{"rol": "winch", "bit": 8}, {"rol": "winch2", "bit": 8}, {"rol": "winch3", "bit": 8}], "dalga", t=0.3, hareket="dalga")
+    assert len(d) == 36 * 3
+
+
+
+def test_papyon_baklava_dizilim():
+    kr = k.kurulum(4, 2, aralik=2.0, nesne="ucgen", ayna_r=0.4, dizilim="papyon")
+    yl = k.yerlesim(kr)
+    # papyon: sol üçgenin ucu (0°) ile sağ üçgenin ucu (180°) çiftin ortasında buluşur
+    (xa, _, ra), (xb, _, rb) = yl[0], yl[1]
+    uca = xa + k.aski_noktalari("ucgen", 0.4, ra)[0][0]
+    ucb = xb + k.aski_noktalari("ucgen", 0.4, rb)[0][0]
+    assert abs(uca - ucb) < 1e-9 and abs(uca + 1.0) < 1e-9
+    kr = k.kurulum(4, 2, aralik=2.0, nesne="ucgen", ayna_r=0.4, dizilim="baklava")
+    (xa, _, ra), (xb, _, rb) = k.yerlesim(kr)[:2]
+    # baklava: tabanlar ortada (iç yarıçap r/2)
+    assert abs(max(p[0] for p in k.aski_noktalari("ucgen", 0.4, ra)) + xa - (-1.0)) < 1e-9
+    assert abs(min(p[0] for p in k.aski_noktalari("ucgen", 0.4, rb)) + xb - (-1.0)) < 1e-9
