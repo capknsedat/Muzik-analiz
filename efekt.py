@@ -160,6 +160,8 @@ def _grup_komutu(g):
     g = str(g).strip().replace('"', "")
     if not g:
         return None
+    if g.lower() in MVR_GRUP:
+        return _fixture_komutu(MVR_GRUP[g.lower()])
     if g.replace(".", "").isdigit():
         return f"Group {g}"
     return f'Group "{g}"'
@@ -191,6 +193,7 @@ def renk_degeri(ad):
 
 # Dimmer kanalı olmayan (sade RGB) grupların no / adları: konsoldan grup çekilince uygulama doldurur
 DIMMERSIZ = set()
+MVR_GRUP = {}  # MVR'den okunan rig: grup adı/no -> fikstürler (konsolda grup yok, Fixture listesiyle seçilir)
 
 
 # Konsoldan çekilen grupların fikstürleri (mirror için): {grup no / ad (küçük harf): [{x, y, fid, sira}]}

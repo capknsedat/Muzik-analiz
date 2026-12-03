@@ -151,7 +151,8 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef{left:14px;right:14px;top:52px;bottom:34px;width:auto;max-width:none}
 #ef .body{display:grid;grid-template-columns:minmax(260px,300px) 1fr;grid-template-rows:minmax(120px,18%) minmax(110px,24%) minmax(0,1fr);gap:8px;overflow:hidden}
 #ef .body>*{min-height:0;margin:0!important;overflow:auto}
-#ef_a_grp{grid-area:1/1/3/2}#ef_a_onz{grid-area:1/2;display:flex;flex-direction:column}#ef_a_tip{grid-area:3/1}#ef_a_ayar{grid-area:2/2}#ef_a_gal{grid-area:3/2}#ef_onz{display:none}
+#ef_a_grp{grid-area:1/1/3/2}#ef_a_onz{grid-area:1/2;display:flex;flex-direction:column}
+#ef.tam .body.v2.onzbuyuk>*:not(#ef_a_onz),#ef .body.v2.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef_a_onz>h4{flex-wrap:nowrap;align-items:center}#ef_onzbil{flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ef_vw button{padding:1px 8px;font-size:11.5px}#ef_mvr{padding:1px 8px;font-size:11.5px;white-space:nowrap;margin-left:6px}#ef_3d{flex:1;min-height:300px;position:relative;overflow:hidden;background:#05060a;border-radius:4px}#ef_3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab}#ef_3d .s3ust{position:absolute;top:8px;right:8px;display:flex;gap:6px;align-items:center;z-index:2;background:#0d0f13cc;padding:4px 8px;border-radius:4px;font-size:11.5px;color:#9aa0aa}#ef_3d .s3bos{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a909a;font-size:14px;text-align:center;padding:20px}#ef_3d .s3bil{position:absolute;left:10px;bottom:8px;font-size:11px;color:#6b717c;z-index:2}#ef_a_tip{grid-area:3/1}#ef_a_ayar{grid-area:2/2}#ef_a_gal{grid-area:3/2}#ef_onz{display:none}
 /* galeri kapalı (varsayılan): galeri tek satır, ayar çerçevesi aşağı uzar (MAtricks vb. görünsün); Bölüm tek satır */
 /* galeri açık: galeri alt satırda tam genişlik büyür, Bölüm grupların altına geçer */#ef .body:not(.galkapali) #ef_a_grp{grid-area:1/1}#ef .body:not(.galkapali) #ef_a_tip{grid-area:2/1}#ef .body:not(.galkapali) #ef_a_gal{grid-area:3/1/4/3}
 #ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.onzbuyuk #ef_a_onz{grid-area:1/1/4/3}#ef .body.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef .body.onzbuyuk #ef_cv{flex:1;min-height:0;height:auto!important}/* büyük önizleme: bütün pencere */#ef_onzb{margin-left:6px;padding:1px 8px;font-size:11.5px}#ef_cv{cursor:zoom-in}#ef .body.onzbuyuk #ef_cv{cursor:zoom-out}#ef .body.galkapali #ef_galeri{display:none}
@@ -400,7 +401,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div class="body">
     <div class="box" id="ef_a_grp"><h4>GRUPLAR <button id="ef_oku" style="margin-left:auto">MA3'ten al</button></h4>
       <div id="ef_gruplar" class="note">Henüz okunmadı. "MA3'ten al" grupları, grid dizilimini ve fikstür tiplerini getirir.</div><h4 style="margin-top:10px">📦 KUTULAR <span class="mut" style="font-weight:400;font-size:11px;margin-left:auto">sürükle → müzik şeridi</span></h4><div id="ef_kt"></div><div id="ef_presetler"></div></div>
-    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select><button id="ef_onzb" title="Önizlemeyi büyüt / küçült (önizlemeye çift tıklamak da olur)">⤢ Büyüt</button></h4><canvas id="ef_cv" width="900" height="300"></canvas><div id="ef_cihaz"></div>
+    <div class="box" id="ef_a_onz"><h4><span id="ef_onzad">Önizleme</span> <span class="mut" id="ef_onzbil" style="font-weight:400;font-size:11.5px"></span><select id="ef_onz" style="margin-left:auto"></select><select id="ef_lay" title="Önizleme: masadaki layout yerleşimiyle ya da grid (MA3'ten al layoutları da çeker)" style="margin-left:auto;display:none"></select><span class="seg" id="ef_vw"><button data-vw="2d" class="on" title="Grid / layout önizlemesi">Grid</button><button data-vw="3d" title="MVR sahnesi: fikstürler gerçek yerinde, ışınlar 3D">3D</button></span><button id="ef_mvr" title="MVR dosyası yükle: fikstürler, gruplar, kanallar ve 3D sahne (konsol gerekmez)">MVR yükle</button><input type="file" id="ef_mvrf" accept=".mvr,.zip" hidden><button id="ef_onzb" title="Önizlemeyi büyüt / küçült (önizlemeye çift tıklamak da olur)">⤢ Büyüt</button></h4><canvas id="ef_cv" width="900" height="300"></canvas><div id="ef_3d" style="display:none"></div><div id="ef_cihaz"></div>
       <div class="note">Seçili grup, konsoldaki selection grid dizilimiyle; bu bölümdeki katmanlar canlı oynar (faz, wings, yön).</div></div>
     <div class="box" id="ef_a_tip"><h4>Bölüm</h4>
       <div class="row"><select id="ef_bolum" style="flex:1"></select><button id="ef_oner" style="display:none">Öner</button></div>
@@ -1879,7 +1880,7 @@ const efLog=(t)=>{const p=$('#ef_log');p.style.display='block';p.textContent=t};
 function efBolumler(){return (D.bolumler||[]).map(b=>b.ad)}
 function efKatmanlar(){D.efektler=D.efektler||{};const b=$('#ef_bolum').value;return D.efektler[b]=D.efektler[b]||[]}
 async function efAc(){$('#ef').style.display='flex';
-  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.tipler=j.tipler||EF.tipler||{};EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm)$('#ef_smno').value=bm[1];EF.seqler=j.seqler||{};setTimeout(seqSecDoldur,0);EF.tc=j.tc_no;HAZIR=j.hazir||{};Object.assign(RENK,j.renk_cs||{});SEK.hazir=Object.fromEntries(Object.entries(HAZIR).map(([a,b])=>[a,b.ad]));if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
+  const {ok,j}=await efPost('efekt',{islem:'rig'});if(ok){EF.rig=j.gruplar||[];EF.tipler=j.tipler||EF.tipler||{};EF.sahne3d=j.sahne3d||EF.sahne3d||null;EF.presetler=j.presetler||[];EF.layoutlar=j.layoutlar||[];layDol();const bm=String(j.bpm_master||'').match(/(?:3\.)?(\d{1,2})$/);if(bm)$('#ef_smno').value=bm[1];EF.seqler=j.seqler||{};setTimeout(seqSecDoldur,0);EF.tc=j.tc_no;HAZIR=j.hazir||{};Object.assign(RENK,j.renk_cs||{});SEK.hazir=Object.fromEntries(Object.entries(HAZIR).map(([a,b])=>[a,b.ad]));if(!j.ip)efLog('Canlı sayfası > Ayarlar > grandMA3 bölümünde konsol IP adresi boş.')}
   const sb=$('#ef_bolum'),simdi=bolumAt(au.currentTime);sb.innerHTML=efBolumler().map(a=>`<option${a===simdi?' selected':''}>${a}</option>`).join('');
   efGrupCiz();efPresetCiz();efCiz();efAnim()}
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
@@ -2652,6 +2653,7 @@ function galeriAnim(t){const el=$('#ef_galeri');if(!el)return;const k0=efKatmanl
       if(o.pz){x.fillStyle='#000';x.fillRect(i*w+w/2-3+o.pz[0]*w*.4,10-o.pz[1]*8,6,6);x.fillStyle='#ffd166';x.fillRect(i*w+w/2-2+o.pz[0]*w*.4,11-o.pz[1]*8,4,4)}})})}
 function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFrame(efAnim);
   galeriAnim(au.paused?performance.now()/1000:au.currentTime);try{efTlCiz()}catch(e){}
+  if(S3.acik){try{s3Ciz()}catch(e){console.error(e)}return}
   const c=$('#ef_cv'),x=c.getContext('2d');{const _r=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*_r),Hc=Math.round(c.clientHeight*_r);if(W>50&&Hc>50&&(c.width!==W||c.height!==Hc)){c.width=W;c.height=Hc}}x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
   // seçili grupların hepsi (Ctrl ile çoklu): her grup kendi kutusunda
   const G=(EF.sec&&EF.sec.size>1?[...EF.sec]:[EF.onz]).filter(i=>EF.rig[i]&&(EF.rig[i].fikstur||[]).length);
@@ -3641,4 +3643,74 @@ function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().ho
   let VW=innerWidth,VH=innerHeight;try{const v=frameElement.ownerDocument.defaultView;VW=v.innerWidth;VH=v.innerHeight}catch(_){}
   Object.assign(KN.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(640,VH*.9)+'px',left:Math.max(0,VW*.04)+'px',top:'30px',display:'flex'});if(!D)return;knPanel();if(!KN.kutular)knKutuYukle()}
 {const b=$('#ef_kin_ac');if(b)b.onclick=()=>knAc(!KN.acik)}
+// ---- 3D sahne (MVR): fikstürler gerçek yerinde, truss, ışınlar; efekt katmanlarının çıktısı canlı (grid önizlemesiyle aynı hesap) ----
+// Koordinat: MVR (m, Z yukarı, +Y sahne arkası); kök grup -90° döndürülür, three.js'te Y yukarı olur. Işın yerel -Z'ye çıkar (GDTF).
+const S3={acik:false,haze:0.55,kam:{yaw:0,pitch:12,uz:1,hx:0,hy:0},f:[]};
+async function s3Kur(){if(S3.T)return S3.T;const T=S3.T=await import('/vendor/three/three.module.min.js');const el=$('#ef_3d');
+  const r=S3.r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(2,devicePixelRatio||1));el.appendChild(r.domElement);
+  S3.sc=new T.Scene();S3.sc.background=new T.Color(0x04050a);S3.cam=new T.PerspectiveCamera(42,1,0.05,500);S3.kok=new T.Group();S3.kok.rotation.x=-Math.PI/2;S3.sc.add(S3.kok);
+  const ust=document.createElement('div');ust.className='s3ust';ust.innerHTML=`Haze <input type="range" id="s3hz" min="0" max="1" step="0.05" value="${S3.haze}" style="width:80px"><span class="seg"><button data-k="on">Ön</button><button data-k="ust">Üst</button><button data-k="yan">Yan</button></span>`;el.appendChild(ust);
+  const bil=document.createElement('div');bil.className='s3bil';bil.textContent='Sürükle: döndür · sağ tık sürükle: kaydır · tekerlek: yaklaş · çift tık: sıfırla';el.appendChild(bil);
+  ust.querySelector('#s3hz').oninput=e=>S3.haze=+e.target.value;ust.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{S3.kam=Object.assign({uz:1,hx:0,hy:0},{on:{yaw:0,pitch:12},ust:{yaw:0,pitch:84},yan:{yaw:72,pitch:14}}[b.dataset.k])});
+  const cv=r.domElement;let sur=null;cv.oncontextmenu=e=>e.preventDefault();
+  cv.onpointerdown=e=>{sur={x:e.clientX,y:e.clientY,b:e.button,k:{...S3.kam}};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'};
+  cv.onpointermove=e=>{if(!sur)return;const dx=e.clientX-sur.x,dy=e.clientY-sur.y;if(sur.b===2||e.shiftKey){const s=S3.boy*S3.kam.uz/600;S3.kam.hx=sur.k.hx-dx*s;S3.kam.hy=sur.k.hy+dy*s}else{S3.kam.yaw=sur.k.yaw-dx*0.3;S3.kam.pitch=Math.max(-10,Math.min(88,sur.k.pitch+dy*0.25))}};
+  cv.onpointerup=e=>{sur=null;cv.style.cursor='grab'};cv.onwheel=e=>{e.preventDefault();S3.kam.uz=Math.max(0.15,Math.min(4,S3.kam.uz*(e.deltaY>0?1.1:0.9)))};cv.ondblclick=e=>{e.stopPropagation();S3.kam={yaw:0,pitch:12,uz:1,hx:0,hy:0}};
+  // ışın: uzunluk boyunca sönen, kenarları yumuşak koni (toplamalı karışım: üst üste binen ışınlar parlar)
+  S3.isinMat=()=>new T.ShaderMaterial({uniforms:{renk:{value:new T.Color(1,1,1)},guc:{value:0},boy:{value:12}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:'varying float vL;varying float vK;uniform float boy;void main(){vL=clamp(-position.z/boy,0.,1.);vec4 mv=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vK=abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'varying float vL;varying float vK;uniform vec3 renk;uniform float guc;void main(){float a=guc*pow(1.-vL,1.6)*pow(vK,1.3);gl_FragColor=vec4(renk*a,1.);}'});
+  const cnv=document.createElement('canvas');cnv.width=cnv.height=128;const g=cnv.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
+  S3.lekeTex=new T.CanvasTexture(cnv);return T}
+function s3Sahne(){const T=S3.T,Sd=EF.sahne3d;if(!T)return;while(S3.kok.children.length)S3.kok.remove(S3.kok.children[0]);S3.f=[];
+  const el=$('#ef_3d');let bos=el.querySelector('.s3bos');if(!Sd||!Sd.fikstur||!Sd.fikstur.length){if(!bos){bos=document.createElement('div');bos.className='s3bos';el.appendChild(bos)}bos.innerHTML='3D sahne için MVR dosyası yükle<br><small>Başlıktaki "MVR yükle" ile: fikstürler, gruplar ve kanallar da gelir</small>';return}
+  if(bos)bos.remove();const F=Sd.fikstur,xs=F.map(f=>f.konum[0]),ys=F.map(f=>f.konum[1]),zs=F.map(f=>f.konum[2]);
+  const b={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),z1:Math.max(...zs,3)};S3.mrk=[(b.x0+b.x1)/2,(b.y0+b.y1)/2,b.z1*0.42];S3.boy=Math.max(8,b.x1-b.x0,b.y1-b.y0,b.z1*1.6);
+  // zemin + ızgara + sahne
+  const zem=new T.Mesh(new T.PlaneGeometry(S3.boy*4,S3.boy*4),new T.MeshBasicMaterial({color:0x0a0b0f}));zem.position.set(S3.mrk[0],S3.mrk[1],-0.01);S3.kok.add(zem);
+  const iz=new T.GridHelper(S3.boy*4,Math.round(S3.boy*4),0x1b1e25,0x12141a);iz.rotation.x=Math.PI/2;iz.position.set(S3.mrk[0],S3.mrk[1],0);S3.kok.add(iz);
+  const yer=F.filter(f=>f.konum[2]<=1.5).map(f=>f.konum[2]),shY=Math.max(0.04,Math.min(0.9,yer.length?Math.min(...yer)-0.2:0.9));// sahne yüksekliği: yerdeki fikstürleri örtmesin
+  const sh=new T.Mesh(new T.BoxGeometry(b.x1-b.x0+4,b.y1-b.y0+3,shY),new T.MeshBasicMaterial({color:0x111318}));sh.position.set(S3.mrk[0],S3.mrk[1],shY/2);S3.kok.add(sh);
+  const shK=new T.LineSegments(new T.EdgesGeometry(sh.geometry),new T.LineBasicMaterial({color:0x23262e}));shK.position.copy(sh.position);S3.kok.add(shK);
+  // truss: aynı yükseklik + aynı derinlikteki asılı fikstürler bir boru hattı
+  const asili=F.filter(f=>f.konum[2]>1.5),hat=[];asili.forEach(f=>{const h=hat.find(h=>Math.abs(h.z-f.konum[2])<0.35&&Math.abs(h.y-f.konum[1])<0.6);if(h){h.x0=Math.min(h.x0,f.konum[0]);h.x1=Math.max(h.x1,f.konum[0])}else hat.push({y:f.konum[1],z:f.konum[2],x0:f.konum[0],x1:f.konum[0]})});
+  const tm=new T.MeshBasicMaterial({color:0x2a2e36}),tk=new T.LineBasicMaterial({color:0x4a505c});
+  hat.forEach(h=>{const L=h.x1-h.x0+0.8,m=new T.Mesh(new T.BoxGeometry(L,0.3,0.3),tm);m.position.set((h.x0+h.x1)/2,h.y,h.z+0.32);S3.kok.add(m);const e=new T.LineSegments(new T.EdgesGeometry(m.geometry),tk);e.position.copy(m.position);S3.kok.add(e)});
+  const govM=new T.MeshBasicMaterial({color:0x16181d}),govK=new T.LineBasicMaterial({color:0x30343d});
+  for(const f of F){const R=f.R,o=f.konum,g=new T.Group();g.matrixAutoUpdate=false;g.matrix.set(R[0][0],R[1][0],R[2][0],o[0],R[0][1],R[1][1],R[2][1],o[1],R[0][2],R[1][2],R[2][2],o[2],0,0,0,1);
+    const yoke=new T.Group(),bas=new T.Group();g.add(yoke);yoke.add(bas);const kutu=new T.Mesh(new T.BoxGeometry(0.28,0.28,0.34),govM);kutu.position.z=0.05;bas.add(kutu);
+    const ke=new T.LineSegments(new T.EdgesGeometry(kutu.geometry),govK);ke.position.copy(kutu.position);bas.add(ke);
+    const lensM=new T.MeshBasicMaterial({color:0x222222}),lens=new T.Mesh(new T.CircleGeometry(0.1,16),lensM);lens.rotation.x=Math.PI;lens.position.z=-0.125;bas.add(lens);
+    const boy=Math.max(6,S3.boy*1.1),mat=S3.isinMat(),geo=new T.CylinderGeometry(0.004,1,boy,28,1,true);geo.rotateX(Math.PI/2);geo.translate(0,0,-boy/2);mat.uniforms.boy.value=boy;
+    const isin=new T.Mesh(geo,mat);isin.position.z=-0.13;bas.add(isin);
+    const lk=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({map:S3.lekeTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0x000000}));lk.position.z=0.012;S3.kok.add(lk);
+    S3.kok.add(g);S3.f.push({f,g,yoke,bas,isin,mat,lensM,lk,boy,ta:Math.tan((f.isin_aci||25)*Math.PI/360)})}
+  $('#ef_3d').querySelector('.s3bil').textContent=`${Sd.ad||'MVR'} · ${F.length} fikstür · sürükle: döndür · sağ tık: kaydır · tekerlek: yaklaş`}
+// her fikstürün o anki çıktısı (fid -> {dim, col, pz, beam}): efGrupOnz ile aynı hesap, seçili olsun olmasın bütün gruplar
+function s3Cikti(){const M=new Map(),t=au.paused?performance.now()/1000:au.currentTime,KL=efKatmanlar().flatMap(komboAc).flatMap(hazirAc).filter(k=>k.acik!==false);
+  EF.rig.forEach(g=>{const L=KL.filter(k=>String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));if(!L.length||!(g.fikstur||[]).length)return;
+    const pos=L.map(k=>[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]),pg=(EF.prog||{})[g.ad]||{},pr4=pg.pr&&pg.pr[4],tc=pr4?rgbOf('P'+pr4.v).map(v=>v/100):[1,1,1],td=pg.at!=null?pg.at/100:1;
+    g.fikstur.forEach((f,i)=>{const o=M.get(String(f.fid))||{dim:td,col:tc.slice(),pz:null,beam:null};for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);if(EF.bos)o.dim=0;M.set(String(f.fid),o)})});
+  return M}
+function s3Ciz(){const T=S3.T;if(!T||!S3.r)return;const el=$('#ef_3d'),W=el.clientWidth,H=el.clientHeight;if(W<10||H<10)return;const r=S3.r;
+  if(r.domElement.width!==Math.round(W*r.getPixelRatio())||r.domElement.height!==Math.round(H*r.getPixelRatio())){r.setSize(W,H,false);S3.cam.aspect=W/H;S3.cam.updateProjectionMatrix()}
+  if(S3.f.length){const M=s3Cikti(),hic=!M.size,hz=S3.haze,v=new T.Vector3(),q=new T.Vector3();
+    for(const x of S3.f){const o=M.get(String(x.f.fid))||(hic?{dim:0.35,col:[1,0.92,0.8],pz:null,beam:null}:{dim:0,col:[1,1,1],pz:null,beam:null}),d=Math.max(0,Math.min(1,o.dim)),c=o.col||[1,1,1];
+      const pan=(o.pz?o.pz[0]:0)*Math.PI/2,tilt=(o.pz?o.pz[1]:0)*Math.PI/2;x.yoke.rotation.z=pan;x.bas.rotation.x=tilt;
+      const ac=x.ta*(o.beam==null?1:0.35+0.65*o.beam),rr=Math.max(0.002,ac)*x.boy;x.isin.scale.set(rr,rr,1);x.mat.uniforms.renk.value.setRGB(c[0],c[1],c[2]);x.mat.uniforms.guc.value=d*hz*Math.min(1.4,0.22/Math.max(0.03,ac));x.isin.visible=d>0.01&&hz>0.01;
+      x.lensM.color.setRGB(0.13+c[0]*d,0.13+c[1]*d,0.13+c[2]*d);
+      // zemindeki ışık lekesi: ışının zeminle kesiştiği yer
+      x.g.updateMatrixWorld(true);v.set(0,0,-1).transformDirection(x.bas.matrixWorld);q.setFromMatrixPosition(x.bas.matrixWorld);S3.kok.worldToLocal(q);
+      const dl=v.clone().applyQuaternion(S3.kok.quaternion.clone().invert());if(dl.z<-0.05&&d>0.01){const tt=-q.z/dl.z;x.lk.visible=true;x.lk.position.set(q.x+dl.x*tt,q.y+dl.y*tt,0.012);const rad=Math.max(0.05,tt*ac);x.lk.scale.set(rad,rad,1);x.lk.material.color.setRGB(c[0]*d*0.55,c[1]*d*0.55,c[2]*d*0.55)}else x.lk.visible=false}}
+  const k=S3.kam,m=S3.mrk||[0,0,2],uz=(S3.boy||10)*1.55*k.uz,ya=k.yaw*Math.PI/180,pi=k.pitch*Math.PI/180;
+  const tx=m[0]+k.hx*Math.cos(ya),ty=m[1]+k.hx*Math.sin(ya),tz=m[2]+k.hy;// MVR koordinatı; seyirci -Y'de
+  const cx=tx+uz*Math.sin(ya)*Math.cos(pi),cy=ty-uz*Math.cos(ya)*Math.cos(pi),cz=tz+uz*Math.sin(pi);
+  S3.cam.position.set(cx,cz,-cy);S3.cam.lookAt(tx,tz,-ty);r.render(S3.sc,S3.cam)}
+async function s3Ac(ac){S3.acik=ac;$('#ef_cv').style.display=ac?'none':'';$('#ef_3d').style.display=ac?'block':'none';$('#ef_vw').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.vw==='3d')===ac));
+  try{localStorage.setItem('ef_3d',ac?'1':'0')}catch(_){}if(!ac)return;try{await s3Kur();if(!S3.f.length||S3._ad!==JSON.stringify([(EF.sahne3d||{}).zaman,(EF.sahne3d||{}).ad])){S3._ad=JSON.stringify([(EF.sahne3d||{}).zaman,(EF.sahne3d||{}).ad]);s3Sahne()}}catch(e){msg('3D açılamadı: '+e.message,6000)}}
+async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);try{const r=await fetch('/api/mvr/yukle?ad='+encodeURIComponent(f.name),{method:'POST',body:f}),j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);
+  EF.rig=j.gruplar;EF.tipler=j.tipler||{};EF.sahne3d=j.sahne3d;EF.layoutlar=[];layDol();efGrupCiz();efPresetCiz();efCiz();msg(`MVR: ${j.sahne3d.fikstur.length} fikstür, ${j.gruplar.length} grup, ${Object.keys(j.tipler).length} tip`,6000);await s3Ac(true)}
+  catch(e){msg('MVR okunamadı: '+e.message,8000)}}
+{const v=$('#ef_vw');if(v)v.querySelectorAll('button').forEach(b=>b.onclick=()=>s3Ac(b.dataset.vw==='3d'));const m=$('#ef_mvr'),fi=$('#ef_mvrf');if(m&&fi){m.onclick=()=>fi.click();fi.onchange=()=>{mvrYukle(fi.files[0]);fi.value=''}}
+  let a=false;try{a=localStorage.getItem('ef_3d')==='1'}catch(_){}if(a)setTimeout(()=>s3Ac(true),800)}
 </script></body></html>

@@ -1,0 +1,248 @@
+"""MVR (My Virtual Rig) okuyucu: sahnedeki fikstürler, gruplar, yerler (3D) ve GDTF'ten kanallar.
+
+MVR = zip: GeneralSceneDescription.xml + her fikstür tipi için .gdtf (o da zip: description.xml).
+Çıktı exe'nin rig biçiminde (konsoldan okunan gibi): gruplar [{no, ad, fikstur:[{fid, x, y, z, tip, ad, sira}]}], tipler {tip: {ozellik..}}
+ve 3D sahne: her fikstürün dünyadaki yeri (m), dönüşü (3x3), ışın açısı, pan / tilt aralığı.
+Konsol bağlı değilken de rig, gruplar ve 3D önizleme buradan gelir.
+"""
+import io
+import math
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+
+BIRIM = 0.001  # MVR konumları mm
+
+
+def _ad(e):
+    return e.tag.split("}")[-1]
+
+
+def _bul(e, ad):
+    for c in e:
+        if _ad(c) == ad:
+            return c
+    return None
+
+
+def _metin(e, ad, vars_=""):
+    c = _bul(e, ad)
+    return (c.text or "").strip() if c is not None and c.text else vars_
+
+
+# ---------------- matris: p' = p·R + o (satır vektör), R satırları u, v, w ----------------
+
+BIRIM_M = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), (0.0, 0.0, 0.0)
+
+
+def matris(txt):
+    """'{u1,u2,u3}{v1,v2,v3}{w1,w2,w3}{o1,o2,o3}' -> (R, o); o metreye çevrilir."""
+    if not txt:
+        return BIRIM_M
+    g = re.findall(r"\{([^}]*)\}", txt)
+    if len(g) < 4:
+        return BIRIM_M
+    try:
+        s = [[float(x) for x in a.split(",")] for a in g[:4]]
+    except ValueError:
+        return BIRIM_M
+    return (tuple(s[0][:3]), tuple(s[1][:3]), tuple(s[2][:3])), tuple(x * BIRIM for x in s[3][:3])
+
+
+def _carp(a, b):
+    """İki 3x3 (satır vektör düzeni): önce a, sonra b."""
+    return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+
+
+def birlestir(ebeveyn, cocuk):
+    """Çocuğun dünyadaki matrisi: önce çocuk, sonra ebeveyn."""
+    (Rp, op), (Rc, oc) = ebeveyn, cocuk
+    R = _carp(Rc, Rp)
+    o = tuple(sum(oc[k] * Rp[k][j] for k in range(3)) + op[j] for j in range(3))
+    return R, o
+
+
+def yon(R, v=(0.0, 0.0, -1.0)):
+    """Yerel vektörün dünyadaki yönü (GDTF: ışın yerel -Z'ye çıkar, dönmemiş fikstür aşağı bakar)."""
+    return tuple(sum(v[k] * R[k][j] for k in range(3)) for j in range(3))
+
+
+# ---------------- GDTF ----------------
+
+
+def gdtf_oku(veri, mod=""):
+    """GDTF zip baytları -> {ad, uretici, mod, ozellik:[...], hucre, isin_aci, pan:(min,max), tilt:(min,max)}."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(veri))
+        kok = ET.fromstring(z.read("description.xml"))
+    except Exception:
+        return None
+    ft = kok if _ad(kok) == "FixtureType" else next((e for e in kok.iter() if _ad(e) == "FixtureType"), None)
+    if ft is None:
+        return None
+    out = {"ad": ft.get("Name") or ft.get("LongName") or "", "uretici": ft.get("Manufacturer") or "", "mod": "", "ozellik": [],
+           "hucre": 0, "isin_aci": 25.0, "pan": (-270.0, 270.0), "tilt": (-135.0, 135.0)}
+    modlar = [e for e in ft.iter() if _ad(e) == "DMXMode"]
+    m = next((x for x in modlar if x.get("Name") == mod), modlar[0] if modlar else None)
+    if m is not None:
+        out["mod"] = m.get("Name") or ""
+        oz, geo = [], set()
+        for ch in m.iter():
+            if _ad(ch) != "DMXChannel":
+                continue
+            if ch.get("Geometry"):
+                geo.add(ch.get("Geometry"))
+            for lc in ch.iter():
+                if _ad(lc) == "LogicalChannel" and lc.get("Attribute"):
+                    a = lc.get("Attribute")
+                    if a not in oz:
+                        oz.append(a)
+                    if a in ("Pan", "Tilt"):
+                        for cf in lc.iter():
+                            if _ad(cf) == "ChannelFunction" and cf.get("PhysicalFrom") is not None:
+                                try:
+                                    p0, p1 = float(cf.get("PhysicalFrom")), float(cf.get("PhysicalTo"))
+                                    out["pan" if a == "Pan" else "tilt"] = (min(p0, p1), max(p0, p1))
+                                except (TypeError, ValueError):
+                                    pass
+                                break
+        out["ozellik"] = sorted(oz)
+        # hücreli cihaz: aynı attribute birden çok geometride (pixel bar)
+        sayac = {}
+        for ch in m.iter():
+            if _ad(ch) == "DMXChannel":
+                for lc in ch.iter():
+                    if _ad(lc) == "LogicalChannel" and lc.get("Attribute"):
+                        sayac[lc.get("Attribute")] = sayac.get(lc.get("Attribute"), 0) + 1
+        out["hucre"] = max([n for a, n in sayac.items() if a.startswith("Color") or a == "Dimmer"] + [0]) if len(geo) > 2 else 0
+        if out["hucre"] <= 1:
+            out["hucre"] = 0
+    for b in ft.iter():
+        if _ad(b) == "Beam" and b.get("BeamAngle"):
+            try:
+                out["isin_aci"] = float(b.get("BeamAngle"))
+            except ValueError:
+                pass
+            break
+    return out
+
+
+# ---------------- MVR ----------------
+
+
+def oku(yol_ya_da_bayt):
+    """MVR dosyası (yol ya da bayt) -> {"fikstur": [...], "gruplar": [...], "tipler": {...}, "katmanlar": [...], "truss": [...]}."""
+    veri = yol_ya_da_bayt if isinstance(yol_ya_da_bayt, (bytes, bytearray)) else open(yol_ya_da_bayt, "rb").read()
+    z = zipfile.ZipFile(io.BytesIO(veri))
+    ad_gsd = next((n for n in z.namelist() if n.lower().endswith("generalscenedescription.xml")), None)
+    if not ad_gsd:
+        raise ValueError("MVR içinde GeneralSceneDescription.xml yok")
+    kok = ET.fromstring(z.read(ad_gsd))
+    gdtf_bellek = {}
+
+    def gdtf(dosya, mod):
+        a = (dosya, mod)
+        if a not in gdtf_bellek:
+            ad = next((n for n in z.namelist() if n.split("/")[-1].lower() == (dosya or "").split("/")[-1].lower()), None)
+            if not ad and dosya and not dosya.lower().endswith(".gdtf"):
+                ad = next((n for n in z.namelist() if n.split("/")[-1].lower() == (dosya + ".gdtf").lower()), None)
+            gdtf_bellek[a] = gdtf_oku(z.read(ad), mod) if ad else None
+        return gdtf_bellek[a]
+
+    fikstur, gruplar, katmanlar, truss = [], {}, [], []
+
+    def gez(e, M, katman, grup_yolu):
+        for c in e:
+            t = _ad(c)
+            if t == "ChildList":
+                gez(c, M, katman, grup_yolu)
+                continue
+            if t not in ("Fixture", "GroupObject", "Truss", "SceneObject", "Support", "VideoScreen", "Projector"):
+                continue
+            Mc = birlestir(M, matris(_metin(c, "Matrix")))
+            ad = c.get("name") or ""
+            if t == "GroupObject":
+                gez(c, Mc, katman, grup_yolu + [ad or "Grup"])
+                continue
+            if t == "Truss":
+                truss.append({"ad": ad, "konum": [round(x, 3) for x in Mc[1]], "R": [list(r) for r in Mc[0]]})
+            if t != "Fixture":
+                if _bul(c, "ChildList") is not None:
+                    gez(c, Mc, katman, grup_yolu)
+                continue
+            spec, mod = _metin(c, "GDTFSpec"), _metin(c, "GDTFMode")
+            g = gdtf(spec, mod) or {}
+            fid = _metin(c, "FixtureID") or _metin(c, "FixtureIDNumeric") or ""
+            adr = ""
+            a = _bul(c, "Addresses")
+            if a is not None:
+                for x in a:
+                    if _ad(x) == "Address" and x.text:
+                        v = x.text.strip()
+                        if "." in v:
+                            adr = v
+                        elif v.isdigit():
+                            n = int(v) - 1
+                            adr = f"{n // 512 + 1}.{n % 512 + 1:03d}"
+                        break
+            R, o = Mc
+            tip = g.get("ad") or re.sub(r"\.gdtf$", "", spec.split("/")[-1], flags=re.I) or "Bilinmeyen"
+            fikstur.append({"fid": fid, "ad": ad, "uuid": c.get("uuid") or "", "tip": tip, "mod": g.get("mod") or mod, "adres": adr,
+                            "konum": [round(x, 4) for x in o], "R": [[round(v, 6) for v in r] for r in R],
+                            "yon": [round(v, 4) for v in yon(R)], "isin_aci": g.get("isin_aci", 25.0),
+                            "pan": list(g.get("pan", (-270, 270))), "tilt": list(g.get("tilt", (-135, 135))),
+                            "katman": katman, "gruplar": list(grup_yolu)})
+            for gy in grup_yolu:
+                gruplar.setdefault(gy, []).append(len(fikstur) - 1)
+            if _bul(c, "ChildList") is not None:
+                gez(c, Mc, katman, grup_yolu)
+
+    for L in kok.iter():
+        if _ad(L) == "Layer":
+            ad = L.get("name") or f"Katman {len(katmanlar) + 1}"
+            katmanlar.append(ad)
+            gez(L, matris(_metin(L, "Matrix")), ad, [])
+    # fikstür tipleri (konsoldan okunan biçimde)
+    tipler = {}
+    for f in fikstur:
+        if f["tip"] not in tipler:
+            g = next((v for (s, m), v in gdtf_bellek.items() if v and v.get("ad") == f["tip"]), None) or {}
+            oz = g.get("ozellik") or []
+            tipler[f["tip"]] = {"ozellik": oz, "hucre": g.get("hucre", 0), "mod": f["mod"], "hucre_oz": oz if g.get("hucre") else [], "ana_oz": [],
+                                "isin_aci": g.get("isin_aci", 25.0), "uretici": g.get("uretici", "")}
+    return {"fikstur": fikstur, "gruplar": _gruplar(fikstur, gruplar, katmanlar), "tipler": tipler, "katmanlar": katmanlar, "truss": truss}
+
+
+def _izgara(fx):
+    """Grubun fikstürlerine grid yeri: sahnedeki x (soldan sağa) ve y (arkadan öne) sırası; aynı hizadakiler aynı satır."""
+    def sira(vs, adim=0.15):
+        u = sorted(set(round(v / adim) for v in vs))
+        return {k: i for i, k in enumerate(u)}
+    xs = sira([f["konum"][0] for f in fx])
+    ys = sira([-f["konum"][1] for f in fx])  # arka (y büyük) üstte
+    out = []
+    for i, f in enumerate(fx):
+        out.append({"sira": i + 1, "x": xs[round(f["konum"][0] / 0.15)], "y": ys[round(-f["konum"][1] / 0.15)], "z": round(f["konum"][2] * 1000),
+                    "fid": f["fid"], "tip": f["tip"], "ad": f["ad"], "dimmer": None})
+    return out
+
+
+def _gruplar(fikstur, grup_obj, katmanlar):
+    """Grup sırası: MVR'deki gruplar, sonra birden çok katman varsa katmanlar, sonra her fikstür tipi ('Tüm <tip>')."""
+    out, adlar = [], set()
+
+    def ekle(ad, idx):
+        fx = [fikstur[i] for i in idx if fikstur[i]["fid"]]
+        if not fx or ad.lower() in adlar:
+            return
+        adlar.add(ad.lower())
+        fx.sort(key=lambda f: (-f["konum"][1], f["konum"][0], f["konum"][2]))
+        out.append({"no": str(len(out) + 1), "ad": ad, "fikstur": _izgara(fx), "kaynak": "mvr"})
+    for ad, idx in grup_obj.items():
+        ekle(ad, idx)
+    if len(katmanlar) > 1:
+        for k in katmanlar:
+            ekle(k, [i for i, f in enumerate(fikstur) if f["katman"] == k])
+    for t in sorted({f["tip"] for f in fikstur}):
+        ekle(f"Tüm {t}", [i for i, f in enumerate(fikstur) if f["tip"] == t])
+    return out

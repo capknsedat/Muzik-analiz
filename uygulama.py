@@ -893,6 +893,29 @@ def _rig_yol():
     return os.path.join(OUT_ROOT, "canli", "rig.json")
 
 
+def _sahne3d_yol():
+    return os.path.join(OUT_ROOT, "canli", "sahne3d.json")
+
+
+def mvr_yukle(veri, ad=""):
+    """MVR -> rig.json (gruplar, tipler; konsoldan okunmuş gibi) + sahne3d.json (fikstürlerin 3D yeri, ışın açısı)."""
+    import ma3_canli
+    import mvr
+    r = mvr.oku(veri)
+    if not r["fikstur"]:
+        raise ValueError("MVR'de fikstür yok")
+    tipler = {k: dict(v, yetenek=ma3_canli.yetenek(v["ozellik"])) for k, v in r["tipler"].items()}
+    gruplar = ma3_canli.rig_tamamla(r["gruplar"], r["tipler"])
+    ma3_canli.SON_TIP.clear()
+    ma3_canli.SON_TIP.update(tipler)
+    os.makedirs(os.path.dirname(_rig_yol()), exist_ok=True)
+    rig = {"gruplar": gruplar, "presetler": [], "layoutlar": [], "tipler": tipler, "zaman": time.time(), "kaynak": "mvr", "mvr_ad": ad}
+    json.dump(rig, open(_rig_yol(), "w", encoding="utf-8"), ensure_ascii=False)
+    sahne = {"ad": ad, "fikstur": r["fikstur"], "truss": r["truss"], "katmanlar": r["katmanlar"], "zaman": time.time()}
+    json.dump(sahne, open(_sahne3d_yol(), "w", encoding="utf-8"), ensure_ascii=False)
+    return dict(rig, sahne3d=sahne)
+
+
 def _dimmersiz_yukle(efekt, gruplar=None):
     """Konsoldan çekilen gruplardan Dimmer kanalı olmayanlar (sade RGB): efekt parlaklığı renge işler."""
     if gruplar is None:
@@ -902,6 +925,9 @@ def _dimmersiz_yukle(efekt, gruplar=None):
             gruplar = []
     efekt.DIMMERSIZ = {str(x).strip().lower() for g in gruplar if g.get("dimmersiz") for x in (g.get("no"), g.get("ad")) if x}
     efekt.GRUP_FIX = {str(x).strip().lower(): g.get("fikstur") or [] for g in gruplar for x in (g.get("no"), g.get("ad")) if x}
+    # MVR'den gelen gruplar konsolda yok olabilir: seçim "Group" yerine fikstür listesiyle (MVR FixtureID = MA3 Fixture ID)
+    efekt.MVR_GRUP = {str(x).strip().lower(): g["fikstur"] for g in gruplar if g.get("kaynak") == "mvr" and g.get("fikstur")
+                      for x in (g.get("no"), g.get("ad")) if x}
 
 
 def ma3_efekt_post(h, kind, job, fp, j):
@@ -919,6 +945,10 @@ def ma3_efekt_post(h, kind, job, fp, j):
         import serit
         spec = serit.ma3_spec(serit.yukle(fp))
         seqler = {(q.get("satir") or q["ad"]): q["no"] for q in spec["sequenceler"]}
+        try:
+            rig["sahne3d"] = json.load(open(_sahne3d_yol(), encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
         return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
@@ -1314,6 +1344,9 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.isfile(fp):
                 with open(fp, "rb") as f:
                     return self.send(200, f.read(), "font/otf" if fp.endswith(".otf") else "font/ttf", {"Cache-Control": "max-age=86400"})
+        if u.path == "/vendor/three/three.module.min.js":  # 3D sahne önizlemesi (three.js, internetsiz çalışsın diye exe'nin içinde)
+            with open(os.path.join(HERE, "vendor", "three", "three.module.min.js"), "rb") as f:
+                return self.send(200, f.read(), "text/javascript; charset=utf-8", {"Cache-Control": "max-age=86400"})
         if len(parts) == 3 and parts[:2] == ["api", "rcp"]:
             return self.rcp_api("GET", parts[2], parse_qs(u.query))
         if len(parts) == 3 and parts[:2] == ["api", "pdjl"]:
@@ -1465,6 +1498,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, json.dumps({"hata": f"bozuk JSON: {e}"}, ensure_ascii=False))
             except Exception as e:
                 return self.send(500, json.dumps({"hata": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        if u.path == "/api/mvr/yukle":  # MVR dosyası: rig (gruplar, tipler) + 3D sahne; konsol gerekmez
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 1024 * 1024 * 1024:
+                return self.send(400, '{"hata":"MVR dosyası boş ya da çok büyük"}')
+            try:
+                return self.send(200, json.dumps(mvr_yukle(self.rfile.read(n), unquote(parse_qs(u.query).get("ad", [""])[0])), ensure_ascii=False))
+            except Exception as e:
+                return self.send(400, json.dumps({"hata": f"MVR okunamadı: {type(e).__name__}: {e}"}, ensure_ascii=False))
         if len(parts) == 3 and parts[:2] == ["api", "sahne"]:  # sahne penceresi: ac / kapat / gorsel
             import sahne
             n = int(self.headers.get("Content-Length") or 0)

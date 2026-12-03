@@ -1335,6 +1335,29 @@ def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
     return [l1, l2]
 
 
+def rig_tamamla(gruplar, tipler):
+    """Grupların özellik / yetenek / rol / cihaz / master bilgisi (konsoldan da MVR'den de okunan gruplar için)."""
+    out = []
+    for g in gruplar:
+        tl = sorted({f["tip"] for f in g["fikstur"]})
+        oz = sorted({o for t in tl for o in (tipler.get(t) or {}).get("ozellik", [])})
+        g["ozellik"], g["yetenek"] = oz, yetenek(oz)
+        g["hucre"] = max([(tipler.get(t) or {}).get("hucre", 0) for t in tl] or [0])
+        g["rol"] = rol_tahmin(g["ad"], tl, oz)
+        if tl:  # en çok fikstürü olan tipe göre cihaz
+            ana_tip = max(tl, key=lambda t: sum(1 for f in g["fikstur"] if f["tip"] == t))
+            g["cihaz"] = cihaz_tani(ana_tip, tipler.get(ana_tip))
+            g["rol"] = cihaz_rol(g["ad"], tl, ana_tip, g["cihaz"], g["rol"])
+        g["grid_oneri"] = grid_oneri(g, tipler)
+        g["master"] = master_durum(g, tipler)
+        if g["master"]:
+            g["master"]["hucre_oz"] = sorted({o for t in tl for o in (tipler.get(t) or {}).get("hucre_oz", [])})
+        dm = [f.get("dimmer") for f in g["fikstur"]]
+        g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
+        out.append(g)
+    return out
+
+
 def tip_coz(v):
     """'/muzik/t' satırı -> (tip, {ozellik: [...], hucre, mod})."""
     p = (v.split(";") + [""] * 5)[:5]
@@ -1694,24 +1717,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     SON_LAYOUT[:] = [x for x in layoutlar.values() if x["eleman"]]
     SON_TIP.clear()
     SON_TIP.update({k: dict(v, yetenek=yetenek(v["ozellik"])) for k, v in tipler.items()})
-    out = []
-    for g in gruplar.values():
-        tl = sorted({f["tip"] for f in g["fikstur"]})
-        oz = sorted({o for t in tl for o in (tipler.get(t) or {}).get("ozellik", [])})
-        g["ozellik"], g["yetenek"] = oz, yetenek(oz)
-        g["hucre"] = max([(tipler.get(t) or {}).get("hucre", 0) for t in tl] or [0])
-        g["rol"] = rol_tahmin(g["ad"], tl, oz)
-        if tl:  # en çok fikstürü olan tipe göre cihaz
-            ana_tip = max(tl, key=lambda t: sum(1 for f in g["fikstur"] if f["tip"] == t))
-            g["cihaz"] = cihaz_tani(ana_tip, tipler.get(ana_tip))
-            g["rol"] = cihaz_rol(g["ad"], tl, ana_tip, g["cihaz"], g["rol"])
-        g["grid_oneri"] = grid_oneri(g, tipler)
-        g["master"] = master_durum(g, tipler)
-        if g["master"]:
-            g["master"]["hucre_oz"] = sorted({o for t in tl for o in (tipler.get(t) or {}).get("hucre_oz", [])})
-        dm = [f.get("dimmer") for f in g["fikstur"]]
-        g["dimmersiz"] = bool(dm) and all(x is False for x in dm)  # hepsi sade RGB: parlaklık renge işlenir
-        out.append(g)
+    out = rig_tamamla(list(gruplar.values()), tipler)
     if son is None and not out:
         return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send açık mı, IP bu bilgisayar mı, "
                     f"port {dinle_port} mi? (Ayrıca bilgisayarın güvenlik duvarı UDP {dinle_port}'e izin vermeli.)"), []

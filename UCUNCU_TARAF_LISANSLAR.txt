@@ -27,3 +27,9 @@ SOFTWARE.
 
 Paket yerleşimi: Deep Symmetry, DJ Link Ecosystem Analysis (djl-analysis).
 Pioneer DJ ve Pro DJ Link, AlphaTheta Corporation'ın markalarıdır. Bu program onların resmi ürünü değildir; uyumludur.
+
+
+----------------------------------------------------------------
+three.js (vendor/three/three.module.min.js, 3D sahne önizlemesi) — MIT License
+Copyright © 2010-2024 three.js authors
+Tam metin: vendor/three/LICENSE

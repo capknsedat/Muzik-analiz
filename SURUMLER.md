@@ -199,6 +199,7 @@ Eklenen: Konsol'da da 📦 Kutular: kutuyu üstteki müzik şeridine bırak, şe
 Düzeltilen: Art-Net TC eksik kare, + Phaser yanlış grup, Tornado / Strike M Wash görünmesi.
 Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı (biraz yavaş).
 Çıkan: yok.
+- MVR yükle + 3D ışın önizlemesi (sedat seçti, Rig Studio gibi): Konsol'da önizleme başlığında 'MVR yükle' ile MVR dosyası okunur; içindeki GDTF'lerden kanallar (Pan/Tilt, Dimmer, RGB…), ışın açısı ve pan / tilt aralığı, sahnedeki yer ve yön, MVR grupları (yoksa katmanlar, ayrıca 'Tüm <tip>') gelir, konsol gerekmez. Önizlemede Grid / 3D: fikstürler gerçek yerinde, asılı sıralardan truss çizilir, ışınlar haze'li koni ve yerde ışık lekesi; bölümdeki efekt katmanları (dimmer, renk, pozisyon) grid önizlemesiyle aynı hesapla canlı oynar. Kamera sürükle / sağ tık / tekerlek, Ön / Üst / Yan, haze ayarı. MVR'den gelen gruplar MA3'e 'Group' yerine fikstür listesiyle (Fixture 101 + 102…) gönderilir, MVR FixtureID'leri konsoldakiyle aynı olmalı. three.js (MIT) exe'nin içinde, internetsiz çalışır. Büyük önizleme modunda başlığın kayması düzeltildi. Örnek MVR ile denendi (gerçek MVR dosyasıyla denenmedi, derlenmedi)
 
 ## v7.0 iki (2 Aralık, `274e3c2`)
 
