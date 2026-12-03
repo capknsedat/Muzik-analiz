@@ -199,6 +199,11 @@ def test_resim_ve_video():
     import re
     ev = [(float(a), b, float(c)) for x in kl if "Append('CmdEvent')" in x for a, b, c in re.findall(r"\{([\d.]+),'([^']+)',([\d.]+)\}", x)]
     assert sum(" /o /nc" in x for x in kl) == 1 + 3  # giriş + 3 kare
-    assert [e[2] for e in ev if e[0] > 0][:3] == [103.0, 104.0, 102.0]
+    # motor (vmax 3, amax 3, 6 m) 1 sn'de yetişemez: adım uzar, video yavaşlar; fade ve olay aralığı aynı uzun adım
+    assert any("fps oynar" in o for o in ozet)
+    sonra = [e for e in ev if e[0] > 0]
+    assert [e[2] for e in sonra][:2] == [103.0, 104.0]
+    adim = sonra[1][0] - sonra[0][0]
+    assert adim > 1.0 and any(f"CueInFade {adim:.2f}" in x for x in kl)
     # renk resimden: mavi karede R=0 G=0 B=100
     assert any(",0.0,0.0,100.0}" in x for x in kl)

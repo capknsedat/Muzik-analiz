@@ -591,10 +591,11 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
         if video or hareket:
             dl = [_degerler(K, s, t, b.get("renk")) for t in fazlar]
             en_yavas = max(gecis_suresi([w for _, _, ws in dl[n] for w in ws], [w for _, _, ws in dl[(n + 1) % N] for w in ws], kr, vmax, amax) for n in range(N))
-            if en_yavas > adim + 1e-6:
-                ne = "video karesi" if video else "hareket"
-                ozet.append(f"⚠ {b['ad']}: {ne} motor için hızlı (adım {adim:.2f} sn, en az {en_yavas:.2f} sn gerekir): "
-                            + ("fps'i düşür" if video else "tempo'yu yavaşlat ya da genliği küçült"))
+            if en_yavas > adim + 1e-6:  # motor yetişmiyor: adım uzar (winch, renk, dimmer aynı fade'le birlikte gider)
+                yeni = math.ceil(en_yavas * 100) / 100
+                ozet.append(f"⚠ {b['ad']}: " + (f"video {1 / adim:.1f} yerine {1 / yeni:.1f} fps oynar (motor sınırı)" if video
+                                                 else f"hareket yavaşladı: bir tur {adim * N:.1f} yerine {yeni * N:.1f} sn (motor sınırı)"))
+                adim = yeni
             for n, d in enumerate(dl):
                 cue_list.append((B + 2 + n, d, round(max(adim, 0.0), 3), f"{b['ad']} {n + 1}", renk_ad))
             t = float(b["bas"]) + gecis

@@ -3456,7 +3456,19 @@ function knRenk(h,s){const R=(s.renkler&&s.renkler.length?s.renkler:['#3a86ff','
 const knS=()=>{const k=knVars();const b=KN.sec||((D.bolumler||[])[0]||{}).ad||'';KN.sec=b;return k.bolum[b]=k.bolum[b]||{sekil:'duz',hareket:'yok',tempo:1,genlik:1,gecis:2,renk_mod:'yukseklik',renkler:['#3a86ff','#c77dff','#ff4fd8'],egim:[0,0]}};
 // en kısa güvenli geçiş (kinetik.gecis_suresi ile aynı)
 function knGecis(a,b,k){const yol=Math.max(0,...a.map((x,i)=>Math.abs(x.h-b[i].h)))*k.alt;if(!yol)return 0;const v=+k.vmax||0.8,am=+k.amax||0.5;return yol<=v*v/am?2*Math.sqrt(yol/am):yol/v+v/am}
-function knCiz(){if(!KN.el||!KN.acik)return;const k=knVars(),s=knS(),t=(performance.now()-KN.t0)/1000,hm=knHarita(k,s,t);
+// MA3'te olacağın aynısı: hareket / video N faz cue'su, aralarında doğrusal fade (winch, renk, dimmer aynı fade'le birlikte).
+// Motor iki faz arasını yetiştiremiyorsa adım uzar (kinetik.ma3_komutlari da aynısını yapar): önizleme konsoldaki hızla oynar.
+function knGecisW(a,b,k){let yol=0;a.forEach((x,i)=>{const p=knNokta(x,k).p,q=knNokta(b[i],k).p;p.forEach((z,j)=>{yol=Math.max(yol,Math.abs(z[2]-q[j][2]))})});if(!yol)return 0;const v=+k.vmax||0.8,am=+k.amax||0.5;return yol<=v*v/am?2*Math.sqrt(yol/am):yol/v+v/am}
+function knFazlar(k,s){const R=s.sekil==='resim'?s.resim:null,video=!!(R&&R.kareler.length>1),hr=s.hareket&&s.hareket!=='yok';if(!video&&!hr)return null;
+  const key=JSON.stringify([k.sutun,k.satir,k.aralik,k.alt,k.nesne,k.dizilim,k.ayna_r,k.vmax,k.amax,D.bpm,{...s,resim:R&&[R.ad,R.kareler.length,R.fps,R.ters,R.kareler[0].length]}]);
+  if(KN.fz&&KN.fz.key===key)return KN.fz;const bpm=+D.bpm||120,tur=60/bpm*(+s.tempo||1);
+  const N=video?R.kareler.length:(['kaydir','dondur'].includes(s.hareket)?8:4),adim0=video?1/Math.max(0.25,+R.fps||2):tur/N,st=[];for(let n=0;n<N;n++)st.push(knHarita(k,s,n*adim0));
+  let en=0;for(let n=0;n<N;n++)en=Math.max(en,knGecisW(st[n],st[(n+1)%N],k));const adim=Math.max(adim0,Math.ceil(en*100)/100);
+  return KN.fz={key,N,adim0,adim,st,video}}
+function knAra(A,B,f){return A.map((a,i)=>{const b=B[i],l=(x,y)=>x+(y-x)*f;return {...a,h:l(a.h,b.h),ex:l(a.ex,b.ex),ey:l(a.ey,b.ey),ic:a.ic||b.ic,yan:b.yan,rgb:a.rgb&&b.rgb?a.rgb.map((c,j)=>Math.round(l(c,b.rgb[j]))):(b.rgb||a.rgb)}})}
+function knCiz(){if(!KN.el||!KN.acik)return;const k=knVars(),s=knS(),t=(performance.now()-KN.t0)/1000,F=knFazlar(k,s);let hm;
+  if(F){const q=t/F.adim,n=Math.floor(q);hm=knAra(F.st[n%F.N],F.st[(n+1)%F.N],q-n)}else hm=knHarita(k,s,t);
+  const hz=KN.el.querySelector('#kn_hz');if(hz){const txt=F&&F.adim>F.adim0+1e-6?(F.video?`⚠ Motor yetişmiyor: video ${(1/F.adim0).toFixed(1)} yerine ${(1/F.adim).toFixed(1)} fps oynar (her kare ${F.adim.toFixed(2)} sn)`:`⚠ Motor yetişmiyor: hareket yavaşlar, bir tur ${(F.adim0*F.N).toFixed(1)} yerine ${(F.adim*F.N).toFixed(1)} sn`):F?`Konsoldaki hız: ${F.N} cue, her biri ${F.adim.toFixed(2)} sn fade (motor yetişiyor)`:'';if(hz.textContent!==txt)hz.textContent=txt}
   for(const cv of KN.el.querySelectorAll('.knc canvas'))knCizV(cv,cv.dataset.v,k,s,hm);
   KN.raf=requestAnimationFrame(knCiz)}
 // nesnenin dünyadaki noktaları: askı noktaları (m), z: tavandan aşağı negatif
@@ -3529,6 +3541,7 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    <div class="row"><label>Video fps</label><select id="kn_fps">${[0.5,1,2,3,4,6,8].map(v=>`<option${+(s.resim_fps||2)===v?' selected':''}>${v}</option>`).join('')}</select><span class="tag">en çok 48 kare · motor yetişmezse uyarır</span></div>
    <div class="row"><label>Yükseklik</label><span class="seg"><button data-rt="0" class="${!(s.resim&&s.resim.ters)?'on':''}">Açık renk aşağı</button><button data-rt="1" class="${s.resim&&s.resim.ters?'on':''}">Koyu aşağı</button></span></div>`:''}
    <h4>Hareket</h4><div class="seg">${Object.entries(KN_HAREKET).map(([a,ad])=>`<button data-hr="${a}" class="${(s.hareket||'yok')===a?'on':''}">${ad}</button>`).join('')}</div>
+   <div class="tag" id="kn_hz" style="color:#e2be3c;min-height:1.2em"></div>
    <div class="row"><label>Tempo</label><select id="kn_te">${[[0.5,'yarım vuruş'],[1,'her vuruş'],[2,'2 vuruş'],[4,'1 ölçü'],[8,'2 ölçü'],[16,'4 ölçü']].map(([v,ad])=>`<option value="${v}"${+s.tempo===v?' selected':''}>${ad}</option>`).join('')}</select></div>
    <div class="row"><label>Genlik</label><input id="kn_ge" type="range" min="0" max="1" step="0.05" value="${s.genlik}"></div>
    <div class="row"><label>Geçiş</label><input id="kn_gc" type="number" step="0.5" min="0" value="${s.gecis}"><span class="tag">sn (önceki bölümden)</span></div>
