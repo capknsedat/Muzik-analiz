@@ -3450,6 +3450,7 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
    <div class="row"><label>Nesne</label><span class="seg"><button data-ne="top" class="${k.nesne==='top'?'on':''}">Top · 1 winch</button><button data-ne="ayna" class="${k.nesne==='ayna'?'on':''}">Ayna · 3 winch</button></span></div>
    <div class="row"><label>Izgara</label><input id="kn_su" type="number" min="1" max="100" value="${k.sutun}">×<input id="kn_sa" type="number" min="1" max="100" value="${k.satir}"><span class="tag">aralık</span><input id="kn_ar" type="number" step="0.05" value="${k.aralik}"><span class="tag">m</span></div>
    <div class="row"><label>En alt</label><input id="kn_alt" type="number" step="0.1" value="${k.alt}"><span class="tag">m (tavandan)</span></div>
+   <div class="row"><label>Winch değeri</label><span class="seg"><button data-bi="%" class="${k.birim!=='m'?'on':''}" title="0 = tavanda, 100 = en altta">Yüzde</button><button data-bi="m" class="${k.birim==='m'?'on':''}" title="Fixture'ın winch'i metre cinsindense: 0 = tavanda, en alt = ${k.alt} m">Metre</button></span></div>
    <h4>Kanallar <small>${k.tip?q(k.tip):'tip seçilmedi'}</small></h4><table>${sat||'<tr><td class="tag">Group ya da fixture type seç: kanallar MA3\'ten gelir (önce Gruplar\'da "MA3\'ten al")</td></tr>'}</table>
    <h4>Güvenlik</h4><div class="row"><label>En çok hız</label><input id="kn_v" type="number" step="0.1" value="${k.vmax}"><span class="tag">m/sn</span></div><div class="row"><label>İvme</label><input id="kn_a" type="number" step="0.1" value="${k.amax}"><span class="tag">m/sn²</span></div>
    <div class="uy">⚠ Geçiş bu hızı aşıyorsa exe süreyi uzatır. Gerçek motorda ilk deneme yavaş.</div></div>
@@ -3469,6 +3470,7 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
   el.querySelector('#kn_grup').onchange=e=>ch(()=>{k.grup=e.target.value;const G=(EF.rig||[]).find(g=>String(g.no)===k.grup);if(G){const f=G.fikstur||[];k.tip=(f[0]||{}).tip||k.tip;const iz=knIzgara(f);if(iz){k.sutun=iz.sutun;k.satir=iz.satir;k.aralik=iz.aralik;k.sira=iz.sira}knTipEs(k)}});
   el.querySelector('#kn_tip').onchange=e=>ch(()=>{k.tip=e.target.value;knTipEs(k)});
   el.querySelectorAll('[data-ne]').forEach(b=>b.onclick=()=>ch(()=>k.nesne=b.dataset.ne));
+  el.querySelectorAll('[data-bi]').forEach(b=>b.onclick=()=>ch(()=>k.birim=b.dataset.bi));
   [['kn_su','sutun',1],['kn_sa','satir',1],['kn_ar','aralik',0],['kn_alt','alt',0],['kn_v','vmax',0],['kn_a','amax',0]].forEach(([id,a,tam])=>el.querySelector('#'+id).onchange=e=>ch(()=>{const v=+e.target.value;if(v>0)k[a]=tam?Math.min(100,Math.round(v)):v}));
   el.querySelectorAll('[data-es]').forEach(x=>x.onchange=()=>ch(()=>{if(x.value)k.es[x.dataset.es]=x.value;else delete k.es[x.dataset.es]}));
   el.querySelectorAll('[data-gor]').forEach(b=>b.onclick=()=>{KN.gor=b.dataset.gor;knPanel()});
