@@ -3423,17 +3423,38 @@ function knRenk(h,s){const R=(s.renkler&&s.renkler.length?s.renkler:['#3a86ff','
 const knS=()=>{const k=knVars();const b=KN.sec||((D.bolumler||[])[0]||{}).ad||'';KN.sec=b;return k.bolum[b]=k.bolum[b]||{sekil:'duz',hareket:'yok',tempo:1,genlik:1,gecis:2,renk_mod:'yukseklik',renkler:['#3a86ff','#c77dff','#ff4fd8'],egim:[0,0]}};
 // en kısa güvenli geçiş (kinetik.gecis_suresi ile aynı)
 function knGecis(a,b,k){const yol=Math.max(0,...a.map((x,i)=>Math.abs(x.h-b[i].h)))*k.alt;if(!yol)return 0;const v=+k.vmax||0.8,am=+k.amax||0.5;return yol<=v*v/am?2*Math.sqrt(yol/am):yol/v+v/am}
-function knCiz(){const cv=KN.el&&KN.el.querySelector('canvas');if(!cv||!KN.acik)return;const k=knVars(),s=knS(),t=(performance.now()-KN.t0)/1000;
-  const W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==W*2){cv.width=W*2;cv.height=H*2}const g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);g.fillStyle='#121418';g.fillRect(0,0,W,H);
-  const hm=knHarita(k,s,t),N=Math.max(k.sutun,k.satir);
-  if(KN.gor==='ust'){const us=Math.min((W-40)/k.sutun,(H-30)/k.satir);const ox=(W-us*k.sutun)/2,oy=(H-us*k.satir)/2;
-    for(const o of hm){const c=o.ic?knRenk(o.h,s):[42,45,51];g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(ox+(o.i+.5)*us,oy+(o.j+.5)*us,o.ic?us*.32+us*.12*o.h:us*.15,0,7);g.fill()}}
-  else{const kx=Math.min(W*.42/N,22),ky=kx/2,cx=W/2,cy=26,DH=H*.5;const p=(i,j,d)=>[cx+(i-j)*kx,cy+(i+j)*ky+d*DH];
-    g.strokeStyle='#2a2d33';g.lineWidth=1;for(let i=0;i<k.sutun;i++){g.beginPath();g.moveTo(...p(i,0,0));g.lineTo(...p(i,k.satir-1,0));g.stroke()}for(let j=0;j<k.satir;j++){g.beginPath();g.moveTo(...p(0,j,0));g.lineTo(...p(k.sutun-1,j,0));g.stroke()}
-    hm.slice().sort((a,b)=>(a.i+a.j)-(b.i+b.j)).forEach(o=>{const d=o.ic?o.h:0.04,a=p(o.i,o.j,0),b=p(o.i,o.j,d);g.strokeStyle=o.ic?'#555b66':'#2c3038';g.lineWidth=.7;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();
-      const c=o.ic?knRenk(o.h,s):[42,45,51];if(o.ic){const gr=g.createRadialGradient(b[0],b[1],0,b[0],b[1],14);gr.addColorStop(0,`rgba(${c},.35)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(b[0],b[1],14,0,7);g.fill()}
-      g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(b[0],b[1],o.ic?Math.max(2.5,kx*.22):2,0,7);g.fill()})}
+function knCiz(){if(!KN.el||!KN.acik)return;const k=knVars(),s=knS(),t=(performance.now()-KN.t0)/1000,hm=knHarita(k,s,t);
+  for(const cv of KN.el.querySelectorAll('.knc canvas'))knCizV(cv,cv.dataset.v,k,s,hm);
   KN.raf=requestAnimationFrame(knCiz)}
+function knCizV(cv,v,k,s,hm,kucuk){const W=cv.clientWidth||cv.width,H=cv.clientHeight||cv.height;if(!W||!H)return;const R=2;if(cv.width!==W*R||cv.height!==H*R){cv.width=W*R;cv.height=H*R}
+  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#101215';g.fillRect(0,0,W,H);const top=o=>o.ic?knRenk(o.h,s):null;
+  if(v==='ust'){/* kuşbakışı: yukarıdan, aşağı inen top büyür (kameraya uzaklaşır gibi değil: inişi boyutla ve parlaklıkla gösterir) */
+    const pad=kucuk?3:22,us=Math.min((W-pad*2)/k.sutun,(H-pad*2)/k.satir),ox=(W-us*k.sutun)/2,oy=(H-us*k.satir)/2;
+    if(!kucuk){g.strokeStyle='#1d2026';g.lineWidth=1;for(let i=0;i<=k.sutun;i++){g.beginPath();g.moveTo(ox+i*us,oy);g.lineTo(ox+i*us,oy+us*k.satir);g.stroke()}for(let j=0;j<=k.satir;j++){g.beginPath();g.moveTo(ox,oy+j*us);g.lineTo(ox+us*k.sutun,oy+j*us);g.stroke()}
+      g.fillStyle='#5a606b';g.font='10px system-ui';g.textAlign='center';g.fillText('▼ seyirci',W/2,oy+us*k.satir+13)}
+    for(const o of hm){const c=top(o),x=ox+(o.i+.5)*us,y=oy+(o.j+.5)*us;if(!c){g.fillStyle='#262a31';g.beginPath();g.arc(x,y,Math.max(1,us*.1),0,7);g.fill();continue}
+      const r=us*(.18+.22*o.h);if(!kucuk){const gr=g.createRadialGradient(x,y,0,x,y,r*2.6);gr.addColorStop(0,`rgba(${c},.45)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r*2.6,0,7);g.fill()}
+      g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+    return}
+  /* ön kamera: seyirciden, göz hizasından; arka sıralar küçük ve yukarıda (perspektif), en ön sıra en büyük */
+  const cam=1.9,camY=-0.1,ar=Math.max(k.sutun,k.satir);
+  const P0=(i,j,Y)=>{const xw=(i-(k.sutun-1)/2)*2/ar*1.4,d=cam+((k.satir-1-j)/Math.max(1,k.satir-1))*1.6,f=1/d;return [xw*f,-(Y-camY)*f,f]};
+  // tuvale sığdır: köşelerin (tavan ve zemin) izdüşümü kutunun %90'ını doldursun
+  const kose=[];for(const i of [0,k.sutun-1])for(const j of [0,k.satir-1])for(const Y of [1,-1.02])kose.push(P0(i,j,Y));
+  const x0=Math.min(...kose.map(p=>p[0])),x1=Math.max(...kose.map(p=>p[0])),y0=Math.min(...kose.map(p=>p[1])),y1=Math.max(...kose.map(p=>p[1]));
+  const sc=Math.min(W*0.92/(x1-x0||1),(H-20)*0.97/(y1-y0||1)),ox=W/2-(x0+x1)/2*sc,oy=12+(H-24)/2-(y0+y1)/2*sc;
+  const P=(i,j,Y)=>{const p=P0(i,j,Y);return [ox+p[0]*sc,oy+p[1]*sc,p[2]*sc]};
+  // tavan çizgileri (her sıranın tavanı)
+  g.strokeStyle='#22262d';g.lineWidth=1;for(let j=0;j<k.satir;j++){const a=P(0,j,1),b=P(k.sutun-1,j,1);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+  // zemin
+  const z1=P(0,0,-1.25),z2=P(k.sutun-1,0,-1.25),z3=P(k.sutun-1,k.satir-1,-1.25),z4=P(0,k.satir-1,-1.25);g.fillStyle='#14171b';g.beginPath();g.moveTo(z1[0],z1[1]);g.lineTo(z2[0],z2[1]);g.lineTo(z3[0],z3[1]);g.lineTo(z4[0],z4[1]);g.fill();
+  hm.slice().sort((a,b)=>a.j-b.j).forEach(o=>{const c=top(o),Y=1-2*(o.ic?o.h:0.03),a=P(o.i,o.j,1),b=P(o.i,o.j,Y);
+    g.strokeStyle=c?'rgba(150,158,170,.35)':'#23272e';g.lineWidth=.6;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+    const r=Math.max(1.2,b[2]*0.5/Math.max(k.sutun,k.satir));if(!c){g.fillStyle='#2a2e36';g.beginPath();g.arc(b[0],b[1],r*.7,0,7);g.fill();return}
+    const gr=g.createRadialGradient(b[0],b[1],0,b[0],b[1],r*4);gr.addColorStop(0,`rgba(${c},.5)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(b[0],b[1],r*4,0,7);g.fill();
+    // zemindeki yansıma
+    const z=P(o.i,o.j,-1.25);g.fillStyle=`rgba(${c},.10)`;g.beginPath();g.ellipse(z[0],z[1],r*2.2,r*.7,0,0,7);g.fill();
+    const ic=g.createRadialGradient(b[0]-r*.3,b[1]-r*.3,0,b[0],b[1],r);ic.addColorStop(0,'#fff');ic.addColorStop(.35,`rgb(${c})`);ic.addColorStop(1,`rgb(${c.map(x=>x*.55|0)})`);g.fillStyle=ic;g.beginPath();g.arc(b[0],b[1],r,0,7);g.fill()})}
 function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const gr=(EF.rig||[]).map(g=>`<option value="${q(g.no)}"${String(k.grup)===String(g.no)?' selected':''}>${q(g.no)} ${q(g.ad)} (${(g.fikstur||[]).length})</option>`).join('');
   const tipler=Object.keys(EF.tipler||{});const tp=tipler.map(t=>`<option${k.tip===t?' selected':''}>${q(t)}</option>`).join('');
@@ -3455,7 +3476,9 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
    <h4>Güvenlik</h4><div class="row"><label>En çok hız</label><input id="kn_v" type="number" step="0.1" value="${k.vmax}"><span class="tag">m/sn</span></div><div class="row"><label>İvme</label><input id="kn_a" type="number" step="0.1" value="${k.amax}"><span class="tag">m/sn²</span></div>
    <div class="row"><label>Hız kanalı</label><input id="kn_hd" type="number" min="0" max="100" step="5" value="${k.hiz_deger??30}"><span class="tag">% (cue'lara yazılır)</span></div>
    <div class="uy">⚠ Kontrol / enable kanalına exe hiçbir zaman değer yazmaz: motorları konsolda sen açarsın, kapalıyken winch'e giden değer motoru oynatmaz. Geçiş hız sınırını aşıyorsa exe süreyi uzatır. Gerçek motorda ilk deneme yavaş.${Object.values(k.es).includes('kontrol')?'':' <b>Bu tipte kontrol kanalı bulunamadı</b>: varsa listeden "Kontrol / enable" seç.'}</div></div>
-  <div class="knm"><div class="ov"><b>${q(KN_SEKIL[s.sekil])}</b> · ${q(KN_HAREKET[s.hareket||'yok'])} · ${q(KN.sec)}</div><div class="ov2"><button data-gor="3d" class="${KN.gor==='3d'?'on':''}">3D</button><button data-gor="ust" class="${KN.gor==='ust'?'on':''}">Üstten</button></div><div class="knc"><canvas></canvas></div>
+  <div class="knm"><div class="knc"><span class="lb">Kuşbakışı</span><span class="lb2"><b>${q(KN_SEKIL[s.sekil])}</b> · ${q(KN_HAREKET[s.hareket||'yok'])} · ${q(KN.sec)}</span><canvas data-v="ust"></canvas></div><div class="knc"><span class="lb">Ön kamera · seyirciden</span><canvas data-v="on"></canvas></div>
+   <div class="knkt"><b>📦 Kutular</b><button id="kn_kk" title="Seçili bölümün şekil + hareket + renk ayarını kutuya kaydet (bütün projelerde ortak)">+ Bu bölümü kutuya</button><div class="knkl">${(KN.kutular||[]).map((x,i)=>`<div class="knk" draggable="true" data-i="${i}" title="${q(x.ad)}
+Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift tık: ad · sağ tık: sil"><canvas width="44" height="44"></canvas><span>${q(x.ad)}</span></div>`).join('')||'<span class="tag">Henüz kutu yok</span>'}</div><div class="knpr" title="Kutuyu buraya bırak: şeklin durağan hali MA3'te All preset'e yazılır (bu numaradan ilk boş yere, üstüne yazmaz)">⬇ Preset 21.<input id="kn_pn" type="number" min="1" value="${k.preset_no||101}"></div></div>
    <div class="kntl"><span class="tag">Şarkı boyunca · bölüme tıkla, sağdan şekil ver</span><div class="knbr">${tl||'<span class="tag">Bölüm yok</span>'}</div>${uy?`<div class="uy">${uy}</div>`:''}</div></div>
   <div class="knp"><h4>Şekil <small>${q(KN.sec)}</small></h4><div class="knsk">${Object.entries(KN_SEKIL).map(([a,ad])=>`<button data-sk="${a}" class="${s.sekil===a?'on':''}">${ad}</button>`).join('')}</div>
    <h4>Hareket</h4><div class="seg">${Object.entries(KN_HAREKET).map(([a,ad])=>`<button data-hr="${a}" class="${(s.hareket||'yok')===a?'on':''}">${ad}</button>`).join('')}</div>
@@ -3474,7 +3497,7 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
   el.querySelectorAll('[data-bi]').forEach(b=>b.onclick=()=>ch(()=>k.birim=b.dataset.bi));
   [['kn_hd','hiz_deger',0],['kn_su','sutun',1],['kn_sa','satir',1],['kn_ar','aralik',0],['kn_alt','alt',0],['kn_v','vmax',0],['kn_a','amax',0]].forEach(([id,a,tam])=>el.querySelector('#'+id).onchange=e=>ch(()=>{const v=+e.target.value;if(v>0)k[a]=tam?Math.min(100,Math.round(v)):v}));
   el.querySelectorAll('[data-es]').forEach(x=>x.onchange=()=>ch(()=>{if(x.value)k.es[x.dataset.es]=x.value;else delete k.es[x.dataset.es]}));
-  el.querySelectorAll('[data-gor]').forEach(b=>b.onclick=()=>{KN.gor=b.dataset.gor;knPanel()});
+  knKutuBagla(el,k,s,ch);
   el.querySelectorAll('.knbo').forEach(d=>d.onclick=()=>{KN.sec=d.dataset.b;knPanel()});
   el.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>ch(()=>s.sekil=b.dataset.sk));
   el.querySelectorAll('[data-hr]').forEach(b=>b.onclick=()=>ch(()=>s.hareket=b.dataset.hr));
@@ -3488,6 +3511,20 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
   el.querySelector('#kn_gon').onclick=knGonder;
   cancelAnimationFrame(KN.raf);KN.raf=requestAnimationFrame(knCiz)}
 // fixture type'ın kanallarından roller (kinetik.profil_ozellikten ile aynı)
+async function knKutuYukle(){try{const {ok,j}=await efPost('efekt',{islem:'kn_kutu_liste'});if(ok)KN.kutular=j.kutular||[]}catch(_){}if(KN.acik)knPanel()}
+async function knKutuKaydet(){const {ok,j}=await efPost('efekt',{islem:'kn_kutu_kaydet',kutular:KN.kutular});if(ok)KN.kutular=j.kutular||KN.kutular;else msg('Kutular kaydedilemedi',4000);knPanel()}
+function knKutuBagla(el,k,s,ch){const kl=KN.kutular||[];
+  el.querySelectorAll('.knk').forEach(d=>{const x=kl[+d.dataset.i];if(!x)return;const cv=d.querySelector('canvas');knCizV(cv,'ust',k,x.ayar,knHarita(k,x.ayar,0),true);
+    d.ondragstart=e=>{KN.suruk=x;try{e.dataTransfer.setData('text/plain','kinetik:'+d.dataset.i);e.dataTransfer.effectAllowed='copy'}catch(_){}};d.ondragend=()=>{KN.suruk=null;el.querySelectorAll('.hedef').forEach(h=>h.classList.remove('hedef'))};
+    d.ondblclick=()=>{const a=prompt('Kutunun adı',x.ad||'');if(a!=null&&a.trim()){x.ad=a.trim().slice(0,30);knKutuKaydet()}};
+    d.oncontextmenu=e=>{e.preventDefault();if(confirm(`"${x.ad}" kutusu silinsin mi?`)){kl.splice(+d.dataset.i,1);knKutuKaydet()}}});
+  const hedef=(d,f)=>{d.addEventListener('dragover',e=>{if(!KN.suruk)return;e.preventDefault();d.classList.add('hedef')});d.addEventListener('dragleave',()=>d.classList.remove('hedef'));
+    d.addEventListener('drop',e=>{if(!KN.suruk)return;e.preventDefault();d.classList.remove('hedef');const x=KN.suruk;KN.suruk=null;f(x)})};
+  el.querySelectorAll('.knbo').forEach(d=>hedef(d,x=>{KN.sec=d.dataset.b;ch(()=>{k.bolum[d.dataset.b]=JSON.parse(JSON.stringify(x.ayar))});msg(d.dataset.b+' ← '+x.ad,2500)}));
+  const pr=el.querySelector('.knpr');hedef(pr,async x=>{const no=Math.max(1,+el.querySelector('#kn_pn').value||101);k.preset_no=no;if(dirty)await save();msg('Preset gönderiliyor…',20000);
+    const {ok,j}=await efPost('efekt',{islem:'kinetik_preset',ayar:x.ayar,no,ad:x.ad});msg(ok?`${x.ad} → ${j.ozet}`:'Preset: '+((j&&j.hata)||'gönderilemedi'),6000)});
+  el.querySelector('#kn_kk').onclick=()=>{const vars=(KN_SEKIL[s.sekil]||'')+(s.hareket&&s.hareket!=='yok'?' '+KN_HAREKET[s.hareket].toLowerCase():'');const a=prompt('Kutunun adı',vars);if(a==null)return;
+    KN.kutular=[...kl,{id:Math.random().toString(16).slice(2,12),ad:(a.trim()||vars).slice(0,30),ayar:JSON.parse(JSON.stringify(s)),tarih:Date.now()}];knKutuKaydet()}}
 function knTipEs(k){const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];if(!oz.length)return;const es={};
   const rol=a=>{const x=a.toLowerCase().replace(/\s/g,'');if(['colorrgb_r','coloradd_r','red'].includes(x))return 'r';if(['colorrgb_g','coloradd_g','green'].includes(x))return 'g';if(['colorrgb_b','coloradd_b','blue'].includes(x))return 'b';if(x==='dimmer')return 'dimmer';if(['control','kontrol','enable','safety','motor','reset','lock','kilit'].some(w=>x.includes(w)))return 'kontrol';
     if(['speed','hiz','msspeed'].some(w=>x.includes(w)))return 'hiz';if(['winch','hoist','lift','height','hub','xyz_z','posz','position_z'].some(w=>x.startsWith(w))||x==='z')return 'winch';return ''};
@@ -3508,7 +3545,10 @@ function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().ho
 #knp .seg{display:flex;gap:4px;flex-wrap:wrap}#knp button.on{border-color:#e2be3c!important;color:#e2be3c!important;background:#2e2a1c!important}#knp button.main{background:#e2be3c;color:#111;border-color:#e2be3c;font-weight:600}
 #knp table{width:100%;border-collapse:collapse}#knp td{padding:2px 3px;border-bottom:1px solid #22252b}#knp .ch{color:#2ec4b6}#knp .tag{color:#8a909a;font-size:11px}
 #knp .uy{background:#2a2316;border:1px solid #6b5520;color:#e9c46a;border-radius:4px;padding:5px 7px;font-size:11px;margin-top:6px}
-#knp .knm{position:relative;display:flex;flex-direction:column;min-width:0}#knp .knc{flex:1;position:relative;min-height:0}#knp .knc canvas{position:absolute;left:0;top:0;width:100%;height:100%}#knp .ov,#knp .ov2{z-index:1}#knp .ov{position:absolute;left:10px;top:7px;color:#8a909a}#knp .ov b{color:#ddd}#knp .ov2{position:absolute;right:8px;top:6px;display:flex;gap:4px}
+#knp .knm{position:relative;display:flex;flex-direction:column;min-width:0}#knp .knc .lb{position:absolute;left:8px;top:5px;z-index:1;color:#8a909a;font-size:11px}#knp .knc .lb2{position:absolute;right:8px;top:5px;z-index:1;color:#8a909a;font-size:11px}#knp .knc .lb2 b{color:#ddd}#knp .knc+.knc{border-top:1px solid #2a2d33}
+#knp .knkt{display:flex;align-items:center;gap:6px;padding:5px 8px;border-top:1px solid #2a2d33;min-height:52px}#knp .knkt>b{color:#e2be3c;white-space:nowrap}#knp .knkl{flex:1;display:flex;gap:5px;overflow-x:auto;min-width:0}
+#knp .knk{display:flex;flex-direction:column;align-items:center;gap:1px;background:#22252b;border:1px solid #333a44;border-radius:4px;padding:2px 4px;cursor:grab;font-size:10.5px;max-width:74px}#knp .knk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68px}#knp .knk canvas{width:30px!important;height:30px!important;position:static!important}#knp .knc+.knc{flex:1.35}
+#knp .knpr{border:1px dashed #6b5520;color:#e9c46a;border-radius:4px;padding:6px 8px;white-space:nowrap}#knp .knpr input{width:48px}#knp .knpr.hedef,#knp .knbo.hedef{border-color:#4caf50!important;background:#1f2a20}#knp .knc{flex:1;position:relative;min-height:0}#knp .knc canvas{position:absolute;left:0;top:0;width:100%;height:100%}#knp .ov,#knp .ov2{z-index:1}#knp .ov{position:absolute;left:10px;top:7px;color:#8a909a}#knp .ov b{color:#ddd}#knp .ov2{position:absolute;right:8px;top:6px;display:flex;gap:4px}
 #knp .kntl{border-top:1px solid #2a2d33;padding:6px 8px}#knp .knbr{display:flex;gap:2px;margin-top:4px}#knp .knbo{min-width:0;cursor:pointer;border:1px solid transparent;border-radius:3px}#knp .knbo.on{border-color:#e2be3c}
 #knp .knbo i{display:block;font-style:normal;color:#111;font-weight:600;padding:2px 5px;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#knp .knbo span{display:block;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
 #knp .knsk{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}</style><header>🪽 Kinetik <span class="mut">winch + RGB top / 3 winch'li ayna · şekil exe'de hesaplanır · başlıktan sürükle</span><button type="button" title="Kapat">✕</button></header><div class="knb"></div>`;
@@ -3519,6 +3559,6 @@ function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().ho
   KN.acik=!!ac;const b=$('#ef_kin_ac');if(b)b.classList.toggle('on',KN.acik);
   if(!ac){KN.el.style.display='none';cancelAnimationFrame(KN.raf);return}
   let VW=innerWidth,VH=innerHeight;try{const v=frameElement.ownerDocument.defaultView;VW=v.innerWidth;VH=v.innerHeight}catch(_){}
-  Object.assign(KN.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(600,VH*.86)+'px',left:Math.max(0,VW*.04)+'px',top:'40px',display:'flex'});if(!D)return;knPanel()}
+  Object.assign(KN.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(640,VH*.9)+'px',left:Math.max(0,VW*.04)+'px',top:'30px',display:'flex'});if(!D)return;knPanel();if(!KN.kutular)knKutuYukle()}
 {const b=$('#ef_kin_ac');if(b)b.onclick=()=>knAc(!KN.acik)}
 </script></body></html>

@@ -922,16 +922,17 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
-    if kind == "efekt" and islem in ("kutu_liste", "kutu_kaydet"):  # efekt kutuları: bütün projelerde ortak, konsola gitmez
-        if islem == "kutu_kaydet":
+    if kind == "efekt" and islem in ("kutu_liste", "kutu_kaydet", "kn_kutu_liste", "kn_kutu_kaydet"):  # efekt / kinetik kutuları: bütün projelerde ortak, konsola gitmez
+        ky = _kutu_yol() if not islem.startswith("kn_") else os.path.join(os.path.dirname(_kutu_yol()), "kinetik_kutular.json")
+        if islem.endswith("kutu_kaydet"):
             kt = [k for k in (j.get("kutular") or []) if isinstance(k, dict)][:500]
-            os.makedirs(os.path.dirname(_kutu_yol()), exist_ok=True)
-            tmp = _kutu_yol() + ".tmp"
+            os.makedirs(os.path.dirname(ky), exist_ok=True)
+            tmp = ky + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"kutular": kt}, f, ensure_ascii=False)
-            os.replace(tmp, _kutu_yol())
+            os.replace(tmp, ky)
         try:
-            kt = json.load(open(_kutu_yol(), encoding="utf-8")).get("kutular") or []
+            kt = json.load(open(ky, encoding="utf-8")).get("kutular") or []
         except Exception:
             kt = []
         return h.send(200, json.dumps({"kutular": kt}, ensure_ascii=False))
@@ -955,6 +956,17 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
     bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
     hedef = f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"
+    if kind == "efekt" and islem == "kinetik_preset":  # Kinetik kutu preset'e bırakıldı: durağan şekil All preset'e
+        import kinetik
+        import serit
+        data = serit.yukle(fp)
+        try:
+            kl = kinetik.preset_komutlari(dict(data.get("kinetik") or {}, _bpm=float(data.get("bpm") or 120)), j.get("ayar") or {},
+                                          int(j.get("no") or 101), str(j.get("ad") or ""))
+        except (ValueError, TypeError) as e:
+            return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        return h.send(200, json.dumps({"ozet": f"preset 21.{int(j.get('no') or 101)}'den ilk boş numaraya" + (" ⚠ " + gnot if gnot else ""), "adet": len(kl)}, ensure_ascii=False))
     if kind == "efekt" and islem == "kinetik":  # Kinetik: bölüm bölüm şekil -> sequence cue'ları + timecode track
         import kinetik
         import serit

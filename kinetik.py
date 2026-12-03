@@ -431,21 +431,9 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     # sequence: adıyla bulunur ya da seq_no'dan ilk boş numaraya kurulur (cue'lar boş açılır, sonra programmer'dan /o ile dolar)
     out.append("ClearAll")
     out.append(M._seq_kur(seq_no, ad, [c[0] for c in cueler]))
-    al = ",".join("'" + a.replace("'", "") + "'" for a in adlar)
     for no, deg, fade, cad in cueler:
         out.append("ClearAll")
-        satir = []
-        for fid, v, _ in deg:
-            satir.append("{" + str(fid) + "," + ",".join(str(x) for x in v) + "}")
-        bas = (f"local A={{{al}}} for _,x in ipairs({{")
-        son = ("}) do Cmd('Fixture '..x[1]) for i=1,#A do Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end Cmd('ClearSelection') end")
-        j = 0
-        while j < len(satir):
-            n = len(satir) - j
-            while n > 1 and len(bas + ",".join(satir[j:j + n]) + son) > sinir:
-                n -= max(1, n // 5)
-            out.append(M._lua(bas + ",".join(satir[j:j + n]) + son))
-            j += n
+        out += _deger_komutlari(adlar, deg, sinir)
         out.append(M._lua(M._K_TANIM + M._QA + f"local q=QA('{ad}') if q then Cmd('Store '..q:ToAddr()..' Cue {no} /o /nc') "
                           f"Cmd('Label '..q:ToAddr()..' Cue {no} \\034{M._ad_temiz(cad)}\\034') Cmd(q:ToAddr()..' Cue {no} CueInFade {fade:.2f}') end"))
     out.append("ClearAll")
@@ -460,3 +448,39 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
         j += n
     ozet.insert(0, f"{ad}: {len(cueler)} cue, {len(olay)} olay, {len(K['sira'])} fikstür")
     return out, ozet
+
+
+def _deger_komutlari(adlar, deg, sinir=1400):
+    """Programmer'a değerler: fikstür başına {fid, değerler..}, MA3 satır sınırına göre parçalı Lua."""
+    import ma3_canli as M
+    al = ",".join("'" + a.replace("'", "") + "'" for a in adlar)
+    satir = ["{" + str(fid) + "," + ",".join(str(x) for x in v) + "}" for fid, v, _ in deg]
+    bas = f"local A={{{al}}} for _,x in ipairs({{"
+    son = "}) do Cmd('Fixture '..x[1]) for i=1,#A do Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end Cmd('ClearSelection') end"
+    out, j = [], 0
+    while j < len(satir):
+        n = len(satir) - j
+        while n > 1 and len(bas + ",".join(satir[j:j + n]) + son) > sinir:
+            n -= max(1, n // 5)
+        out.append(M._lua(bas + ",".join(satir[j:j + n]) + son))
+        j += n
+    return out
+
+
+def preset_komutlari(K, s, no=101, ad="", havuz=21):
+    """Bir kinetik ayarın durağan hali (hareketin başı) All preset'e (21.no'dan ilk boş numara; üstüne yazılmaz).
+    Kontrol / enable kanalı yazılmaz."""
+    import ma3_canli as M
+    K = dict(K)
+    if not K.get("es") or not K.get("sira"):
+        raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
+    K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}
+    K.setdefault("_bpm", 120)
+    deg = _degerler(K, s, 0.0)
+    a = M._ad_temiz(ad or "Kinetik")[:30]
+    out = ["ClearAll"] + _deger_komutlari(list(K["es"].keys()), deg)
+    out.append(M._lua(f"local n={int(no)} local p=DataPool().PresetPools[{int(havuz)}] while p[n] do n=n+1 end "
+                      f"Cmd('Store Preset {int(havuz)}.'..n..' /nc') Cmd('Label Preset {int(havuz)}.'..n..' \\034{a}\\034') "
+                      f"Printf('MuzikAnaliz: kinetik preset {int(havuz)}.'..n..' {a}')"))
+    out.append("ClearAll")
+    return out
