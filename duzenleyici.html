@@ -3402,7 +3402,7 @@ setTimeout(cwEkrCiz,0);
 // ---- Kinetik: winch'e asılı RGB toplar / 3 winch'li aynalar (onaylı kinetik taslağı). Şekil exe'de hesaplanır (kinetik.py ile aynı formüller) ----
 const KN={sec:null,t0:performance.now(),acik:false,raf:0,gor:'3d'};
 const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş'};
-const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes'};
+const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes',step:'Step'};
 function knVars(){D.kinetik=D.kinetik||{};const k=D.kinetik;
   const v={grup:'',tip:'',nesne:'top',dizilim:'kare',sutun:10,satir:10,aralik:0.5,alt:6,ayna_r:0.2,vmax:0.8,amax:0.5,es:{},sira:[],bolum:{}};for(const a in v)if(k[a]===undefined)k[a]=JSON.parse(JSON.stringify(v[a]));return k}
 // nesnelerin yeri (m; x sağa, y arkaya) ve dönüşü: kare ya da üçgen döşeme (kinetik.yerlesim ile aynı)
@@ -3417,10 +3417,14 @@ const KN_F={duz:(x,y,p)=>p.seviye??0.5,
   piramit:(x,y)=>0.15+0.7*(1-Math.max(Math.abs(x),Math.abs(y))),
   kus:(x,y,p)=>{const ax=Math.abs(x),govde=ax<0.18&&y>-0.75&&y<0.8,kuyruk=y>0.55&&ax<0.3+0.4*(y-0.55),kanat=Math.abs(y+0.05-0.25*ax)<0.28-0.12*ax&&ax<1.02;
     if(govde||kuyruk)return 0.4;if(kanat)return 0.4+ax*ax*(0.3+0.25*(p._kanat||0));return null}};
+// step flyout (kinetik.step_hal ile aynı): tekler / çiftler sırayla adım atar, hareket eden yanar, bekleyen söner
+const KN_STA=[[1,1],[1,0],[0,1],[0,0]],KN_STB=[[0,0],[-1,1],[-1,0],[0,1]];
+function knStep(idx,n,u,g){const S=idx%2?KN_STB:KN_STA,a=S[(n+3)%4][0],b=S[n][0],e=u*u*(3-2*u);return [-0.15*g*(a+(b-a)*e),!!S[n][1]]}
 function knParam(s,t){const bpm=+D.bpm||120,f=2*Math.PI*(t*bpm/60)/Math.max(0.25,+s.tempo||1),g=+s.genlik||1;
+  if(s.hareket==='step'){const c=(60/bpm)*Math.max(0.25,+s.tempo||1)/4,q=t/c,n=Math.ceil(q-1e-9)-1;return {_step:[((n%4)+4)%4,q-n],_sg:g}}
   return s.hareket==='kanat'?{_kanat:g*Math.sin(f)}:(s.hareket==='dalga'||s.hareket==='don')?{_faz:f}:s.hareket==='nefes'?{_nefes:0.1*g*Math.sin(f)}:{}}
-function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;const hm=knKonum(k).map(([x,y,i,j,X,Y,don])=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);return {h:Math.min(1,Math.max(0,v)),ic,i,j,X,Y,don,ex:0,ey:0}});
-  if(k.nesne!=='top'){const I=(i,j)=>Math.min(k.satir-1,Math.max(0,j))*k.sutun+Math.min(k.sutun-1,Math.max(0,i)),eg=s.egim||[0,0],yz=s.yuzey!==false,M=35;
+function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;const hm=knKonum(k).map(([x,y,i,j,X,Y,don],idx)=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);let yan=true;if(p._step){const h=knStep(idx,p._step[0],p._step[1],p._sg);v+=h[0];yan=h[1]}return {h:Math.min(1,Math.max(0,v)),ic,yan,i,j,X,Y,don,ex:0,ey:0}});
+  if(k.nesne!=='top'){const I=(i,j)=>Math.min(k.satir-1,Math.max(0,j))*k.sutun+Math.min(k.sutun-1,Math.max(0,i)),eg=s.egim||[0,0],yz=s.yuzey!==false&&s.hareket!=='step',M=35;
     hm.forEach(o=>{let gx=0,gy=0;if(yz){const a=hm[I(o.i-1,o.j)],b=hm[I(o.i+1,o.j)],c=hm[I(o.i,o.j+1)],d=hm[I(o.i,o.j-1)];gx=Math.atan((b.h-a.h)*k.alt/((b.X-a.X)||1))*180/Math.PI;gy=Math.atan((d.h-c.h)*k.alt/((d.Y-c.Y)||1))*180/Math.PI}
       o.ex=Math.max(-M,Math.min(M,(+eg[1]||0)+gx));o.ey=Math.max(-M,Math.min(M,(+eg[0]||0)+gy))})}
   return hm}
@@ -3441,7 +3445,7 @@ function knNokta(o,k){const tx=Math.tan(o.ex*Math.PI/180),ty=Math.tan(o.ey*Math.
   const ciz=k.nesne==='halka'?Array.from({length:28},(_,i)=>Z(Math.cos(i/28*2*Math.PI)*r,Math.sin(i/28*2*Math.PI)*r)):p;
   return {c:[o.X,o.Y,zc],p,ciz}}
 function knCizV(cv,v,k,s,hm,kucuk){const W=cv.clientWidth||cv.width,H=cv.clientHeight||cv.height;if(!W||!H)return;const R=2;if(cv.width!==W*R||cv.height!==H*R){cv.width=W*R;cv.height=H*R}
-  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#0d0f12';g.fillRect(0,0,W,H);const rk=o=>o.ic?knRenk(o.h,s):null,n=k.nesne||'top';
+  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#0d0f12';g.fillRect(0,0,W,H);const rk=o=>o.ic?(o.yan===false?[46,50,58]:knRenk(o.h,s)):null,n=k.nesne||'top';
   const Y=hm.map(o=>[o.X,o.Y]),x0=Math.min(...Y.map(p=>p[0])),x1=Math.max(...Y.map(p=>p[0])),y0=Math.min(...Y.map(p=>p[1])),y1=Math.max(...Y.map(p=>p[1])),r=+k.ayna_r||0.2,gen=Math.max(x1-x0,y1-y0)+2*r||1;
   const sekil=(pts,c,kal,dolu)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(pts.length>2)g.closePath();
     if(dolu){g.fillStyle=`rgba(${c},.28)`;g.fill()}g.lineWidth=kal;g.strokeStyle=`rgb(${c})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=kucuk?0:kal*3;g.stroke();g.shadowBlur=0};

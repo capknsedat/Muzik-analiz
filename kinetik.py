@@ -121,7 +121,41 @@ def hareket_param(hareket, t, bpm=128, tempo=1.0, genlik=1.0):
         return {"_faz": f}
     if hareket == "nefes":  # bütün şekil yavaşça aşağı yukarı
         return {"_nefes": 0.1 * genlik * math.sin(f)}
+    if hareket == "step":
+        n, u = step_adim(t, bpm, tempo)
+        return {"_step": (n, u), "_sg": genlik}
     return {}
+
+
+# Step flyout (efektlerdeki gibi): tekler / çiftler sırayla adım atar; hareket eden yanar, bekleyen söner.
+# Bir tur = 4 adım; her adım (konum: +1 yukarı / 0 / -1 aşağı, yanık mı) adımın SONUNDAKİ hal.
+STEP_A = [(1, 1), (1, 0), (0, 1), (0, 0)]
+STEP_B = [(0, 0), (-1, 1), (-1, 0), (0, 1)]
+STEP_BOY = 0.15  # genlik 1'de bir adım = alt'ın %15'i
+
+
+def step_adim(t, bpm=128, tempo=1.0):
+    """Hangi adımdayız (0..3) ve adımın ne kadarı bitti (0 < u <= 1). t=0: önceki turun son adımı bitmiş."""
+    c = (60.0 / bpm) * max(0.25, tempo) / 4
+    q = t / c
+    n = math.ceil(q - 1e-9) - 1
+    return n % 4, q - n
+
+
+def step_hal(idx, n, u, genlik=1.0):
+    """idx. nesne (patch sırası; tekler A, çiftler B): (iniş farkı, yanık mı). Adım içinde yumuşak (ease) kayar."""
+    S = STEP_A if idx % 2 == 0 else STEP_B
+    a, b = S[(n - 1) % 4][0], S[n][0]
+    e = u * u * (3 - 2 * u)
+    return -STEP_BOY * genlik * (a + (b - a) * e), bool(S[n][1])
+
+
+def step_parlak(hareket, t, bpm=128, tempo=1.0):
+    """Step hareketinde her nesnenin ışığı açık mı (fonksiyon: idx -> bool); başka harekette hep açık."""
+    if hareket != "step":
+        return lambda idx: True
+    n, u = step_adim(t, bpm, tempo)
+    return lambda idx: step_hal(idx, n, u)[1]
 
 
 def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0):
@@ -130,11 +164,13 @@ def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0
     p.update(hareket_param(hareket, t, bpm, tempo, genlik))
     fn = SEKILLER[sekil]
     out = []
-    for x, y in konumlar(k):
+    for idx, (x, y) in enumerate(konumlar(k)):
         v = fn(x, y, p)
         icinde = v is not None
         v = p.get("dis", 0.0) if v is None else v
         v += p.get("_nefes", 0.0)
+        if "_step" in p:
+            v += step_hal(idx, *p["_step"], p.get("_sg", 1.0))[0]
         out.append((min(1.0, max(0.0, v)), icinde))
     return out
 
@@ -318,15 +354,16 @@ def kare(k, profil, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genl
     hm = harita(k, sekil, p, t, hareket, bpm, tempo, genlik)
     inis = [h for h, _ in hm]
     nw = NESNE_WINCH.get(k["nesne"], 1)
-    eg = egimler(hm, k, egim or (0.0, 0.0))
+    eg = egimler(hm, k, egim or (0.0, 0.0), hareket != "step")  # step: komşular zıt gider, yüzey eğimi anlamsız
     yl = yerlesim(k)
     wl = [nesne_winch(h, ex, ey, k, yl[i][2]) for i, ((h, _), (ex, ey)) in enumerate(zip(hm, eg))]
     if sinirlayici is not None:  # hız / ivme sınırı her winch'e ayrı
         duz = sinirlayici.adim([w for x in wl for w in x], dt)
         wl = [duz[i * nw:i * nw + nw] for i in range(len(wl))]
     out = []
-    for (h0, icinde), w in zip(hm, wl):
-        out += dmx_nesne(profil, w, renk(h0, icinde, renk_mod, renkler or ("#3a86ff", "#c77dff", "#ff4fd8")))
+    yan = step_parlak(hareket, t, bpm, tempo)
+    for idx, ((h0, icinde), w) in enumerate(zip(hm, wl)):
+        out += dmx_nesne(profil, w, renk(h0, icinde and yan(idx), renk_mod, renkler or ("#3a86ff", "#c77dff", "#ff4fd8")))
     return out
 
 
@@ -421,17 +458,18 @@ def _degerler(K, s, t, bolum_renk=None):
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     hm = harita(kr, s.get("sekil", "duz"), {}, t, None if s.get("hareket") in (None, "yok") else s["hareket"],
                 K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
+    yan = step_parlak(s.get("hareket"), t, K.get("_bpm", 120), float(s.get("tempo") or 1))
     renkler = s.get("renkler") or ["#3a86ff", "#c77dff", "#ff4fd8"]
     mod = s.get("renk_mod") or "yukseklik"
     if mod == "bolum" and bolum_renk:
         mod, renkler = "tek", [bolum_renk]
     m_birim = K.get("birim") == "m"
     out = []
-    eg = egimler(hm, kr, s.get("egim") or [0, 0], s.get("yuzey", True) is not False)
+    eg = egimler(hm, kr, s.get("egim") or [0, 0], s.get("yuzey", True) is not False and s.get("hareket") != "step")
     yl = yerlesim(kr)
     for n, (fid, (h, ic), (ex, ey)) in enumerate(zip(K.get("sira") or [], hm, eg)):
         w = nesne_winch(h, ex, ey, kr, yl[n][2])
-        rgb = renk(h, ic, mod, renkler)
+        rgb = renk(h, ic and yan(n), mod, renkler)
         v = []
         for a, r in K["es"].items():
             if r in ("winch", "winch2", "winch3", "winch4"):
@@ -477,7 +515,8 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
                 ozet.append(f"⚠ {b['ad']}: geçiş {gecis:.1f} sn yerine {tmin:.1f} sn (motor sınırı)")
                 gecis = tmin
         once = winch_giris
-        cue_list = [(i * 10 + 1, giris, round(gecis, 2), f"{b['ad']} giriş")]
+        cue_list = [(i * 10 + 1, giris, round(gecis, 2), f"{b['ad']} giriş", [])]
+        renk_ad = [a for a, r in K["es"].items() if r in ("r", "g", "b", "dimmer")] if s.get("hareket") == "step" else []
         if hareket:
             dl = [_degerler(K, s, t, b.get("renk")) for t in fazlar]
             ceyrek = tur / 4
@@ -485,7 +524,7 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
             if en_yavas > ceyrek + 1e-6:
                 ozet.append(f"⚠ {b['ad']}: hareket motor için hızlı (çeyrek tur {ceyrek:.2f} sn, en az {en_yavas:.2f} sn gerekir): tempo'yu yavaşlat ya da genliği küçült")
             for n, d in enumerate(dl):
-                cue_list.append((i * 10 + 2 + n, d, round(max(ceyrek, 0.0), 3), f"{b['ad']} {n + 1}"))
+                cue_list.append((i * 10 + 2 + n, d, round(max(ceyrek, 0.0), 3), f"{b['ad']} {n + 1}", renk_ad))
             t = float(b["bas"]) + gecis
             n = 1  # giriş fazı 0'a eşit: sıradaki faz 1'den başlar
             while t + ceyrek <= float(b["bit"]) + 1e-6:
@@ -500,9 +539,9 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     # sequence: adıyla bulunur ya da seq_no'dan ilk boş numaraya kurulur (cue'lar boş açılır, sonra programmer'dan /o ile dolar)
     out.append("ClearAll")
     out.append(M._seq_kur(seq_no, ad, [c[0] for c in cueler]))
-    for no, deg, fade, cad in cueler:
+    for no, deg, fade, cad, aninda in cueler:
         out.append("ClearAll")
-        out += _deger_komutlari(adlar, deg, sinir)
+        out += _deger_komutlari(adlar, deg, sinir, aninda)
         out.append(M._lua(M._K_TANIM + M._QA + f"local q=QA('{ad}') if q then Cmd('Store '..q:ToAddr()..' Cue {no} /o /nc') "
                           f"Cmd('Label '..q:ToAddr()..' Cue {no} \\034{M._ad_temiz(cad)}\\034') Cmd(q:ToAddr()..' Cue {no} CueInFade {fade:.2f}') end"))
     out.append("ClearAll")
@@ -519,13 +558,16 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     return out, ozet
 
 
-def _deger_komutlari(adlar, deg, sinir=1400):
-    """Programmer'a değerler: fikstür başına {fid, değerler..}, MA3 satır sınırına göre parçalı Lua."""
+def _deger_komutlari(adlar, deg, sinir=1400, aninda=()):
+    """Programmer'a değerler: fikstür başına {fid, değerler..}, MA3 satır sınırına göre parçalı Lua.
+    aninda: bu attribute'lar cue'da fade 0 ile saklanır (step: ışık adımın başında yanar / söner, winch kayar)."""
     import ma3_canli as M
     al = ",".join("'" + a.replace("'", "") + "'" for a in adlar)
     satir = ["{" + str(fid) + "," + ",".join(str(x) for x in v) + "}" for fid, v, _ in deg]
-    bas = f"local A={{{al}}} for _,x in ipairs({{"
-    son = "}) do Cmd('Fixture '..x[1]) for i=1,#A do Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end Cmd('ClearSelection') end"
+    an = ",".join("'" + a.replace("'", "") + "'" for a in aninda)
+    bas = (f"local Z={{{an}}} " if aninda else "") + f"local A={{{al}}} for _,x in ipairs({{"
+    son = ("}) do Cmd('Fixture '..x[1]) for i=1,#A do Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end "
+           + ("for i=1,#Z do Cmd('Attribute \\034'..Z[i]..'\\034 At Fade 0') end " if aninda else "") + "Cmd('ClearSelection') end")
     out, j = [], 0
     while j < len(satir):
         n = len(satir) - j

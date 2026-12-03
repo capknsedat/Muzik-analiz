@@ -142,3 +142,30 @@ def test_papyon_baklava_dizilim():
     # baklava: tabanlar ortada (iç yarıçap r/2)
     assert abs(max(p[0] for p in k.aski_noktalari("ucgen", 0.4, ra)) + xa - (-1.0)) < 1e-9
     assert abs(min(p[0] for p in k.aski_noktalari("ucgen", 0.4, rb)) + xb - (-1.0)) < 1e-9
+
+
+def test_step_flyout():
+    kr = k.kurulum(4, 2, nesne="top")
+    # her adımda yalnız biri (tekler ya da çiftler) hareket eder ve o yanar, bekleyen söner
+    c = 60 / 120 * 2 / 4  # bpm 120, tempo 2: adım 0.25 sn
+    for n in range(4):
+        t0, t1 = n * c + 1e-6, (n + 1) * c
+        ha0 = k.harita(kr, "duz", t=t0, hareket="step", bpm=120, tempo=2)
+        ha1 = k.harita(kr, "duz", t=t1, hareket="step", bpm=120, tempo=2)
+        yan = k.step_parlak("step", t1, 120, 2)
+        for idx in (0, 1):
+            hareket_etti = abs(ha1[idx][0] - ha0[idx][0]) > 0.05
+            assert hareket_etti == yan(idx), (n, idx)
+        assert yan(0) != yan(1)
+    # A: tur boyunca yukarı çıkar ve geri gelir (iniş azalır), B aşağı iner
+    hs = [k.harita(kr, "duz", t=(n + 1) * c, hareket="step", bpm=120, tempo=2) for n in range(4)]
+    assert min(h[0][0] for h in hs) < 0.5 - 0.1 and max(h[1][0] for h in hs) > 0.5 + 0.1
+    # MA3: step cue'larında renk anında (fade 0), winch fade'le
+    data = {"parca": "S", "bpm": 120, "bolumler": [{"ad": "A", "bas": 0, "bit": 16}],
+            "kinetik": {"sutun": 4, "satir": 2, "alt": 6, "es": {"Control": "kontrol", "Winch": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"},
+                        "sira": [str(501 + i) for i in range(8)], "vmax": 3, "amax": 3,
+                        "bolum": {"A": {"sekil": "duz", "hareket": "step", "tempo": 8, "genlik": 0.5, "gecis": 4}}}}
+    kl, ozet = k.ma3_komutlari(data, 101)
+    fz = [x for x in kl if "At Fade 0" in x]
+    assert fz and all("ColorRGB_R" in x for x in fz) and not any("Control" in x for x in kl)
+    assert sum(" /o /nc" in x for x in kl) == 5
