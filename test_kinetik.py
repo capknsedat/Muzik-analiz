@@ -80,3 +80,17 @@ def test_ma3_komutlari():
     assert all(abs((b[0] - a[0]) - 0.5) < 1e-6 for a, b in zip(drop, drop[1:]))
     assert sum(" /o /nc" in x for x in kl) == 1 + 5
     assert all(len(x) < 2000 for x in kl)
+
+
+def test_kontrol_kanali_asla_yazilmaz():
+    es, _, _ = k.profil_ozellikten(["XYZ_Z", "Control", "WinchSpeed", "ColorRGB_R"])
+    assert es["Control"] == "kontrol" and es["WinchSpeed"] == "hiz" and es["XYZ_Z"] == "winch"
+    data = {"parca": "D", "bpm": 120, "bolumler": [{"ad": "A", "bas": 0, "bit": 8}],
+            "kinetik": {"sutun": 2, "satir": 2, "es": es, "sira": ["1", "2", "3", "4"], "hiz_deger": 25, "bolum": {"A": {"sekil": "duz"}}}}
+    kl, _ = k.ma3_komutlari(data, 101)
+    at = [x for x in kl if "Attribute" in x]
+    assert at and not any("Control" in x for x in kl)
+    assert "'XYZ_Z','WinchSpeed','ColorRGB_R'" in at[0] and ",25.0," in at[0]
+    # Art-Net: kontrol kanalı 0
+    b = k.dmx_nesne([{"rol": "kontrol", "bit": 8}, {"rol": "winch", "bit": 8}], [1.0], (0, 0, 0))
+    assert b == [0, 255]

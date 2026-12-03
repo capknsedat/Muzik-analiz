@@ -3437,7 +3437,7 @@ function knCiz(){const cv=KN.el&&KN.el.querySelector('canvas');if(!cv||!KN.acik)
 function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const gr=(EF.rig||[]).map(g=>`<option value="${q(g.no)}"${String(k.grup)===String(g.no)?' selected':''}>${q(g.no)} ${q(g.ad)} (${(g.fikstur||[]).length})</option>`).join('');
   const tipler=Object.keys(EF.tipler||{});const tp=tipler.map(t=>`<option${k.tip===t?' selected':''}>${q(t)}</option>`).join('');
-  const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];const ROL={'':'—',winch:'Winch (yükseklik)',winch2:'Winch 2',winch3:'Winch 3',hiz:'Winch hızı',r:'Kırmızı',g:'Yeşil',b:'Mavi',dimmer:'Dimmer'};
+  const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];const ROL={'':'—',winch:'Winch (yükseklik)',winch2:'Winch 2',winch3:'Winch 3',hiz:'Winch hızı',kontrol:'Kontrol / enable · exe yazmaz',r:'Kırmızı',g:'Yeşil',b:'Mavi',dimmer:'Dimmer'};
   const sat=(oz.length?oz:Object.keys(k.es)).map(a=>`<tr><td class="ch">${q(a)}</td><td><select data-es="${q(a)}">${Object.entries(ROL).map(([r,ad])=>`<option value="${r}"${(k.es[a]||'')===r?' selected':''}>${ad}</option>`).join('')}</select></td></tr>`).join('');
   const BL=D.bolumler||[];const hb=k.bolum;
   const tl=BL.map(b=>{const x=hb[b.ad];return `<div class="knbo${b.ad===KN.sec?' on':''}" data-b="${q(b.ad)}" style="flex:${Math.max(1,b.bit-b.bas)}"><i style="background:${q(b.renk||'#6c757d')}">${q(b.ad)}</i><span>${x?q(KN_SEKIL[x.sekil]+(x.hareket&&x.hareket!=='yok'?' · '+KN_HAREKET[x.hareket]:'')):'—'}</span></div>`}).join('');
@@ -3453,7 +3453,8 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
    <div class="row"><label>Winch değeri</label><span class="seg"><button data-bi="%" class="${k.birim!=='m'?'on':''}" title="0 = tavanda, 100 = en altta">Yüzde</button><button data-bi="m" class="${k.birim==='m'?'on':''}" title="Fixture'ın winch'i metre cinsindense: 0 = tavanda, en alt = ${k.alt} m">Metre</button></span></div>
    <h4>Kanallar <small>${k.tip?q(k.tip):'tip seçilmedi'}</small></h4><table>${sat||'<tr><td class="tag">Group ya da fixture type seç: kanallar MA3\'ten gelir (önce Gruplar\'da "MA3\'ten al")</td></tr>'}</table>
    <h4>Güvenlik</h4><div class="row"><label>En çok hız</label><input id="kn_v" type="number" step="0.1" value="${k.vmax}"><span class="tag">m/sn</span></div><div class="row"><label>İvme</label><input id="kn_a" type="number" step="0.1" value="${k.amax}"><span class="tag">m/sn²</span></div>
-   <div class="uy">⚠ Geçiş bu hızı aşıyorsa exe süreyi uzatır. Gerçek motorda ilk deneme yavaş.</div></div>
+   <div class="row"><label>Hız kanalı</label><input id="kn_hd" type="number" min="0" max="100" step="5" value="${k.hiz_deger??30}"><span class="tag">% (cue'lara yazılır)</span></div>
+   <div class="uy">⚠ Kontrol / enable kanalına exe hiçbir zaman değer yazmaz: motorları konsolda sen açarsın, kapalıyken winch'e giden değer motoru oynatmaz. Geçiş hız sınırını aşıyorsa exe süreyi uzatır. Gerçek motorda ilk deneme yavaş.${Object.values(k.es).includes('kontrol')?'':' <b>Bu tipte kontrol kanalı bulunamadı</b>: varsa listeden "Kontrol / enable" seç.'}</div></div>
   <div class="knm"><div class="ov"><b>${q(KN_SEKIL[s.sekil])}</b> · ${q(KN_HAREKET[s.hareket||'yok'])} · ${q(KN.sec)}</div><div class="ov2"><button data-gor="3d" class="${KN.gor==='3d'?'on':''}">3D</button><button data-gor="ust" class="${KN.gor==='ust'?'on':''}">Üstten</button></div><div class="knc"><canvas></canvas></div>
    <div class="kntl"><span class="tag">Şarkı boyunca · bölüme tıkla, sağdan şekil ver</span><div class="knbr">${tl||'<span class="tag">Bölüm yok</span>'}</div>${uy?`<div class="uy">${uy}</div>`:''}</div></div>
   <div class="knp"><h4>Şekil <small>${q(KN.sec)}</small></h4><div class="knsk">${Object.entries(KN_SEKIL).map(([a,ad])=>`<button data-sk="${a}" class="${s.sekil===a?'on':''}">${ad}</button>`).join('')}</div>
@@ -3471,7 +3472,7 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
   el.querySelector('#kn_tip').onchange=e=>ch(()=>{k.tip=e.target.value;knTipEs(k)});
   el.querySelectorAll('[data-ne]').forEach(b=>b.onclick=()=>ch(()=>k.nesne=b.dataset.ne));
   el.querySelectorAll('[data-bi]').forEach(b=>b.onclick=()=>ch(()=>k.birim=b.dataset.bi));
-  [['kn_su','sutun',1],['kn_sa','satir',1],['kn_ar','aralik',0],['kn_alt','alt',0],['kn_v','vmax',0],['kn_a','amax',0]].forEach(([id,a,tam])=>el.querySelector('#'+id).onchange=e=>ch(()=>{const v=+e.target.value;if(v>0)k[a]=tam?Math.min(100,Math.round(v)):v}));
+  [['kn_hd','hiz_deger',0],['kn_su','sutun',1],['kn_sa','satir',1],['kn_ar','aralik',0],['kn_alt','alt',0],['kn_v','vmax',0],['kn_a','amax',0]].forEach(([id,a,tam])=>el.querySelector('#'+id).onchange=e=>ch(()=>{const v=+e.target.value;if(v>0)k[a]=tam?Math.min(100,Math.round(v)):v}));
   el.querySelectorAll('[data-es]').forEach(x=>x.onchange=()=>ch(()=>{if(x.value)k.es[x.dataset.es]=x.value;else delete k.es[x.dataset.es]}));
   el.querySelectorAll('[data-gor]').forEach(b=>b.onclick=()=>{KN.gor=b.dataset.gor;knPanel()});
   el.querySelectorAll('.knbo').forEach(d=>d.onclick=()=>{KN.sec=d.dataset.b;knPanel()});
@@ -3488,8 +3489,8 @@ function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS()
   cancelAnimationFrame(KN.raf);KN.raf=requestAnimationFrame(knCiz)}
 // fixture type'ın kanallarından roller (kinetik.profil_ozellikten ile aynı)
 function knTipEs(k){const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];if(!oz.length)return;const es={};
-  const rol=a=>{const x=a.toLowerCase().replace(/\s/g,'');if(['colorrgb_r','coloradd_r','red'].includes(x))return 'r';if(['colorrgb_g','coloradd_g','green'].includes(x))return 'g';if(['colorrgb_b','coloradd_b','blue'].includes(x))return 'b';if(x==='dimmer')return 'dimmer';
-    if(['winch','hoist','lift','height','hub','xyz_z','posz','position_z'].some(w=>x.startsWith(w))||x==='z')return 'winch';if(['speed','hiz','msspeed'].some(w=>x.includes(w)))return 'hiz';return ''};
+  const rol=a=>{const x=a.toLowerCase().replace(/\s/g,'');if(['colorrgb_r','coloradd_r','red'].includes(x))return 'r';if(['colorrgb_g','coloradd_g','green'].includes(x))return 'g';if(['colorrgb_b','coloradd_b','blue'].includes(x))return 'b';if(x==='dimmer')return 'dimmer';if(['control','kontrol','enable','safety','motor','reset','lock','kilit'].some(w=>x.includes(w)))return 'kontrol';
+    if(['speed','hiz','msspeed'].some(w=>x.includes(w)))return 'hiz';if(['winch','hoist','lift','height','hub','xyz_z','posz','position_z'].some(w=>x.startsWith(w))||x==='z')return 'winch';return ''};
   oz.forEach(a=>{const r=rol(a);if(r)es[a]=r});const w=Object.keys(es).filter(a=>es[a]==='winch').sort();w.slice(1,3).forEach((a,i)=>es[a]='winch'+(i+2));k.es=es;k.nesne=w.length>=3?'ayna':'top'}
 function knIzgara(f){f=f.filter(x=>String(x.fid||'').trim());if(!f.length)return null;
   const kume=d=>{const v=[...new Set(f.map(x=>+x[d]||0))].sort((a,b)=>a-b);const ad=Math.min(...v.slice(1).map((x,i)=>x-v[i]).filter(x=>x>0),Infinity);const o=[v[0]];v.slice(1).forEach(x=>{if(!isFinite(ad)||x-o[o.length-1]>ad*.85)o.push(x)});return o};

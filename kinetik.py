@@ -219,6 +219,8 @@ def dmx_nesne(profil, winchler, rgb, hiz=1.0, ters=False):
                 v = 1 - v
         elif r == "hiz":
             v = hiz
+        elif r == "kontrol":
+            v = 0.0  # Art-Net: kontrol kanalı hep kapalı gider (motorları operatör açar)
         elif r in ("r", "g", "b"):
             v = rgb["rgb".index(r)] / 255
         elif r == "dimmer":
@@ -276,6 +278,9 @@ def evrenlere_bol(baytlar, profil, ilk_evren=1, ilk_adres=1):
 # MA3'ten gelen tip bilgisinde kanal adları (attribute) var; winch'ler cihaza göre farklı adlandırılıyor, adından tanınır.
 _WINCH_AD = ("winch", "hoist", "lift", "height", "hub", "xyz_z", "posz", "position_z", "z")
 _HIZ_AD = ("speed", "hiz", "msspeed", "positionmspeed")
+# motoru açan / kilitleyen kanal (enable, control, safety): exe buna HİÇBİR ZAMAN değer yazmaz, motorları konsolda operatör açar
+# (sedat: kontrol kanalı yanlışlıkla açıkken winch'e At verilince toplar bir anda indi, kablolar elle sarıldı)
+_KONTROL_AD = ("control", "kontrol", "enable", "safety", "motor", "reset", "lock", "kilit")
 
 
 def _rol(ad):
@@ -288,10 +293,12 @@ def _rol(ad):
         return "b"
     if a == "dimmer":
         return "dimmer"
+    if any(x in a for x in _KONTROL_AD):
+        return "kontrol"
+    if any(x in a for x in _HIZ_AD):  # önce hız: 'WinchSpeed' winch değil
+        return "hiz"
     if any(a == x or a.startswith(x) for x in _WINCH_AD if len(x) > 1) or a in ("z",):
         return "winch"
-    if any(x in a for x in _HIZ_AD):
-        return "hiz"
     return None
 
 
@@ -366,7 +373,7 @@ def _degerler(K, s, t, bolum_renk=None):
             elif r == "dimmer":
                 v.append(100 if any(rgb) else 0)
             elif r == "hiz":
-                v.append(100)
+                v.append(round(float(K.get("hiz_deger", 30)), 1))
         out.append((fid, v, [h for h in w]))
     return out
 
@@ -380,12 +387,13 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     K["_bpm"] = float(data.get("bpm") or 120)
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.3))
     vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}  # kontrol (enable) kanalı asla gönderilmez
     adlar = list(K["es"].keys())
     bolumler = [b for b in data.get("bolumler") or [] if (K.get("bolum") or {}).get(b.get("ad"))]
     ad = M._ad_temiz("Kinetik " + str(data.get("parca") or ""))[:40]
     out, ozet, olay, cueler = [], [], [], []
     vur = 60.0 / K["_bpm"]
-    once = None
+    once = None  # ilk bölüm: toplar tavanda (0) kabul edilir, oradan iniş de motor sınırına göre yavaşlatılır
     for i, b in enumerate(bolumler, 1):
         s = K["bolum"][b["ad"]]
         hareket = s.get("hareket") not in (None, "yok")
@@ -394,8 +402,8 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
         giris = _degerler(K, s, 0.0, b.get("renk"))
         winch_giris = [w for _, _, ws in giris for w in ws]
         gecis = float(s.get("gecis") or 0)
-        if once is not None:
-            tmin = gecis_suresi(once, winch_giris, kr, vmax, amax)
+        if True:
+            tmin = gecis_suresi(once if once is not None else [0.0] * len(winch_giris), winch_giris, kr, vmax, amax)
             if tmin > gecis + 1e-6:
                 ozet.append(f"⚠ {b['ad']}: geçiş {gecis:.1f} sn yerine {tmin:.1f} sn (motor sınırı)")
                 gecis = tmin
