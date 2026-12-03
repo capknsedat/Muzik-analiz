@@ -62,3 +62,21 @@ def test_izgara_konumdan():
     fx = [{"fid": str(100 + j * 4 + i), "x": i * 500, "y": j * 500} for j in range(3) for i in range(4)]
     kur, sira = k.izgara_konumdan(fx)
     assert kur == {"sutun": 4, "satir": 3, "aralik": 0.5} and sira[0] == "108"
+
+
+def test_ma3_komutlari():
+    data = {"parca": "Deneme", "bpm": 120, "bolumler": [{"ad": "Intro", "bas": 0, "bit": 8, "renk": "#6c757d"}, {"ad": "Drop", "bas": 8, "bit": 16, "renk": "#e63946"}],
+            "kinetik": {"sutun": 4, "satir": 4, "alt": 6, "es": {"Winch": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"},
+                        "sira": [str(501 + i) for i in range(16)], "vmax": 0.8, "amax": 0.5,
+                        "bolum": {"Intro": {"sekil": "duz", "hareket": "yok", "gecis": 0}, "Drop": {"sekil": "kus", "hareket": "kanat", "tempo": 4, "genlik": 0.5, "gecis": 1}}}}
+    kl, ozet = k.ma3_komutlari(data, 101)
+    import re
+    ev = [(float(a), b, float(c)) for x in kl if "Append('CmdEvent')" in x for a, b, c in re.findall(r"\{([\d.]+),'([^']+)',([\d.]+)\}", x)]
+    assert ev[0] == (0.0, "Goto", 11.0) and (8.0, "Goto", 21.0) in ev
+    # Drop: düzden kuşa 1 sn yetmez -> süre uzatılır, sonra her çeyrek turda (2 sn / 4 = 0.5 sn) faz cue'ları döner
+    assert any("Drop: geçiş" in o for o in ozet)
+    drop = [e for e in ev if e[0] > 8.0]
+    assert drop and all(e[2] in (22, 23, 24, 25) for e in drop)
+    assert all(abs((b[0] - a[0]) - 0.5) < 1e-6 for a, b in zip(drop, drop[1:]))
+    assert sum(" /o /nc" in x for x in kl) == 1 + 5
+    assert all(len(x) < 2000 for x in kl)

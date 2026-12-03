@@ -334,3 +334,121 @@ def izgara_konumdan(fiksturler, tolerans=0.15):
     birim = 1000.0 if ara > 20 else 1.0  # MA3 konumu mm ise
     sira = sorted(fx, key=lambda f: (-float(f.get("y") or 0), float(f.get("x") or 0)))  # arka sıradan öne, soldan sağa
     return {"sutun": len(xs), "satir": len(ys), "aralik": round(ara / birim, 3)}, [str(f["fid"]) for f in sira]
+
+
+# ---------------- MA3'e: her bölüm cue'lar + timecode track ----------------
+# Cue no: bölüm i (1'den) için i*10+1 = giriş (geçiş süresiyle), i*10+2..5 = hareketin 4 fazı (çeyrek tur fade'le döner).
+# Timecode: bölüm başında giriş cue'su, sonra her çeyrek turda sıradaki faz (Goto). Değerler programmer'dan cue'ya (/o: exe'nin kendi sequence'i).
+
+
+def _degerler(K, s, t, bolum_renk=None):
+    """Bir anda her fikstürün attribute değerleri: [(fid, [değer..])], attribute sırası K['es'] sırasıyla."""
+    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.3))
+    hm = harita(kr, s.get("sekil", "duz"), {}, t, None if s.get("hareket") in (None, "yok") else s["hareket"],
+                K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
+    renkler = s.get("renkler") or ["#3a86ff", "#c77dff", "#ff4fd8"]
+    mod = s.get("renk_mod") or "yukseklik"
+    if mod == "bolum" and bolum_renk:
+        mod, renkler = "tek", [bolum_renk]
+    m_birim = K.get("birim") == "m"
+    out = []
+    egim = s.get("egim") or [0, 0]
+    for fid, (h, ic) in zip(K.get("sira") or [], hm):
+        w = ayna_winch(h, float(egim[0]), float(egim[1]), kr) if kr["nesne"] == "ayna" else [h]
+        rgb = renk(h, ic, mod, renkler)
+        v = []
+        for a, r in K["es"].items():
+            if r in ("winch", "winch2", "winch3"):
+                x = w[min(len(w) - 1, {"winch": 0, "winch2": 1, "winch3": 2}[r])]
+                v.append(round(x * kr["alt"], 3) if m_birim else round(x * 100, 1))
+            elif r in ("r", "g", "b"):
+                v.append(round(rgb["rgb".index(r)] / 2.55, 1))
+            elif r == "dimmer":
+                v.append(100 if any(rgb) else 0)
+            elif r == "hiz":
+                v.append(100)
+        out.append((fid, v, [h for h in w]))
+    return out
+
+
+def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
+    """data: şarkının seritler.json'u (kinetik, bolumler, bpm). Dönüş: (komutlar, özet listesi)."""
+    import ma3_canli as M
+    K = dict(data.get("kinetik") or {})
+    if not K.get("es") or not K.get("sira"):
+        raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
+    K["_bpm"] = float(data.get("bpm") or 120)
+    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.3))
+    vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    adlar = list(K["es"].keys())
+    bolumler = [b for b in data.get("bolumler") or [] if (K.get("bolum") or {}).get(b.get("ad"))]
+    ad = M._ad_temiz("Kinetik " + str(data.get("parca") or ""))[:40]
+    out, ozet, olay, cueler = [], [], [], []
+    vur = 60.0 / K["_bpm"]
+    once = None
+    for i, b in enumerate(bolumler, 1):
+        s = K["bolum"][b["ad"]]
+        hareket = s.get("hareket") not in (None, "yok")
+        tur = vur * float(s.get("tempo") or 1)
+        fazlar = [0.0] if not hareket else [0.0, tur / 4, tur / 2, 3 * tur / 4]
+        giris = _degerler(K, s, 0.0, b.get("renk"))
+        winch_giris = [w for _, _, ws in giris for w in ws]
+        gecis = float(s.get("gecis") or 0)
+        if once is not None:
+            tmin = gecis_suresi(once, winch_giris, kr, vmax, amax)
+            if tmin > gecis + 1e-6:
+                ozet.append(f"⚠ {b['ad']}: geçiş {gecis:.1f} sn yerine {tmin:.1f} sn (motor sınırı)")
+                gecis = tmin
+        once = winch_giris
+        cue_list = [(i * 10 + 1, giris, round(gecis, 2), f"{b['ad']} giriş")]
+        if hareket:
+            dl = [_degerler(K, s, t, b.get("renk")) for t in fazlar]
+            ceyrek = tur / 4
+            en_yavas = max(gecis_suresi([w for _, _, ws in dl[n] for w in ws], [w for _, _, ws in dl[(n + 1) % 4] for w in ws], kr, vmax, amax) for n in range(4))
+            if en_yavas > ceyrek + 1e-6:
+                ozet.append(f"⚠ {b['ad']}: hareket motor için hızlı (çeyrek tur {ceyrek:.2f} sn, en az {en_yavas:.2f} sn gerekir): tempo'yu yavaşlat ya da genliği küçült")
+            for n, d in enumerate(dl):
+                cue_list.append((i * 10 + 2 + n, d, round(max(ceyrek, 0.0), 3), f"{b['ad']} {n + 1}"))
+            t = float(b["bas"]) + gecis
+            n = 1  # giriş fazı 0'a eşit: sıradaki faz 1'den başlar
+            while t + ceyrek <= float(b["bit"]) + 1e-6:
+                olay.append((round(t, 3), "Goto", i * 10 + 2 + n % 4))
+                t += ceyrek
+                n += 1
+        olay.append((round(float(b["bas"]), 3), "Goto", i * 10 + 1))
+        cueler += cue_list
+    olay.sort()
+    if not cueler:
+        raise ValueError("hiçbir bölüme kinetik şekil verilmemiş")
+    # sequence: adıyla bulunur ya da seq_no'dan ilk boş numaraya kurulur (cue'lar boş açılır, sonra programmer'dan /o ile dolar)
+    out.append("ClearAll")
+    out.append(M._seq_kur(seq_no, ad, [c[0] for c in cueler]))
+    al = ",".join("'" + a.replace("'", "") + "'" for a in adlar)
+    for no, deg, fade, cad in cueler:
+        out.append("ClearAll")
+        satir = []
+        for fid, v, _ in deg:
+            satir.append("{" + str(fid) + "," + ",".join(str(x) for x in v) + "}")
+        bas = (f"local A={{{al}}} for _,x in ipairs({{")
+        son = ("}) do Cmd('Fixture '..x[1]) for i=1,#A do Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end Cmd('ClearSelection') end")
+        j = 0
+        while j < len(satir):
+            n = len(satir) - j
+            while n > 1 and len(bas + ",".join(satir[j:j + n]) + son) > sinir:
+                n -= max(1, n // 5)
+            out.append(M._lua(bas + ",".join(satir[j:j + n]) + son))
+            j += n
+        out.append(M._lua(M._K_TANIM + M._QA + f"local q=QA('{ad}') if q then Cmd('Store '..q:ToAddr()..' Cue {no} /o /nc') "
+                          f"Cmd('Label '..q:ToAddr()..' Cue {no} \\034{M._ad_temiz(cad)}\\034') Cmd(q:ToAddr()..' Cue {no} CueInFade {fade:.2f}') end"))
+    out.append("ClearAll")
+    tr = M._ad_temiz("Kinetik")
+    out.extend(M._tc_sil(tc, tr, len(olay), ad))
+    j = 0
+    while j < len(olay):
+        n = min(60, len(olay) - j)
+        while n > 1 and len(M._tc_ekle(tc, tr, olay[j:j + n])) > sinir:
+            n -= max(1, n // 5)
+        out.append(M._tc_ekle(tc, tr, olay[j:j + n]))
+        j += n
+    ozet.insert(0, f"{ad}: {len(cueler)} cue, {len(olay)} olay, {len(K['sira'])} fikstür")
+    return out, ozet

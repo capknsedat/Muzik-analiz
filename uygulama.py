@@ -955,6 +955,19 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
     bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
     hedef = f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"
+    if kind == "efekt" and islem == "kinetik":  # Kinetik: bölüm bölüm şekil -> sequence cue'ları + timecode track
+        import kinetik
+        import serit
+        data = serit.yukle(fp)
+        tc = int(c.get("tc_no") or (data.get("ma3") or {}).get("tc_no") or serit.ma3_spec(data)["tc_no"])
+        try:
+            kl, ozet = kinetik.ma3_komutlari(data, tc)
+        except ValueError as e:
+            return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        if gnot:
+            ozet.append("⚠ " + gnot)
+        return h.send(200, json.dumps({"ozet": f"Timecode {tc}: " + ", ".join(ozet), "adet": len(kl), "adres": hedef}, ensure_ascii=False))
     if kind == "canli_tc":
         ad = j.get("seritler")
         kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
