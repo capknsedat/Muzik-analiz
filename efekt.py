@@ -1808,16 +1808,27 @@ def step_flyout_komutlari(k, g):
     pan_var = any(p for p, _, _ in A + B)
     tilt_var = any(t for _, t, _ in A + B)
     gk = _grup_komutu(g)
+    # mirror: grubun ters yarısında Pan / Tilt eksi gider (öteki pozisyon efektleri gibi)
+    ters = set()
+    if k.get("ayna_pan") or k.get("ayna_tilt"):
+        yari = ayna_yarilar(g, k.get("ayna_eksen", "x"))
+        if yari:
+            ters = {str(f.get("fid")) for f in yari[1]}
+    sp, st = (-1 if k.get("ayna_pan") else 1), (-1 if k.get("ayna_tilt") else 1)
     out = ["ClearSelection", gk] + MX_SIFIR
-    for sec, sira in zip(gr, (A, B)):
-        out += ["ClearSelection", _fixture_komutu(sec)] + MX_SIFIR
-        for n, (p, t, d) in enumerate(sira, 1):
-            out.append(_adim(n))
-            if pan_var:
-                out += [f'Attribute "Pan" At {r}{p * b}', 'Attribute "Pan" At Transition 100']
-            if tilt_var:
-                out += [f'Attribute "Tilt" At {r}{t * b}', 'Attribute "Tilt" At Transition 100']
-            out += [f'Attribute "Dimmer" At {k["yog"] if d else k["alt"]}', 'Attribute "Dimmer" At Transition 0']
+    for sec0, sira in zip(gr, (A, B)):
+        for sec, (ip, it) in ((sec0, (1, 1)),) if not ters else (([f for f in sec0 if str(f.get("fid")) not in ters], (1, 1)),
+                                                                 ([f for f in sec0 if str(f.get("fid")) in ters], (sp, st))):
+            if not sec:
+                continue
+            out += ["ClearSelection", _fixture_komutu(sec)] + MX_SIFIR
+            for n, (p, t, d) in enumerate(sira, 1):
+                out.append(_adim(n))
+                if pan_var:
+                    out += [f'Attribute "Pan" At {r}{p * b * ip}', 'Attribute "Pan" At Transition 100']
+                if tilt_var:
+                    out += [f'Attribute "Tilt" At {r}{t * b * it}', 'Attribute "Tilt" At Transition 100']
+                out += [f'Attribute "Dimmer" At {k["yog"] if d else k["alt"]}', 'Attribute "Dimmer" At Transition 0']
     out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [_adim(1)]
     return out
 

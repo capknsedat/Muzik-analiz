@@ -372,6 +372,21 @@ def test_step_flyout_grup_wings():
     assert [f["fid"] for f in a] == ["201", "203", "205", "206", "208", "210"]  # 1 ile 10, 3 ile 8 aynı takım (ayna)
 
 
+
+def test_step_flyout_mirror():
+    e.GRUP_FIX = {"spot": [{"fid": str(201 + i), "x": i, "y": 0, "sira": i} for i in range(8)]}
+    k = e.temizle({"tur": "pozisyon", "sekil": "step_flyout", "grup": "Spot", "boyut": 30, "sf_tip": "pan_makas", "ayna_pan": True})
+    c = e.katman_komutlari(k, 120)
+    # sağ yarı (205-208) normal, sol yarı (201-204) ters: tekler sağ yarıda +30, sol yarıda -30 pan'a
+    i = c.index("Fixture 205 + 207")
+    j = c.index("Fixture 201 + 203")
+    pi = next(x for x in c[i:] if x.startswith('Attribute "Pan" At Relative') and not x.endswith("Relative 0"))
+    pj = next(x for x in c[j:] if x.startswith('Attribute "Pan" At Relative') and not x.endswith("Relative 0"))
+    assert pi.split()[-1] == "".join(["-" if pj.split()[-1][0] != "-" else ""]) + pj.split()[-1].lstrip("-")
+    # mirror kapalı: iki yarı ayrılmaz
+    c2 = e.katman_komutlari(dict(k, ayna_pan=False), 120)
+    assert "Fixture 201 + 203 + 205 + 207" in c2
+
 def test_fikstur_tipi():
     import ma3_canli as m
     t, b = m.tip_coz("Acme Tornado;Pan+Tilt+ColorRGB_R+Zoom+Dimmer;5;Mode 5")
