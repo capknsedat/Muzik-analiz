@@ -72,11 +72,11 @@ def test_ma3_komutlari():
     kl, ozet = k.ma3_komutlari(data, 101)
     import re
     ev = [(float(a), b, float(c)) for x in kl if "Append('CmdEvent')" in x for a, b, c in re.findall(r"\{([\d.]+),'([^']+)',([\d.]+)\}", x)]
-    assert ev[0] == (0.0, "Goto", 11.0) and (8.0, "Goto", 21.0) in ev
+    assert ev[0] == (0.0, "Goto", 101.0) and (8.0, "Goto", 201.0) in ev
     # Drop: düzden kuşa 1 sn yetmez -> süre uzatılır, sonra her çeyrek turda (2 sn / 4 = 0.5 sn) faz cue'ları döner
     assert any("Drop: geçiş" in o for o in ozet)
     drop = [e for e in ev if e[0] > 8.0]
-    assert drop and all(e[2] in (22, 23, 24, 25) for e in drop)
+    assert drop and all(e[2] in (202, 203, 204, 205) for e in drop)
     assert all(abs((b[0] - a[0]) - 0.5) < 1e-6 for a, b in zip(drop, drop[1:]))
     assert sum(" /o /nc" in x for x in kl) == 1 + 5
     assert all(len(x) < 2000 for x in kl)
@@ -169,3 +169,36 @@ def test_step_flyout():
     fz = [x for x in kl if "At Fade 0" in x]
     assert fz and all("ColorRGB_R" in x for x in fz) and not any("Control" in x for x in kl)
     assert sum(" /o /nc" in x for x in kl) == 5
+
+
+def _resim_R(kareler_rgb, g=4, y=2, fps=2):
+    import base64
+    return {"g": g, "y": y, "fps": fps, "kareler": [base64.b64encode(bytes(b)).decode() for b in kareler_rgb]}
+
+
+def test_resim_ve_video():
+    # 4x2 resim: sol yarı beyaz, sağ yarı siyah-kırmızı
+    W = [255, 255, 255]
+    Kr = [80, 0, 0]
+    img = (W + W + Kr + Kr) * 2
+    R = _resim_R([img])
+    h, rgb = k.resim_nokta(R, -0.9, 0, 0)
+    assert rgb == (255, 255, 255) and abs(h - 0.9) < 1e-9
+    h2, rgb2 = k.resim_nokta(R, 0.9, 0, 0)
+    assert rgb2 == (80, 0, 0) and h2 < 0.3
+    # kaydır: yarım tur sonra sol taraf sağın rengini alır
+    assert k.resim_nokta(R, -0.9, 0, 0, {"_kay": 0.5})[1] == (80, 0, 0)
+    # video: 2 kare, 2 fps -> 0.5 sn'de ikinci kare
+    R2 = _resim_R([img, [0, 0, 255] * 8])
+    assert k.resim_nokta(R2, 0, 0, 0.0)[1] != (0, 0, 255) and k.resim_nokta(R2, 0, 0, 0.5)[1] == (0, 0, 255)
+    data = {"parca": "V", "bpm": 120, "bolumler": [{"ad": "A", "bas": 0, "bit": 10}],
+            "kinetik": {"sutun": 4, "satir": 2, "alt": 6, "es": {"Winch": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"},
+                        "sira": [str(501 + i) for i in range(8)], "vmax": 3, "amax": 3,
+                        "bolum": {"A": {"sekil": "resim", "renk_mod": "resim", "resim": _resim_R([img, [0, 0, 255] * 8, img], fps=1), "gecis": 4}}}}
+    kl, ozet = k.ma3_komutlari(data, 101)
+    import re
+    ev = [(float(a), b, float(c)) for x in kl if "Append('CmdEvent')" in x for a, b, c in re.findall(r"\{([\d.]+),'([^']+)',([\d.]+)\}", x)]
+    assert sum(" /o /nc" in x for x in kl) == 1 + 3  # giriş + 3 kare
+    assert [e[2] for e in ev if e[0] > 0][:3] == [103.0, 104.0, 102.0]
+    # renk resimden: mavi karede R=0 G=0 B=100
+    assert any(",0.0,0.0,100.0}" in x for x in kl)

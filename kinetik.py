@@ -94,8 +94,52 @@ def _kus(x, y, p):
     return None
 
 
+# ---------------- resim / video (Madrix'teki gibi): parlaklık -> yükseklik, piksel rengi -> RGB ----------------
+# R = {"g": genişlik, "y": yükseklik, "fps": kare/sn, "kareler": [base64 RGB (g*y*3 bayt)], "ters": açık renk yukarı mı}
+# Düzenleyici resmi / videoyu tarayıcıda küçültür (en çok 64 piksel, en çok 48 kare), burada ızgaraya örneklenir.
+
+
+import base64 as _b64
+from functools import lru_cache as _lru
+
+
+@_lru(maxsize=256)
+def _kare_bayt(b64):
+    return _b64.b64decode(b64)
+
+
+def resim_nokta(R, x, y, t=0.0, p=None):
+    """Izgara noktası (x, y: -1..1; y -1 arka sıra = resmin üstü) için (iniş 0..1, (r, g, b)) ya da None (resmin dışı).
+    p: '_kay' (0..1 sola kayma, sarar), '_faz' (döndür, radyan) hareketten."""
+    p = p or {}
+    kl = R.get("kareler") or []
+    if not kl:
+        return None
+    W, H = int(R["g"]), int(R["y"])
+    n = int(t * float(R.get("fps") or 1) + 1e-9) % len(kl) if len(kl) > 1 else 0
+    u, v = (x + 1) / 2, (y + 1) / 2
+    if p.get("_dondur"):
+        a = p["_dondur"]
+        du, dv = u - 0.5, v - 0.5
+        u, v = 0.5 + du * math.cos(a) - dv * math.sin(a), 0.5 + du * math.sin(a) + dv * math.cos(a)
+        if not (0 <= u <= 1 and 0 <= v <= 1):
+            return None
+    u = (u + p.get("_kay", 0.0)) % 1.0 if p.get("_kay") is not None else u
+    px, py = min(W - 1, max(0, int(u * W))), min(H - 1, max(0, int(v * H)))
+    b = _kare_bayt(kl[n])
+    o = (py * W + px) * 3
+    r, g, bb = b[o], b[o + 1], b[o + 2]
+    lum = (0.299 * r + 0.587 * g + 0.114 * bb) / 255
+    if R.get("ters"):
+        lum = 1 - lum
+    return 0.1 + 0.8 * lum, (r, g, bb)
+
+
 def _resim(x, y, p):
-    """p['harita']: satır listesi (0..1, None = dışarıda), ızgaraya en yakın komşuyla oturtulur."""
+    """p['_resim']: resim / video (resim_nokta). Eski: p['harita'] satır listesi (0..1, None = dışarıda)."""
+    if p.get("_resim"):
+        q = resim_nokta(p["_resim"], x, y, p.get("_t", 0.0), p)
+        return None if q is None else q[0]
     h = p.get("harita") or [[0.5]]
     r, c = len(h), len(h[0])
     j = min(r - 1, max(0, round((y + 1) / 2 * (r - 1))))
@@ -121,6 +165,10 @@ def hareket_param(hareket, t, bpm=128, tempo=1.0, genlik=1.0):
         return {"_faz": f}
     if hareket == "nefes":  # bütün şekil yavaşça aşağı yukarı
         return {"_nefes": 0.1 * genlik * math.sin(f)}
+    if hareket == "kaydir":  # resim / şekil bir turda bir kez sola kayar (sarar)
+        return {"_kay": (f / (2 * math.pi)) % 1.0}
+    if hareket == "dondur":  # resim bir turda bir kez döner
+        return {"_dondur": f}
     if hareket == "step":
         n, u = step_adim(t, bpm, tempo)
         return {"_step": (n, u), "_sg": genlik}
@@ -449,15 +497,27 @@ def izgara_konumdan(fiksturler, tolerans=0.15):
 
 
 # ---------------- MA3'e: her bölüm cue'lar + timecode track ----------------
-# Cue no: bölüm i (1'den) için i*10+1 = giriş (geçiş süresiyle), i*10+2..5 = hareketin 4 fazı (çeyrek tur fade'le döner).
+# Cue no: bölüm i (1'den) için i*100+1 = giriş (geçiş süresiyle), i*100+2.. = hareketin fazları (4; kaydır / döndür 8; video: her kare).
 # Timecode: bölüm başında giriş cue'su, sonra her çeyrek turda sıradaki faz (Goto). Değerler programmer'dan cue'ya (/o: exe'nin kendi sequence'i).
+
+
+def resim_renkleri(kr, s, t, bpm=120):
+    """Resmin renkleri her nesne için (patch sırası), hareket (kaydır / döndür) ve video karesi dahil."""
+    hp = hareket_param(s.get("hareket"), t, bpm, float(s.get("tempo") or 1), float(s.get("genlik") or 1))
+    out = []
+    for x, y in konumlar(kr):
+        q = resim_nokta(s["resim"], x, y, t, hp)
+        out.append(q[1] if q else (0, 0, 0))
+    return out
 
 
 def _degerler(K, s, t, bolum_renk=None):
     """Bir anda her fikstürün attribute değerleri: [(fid, [değer..])], attribute sırası K['es'] sırasıyla."""
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
-    hm = harita(kr, s.get("sekil", "duz"), {}, t, None if s.get("hareket") in (None, "yok") else s["hareket"],
-                K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
+    hr = None if s.get("hareket") in (None, "yok") else s["hareket"]
+    p0 = {"_resim": s.get("resim"), "_t": t} if s.get("sekil") == "resim" and s.get("resim") else {}
+    hm = harita(kr, s.get("sekil", "duz"), p0, t, hr, K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
+    rr = resim_renkleri(kr, s, t, K.get("_bpm", 120)) if p0 and s.get("renk_mod") == "resim" else None
     yan = step_parlak(s.get("hareket"), t, K.get("_bpm", 120), float(s.get("tempo") or 1))
     renkler = s.get("renkler") or ["#3a86ff", "#c77dff", "#ff4fd8"]
     mod = s.get("renk_mod") or "yukseklik"
@@ -469,7 +529,7 @@ def _degerler(K, s, t, bolum_renk=None):
     yl = yerlesim(kr)
     for n, (fid, (h, ic), (ex, ey)) in enumerate(zip(K.get("sira") or [], hm, eg)):
         w = nesne_winch(h, ex, ey, kr, yl[n][2])
-        rgb = renk(h, ic and yan(n), mod, renkler)
+        rgb = (rr[n] if ic and yan(n) else (0, 0, 0)) if rr else renk(h, ic and yan(n), mod, renkler)
         v = []
         for a, r in K["es"].items():
             if r in ("winch", "winch2", "winch3", "winch4"):
@@ -505,33 +565,45 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
         s = K["bolum"][b["ad"]]
         hareket = s.get("hareket") not in (None, "yok")
         tur = vur * float(s.get("tempo") or 1)
-        fazlar = [0.0] if not hareket else [0.0, tur / 4, tur / 2, 3 * tur / 4]
+        R = s.get("resim") if s.get("sekil") == "resim" else None
+        video = bool(R and len(R.get("kareler") or []) > 1)
+        # faz sayısı: video = kare sayısı (fps'le), kaydır / döndür 8 adım, öteki hareketler 4 (çeyrek tur)
+        if video:
+            N = len(R["kareler"])
+            adim = 1.0 / max(0.25, float(R.get("fps") or 2))
+        elif hareket:
+            N = 8 if s.get("hareket") in ("kaydir", "dondur") else 4
+            adim = tur / N
+        else:
+            N, adim = 1, 0.0
+        fazlar = [n * adim for n in range(N)] if (video or hareket) else [0.0]
         giris = _degerler(K, s, 0.0, b.get("renk"))
         winch_giris = [w for _, _, ws in giris for w in ws]
         gecis = float(s.get("gecis") or 0)
-        if True:
-            tmin = gecis_suresi(once if once is not None else [0.0] * len(winch_giris), winch_giris, kr, vmax, amax)
-            if tmin > gecis + 1e-6:
-                ozet.append(f"⚠ {b['ad']}: geçiş {gecis:.1f} sn yerine {tmin:.1f} sn (motor sınırı)")
-                gecis = tmin
+        tmin = gecis_suresi(once if once is not None else [0.0] * len(winch_giris), winch_giris, kr, vmax, amax)
+        if tmin > gecis + 1e-6:
+            ozet.append(f"⚠ {b['ad']}: geçiş {gecis:.1f} sn yerine {tmin:.1f} sn (motor sınırı)")
+            gecis = tmin
         once = winch_giris
-        cue_list = [(i * 10 + 1, giris, round(gecis, 2), f"{b['ad']} giriş", [])]
+        B = i * 100  # bölüm i: B+1 giriş, B+2.. fazlar (video en çok 48 kare)
+        cue_list = [(B + 1, giris, round(gecis, 2), f"{b['ad']} giriş", [])]
         renk_ad = [a for a, r in K["es"].items() if r in ("r", "g", "b", "dimmer")] if s.get("hareket") == "step" else []
-        if hareket:
+        if video or hareket:
             dl = [_degerler(K, s, t, b.get("renk")) for t in fazlar]
-            ceyrek = tur / 4
-            en_yavas = max(gecis_suresi([w for _, _, ws in dl[n] for w in ws], [w for _, _, ws in dl[(n + 1) % 4] for w in ws], kr, vmax, amax) for n in range(4))
-            if en_yavas > ceyrek + 1e-6:
-                ozet.append(f"⚠ {b['ad']}: hareket motor için hızlı (çeyrek tur {ceyrek:.2f} sn, en az {en_yavas:.2f} sn gerekir): tempo'yu yavaşlat ya da genliği küçült")
+            en_yavas = max(gecis_suresi([w for _, _, ws in dl[n] for w in ws], [w for _, _, ws in dl[(n + 1) % N] for w in ws], kr, vmax, amax) for n in range(N))
+            if en_yavas > adim + 1e-6:
+                ne = "video karesi" if video else "hareket"
+                ozet.append(f"⚠ {b['ad']}: {ne} motor için hızlı (adım {adim:.2f} sn, en az {en_yavas:.2f} sn gerekir): "
+                            + ("fps'i düşür" if video else "tempo'yu yavaşlat ya da genliği küçült"))
             for n, d in enumerate(dl):
-                cue_list.append((i * 10 + 2 + n, d, round(max(ceyrek, 0.0), 3), f"{b['ad']} {n + 1}", renk_ad))
+                cue_list.append((B + 2 + n, d, round(max(adim, 0.0), 3), f"{b['ad']} {n + 1}", renk_ad))
             t = float(b["bas"]) + gecis
             n = 1  # giriş fazı 0'a eşit: sıradaki faz 1'den başlar
-            while t + ceyrek <= float(b["bit"]) + 1e-6:
-                olay.append((round(t, 3), "Goto", i * 10 + 2 + n % 4))
-                t += ceyrek
+            while t + adim <= float(b["bit"]) + 1e-6:
+                olay.append((round(t, 3), "Goto", B + 2 + n % N))
+                t += adim
                 n += 1
-        olay.append((round(float(b["bas"]), 3), "Goto", i * 10 + 1))
+        olay.append((round(float(b["bas"]), 3), "Goto", B + 1))
         cueler += cue_list
     olay.sort()
     if not cueler:
