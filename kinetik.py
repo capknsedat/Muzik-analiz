@@ -132,6 +132,8 @@ def resim_nokta(R, x, y, t=0.0, p=None):
     lum = (0.299 * r + 0.587 * g + 0.114 * bb) / 255
     if R.get("ters"):
         lum = 1 - lum
+    if R.get("duz"):  # yalnız ışıkla çizim: bütün toplar aynı yükseklikte, resim renkle
+        return float(R.get("seviye", 0.5)), (r, g, bb)
     return 0.1 + 0.8 * lum, (r, g, bb)
 
 
@@ -147,7 +149,25 @@ def _resim(x, y, p):
     return h[j][i]
 
 
-SEKILLER = {"duz": _duz, "dalga": _dalga, "kure": _kure, "spiral": _spiral, "piramit": _piramit, "kus": _kus, "resim": _resim}
+def _egik(x, y, p):
+    """Eğik düzlem: bütün ızgara tek düz yüzey, bir köşesi aşağıda. 'Dön' hareketiyle eğim yönü döner (yüzey sallanır)."""
+    a = math.radians(p.get("aci", 45)) + p.get("_faz", 0)
+    return 0.5 + 0.38 * (x * math.cos(a) + y * math.sin(a)) / math.sqrt(2)
+
+
+def _kivrim(x, y, p):
+    """Kıvrım: yüzeyin bir yanı tavanda, öbür yanı aşağı kıvrılmış (sayfa çevirme). 'Dalga akar' ile kıvrım bir uçtan öbürüne gider."""
+    c = 0.6 * math.sin(p.get("_faz", 0))
+    return 0.12 + 0.76 / (1 + math.exp(-(x - c) * 4.5))
+
+
+SEKILLER = {"duz": _duz, "dalga": _dalga, "kure": _kure, "spiral": _spiral, "piramit": _piramit, "kus": _kus, "egik": _egik, "kivrim": _kivrim, "resim": _resim}
+
+
+def serit_renk(x, y, renkler, yon="x"):
+    """Bayrak / şerit renkleri: renkler ızgarada eşit şeritlere (yon 'x' soldan sağa, 'y' arkadan öne), yükseklikten bağımsız."""
+    u = (x + 1) / 2 if yon != "y" else (y + 1) / 2
+    return _hex(renkler[min(len(renkler) - 1, max(0, int(u * len(renkler))))])
 
 # ---------------- hareketler (zaman -> şekle verilen parametre) ----------------
 # vuruş fazı: t saniyede kaçıncı vuruştayız (bpm), tempo: kaç vuruşta bir döngü
@@ -410,8 +430,11 @@ def kare(k, profil, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genl
         wl = [duz[i * nw:i * nw + nw] for i in range(len(wl))]
     out = []
     yan = step_parlak(hareket, t, bpm, tempo)
+    kn = konumlar(k) if renk_mod == "serit" else None
     for idx, ((h0, icinde), w) in enumerate(zip(hm, wl)):
-        out += dmx_nesne(profil, w, renk(h0, icinde and yan(idx), renk_mod, renkler or ("#3a86ff", "#c77dff", "#ff4fd8")))
+        rgb = (serit_renk(*kn[idx], renkler or ("#ff0000", "#ffffff", "#00a000")) if icinde and yan(idx) else (0, 0, 0)) if kn else \
+            renk(h0, icinde and yan(idx), renk_mod, renkler or ("#3a86ff", "#c77dff", "#ff4fd8"))
+        out += dmx_nesne(profil, w, rgb)
     return out
 
 
@@ -518,6 +541,8 @@ def _degerler(K, s, t, bolum_renk=None):
     p0 = {"_resim": s.get("resim"), "_t": t} if s.get("sekil") == "resim" and s.get("resim") else {}
     hm = harita(kr, s.get("sekil", "duz"), p0, t, hr, K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
     rr = resim_renkleri(kr, s, t, K.get("_bpm", 120)) if p0 and s.get("renk_mod") == "resim" else None
+    if s.get("renk_mod") == "serit":
+        rr = [serit_renk(x, y, s.get("renkler") or ["#ff0000", "#ffffff", "#00a000"], s.get("serit_yon", "x")) for x, y in konumlar(kr)]
     yan = step_parlak(s.get("hareket"), t, K.get("_bpm", 120), float(s.get("tempo") or 1))
     renkler = s.get("renkler") or ["#3a86ff", "#c77dff", "#ff4fd8"]
     mod = s.get("renk_mod") or "yukseklik"

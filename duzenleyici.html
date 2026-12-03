@@ -3402,7 +3402,7 @@ function cwEkrCiz(){const e=cwq('#cw_ekr');if(!e)return;e.innerHTML=CW.gec.lengt
 setTimeout(cwEkrCiz,0);
 // ---- Kinetik: winch'e asılı RGB toplar / 3 winch'li aynalar (onaylı kinetik taslağı). Şekil exe'de hesaplanır (kinetik.py ile aynı formüller) ----
 const KN={sec:null,t0:performance.now(),acik:false,raf:0,gor:'3d'};
-const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş',resim:'Resim / video'};
+const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş',egik:'Eğik düzlem',kivrim:'Kıvrım',resim:'Resim / video'};
 const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes',step:'Step',kaydir:'Kaydır',dondur:'Döndür'};
 function knVars(){D.kinetik=D.kinetik||{};const k=D.kinetik;
   const v={grup:'',tip:'',nesne:'top',dizilim:'kare',sutun:10,satir:10,aralik:0.5,alt:6,ayna_r:0.2,vmax:0.8,amax:0.5,es:{},sira:[],bolum:{}};for(const a in v)if(k[a]===undefined)k[a]=JSON.parse(JSON.stringify(v[a]));return k}
@@ -3414,6 +3414,8 @@ function knAski(n,r,don){const a=don*Math.PI/180;if(n==='cubuk')return [[-r*Math
 const KN_F={duz:(x,y,p)=>p.seviye??0.5,
   resim:(x,y,p)=>{const q=knResimNokta(p._resim,x,y,p._t||0,p);return q?q[0]:(p._resim?null:0.5)},
   dalga:(x,y,p)=>0.5+0.35*Math.sin(Math.PI*(p.dalga||1)*x+(p._faz||0)),
+  egik:(x,y,p)=>{const a=(p.aci??45)*Math.PI/180+(p._faz||0);return 0.5+0.38*(x*Math.cos(a)+y*Math.sin(a))/Math.SQRT2},
+  kivrim:(x,y,p)=>{const c=0.6*Math.sin(p._faz||0);return 0.12+0.76/(1+Math.exp(-(x-c)*4.5))},
   kure:(x,y)=>0.15+0.7*Math.sqrt(Math.max(0,1-Math.min(1,(x*x+y*y)/2))),
   spiral:(x,y,p)=>{const a=((Math.atan2(y,x)/(2*Math.PI))%1+1)%1,r=Math.hypot(x,y)/Math.SQRT2;return 0.1+0.8*(((a+r*1.5+(p._faz||0)/(2*Math.PI))%1+1)%1)},
   piramit:(x,y)=>0.15+0.7*(1-Math.max(Math.abs(x),Math.abs(y))),
@@ -3430,7 +3432,7 @@ function knResimNokta(R,x,y,t,p){const kl=(R&&R.kareler)||[];if(kl.length>1){con
 function knResimKare(R,x,y,n,p){const kl=(R&&R.kareler)||[];if(!kl.length)return null;const W=+R.g,H=+R.y;let u=(x+1)/2,v=(y+1)/2;
   if(p&&p._dondur){const a=p._dondur,du=u-.5,dv=v-.5;u=.5+du*Math.cos(a)-dv*Math.sin(a);v=.5+du*Math.sin(a)+dv*Math.cos(a);if(u<0||u>1||v<0||v>1)return null}
   if(p&&p._kay!=null)u=(((u+p._kay)%1)+1)%1;const px=Math.min(W-1,Math.max(0,Math.floor(u*W))),py=Math.min(H-1,Math.max(0,Math.floor(v*H))),b=knBayt(kl[n]),o=(py*W+px)*3;
-  let l=(0.299*b[o]+0.587*b[o+1]+0.114*b[o+2])/255;if(R.ters)l=1-l;return [0.1+0.8*l,[b[o],b[o+1],b[o+2]]]}
+  let l=(0.299*b[o]+0.587*b[o+1]+0.114*b[o+2])/255;if(R.ters)l=1-l;return [R.duz?(R.seviye??0.5):0.1+0.8*l,[b[o],b[o+1],b[o+2]]]}
 // resmi / videoyu ızgaranın en-boyuna göre küçültür (uzun kenar 64 piksel), video: fps ile en çok 48 kare
 async function knResimYukle(file,k,fps,enCok){const Y=knYer(k),xs=Y.map(p=>p[0]),ys=Y.map(p=>p[1]),gx=Math.max(...xs)-Math.min(...xs)||1,gy=Math.max(...ys)-Math.min(...ys)||1;
   const W=gx>=gy?64:Math.max(4,Math.round(64*gx/gy)),H=gx>=gy?Math.max(4,Math.round(64*gy/gx)):64,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});
@@ -3444,12 +3446,14 @@ function knParam(s,t){const bpm=+D.bpm||120,f=2*Math.PI*(t*bpm/60)/Math.max(0.25
   if(s.hareket==='kaydir')return {_kay:(((f/(2*Math.PI))%1)+1)%1};if(s.hareket==='dondur')return {_dondur:f};
   if(s.hareket==='step'){const c=(60/bpm)*Math.max(0.25,+s.tempo||1)/4,q=t/c,n=Math.ceil(q-1e-9)-1;return {_step:[((n%4)+4)%4,q-n],_sg:g}}
   return s.hareket==='kanat'?{_kanat:g*Math.sin(f)}:(s.hareket==='dalga'||s.hareket==='don')?{_faz:f}:s.hareket==='nefes'?{_nefes:0.1*g*Math.sin(f)}:{}}
-function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;if(s.sekil==='resim'){p._resim=s.resim;p._t=t}const rr=s.sekil==='resim'&&s.resim&&s.renk_mod==='resim';const hm=knKonum(k).map(([x,y,i,j,X,Y,don],idx)=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);let yan=true;if(p._step){const h=knStep(idx,p._step[0],p._step[1],p._sg);v+=h[0];yan=h[1]}const rgb=rr&&ic?(knResimNokta(s.resim,x,y,t,p)||[0,[0,0,0]])[1]:null;return {h:Math.min(1,Math.max(0,v)),ic,yan,rgb,i,j,X,Y,don,ex:0,ey:0}});
+function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;if(s.sekil==='resim'){p._resim=s.resim;p._t=t}const rr=s.sekil==='resim'&&s.resim&&s.renk_mod==='resim';const hm=knKonum(k).map(([x,y,i,j,X,Y,don],idx)=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);let yan=true;if(p._step){const h=knStep(idx,p._step[0],p._step[1],p._sg);v+=h[0];yan=h[1]}const rgb=rr&&ic?(knResimNokta(s.resim,x,y,t,p)||[0,[0,0,0]])[1]:s.renk_mod==='serit'?knSerit(x,y,s):null;return {h:Math.min(1,Math.max(0,v)),ic,yan,rgb,i,j,X,Y,don,ex:0,ey:0}});
   if(k.nesne!=='top'){const I=(i,j)=>Math.min(k.satir-1,Math.max(0,j))*k.sutun+Math.min(k.sutun-1,Math.max(0,i)),eg=s.egim||[0,0],yz=s.yuzey!==false&&s.hareket!=='step',M=35;
     hm.forEach(o=>{let gx=0,gy=0;if(yz){const a=hm[I(o.i-1,o.j)],b=hm[I(o.i+1,o.j)],c=hm[I(o.i,o.j+1)],d=hm[I(o.i,o.j-1)];gx=Math.atan((b.h-a.h)*k.alt/((b.X-a.X)||1))*180/Math.PI;gy=Math.atan((d.h-c.h)*k.alt/((d.Y-c.Y)||1))*180/Math.PI}
       o.ex=Math.max(-M,Math.min(M,(+eg[1]||0)+gx));o.ey=Math.max(-M,Math.min(M,(+eg[0]||0)+gy))})}
   return hm}
 const knHex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+// bayrak / şerit (kinetik.serit_renk ile aynı): renkler eşit şeritlere, yükseklikten bağımsız
+function knSerit(x,y,s){const R=s.renkler&&s.renkler.length?s.renkler:['#ff0000','#ffffff','#00a000'],u=s.serit_yon==='y'?(y+1)/2:(x+1)/2;return knHex(R[Math.min(R.length-1,Math.max(0,Math.floor(u*R.length)))])}
 function knRenk(h,s){const R=(s.renkler&&s.renkler.length?s.renkler:['#3a86ff','#c77dff','#ff4fd8']).map(knHex);if(s.renk_mod==='tek')return R[0];
   if(s.renk_mod==='bolum'){const b=(D.bolumler||[]).find(x=>x.ad===KN.sec);if(b&&b.renk)return knHex(b.renk)}
   const u=Math.min(1,Math.max(0,h))*(R.length-1),i=Math.min(R.length-2,Math.floor(u)),f=u-i;return R[i].map((c,n)=>Math.round(c+(R[i+1][n]-c)*f))}
@@ -3539,7 +3543,7 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    ${s.sekil==='resim'?`<div class="row"><label>Dosya</label><input id="kn_rf" type="file" accept="image/*,video/*" style="max-width:150px"></div>
    <div class="tag">${s.resim?`${q(s.resim.ad||'resim')} · ${s.resim.kareler.length>1?s.resim.kareler.length+' kare, '+s.resim.fps+' fps':'tek resim'} · ${s.resim.g}×${s.resim.y} piksel`:'Resim ya da kısa video seç: açık yerler aşağı iner, renkler resimden'}</div>
    <div class="row"><label>Video fps</label><select id="kn_fps">${[0.5,1,2,3,4,6,8].map(v=>`<option${+(s.resim_fps||2)===v?' selected':''}>${v}</option>`).join('')}</select><span class="tag">en çok 48 kare · motor yetişmezse uyarır</span></div>
-   <div class="row"><label>Yükseklik</label><span class="seg"><button data-rt="0" class="${!(s.resim&&s.resim.ters)?'on':''}">Açık renk aşağı</button><button data-rt="1" class="${s.resim&&s.resim.ters?'on':''}">Koyu aşağı</button></span></div>`:''}
+   <div class="row"><label>Yükseklik</label><span class="seg"><button data-rt="0" class="${!(s.resim&&(s.resim.ters||s.resim.duz))?'on':''}">Açık renk aşağı</button><button data-rt="1" class="${s.resim&&s.resim.ters&&!s.resim.duz?'on':''}">Koyu aşağı</button><button data-rt="d" class="${s.resim&&s.resim.duz?'on':''}" title="Toplar aynı yükseklikte kalır, resim yalnız ışıkla çizilir">Düz, yalnız ışık</button></span></div>`:''}
    <h4>Hareket</h4><div class="seg">${Object.entries(KN_HAREKET).map(([a,ad])=>`<button data-hr="${a}" class="${(s.hareket||'yok')===a?'on':''}">${ad}</button>`).join('')}</div>
    <div class="tag" id="kn_hz" style="color:#e2be3c;min-height:1.2em"></div>
    <div class="row"><label>Tempo</label><select id="kn_te">${[[0.5,'yarım vuruş'],[1,'her vuruş'],[2,'2 vuruş'],[4,'1 ölçü'],[8,'2 ölçü'],[16,'4 ölçü']].map(([v,ad])=>`<option value="${v}"${+s.tempo===v?' selected':''}>${ad}</option>`).join('')}</select></div>
@@ -3547,8 +3551,9 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    <div class="row"><label>Geçiş</label><input id="kn_gc" type="number" step="0.5" min="0" value="${s.gecis}"><span class="tag">sn (önceki bölümden)</span></div>
    ${k.nesne!=='top'?`<div class="row"><label>Yüzey</label><span class="seg"><button data-yz="1" class="${s.yuzey!==false?'on':''}" title="Nesneler şeklin yüzeyine göre eğilir (dalganın üstünde yatar)">Yüzeyi takip et</button><button data-yz="0" class="${s.yuzey===false?'on':''}">Düz kalsın</button></span></div>`:''}
    ${k.nesne!=='top'?`<div class="row"><label>Eğim</label><input id="kn_e1" type="number" step="5" value="${s.egim[0]}"><span class="tag">öne</span><input id="kn_e2" type="number" step="5" value="${s.egim[1]}"><span class="tag">yana °</span></div>`:''}
-   <h4>Renk</h4><div class="seg">${[['yukseklik','Yüksekliğe göre'],['tek','Tek renk'],['bolum','Bölüm rengi'],...(s.sekil==='resim'?[['resim','Resmin rengi']]:[])].map(([a,ad])=>`<button data-rm="${a}" class="${s.renk_mod===a?'on':''}">${ad}</button>`).join('')}</div>
-   <div class="row">${s.renkler.map((c,i)=>`<input type="color" data-rk="${i}" value="${q(c)}">`).join('')}</div>
+   <h4>Renk</h4><div class="seg">${[['yukseklik','Yüksekliğe göre'],['tek','Tek renk'],['bolum','Bölüm rengi'],['serit','Bayrak / şerit'],...(s.sekil==='resim'?[['resim','Resmin rengi']]:[])].map(([a,ad])=>`<button data-rm="${a}" class="${s.renk_mod===a?'on':''}">${ad}</button>`).join('')}</div>
+   <div class="row">${s.renkler.map((c,i)=>`<input type="color" data-rk="${i}" value="${q(c)}">`).join('')}${s.renk_mod==='serit'?`<button id="kn_r_ek" title="Şerit ekle">+</button>${s.renkler.length>1?'<button id="kn_r_sil" title="Son şeridi çıkar">−</button>':''}`:''}</div>
+   ${s.renk_mod==='serit'?`<div class="row"><label>Şeritler</label><span class="seg"><button data-sy="x" class="${s.serit_yon!=='y'?'on':''}">Soldan sağa</button><button data-sy="y" class="${s.serit_yon==='y'?'on':''}">Arkadan öne</button></span></div>`:''}
    <h4>Gönderim</h4><div class="tag" style="line-height:1.5">MA3: her bölüm bir giriş cue'su (geçiş süresiyle), hareket 4 cue'yla döner (çeyrek turda bir; kaydır / döndür 8, video her kare bir cue), hepsi timecode'a bağlanır. Motor sınırını aşan hareket gönderirken uyarılır.</div>
    <div class="row" style="margin-top:8px"><button id="kn_kop" title="Bu bölümün ayarını bütün bölümlere kopyala">Hepsine kopyala</button><button id="kn_gon" class="main">MA3'e gönder</button></div></div>`;
   const ch=(f)=>{try{snapshot()}catch(_){}f();dirty=true;knPanel()};
@@ -3568,9 +3573,12 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
   el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>ch(()=>s.renk_mod=b.dataset.rm));
   el.querySelectorAll('[data-rk]').forEach(x=>x.onchange=()=>ch(()=>s.renkler[+x.dataset.rk]=x.value));
   el.querySelector('#kn_te').onchange=e=>ch(()=>s.tempo=+e.target.value);
-  if(el.querySelector('#kn_rf')){el.querySelector('#kn_rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{msg('Resim hazırlanıyor…',2000);const R=await knResimYukle(f,k,+(s.resim_fps||2),48);ch(()=>{R.ters=!!(s.resim&&s.resim.ters);s.resim=R;if(!s.renk_mod||s.renk_mod==='yukseklik')s.renk_mod='resim'})}catch(x){msg('Resim / video okunamadı: '+x.message,5000)}};
+  if(el.querySelector('#kn_rf')){el.querySelector('#kn_rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{msg('Resim hazırlanıyor…',2000);const R=await knResimYukle(f,k,+(s.resim_fps||2),48);ch(()=>{R.ters=!!(s.resim&&s.resim.ters);R.duz=!!(s.resim&&s.resim.duz);s.resim=R;if(!s.renk_mod||s.renk_mod==='yukseklik')s.renk_mod='resim'})}catch(x){msg('Resim / video okunamadı: '+x.message,5000)}};
     el.querySelector('#kn_fps').onchange=e=>ch(()=>{s.resim_fps=+e.target.value;if(s.resim&&s.resim.kareler.length>1)msg('fps değişti: videoyu yeniden seç ki kareler buna göre alınsın',5000)});
-    el.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>ch(()=>{if(s.resim)s.resim.ters=b.dataset.rt==='1'}))}
+    el.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>ch(()=>{if(s.resim){s.resim.duz=b.dataset.rt==='d';s.resim.ters=b.dataset.rt==='1'}}))}
+  el.querySelectorAll('[data-sy]').forEach(b=>b.onclick=()=>ch(()=>s.serit_yon=b.dataset.sy));
+  if(el.querySelector('#kn_r_ek'))el.querySelector('#kn_r_ek').onclick=()=>ch(()=>s.renkler.push('#ffffff'));
+  if(el.querySelector('#kn_r_sil'))el.querySelector('#kn_r_sil').onclick=()=>ch(()=>s.renkler.pop());
   el.querySelector('#kn_ge').oninput=e=>{s.genlik=+e.target.value;dirty=true};
   el.querySelector('#kn_gc').onchange=e=>ch(()=>s.gecis=Math.max(0,+e.target.value||0));
   if(el.querySelector('#kn_e1')){el.querySelector('#kn_e1').onchange=e=>ch(()=>s.egim[0]=+e.target.value||0);el.querySelector('#kn_e2').onchange=e=>ch(()=>s.egim[1]=+e.target.value||0)}

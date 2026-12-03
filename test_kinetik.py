@@ -207,3 +207,27 @@ def test_resim_ve_video():
     assert adim > 1.0 and any(f"CueInFade {adim:.2f}" in x for x in kl)
     # renk resimden: mavi karede R=0 G=0 B=100
     assert any(",0.0,0.0,100.0}" in x for x in kl)
+
+
+def test_egik_kivrim_serit_duz_resim():
+    kr = k.kurulum(10, 10)
+    hm = k.harita(kr, "egik")
+    # eğik düzlem: köşeden köşeye düzgün artar, düz yüzey (komşu farkları eşit)
+    assert hm[0][0] != hm[-1][0] and abs((hm[1][0] - hm[0][0]) - (hm[2][0] - hm[1][0])) < 1e-9
+    h0 = k.harita(kr, "egik", hareket="don", t=0)[0][0]
+    h1 = k.harita(kr, "egik", hareket="don", t=0.25, bpm=120, tempo=1)[0][0]
+    assert abs(h0 - h1) > 0.05  # dön: eğim yönü döner
+    kv = k.harita(kr, "kivrim")
+    assert kv[0][0] < 0.25 and kv[9][0] > 0.75  # sol tavanda, sağ aşağı kıvrık
+    # bayrak: 3 şerit soldan sağa
+    assert k.serit_renk(-0.9, 0, ["#ff0000", "#ffffff", "#00a000"]) == (255, 0, 0)
+    assert k.serit_renk(0.9, 0, ["#ff0000", "#ffffff", "#00a000"]) == (0, 160, 0)
+    # yalnız ışıkla çizim: resim düz, yükseklik sabit
+    R = _resim_R([[255, 255, 255] * 4 + [0, 0, 0] * 4])
+    R["duz"] = True
+    assert k.resim_nokta(R, -0.9, -0.9)[0] == k.resim_nokta(R, 0.9, 0.9)[0] == 0.5
+    data = {"parca": "F", "bpm": 120, "bolumler": [{"ad": "A", "bas": 0, "bit": 8}],
+            "kinetik": {"sutun": 3, "satir": 1, "es": {"W": "winch", "R": "r", "G": "g", "B": "b"}, "sira": ["1", "2", "3"],
+                        "bolum": {"A": {"sekil": "egik", "renk_mod": "serit", "renkler": ["#ff0000", "#ffffff", "#00a000"]}}}}
+    kl, _ = k.ma3_komutlari(data, 101)
+    assert any("{1," in x and ",100.0,0.0,0.0}" in x and ",0.0,62.7,0.0}" in x for x in kl)
