@@ -3424,7 +3424,10 @@ const KN_STA=[[1,1],[1,0],[0,1],[0,0]],KN_STB=[[0,0],[-1,1],[-1,0],[0,1]];
 function knStep(idx,n,u,g){const S=idx%2?KN_STB:KN_STA,a=S[(n+3)%4][0],b=S[n][0],e=u*u*(3-2*u);return [-0.15*g*(a+(b-a)*e),!!S[n][1]]}
 // resim / video (kinetik.resim_nokta ile aynı): parlaklık -> yükseklik, piksel -> renk; y -1 (arka) = resmin üstü
 const KN_B64=new Map();function knBayt(b){let a=KN_B64.get(b);if(!a){a=Uint8Array.from(atob(b),c=>c.charCodeAt(0));if(KN_B64.size>300)KN_B64.clear();KN_B64.set(b,a)}return a}
-function knResimNokta(R,x,y,t,p){const kl=(R&&R.kareler)||[];if(!kl.length)return null;const W=+R.g,H=+R.y,n=kl.length>1?Math.floor(t*(+R.fps||1)+1e-9)%kl.length:0;let u=(x+1)/2,v=(y+1)/2;
+// önizlemede video kareleri arası yumuşak geçer (MA3'te cue fade'i gibi, motor da öyle gider)
+function knResimNokta(R,x,y,t,p){const kl=(R&&R.kareler)||[];if(kl.length>1){const f=t*(+R.fps||1),n=Math.floor(f+1e-9),a=f-n,A=knResimKare(R,x,y,n%kl.length,p),B=knResimKare(R,x,y,(n+1)%kl.length,p);
+    if(!A||!B)return A||B;return [A[0]+(B[0]-A[0])*a,A[1].map((c,i)=>Math.round(c+(B[1][i]-c)*a))]}return knResimKare(R,x,y,0,p)}
+function knResimKare(R,x,y,n,p){const kl=(R&&R.kareler)||[];if(!kl.length)return null;const W=+R.g,H=+R.y;let u=(x+1)/2,v=(y+1)/2;
   if(p&&p._dondur){const a=p._dondur,du=u-.5,dv=v-.5;u=.5+du*Math.cos(a)-dv*Math.sin(a);v=.5+du*Math.sin(a)+dv*Math.cos(a);if(u<0||u>1||v<0||v>1)return null}
   if(p&&p._kay!=null)u=(((u+p._kay)%1)+1)%1;const px=Math.min(W-1,Math.max(0,Math.floor(u*W))),py=Math.min(H-1,Math.max(0,Math.floor(v*H))),b=knBayt(kl[n]),o=(py*W+px)*3;
   let l=(0.299*b[o]+0.587*b[o+1]+0.114*b[o+2])/255;if(R.ters)l=1-l;return [0.1+0.8*l,[b[o],b[o+1],b[o+2]]]}
