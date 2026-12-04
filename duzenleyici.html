@@ -338,7 +338,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <button id="undo" title="Ctrl+Z">Geri al</button>
   <button id="save">Kaydet</button>
   <span class="sep"></span>
-  <span class="zgrp"><button id="zm" title="Uzaklaştır (Ctrl + tekerlek de olur)">−</button><input id="zoom" type="range" min="0" max="1000" value="500" title="Yakınlık" style="vertical-align:middle;width:80px"><button id="zp" title="Yakınlaştır">+</button><button id="zf" title="Bütün şarkıyı ekrana sığdır">Sığdır</button></span>
+  <span class="zgrp"><button id="zm" title="Uzaklaştır (fare tekeri de olur: imlecin altına)">−</button><input id="zoom" type="range" min="0" max="1000" value="500" title="Yakınlık" style="vertical-align:middle;width:80px"><button id="zp" title="Yakınlaştır">+</button><button id="zf" title="Bütün şarkıyı ekrana sığdır">Sığdır</button></span>
   <span class="bosluk"></span>
   <label class="btn canli" id="canlil" title="Live açık: şeritte yaptığın her değişiklik (yeni sequence'lar dahil) kaydedilir ve hemen masaya gider. Kapalı (offline): değişiklikler birikir, 'MA3'e gönder' ile paket halinde gider."><input type="checkbox" id="canli"> Live</label>
   <button id="upd" title="Yalnız değişenleri gönderir (cue, renk, sıra). Değişen yoksa bir şey gitmez.">⟳ Update</button>
@@ -363,7 +363,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
   </div>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · C basılı tut (ya da Ctrl) + vuruşu sürükle: kopyala · MA3'e gidende Ctrl + tık / Shift + tık: çok şerit seç, Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Bölümler satırında çift tık: bölümün adını değiştir, 🎨: bölüm renkleri · Ctrl + tekerlek: yakınlaştır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · C basılı tut (ya da Ctrl) + vuruşu sürükle: kopyala · MA3'e gidende Ctrl + tık / Shift + tık: çok şerit seç, Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Bölümler satırında çift tık: bölümün adını değiştir, 🎨: bölüm renkleri · Teker: imlecin altına yakınlaştır / uzaklaştır, Alt + teker: aşağı yukarı kaydır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="lwayr" title="Sürükle: şerit adları sütununu genişlet / daralt · çift tık: varsayılan"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -1427,7 +1427,8 @@ function zoomTo(v,x){v=Math.min(ZMAX,Math.max(zMin(),v));if(x==null){const px=X(
 cv.addEventListener('wheel',ev=>{const r=cv.getBoundingClientRect();
   if(ev.shiftKey&&!ev.ctrlKey&&!ev.metaKey){const y=ev.clientY-r.top,o=bandOff()+H.zc+H.ruler+H.sec;if(y>=o&&y<o+H.wave){ev.preventDefault();
     DALGA_G=Math.min(16,Math.max(.5,DALGA_G*((ev.deltaY||ev.deltaX)<0?1.25:1/1.25)));try{localStorage.setItem('ed_dalga_g',DALGA_G)}catch(_){}draw();msg('Dalga yüksekliği ×'+DALGA_G.toFixed(1),1200);return}}
-  if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();
+  /* fare tekeri: imlecin altındaki yere zoom (ileri: yakın, geri: uzak). Alt+teker: aşağı / yukarı kaydırma, Shift+teker: yana kaydırma */
+  if(ev.altKey||ev.shiftKey||!ev.deltaY)return;ev.preventDefault();
   zoomTo(pps*(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left)},{passive:false});
 $('#zm').onclick=()=>zoomTo(pps/1.5);$('#zp').onclick=()=>zoomTo(pps*1.5);$('#zf').onclick=()=>{zoomTo(zMin(),0);sc.scrollLeft=(PAD-1)*pps;draw()};
 sc.addEventListener('scroll',draw);window.addEventListener('resize',()=>D&&resize());
@@ -1737,7 +1738,7 @@ function otoKoy(v,neden){if(OTO===v)return;OTO=v;const b=$('#b_oto');b.classList
   if(v){const t=caliyorMu()&&typeof TAKIP!=='undefined'&&TAKIP&&TAKIP.cal?oynT():au.currentTime,x=X(t);if(x<0||x>sc.clientWidth)sc.scrollLeft=Math.max(0,SX(t)-sc.clientWidth*.15);draw()}
   else if(neden)msg('Takip durdu ('+neden+'). Açmak için ⇥ Takip ya da F',2500)}
 $('#b_oto').classList.add('on');$('#b_oto').onclick=()=>otoKoy(!OTO);
-cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey&&caliyorMu())otoKoy(false,'elle kaydırdın')},{passive:true});
+cv.addEventListener('wheel',ev=>{if((ev.altKey||ev.shiftKey)&&caliyorMu())otoKoy(false,'elle kaydırdın')},{passive:true});
 sc.addEventListener('pointerdown',ev=>{if(ev.target===sc&&caliyorMu())otoKoy(false,'elle kaydırdın')});
 au.addEventListener('play',()=>{if(!OTO)otoKoy(true)});
 au.onplay=()=>{if(SETCAL){au.pause();return}$('#play').textContent='❚❚ Durdur';syncCh(true);tick()};au.onpause=()=>{DINLE_SON=null;if(DONGU)donguDur();if(!SETCAL)$('#play').textContent='▶ Çal';syncCh(true);draw()};
