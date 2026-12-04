@@ -3128,8 +3128,8 @@ function cwKur(){const y=cwq('#cw_y');let h='';
     /* dış halka = ince (fine, 1/10 adım), iç düğme = kaba; MA3 encoder'ı gibi */
     /* bölge: 0 = orta (PUSH), 1 = onun dışı (kaba), 2 = en dış halka (fine) */const bol=e=>{const r=d.getBoundingClientRect(),q=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))/(r.width/2);return q<.42?0:q<.8?1:2},dis=e=>bol(e)===2;
     d.onmousemove=e=>{const b=bol(e);d.classList.toggle('ince',b===2);d.classList.toggle('push',b===0)};d.onmouseleave=()=>d.classList.remove('ince','push');
-    d.onwheel=e=>{e.preventDefault();cwEnc(i,(e.deltaY<0?1:-1)*(dis(e)||e.altKey?.1:1))};
-    d.onmousedown=e=>{e.preventDefault();if(bol(e)===0){cwPush(i);return}const k=dis(e)?.1:1;let y0=e.clientY,top=0;const W=d.ownerDocument.defaultView,mv=ev=>{top+=(y0-ev.clientY)/6;y0=ev.clientY;const n=Math.trunc(top);if(n){top-=n;cwEnc(i,n*k,ev.shiftKey)}},
+    d.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();if(!e.deltaY)return;cwEnc(i,(e.deltaY<0?1:-1)*(dis(e)||e.altKey?.1:1))},{passive:false});d.addEventListener('auxclick',e=>e.preventDefault());
+    d.onmousedown=e=>{e.preventDefault();if(e.button===1||bol(e)===0){cwPush(i);return}/* tekerleğe basmak (orta tuş) = PUSH */const k=dis(e)?.1:1;let y0=e.clientY,top=0;const W=d.ownerDocument.defaultView,mv=ev=>{top+=(y0-ev.clientY)/6;y0=ev.clientY;const n=Math.trunc(top);if(n){top-=n;cwEnc(i,n*k,ev.shiftKey)}},
       mu=()=>{W.removeEventListener('mousemove',mv);W.removeEventListener('mouseup',mu)};W.addEventListener('mousemove',mv);W.addEventListener('mouseup',mu)}});
   y.querySelectorAll('.t[data-push]').forEach(d=>d.onmousedown=e=>{e.preventDefault();cwPush(+d.dataset.push,e.shiftKey)});cwEncCiz();
   y.querySelectorAll('.t[data-i]').forEach(d=>{d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])};d.onmouseup=d.onmouseleave=()=>{const T=CW_TUS[+d.dataset.i];if(T[5]==='X')cwTus(T,false)}});cwSatir();cwOlcek()}
