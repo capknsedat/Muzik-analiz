@@ -579,3 +579,11 @@ def test_cihaz_parca_ve_lua():
     assert len(L) <= 2 and all(len(x) < 1830 for x in L) and "Cmd('Step '..(B+s))" in L[0]
     L2 = e._kare_lua([(1, 2, 3)] * 300)
     assert len(L2) > 1 and L2[1].startswith('Lua "local B=') and all(len(x) < 1830 for x in L2)
+
+
+def test_dolma_cihaz_siniri():
+    """Dolup boşalma 20 Jolt Bar'da: Birim 5 / 10 -> 20 parça (her parça bir bar); Birim 6 bara oturmaz, eski bölme."""
+    import efekt as e
+    fx = [{"fid": f"{3001 + b}.{c + 1}", "x": b * 32 + c, "y": 0} for b in range(20) for c in range(32)]
+    assert e._cihaz_blok_K(fx, "x", 5) == 20 and e._cihaz_blok_K(fx, "x", 10) == 20 and e._cihaz_blok_K(fx, "x", 4) == 20
+    assert e._cihaz_blok_K(fx, "x", 6) is None

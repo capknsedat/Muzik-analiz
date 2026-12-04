@@ -2058,8 +2058,24 @@ def dolma_hucreleri(g, k):
     a = "y" if k.get("eksen") == "Y" else "x"
     n = len({float(f.get(a) or 0) for f in fx})
     n = n if 1 < n < len(fx) else len(fx)  # matris: sütun sayısı
-    K = _esit_K(n, B) if n > GECIS_HUCRE else (max(B, (n // B) * B) if n >= B else n)
+    K = _cihaz_blok_K(fx, a, B) or (_esit_K(n, B) if n > GECIS_HUCRE else (max(B, (n // B) * B) if n >= B else n))
     return _sutun_bol(fx, a, K)
+
+
+def _cihaz_blok_K(fx, a, B):
+    """Dolma / dolup boşalma birden çok cihazın hücrelerinde: parçalar hem cihaz sınırına oturur hem Blok'un katı olur
+    (20 Jolt Bar, Birim 5 / 10 / 20 -> 20 parça, her parça bir bar). Oturmuyorsa None (eski bölme)."""
+    S = _cihaz_K(fx, a)
+    if not S:
+        return None
+    sut = {}
+    for f in fx:
+        sut.setdefault(float(f.get(a) or 0), set()).add(str(f["fid"]).split(".")[0])
+    seg = len({frozenset(v) for v in sut.values()})  # cihaz (sütun grubu) sayısı
+    c = len(sut) // seg
+    aday = {seg * m for m in range(1, c + 1) if c % m == 0} | {d for d in range(1, seg + 1) if seg % d == 0}
+    aday = [K for K in aday if K % B == 0 and B <= K <= max(GECIS_HUCRE, seg)]
+    return max(aday) if aday else None
 
 
 def dolma_komutlari(k, g, dimmer=False, fn=None):
