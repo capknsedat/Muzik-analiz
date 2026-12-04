@@ -953,8 +953,12 @@ def cue_preset_komutlari(gruplar, no, seq, cue=1, ad="", havuz=21, recipe=True):
     if not cue.replace(".", "", 1).isdigit():
         cue = "1"
     sec = [x for x in (_grup_komutu(g) for g in gruplar) if x]
-    # grup yoksa (masadaki All preset sürüklendi): "Preset 21.x" kendi fikstürlerini seçip çağırır
-    h = _all_havuz(havuz)
+    # grup yoksa (masadaki preset sürüklendi): "Preset h.x" kendi fikstürlerini seçip çağırır. Havuz: All 21-25 ya da
+    # masadan kutuya alınan Dimmer / Position / Gobo / Color / Beam ... (1-20)
+    try:
+        h = int(havuz) if 1 <= int(havuz) <= 25 else 21
+    except (TypeError, ValueError):
+        h = 21
     cag = f"At Preset {h}.{int(no)}" if sec else f"Preset {h}.{int(no)}"
     out = ["ClearAll"] + ([" + ".join(sec)] if sec else []) + [cag,
                                                                 f"Store Sequence {seq} Cue {cue} /o /nc"]
@@ -2256,3 +2260,26 @@ def show_preset_komutlari(kutular, bpm, speed_master=None):
         out += kutu_preset_komutlari(k.get("katmanlar") or [], bpm, int(k["preset"]), k.get("ad") or "", speed_master,
                                      k.get("temel"), havuz=k.get("havuz") or 21)
     return out
+
+
+def preset_mod_komutlari(havuz, no, mod):
+    """Masadaki preset'i Universal ya da Global yapar (başka fikstür / tipte de çalışsın): preset programmer'a alınır,
+    /ForceUniversal ya da /ForceGlobal ile kendi üstüne yeniden kaydedilir (selective veri silinir)."""
+    h, n = int(havuz), int(no)
+    secenek = {"universal": "/ForceUniversal", "global": "/ForceGlobal"}.get(str(mod).lower())
+    if not secenek or not (1 <= h <= 25) or n < 1:
+        return []
+    return ["ClearAll", f"SelFix Preset {h}.{n}", f"At Preset {h}.{n}", f"Store Preset {h}.{n} {secenek} /o /nc", "ClearAll"]
+
+
+def preset_kopya_komutlari(havuz, no, hedef_havuz, hedef_no, mod="", ad=""):
+    """Masadaki bir preset'i (Dimmer / Position / Color ...) All preset havuzuna kopyalar: programmer'a alınır, hedefe
+    kaydedilir (mod: '' olduğu gibi, global / universal: /ForceGlobal, /ForceUniversal)."""
+    h, n, hh, hn = int(havuz), int(no), _all_havuz(hedef_havuz), int(hedef_no)
+    if not (1 <= h <= 25) or n < 1 or hn < 1:
+        return []
+    sec = {"universal": " /ForceUniversal", "global": " /ForceGlobal"}.get(str(mod or "").lower(), "")
+    out = ["ClearAll", f"SelFix Preset {h}.{n}", f"At Preset {h}.{n}", f"Store Preset {hh}.{hn}{sec} /o /nc"]
+    if _ad30(ad):
+        out.append(f'Label Preset {hh}.{hn} "{_ad30(ad)}"')
+    return out + ["ClearAll"]

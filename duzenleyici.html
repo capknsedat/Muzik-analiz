@@ -279,7 +279,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #krp b.t{color:#ffd166;display:block;margin-bottom:4px}#krp .r{display:flex;gap:8px;margin-top:9px;justify-content:flex-end}
 
 #ef_apoz .apc,#ef_grad .apc{display:inline-flex;gap:5px;align-items:center;border:1px solid #444;background:#161616;color:#bbb;border-radius:14px;padding:2px 10px;font-size:13px;cursor:pointer}#ef_apoz .apc.on,#ef_grad .apc.on{border-color:#e9c46a;background:#3a3110;color:#ffe08a}#ef_apoz .apc small,#ef_grad .apc small{color:#a8a8a8}
-#ef_apoz .aps{border:1px dashed #555;border-radius:4px;padding:2px 7px;background:#141414;font-size:12px;color:#b4b4b4;cursor:default}#ef_apoz .aps b{color:#666}#ef_apoz .aps.dolu{border-style:solid;border-color:#e9c46a;background:#2a2410}#ef_apoz .aps.dolu b{color:#e9c46a}#ef_apoz .aps.prhedef{outline:2px solid #4cc9f0}
+#ef_kt.prhedef,#kt.prhedef{outline:2px dashed #e2be3c;outline-offset:-2px}#ef_apoz .aps{border:1px dashed #555;border-radius:4px;padding:2px 7px;background:#141414;font-size:12px;color:#b4b4b4;cursor:default}#ef_apoz .aps b{color:#666}#ef_apoz .aps.dolu{border-style:solid;border-color:#e9c46a;background:#2a2410}#ef_apoz .aps.dolu b{color:#e9c46a}#ef_apoz .aps.prhedef{outline:2px solid #4cc9f0}
 #ef_apoz .apfp,#ef_grad .apfp{border:1px solid #333;background:#151515;border-radius:3px;padding:2px 7px;font-size:12px;cursor:pointer;color:#bbb}#ef_apoz .apfp.on,#ef_grad .apfp.on{border-color:#e9c46a;background:#2a2410;color:#ffe08a}#ef_apoz .apa{display:grid;grid-template-columns:1fr 1fr;gap:4px}#ef_apoz .apa div{border:1px solid #333;background:#151515;border-radius:3px;padding:4px 7px;font-size:12.5px;cursor:pointer}#ef_apoz .apa div.on{border-color:#e9c46a;background:#2a2410}
 #ef_apoz .apl{display:grid;grid-template-columns:96px 1fr 40px;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}#ef_apoz .apl input{width:100%;margin:0}#ef_apoz .apv span{border:1px solid #444;border-radius:3px;padding:2px 8px;color:#c2c2c2;font-size:12.5px;cursor:pointer}#ef_apoz .apv span.on{border-color:#e9c46a;color:#ffe08a}
 #ef_gruplar .yet{display:block;white-space:normal;font-size:11.5px;color:var(--acc);opacity:.85;margin-top:1px}
@@ -3088,7 +3088,21 @@ function ktCizListe(){ktCizKonsol();const el=$('#kt');if(!el)return;
     d.ondragstart=e=>{KT.suruk=KT.liste[i];d.classList.add('surukle');try{e.dataTransfer.setData('text/plain','kutu:'+i);e.dataTransfer.effectAllowed='copy'}catch(_){}};
     d.ondragend=()=>{KT.suruk=null;KT.hedef=null;d.classList.remove('surukle');draw()};
     d.ondblclick=()=>{const a=prompt('Kutunun adı',KT.liste[i].ad||'');if(a!=null&&a.trim()){KT.liste[i].ad=a.trim().slice(0,30);ktKaydet()}};
-    d.oncontextmenu=e=>{e.preventDefault();if(confirm(`"${KT.liste[i].ad}" kutusu silinsin mi?`)){KT.liste.splice(i,1);ktKaydet()}}})}
+    d.oncontextmenu=e=>ktMenu(e,i)})}
+// kutu sağ tık: masadaki preset'i Universal / Global yap (başka fikstürde de çalışsın), sil
+function ktMenu(e,i){e.preventDefault();const k=KT.liste[i];if(!k)return;const pm=k.preset?(+k.havuz||21)+'.'+k.preset:'';
+  const mod=async m=>{const {ok,j}=await efPost('efekt',{islem:'preset_mod',havuz:+k.havuz||21,no:+k.preset,mod:m});if(!ok){msg('Yazılamadı: '+(j.hata||''),5000);return}k.mod=m;ktKaydet();msg(`Preset ${pm} ${m==='universal'?'Universal':'Global'} yapıldı`,3500)};
+  sagMenu(e,[[k.ad||'Kutu',null,'b'],pm?['Preset '+pm+' → Universal yap (her fikstürde)',()=>mod('universal')]:null,pm?['Preset '+pm+' → Global yap (aynı tip cihazda)',()=>mod('global')]:null,
+    ['Adını değiştir',()=>{const a=prompt('Kutunun adı',k.ad||'');if(a!=null&&a.trim()){k.ad=a.trim().slice(0,30);ktKaydet()}}],['Sil…',()=>{if(confirm(`"${k.ad}" kutusu silinsin mi?`)){KT.liste.splice(i,1);ktKaydet()}},'t']].filter(Boolean))}
+// masanın preset havuzundan kutuya: preset'i tut, Kutular'a bırak -> o preset'i çağıran kutu (havuz + no)
+function ktPresetBirak(el){if(!el||el._prb)return;el._prb=true;
+  el.addEventListener('dragover',e=>{if(!PR_SURUK)return;e.preventDefault();el.classList.add('prhedef')});el.addEventListener('dragleave',()=>el.classList.remove('prhedef'));
+  el.addEventListener('drop',async e=>{const v=PR_SURUK||(e.dataTransfer&&e.dataTransfer.getData('text/plain'));const m=/^P(\d+)\.(\d+)$/.exec(v||'');el.classList.remove('prhedef');if(!m)return;e.preventDefault();PR_SURUK=null;
+    const h=+m[1],n=+m[2],p=(EF.presetler||[]).find(x=>+x.havuz===h&&+x.no===n),ad=((p&&p.ad)||((PR_HAVUZ[h]||'Preset')+' '+n)).slice(0,30);
+    if(!KT.yuklendi){KT.yuklendi=true;try{const r=await efPost('efekt',{islem:'kutu_liste'});if(r.ok)KT.liste=r.j.kutular||[]}catch(_){}}
+    if(KT.liste.some(k=>+k.preset===n&&(+k.havuz||21)===h)){msg('Bu preset zaten kutuda: '+ad,3000);return}
+    KT.liste.push({id:Math.random().toString(16).slice(2,12),ad,renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:[],temel:null,tarih:Date.now(),preset:n,havuz:h,gruplar:[],kaynak:'masa'});
+    await ktKaydet();msg(`📦 ${ad} (${h}.${n}) kutuya alındı · sağ tık: Universal / Global yap`,4000)})}
 // Kutu sürüklenirken altındaki vuruş: yalnız MA3'E GİDEN satırları
 function ktHedefBul(ev){const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=LY(ev.clientY-r.top),h=hit0(x,y);
   if(!h||!h.s||h.s.bulgu||!h.e)return null;return {s:h.s,e:h.e,li:h.li}}
@@ -3143,6 +3157,9 @@ $('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false
   KT.liste.push(k);if(await ktKaydet()){efLog(`📦 "${k.ad}" kutuya kaydedildi (${L.length} katman${k.preset?', Preset 21.'+k.preset:''}). Timeline'da 📦 Kutular'dan cue'ya sürükle.`);if(!KT.acik)ktAc(true)}};
 // show hafızası: All preset'e kaydedilen her şey kutu olarak da saklanır (efektin tarifi + grupları + preset yeri).
 // Başka mekânda gruplar değişince exe All preset'i kutudan yeniden yazar (Show taşı), cue'lar recipe ile Cook olur.
+async function ktMasaKutu(no,ad,H,kaynak,mod){if(!KT.yuklendi){KT.yuklendi=true;try{const r=await efPost('efekt',{islem:'kutu_liste'});if(r.ok)KT.liste=r.j.kutular||[]}catch(_){}}
+  KT.liste=KT.liste.filter(x=>!(+x.preset===+no&&(+x.havuz||21)===+H));
+  KT.liste.push({id:Math.random().toString(16).slice(2,12),ad,renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:[],temel:null,tarih:Date.now(),preset:+no,havuz:+H,gruplar:[],kaynak:'masa:'+kaynak,mod:mod||''});await ktKaydet()}
 async function ktPresetKutu(no,ad,H){try{const L=efKatmanlar().filter(k=>k.acik!==false),TM=(typeof progTemel==='function')?progTemel():null;if(!L.length&&!TM)return;
   if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
   const vars=(L.map(ktKatAd).join(' + ')||(TM?TM.prog.map(x=>x.presetler.join(' ')).join(' · '):'')).slice(0,30);
@@ -3338,8 +3355,8 @@ $('#ef_vid').onclick=()=>{if(!VIDEO_URL){msg('Bu şarkının videosu yok',2500);
 // ---- Konsol'da kutular: sürükle → üstteki müzik şeridine bırak; şerit (sequence) ve en yakın vuruş sorulur ----
 function ktCizKonsol(){const el=$('#ef_kt');if(!el)return;if(!KT.yuklendi){KT.yuklendi=true;ktYukle();return}
   el.innerHTML=KT.liste.length?KT.liste.map((k,i)=>{const g=[...new Set((k.katmanlar||[]).map(x=>x.grup).concat(((k.temel||{}).prog||[]).map(x=>x.grup)).filter(Boolean))].join(', ');
-    return `<div class="ktk" draggable="true" data-i="${i}" style="--kr:${k.renk||'#c77dff'}"><b>${k.ad||'Kutu'}${k.preset?' <span style="color:#9aa0aa;font-weight:400">P21.'+k.preset+'</span>':''}</b><span>${g||'grup yok'}</span></div>`}).join(''):'<div class="note" style="margin:0">Henüz kutu yok. Programmer → 📦 Kutuya kaydet.</div>';
-  el.querySelectorAll('.ktk').forEach(d=>{const i=+d.dataset.i;d.ondragstart=e=>{KT.suruk=KT.liste[i];try{e.dataTransfer.setData('text/plain','kutu:'+i);e.dataTransfer.effectAllowed='copy'}catch(_){}};d.ondragend=()=>{KT.suruk=null;KT.tlT=null;$('#ef_tl').classList.remove('hedef')}})}
+    return `<div class="ktk" draggable="true" data-i="${i}" style="--kr:${k.renk||'#c77dff'}"><b>${k.ad||'Kutu'}${k.preset?' <span style="color:#9aa0aa;font-weight:400">P'+(k.havuz||21)+'.'+k.preset+(k.mod?' · '+(k.mod==='universal'?'U':'G'):'')+'</span>':''}</b><span>${g||(k.kaynak==='masa'?'masadan':'grup yok')}</span></div>`}).join(''):'<div class="note" style="margin:0">Henüz kutu yok. Programmer → 📦 Kutuya kaydet ya da aşağıdaki preset havuzundan bir preset\'i buraya sürükle.</div>';
+  el.querySelectorAll('.ktk').forEach(d=>{const i=+d.dataset.i;d.oncontextmenu=e=>ktMenu(e,i);d.ondragstart=e=>{KT.suruk=KT.liste[i];try{e.dataTransfer.setData('text/plain','kutu:'+i);e.dataTransfer.effectAllowed='copy'}catch(_){}};d.ondragend=()=>{KT.suruk=null;KT.tlT=null;$('#ef_tl').classList.remove('hedef')}});ktPresetBirak(el)}
 const tlZaman=ev=>{const rc=$('#ef_tl').getBoundingClientRect(),sure=D.sure||au.duration||1;return Math.max(0,Math.min(sure,(ev.clientX-rc.left)/rc.width*sure))};
 $('#ef_tl').addEventListener('dragover',ev=>{if(!KT.suruk||!D)return;ev.preventDefault();KT.tlT=tlZaman(ev);$('#ef_tl').classList.add('hedef')});
 $('#ef_tl').addEventListener('dragleave',()=>{KT.tlT=null;$('#ef_tl').classList.remove('hedef')});
@@ -4072,11 +4089,22 @@ async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[
       kt.querySelectorAll('.aph button').forEach(x=>x.onclick=()=>{EF.apH=+x.dataset.h;try{localStorage.setItem('ef_apH',EF.apH)}catch(_){}apCiz21()});
       kt.querySelectorAll('.apt').forEach(d=>{d.onclick=()=>efPost('efekt',{islem:'komut',komut:'Preset '+H+'.'+d.dataset.no}).then(({ok,j})=>msg(ok?'All preset '+H+'.'+d.dataset.no+' → programmer':'MA3: '+((j&&j.hata)||'gönderilemedi'),2500)).catch(()=>{});
         d.ondragstart=e=>{const p=P.find(x=>+x.no===+d.dataset.no);KT.suruk={ad:p.ad||(H+'.'+p.no),preset:+p.no,havuz:H,katmanlar:[]};try{e.dataTransfer.setData('text/plain','p21:'+p.no);e.dataTransfer.effectAllowed='copy'}catch(_){}};
-        d.ondragend=()=>{KT.suruk=null;KT.hedef=null;try{draw()}catch(_){}}});
+        d.ondragend=()=>{KT.suruk=null;KT.hedef=null;try{draw()}catch(_){}};
+        d.oncontextmenu=e=>{const no=+d.dataset.no,p=P.find(x=>+x.no===no)||{};const mod=async m=>{const {ok,j}=await efPost('efekt',{islem:'preset_mod',havuz:H,no,mod:m});msg(ok?`${H}.${no} ${m==='universal'?'Universal':'Global'} yapıldı`:'MA3: '+((j&&j.hata)||''),3500)};
+          sagMenu(e,[[(p.ad||'')+' · '+H+'.'+no,null,'b'],['Universal yap (her cihazda çalışır)',()=>mod('universal')],['Global yap (aynı tip cihazda çalışır)',()=>mod('global')]])}});
       $('#ap21_kay').onclick=async()=>{const no=Math.max(1,parseInt($('#ap21_no').value)||1),ad=$('#ap21_ad').value.trim();
         const H=EF.apH||21,{ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:H});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
         ktPresetKutu(no,ad,H);EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
       $('#ap21_yen').onclick=()=>{const o=$('#ef_oku');if(o)o.click()}};
+    // soldaki PRESETLER'den (Dimmer / Position / Color ...) buraya sürükle: All preset'e kopyalanır, kutu olur
+    if(!kt._prb){kt._prb=true;kt.addEventListener('dragover',e=>{if(!PR_SURUK||!/^P\d+\.\d+$/.test(PR_SURUK))return;e.preventDefault();kt.classList.add('prhedef')});kt.addEventListener('dragleave',()=>kt.classList.remove('prhedef'));
+      kt.addEventListener('drop',e=>{const v=PR_SURUK||(e.dataTransfer&&e.dataTransfer.getData('text/plain'));const m=/^P(\d+)\.(\d+)$/.exec(v||'');kt.classList.remove('prhedef');if(!m)return;e.preventDefault();PR_SURUK=null;
+        const h=+m[1],n=+m[2],H=EF.apH||21;if(h===H){msg('Bu preset zaten All '+(H-20)+' havuzunda',3000);return}
+        const kay=(EF.presetler||[]).find(x=>+x.havuz===h&&+x.no===n),ad=((kay&&kay.ad)||((PR_HAVUZ[h]||'Preset')+' '+n)).slice(0,24);
+        const bos=(()=>{let k=1;const v2=new Set((EF.presetler||[]).filter(p=>+p.havuz===H).map(p=>+p.no));while(v2.has(k))k++;return k})();
+        const yap=async mod=>{const {ok,j}=await efPost('efekt',{islem:'preset_kopya',havuz:h,no:n,hedef_havuz:H,hedef_no:bos,mod,ad});if(!ok){msg('Kopyalanamadı: '+((j&&j.hata)||''),5000);return}
+          EF.presetler=(EF.presetler||[]).concat([{havuz:H,no:bos,ad}]);try{await ktMasaKutu(bos,ad,H,h+'.'+n,mod)}catch(_){}apCiz21();msg(`📦 ${ad} → All ${H-20} (${H}.${bos})`+(mod?' · '+(mod==='universal'?'Universal':'Global'):''),4000)};
+        sagMenu(e,[[`${ad} (${h}.${n}) → ${H}.${bos}`,null,'b'],['Olduğu gibi (bu fikstürler)',()=>yap('')],['Global (aynı tip cihazda çalışır)',()=>yap('global')],['Universal (her cihazda çalışır)',()=>yap('universal')]])})}
     apCiz21();const eski=window.efPresetCiz;if(typeof eski==='function'){window.efPresetCiz=function(){const r=eski.apply(this,arguments);try{apCiz21()}catch(_){}return r}}}
 
   // ---- iç düzen (taslak 3) ----

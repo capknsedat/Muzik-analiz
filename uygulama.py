@@ -1307,6 +1307,15 @@ def ma3_efekt_post(h, kind, job, fp, j):
             _show_yaz(sh)
         except Exception:
             pass
+    elif islem == "preset_kopya":  # PRESETLER'den All preset şeridine sürüklenen preset
+        kl = efekt.preset_kopya_komutlari(j.get("havuz") or 0, j.get("no") or 0, j.get("hedef_havuz") or 21, j.get("hedef_no") or 0,
+                                          j.get("mod") or "", str(j.get("ad") or ""))
+        if not kl:
+            return h.send(400, json.dumps({"hata": "preset geçersiz"}, ensure_ascii=False))
+    elif islem == "preset_mod":  # masadan kutuya alınan preset: Universal / Global yap
+        kl = efekt.preset_mod_komutlari(j.get("havuz") or 21, j.get("no") or 0, j.get("mod") or "")
+        if not kl:
+            return h.send(400, json.dumps({"hata": "preset ya da mod geçersiz"}, ensure_ascii=False))
     elif islem == "show_grup":  # show taşı 1: eski group numaralarına bu mekânın fikstürleri
         kl = efekt.grup_guncelle_komutlari(j.get("eslesme") or [])
     elif islem == "show_preset":  # show taşı 2 (grupları yeniden okuduktan sonra): kutulardan All preset'ler + Cook
