@@ -1073,7 +1073,7 @@ function draw0(){
     bandCiz(w,bh,t0,t1);ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,off+bh,w,2)}
   zamanCiz(w,h,off);raCiz(w,h,off);guideCiz(w,h,off);ktCiz(w,h,off);kilavuzCiz(w,h,off);
   // oynatma çizgisi
-  if(!TAKIP){const px=X(oynT()||0);ctx.fillStyle='#28ff28';ctx.fillRect(px,0,2,h)}  // setlist takipte çizgi ayrı katmanda (#tkc)
+  if(!TAKIP){const px=Math.round(X(oynT()||0));ctx.fillStyle='#28ff28';ctx.fillRect(px,0,1,h)}/* HD: ince çalma çizgisi (Reaper gibi 1 px) */  // setlist takipte çizgi ayrı katmanda (#tkc)
 }
 // bant ne kadar aşağıda çizilmeli (canvas koordinatı): yapışkan başlığın altı - düzenleyici alanının üstü
 function bandOff(){if(D&&siraDegisik())return 0;const hd=document.querySelector('header'),r=cv.getBoundingClientRect();const hb=hd?hd.getBoundingClientRect().bottom:0;
@@ -1725,7 +1725,7 @@ function canliUyar(){const b=$('#play');b.textContent='Setlist çalıyor';b.titl
 let TAKIP=null;const oynT=()=>TAKIP?TAKIP.k+(TAKIP.cal?(performance.now()-TAKIP.p)/1000:0):au.currentTime;
 // Setlist çalarken öncelik setlistte: düzenleyici baştan ÇİZİLMEZ, yalnız yeşil çizgi (ayrı ince katman) kayar.
 // Tam çizim yalnız sayfa kaydırılınca (çizgi ekranın sağına gelince) bir kez olur.
-let TK_id=0;const TKC=(()=>{const d=document.createElement('div');d.id='tkc';d.style.cssText='position:absolute;top:0;left:0;width:2px;background:#28ff28;pointer-events:none;z-index:3;display:none;will-change:transform';sp.appendChild(d);return d})();
+let TK_id=0;const TKC=(()=>{const d=document.createElement('div');d.id='tkc';d.style.cssText='position:absolute;top:0;left:0;width:1px;background:#28ff28;pointer-events:none;z-index:3;display:none;will-change:transform';sp.appendChild(d);return d})();
 function takipCiz(){if(!TAKIP)return;const id=++TK_id;let sonYazi=0;TKC.style.display='block';draw();
   const dongu=()=>{if(!TAKIP||id!==TK_id){if(!TAKIP){TKC.style.display='none';draw()}return}
     if(!document.hidden){const t=oynT(),x=X(t),n=performance.now();
