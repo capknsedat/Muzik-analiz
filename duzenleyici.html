@@ -363,7 +363,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <button id="yardim" title="Kısayollar ve kullanım (aç/kapat)">?</button>
   </div>
 </header>
-<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · Q: şarkı çalarken o anda son tıkladığın şeride olay ekle (1-9: o sıradaki şeride) · Seç + Delete: sil · Ctrl + vuruşu sürükle: kopyala · MA3'e gidende Ctrl + tık / Shift + tık: çok şerit seç, Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Bölümler satırında çift tık: bölümün adını değiştir, 🎨: bölüm renkleri · Teker: imlecin altına yakınlaştır / uzaklaştır, Alt + teker: aşağı yukarı kaydır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
+<div id="help">Tıkla: seç · Sürükle: taşı · Kenarı sürükle: süreyi değiştir · Şeritte boş yere çift tıkla: cue/olay ekle · C: MA3'e giden şeritte tıkladığın yere cue ekle · Seç + Delete: sil · Ctrl + vuruşu sürükle: kopyala · MA3'e gidende Ctrl + tık / Shift + tık: çok şerit seç, Delete: sil · + Şerit: elle yeni sequence · Şeritte Shift + sürükle: vuruşları seç, yapı (tek seq tek cue / tek seq çok cue / çok sequence) ve tipi (Go+, Goto, Temp, Flash, Swap, Toggle, Top) seç · Live açıksa anında masaya, kapalıysa 'MA3'e gönder' ile paket · Bloklar: riff/desen karelerini dinle ve sequence'a çevir (blok satırında Shift + sürükle: kendi kareni seç) · Cetvele, dalgaya, kanallara ya da başlıklara tıkla: oraya git · Bulduklarında çift tık: oraya git (aşağıdayken de) · Bölümler satırında çift tık: bölümün adını değiştir, 🎨: bölüm renkleri · Teker: imlecin altına yakınlaştır / uzaklaştır, Alt + teker: aşağı yukarı kaydır · Alt basılıyken ızgara yok · Kanallar: S = yalnız onu dinle (Ctrl ile birden fazla), M = sustur</div>
 <div id="wrap"><div id="labels"></div><div id="lwayr" title="Sürükle: şerit adları sütununu genişlet / daralt · çift tık: varsayılan"></div><div id="scroller"><div id="spacer"><canvas id="cv"></canvas></div></div></div>
 <div id="files"></div>
 <div id="insp"><h3 id="i_t">Olay</h3>
@@ -1690,13 +1690,14 @@ window.addEventListener('keyup',ev=>{if(ev.code!=='KeyC')return;const kisa=KOPYA
     if(!L){msg('Önce MA3\'e giden bir şeritte bir yere tıkla, sonra C',2500);return}
     const t=SONTIK&&SONTIK.L===L?SONTIK.t:Math.max(0,snapT(oynT()-DE(),null));aktif=L;addAt(L,t,true);dirty=true;SONTIK=null;draw();msg(L.ad+' · cue eklendi: '+fmt(t),1200)}});window.addEventListener('blur',()=>{KOPYA=false});
 window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes(ev.target.tagName))return;
-  /* C tuşu kaldırıldı (sedat): kopya Ctrl + sürükle, cue koymak çift tık / Q */
+  /* C: tıkladığın yere (MA3'e giden şeritte; tıklamadıysan çalma çizgisine) cue koyar. Basılı tutup kopyalama yok: kopya Ctrl + sürükle */
+  if(ev.code==='KeyC'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){if(ev.repeat)return;ev.preventDefault();const L=SONTIK&&D.seritler.includes(SONTIK.L)?SONTIK.L:(aktif&&!aktif.bulgu?aktif:null);
+    if(!L){msg('Önce MA3\'e giden bir şeritte bir yere tıkla, sonra C',2500);return}
+    const t=SONTIK&&SONTIK.L===L?SONTIK.t:Math.max(0,snapT(oynT()-DE(),null));aktif=L;addAt(L,t,true);dirty=true;SONTIK=null;draw();msg(L.ad+' · cue eklendi: '+fmt(t),1200);return}
   if(ev.code==='Space'){ev.preventDefault();toggle()}
   else if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&!ev.ctrlKey&&!ev.metaKey&&(sel||MS.size)){ev.preventDefault();ittir(ev.key==='ArrowLeft'?-1:1,ev)}
   else if(ev.code==='KeyF'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();otoKoy(!OTO)}
   else if(ev.code==='KeyG'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();KLV=!KLV;try{localStorage.setItem('ed_klv',KLV?'1':'0')}catch(_){}draw();msg(KLV?'Kılavuz çizgisi açık (G): seçili cue\'nun çizgisi dalgaya kadar iner':'Kılavuz çizgisi kapalı (G) · sürüklerken yine çıkar',2500)}
-  else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
-  else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
   else if((ev.key==='Delete'||ev.key==='Backspace')&&LSEC.size){ev.preventDefault();seritleriSil()}
   else if(ev.key==='Escape'&&INSP){inspIptal()}
   else if(ev.key==='Escape'&&LSEC.size){LSEC.clear();labels()}
