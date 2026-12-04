@@ -1175,7 +1175,15 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                       speed_master=j.get("speed_master"), temel=j.get("temel"))
     elif islem == "kutu_preset":
         kl = efekt.kutu_preset_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), int(j.get("no") or 1),
-                                         str(j.get("ad") or ""), speed_master=j.get("speed_master"), temel=j.get("temel"))
+                                         str(j.get("ad") or ""), speed_master=j.get("speed_master"), temel=j.get("temel"), havuz=j.get("havuz"))
+    elif islem == "show_grup":  # show taşı 1: eski group numaralarına bu mekânın fikstürleri
+        kl = efekt.grup_guncelle_komutlari(j.get("eslesme") or [])
+    elif islem == "show_preset":  # show taşı 2 (grupları yeniden okuduktan sonra): kutulardan All preset'ler + Cook
+        try:
+            kt = json.load(open(_kutu_yol(), encoding="utf-8")).get("kutular") or []
+        except Exception:
+            kt = []
+        kl = efekt.show_preset_komutlari(kt, float(j.get("bpm") or bpm), j.get("speed_master")) + efekt.show_cook_komutlari(j.get("seqler") or [])
     elif islem == "cue_preset":
         kl = efekt.cue_preset_komutlari([str(g) for g in (j.get("gruplar") or [])][:16], int(j.get("no") or 1),
                                         int(j.get("seq") or 1), j.get("cue") or 1, str(j.get("ad") or ""), j.get("havuz") or 21)

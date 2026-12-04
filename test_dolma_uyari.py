@@ -36,3 +36,11 @@ def test_layouttan_simetri_ve_satir():
     assert v["Sahne Simetri 1"] in (["100", "105"], ["110", "115"])
     assert len([a for a in v if "Simetri" in a]) == 6
     assert len([a for a in v if "Satir" in a]) == 2
+
+
+def test_show_tasi_komutlari():
+    o = e.grup_guncelle_komutlari([{"eski": "5", "yeni": "21"}, {"eski": "6", "yeni": ["301", "302"]}, {"eski": "7", "yeni": None}])
+    assert o == ["ClearAll", "Group 21", "Store Group 5 /o /nc", "ClearAll", "Fixture 301 + 302", "Store Group 6 /o /nc", "ClearAll"]
+    k = [{"preset": 3, "havuz": 22, "ad": "Drop", "katmanlar": [{"tur": "dimmer", "sekil": "chase", "grup": "5"}]}, {"ad": "presetsiz", "katmanlar": []}]
+    o = e.show_preset_komutlari(k, 120) + e.show_cook_komutlari([103, 101, 103])
+    assert "Store Preset 22.3 /o /nc" in o and o[-2:] == ["Cook Sequence 101 /Overwrite", "Cook Sequence 103 /Overwrite"]

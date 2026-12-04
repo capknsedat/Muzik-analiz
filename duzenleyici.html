@@ -3097,6 +3097,16 @@ $('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false
   if(pn&&+pn>0){const {ok,j}=await efPost('efekt',{islem:'kutu_preset',katmanlar:k.katmanlar,bpm:D.bpm,speed_master:hizParam(),no:+pn,ad:k.ad,temel:k.temel||null});
     if(!ok){efLog('Preset yazılamadı: '+(j.hata||'')+' · kutu yalnız exe\'de kaydedildi')}else k.preset=+pn}
   KT.liste.push(k);if(await ktKaydet()){efLog(`📦 "${k.ad}" kutuya kaydedildi (${L.length} katman${k.preset?', Preset 21.'+k.preset:''}). Timeline'da 📦 Kutular'dan cue'ya sürükle.`);if(!KT.acik)ktAc(true)}};
+// show hafızası: All preset'e kaydedilen her şey kutu olarak da saklanır (efektin tarifi + grupları + preset yeri).
+// Başka mekânda gruplar değişince exe All preset'i kutudan yeniden yazar (Show taşı), cue'lar recipe ile Cook olur.
+async function ktPresetKutu(no,ad,H){try{const L=efKatmanlar().filter(k=>k.acik!==false),TM=(typeof progTemel==='function')?progTemel():null;if(!L.length&&!TM)return;
+  if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
+  const vars=(L.map(ktKatAd).join(' + ')||(TM?TM.prog.map(x=>x.presetler.join(' ')).join(' · '):'')).slice(0,30);
+  const es=KT.liste.find(x=>+x.preset===+no&&(+x.havuz||21)===+H);
+  const k={id:es?es.id:Math.random().toString(16).slice(2,12),ad:(ad||vars||('All '+no)).slice(0,30),renk:es?es.renk:KT_RENK[KT.liste.length%KT_RENK.length],
+    katmanlar:JSON.parse(JSON.stringify(L.map(k=>({...k,adet:efAdet(k)})))),temel:TM?JSON.parse(JSON.stringify(TM)):null,tarih:Date.now(),preset:+no,havuz:+H,
+    gruplar:[...new Set(L.map(k=>k.grup).filter(Boolean))]};
+  KT.liste=KT.liste.filter(x=>x!==es).concat([k]);await ktKaydet()}catch(e){console.warn('kutu',e)}}
 $('#ktb').onclick=()=>ktAc(!KT.acik);
 if(KT.acik)setTimeout(()=>ktAc(true),0);
 
@@ -3922,7 +3932,7 @@ async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);t
         d.ondragend=()=>{KT.suruk=null;KT.hedef=null;try{draw()}catch(_){}}});
       $('#ap21_kay').onclick=async()=>{const no=Math.max(1,parseInt($('#ap21_no').value)||1),ad=$('#ap21_ad').value.trim();
         const H=EF.apH||21,{ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:H});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
-        EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
+        ktPresetKutu(no,ad,H);EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
       $('#ap21_yen').onclick=()=>{const o=$('#ef_oku');if(o)o.click()}};
     apCiz21();const eski=window.efPresetCiz;if(typeof eski==='function'){window.efPresetCiz=function(){const r=eski.apply(this,arguments);try{apCiz21()}catch(_){}return r}}}
 
@@ -3938,7 +3948,7 @@ async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);t
       const bosNo=()=>{let n=1;const v=new Set((EF.presetler||[]).filter(p=>+p.havuz===(EF.apH||21)).map(p=>+p.no));while(v.has(n))n++;return n};$('#k3_no').value=bosNo();
       $('#k3_kaybt').onclick=async()=>{const no=Math.max(1,parseInt($('#k3_no').value)||1),ad=$('#k3_ad').value.trim();
         const H=EF.apH||21,{ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:H});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
-        EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);try{apCiz21()}catch(_){}$('#k3_no').value=bosNo();$('#k3_ad').value='';msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
+        ktPresetKutu(no,ad,H);EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);try{apCiz21()}catch(_){}$('#k3_no').value=bosNo();$('#k3_ad').value='';msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
       const e=window.apCiz21;if(e)window.apCiz21=function(){e();const k=$('#ef_a_kt .apk');if(k){k.querySelectorAll('input,#ap21_kay').forEach(x=>x.style.display='none');k.querySelectorAll('span.mut').forEach(x=>x.style.display='none')}try{if(document.activeElement!==$('#k3_no'))$('#k3_no').value=bosNo();$('#k3_h').textContent=EF.apH||21}catch(_){}};apCiz21()}}
   // MA3'E GİDEN şeritleri Konsol'da ilk açılışta kapalı (yer araçlara kalsın; başlığa tıklayınca açılır)
   try{if(!localStorage.getItem('ef_ln_k3')){localStorage.setItem('ef_ln_k3','1');if(localStorage.getItem('ef_ln')!=='0'){const h=$('#ef_lnh');if(h)h.click()}}}catch(_){}

@@ -937,11 +937,11 @@ def sequence_komutlari(katmanlar, bpm, seq, cue=1, ad="", seq_ad="", speed_maste
     return out
 
 
-def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None, temel=None):
-    """Efekt kutusu -> All preset (21.no): dimmer + pozisyon + renk phaser'ı tek preset (relative'in tabanı dahil).
+def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None, temel=None, havuz=None):
+    """Efekt kutusu -> All preset (21.no ya da All 1-5 havuzu): dimmer + pozisyon + renk phaser'ı tek preset (relative'in tabanı dahil).
     Cue'lar bu preset'i çağırır."""
     out = _tabanli(katmanlar, bpm, temel, speed_master)[:-1]
-    out += preset_komutlari("hazir", int(no), _ad30(ad))
+    out += preset_komutlari("hazir", int(no), _ad30(ad), havuz=havuz)
     out.append("ClearAll")
     return out
 
@@ -2229,3 +2229,30 @@ def oto_poz_komutlari(liste, kaydet=None, ad=""):
                    "Printf('MuzikAnaliz: auto position preset 2.'..n..' " + a + "')\"")
         out.append("ClearAll")
     return out, len(fidler)
+
+
+def grup_guncelle_komutlari(eslesme):
+    """Show taşıma 1: eski show'un group numaralarına bu mekânın fikstürleri yazılır (recipe'ler aynı group'u gösterdiği için
+    cue'lar değişmeden yeni fikstürlere geçer). eslesme: [{eski: group no, yeni: group no/adı ya da fid listesi}]."""
+    out = []
+    for e in eslesme or []:
+        eski = str(e.get("eski") or "").strip()
+        if not eski.replace(".", "").isdigit():
+            continue
+        y = e.get("yeni")
+        sec = _fixture_komutu([{"fid": f} for f in y]) if isinstance(y, list) and y else _grup_komutu(y) if y else None
+        if not sec or sec in (f"Group {eski}",):
+            continue
+        out += ["ClearAll", sec, f"Store Group {eski} /o /nc"]
+    return out + (["ClearAll"] if out else [])
+
+
+def show_preset_komutlari(kutular, bpm, speed_master=None):
+    """Show taşıma 2: All preset'i olan her kutu yeni fikstürlerle yeniden yazılır (kare kare efektler dahil)."""
+    out = []
+    for k in kutular or []:
+        if not k.get("preset") or not (k.get("katmanlar") or k.get("temel")):
+            continue
+        out += kutu_preset_komutlari(k.get("katmanlar") or [], bpm, int(k["preset"]), k.get("ad") or "", speed_master,
+                                     k.get("temel"), havuz=k.get("havuz") or 21)
+    return out
