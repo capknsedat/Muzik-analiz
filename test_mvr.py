@@ -89,3 +89,20 @@ def test_mvr_grubu_fikstur_listesiyle_secilir():
         assert efekt._grup_komutu("WASH") == 'Group "WASH"'
     finally:
         efekt.MVR_GRUP = eski
+
+
+def test_pixel_bar_hucre_yerleri_ve_layout():
+    pix = "".join(f'<GeometryReference Name="Pixel {i}" Geometry="Px" Position="{{1,0,0,{-450 + i * 100}}}{{0,1,0,0}}{{0,0,1,0}}{{0,0,0,1}}"/>' for i in range(10))
+    x = ('<?xml version="1.0"?><GDTF><FixtureType Name="Bar10" Manufacturer="T"><Geometries><Geometry Name="Px"/>'
+         f'<Geometry Name="Body">{pix}</Geometry></Geometries><DMXModes><DMXMode Name="Std"><DMXChannels>'
+         '<DMXChannel Geometry="Px"><LogicalChannel Attribute="ColorRGB_R"/></DMXChannel></DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>')
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("description.xml", x)
+    fx = [(str(301 + i), f"Bar {i}", "Bar10.gdtf", -2000 + i * 2000, 0, 4000 + i * 500) for i in range(3)]
+    r = mvr.oku(mvr_zip(fx, {"Bar10.gdtf": b.getvalue()}))
+    f0 = r["fikstur"][0]
+    assert len(f0["hucreler"]) == 10 and f0["hucreler"][0]["fid"] == "301.1"
+    assert abs(f0["hucreler"][9]["konum"][0] - f0["hucreler"][0]["konum"][0] - 0.9) < 1e-6
+    L = mvr.layoutlar(r["fikstur"])
+    assert len(L) == 2 and len(L[0]["eleman"]) == 30

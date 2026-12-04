@@ -117,6 +117,7 @@ def gdtf_oku(veri, mod=""):
         out["hucre"] = max([n for a, n in sayac.items() if a.startswith("Color") or a == "Dimmer"] + [0]) if len(geo) > 2 else 0
         if out["hucre"] <= 1:
             out["hucre"] = 0
+    out["hucre_yer"] = gdtf_hucreler(ft, m)
     for b in ft.iter():
         if _ad(b) == "Beam" and b.get("BeamAngle"):
             try:
@@ -125,6 +126,67 @@ def gdtf_oku(veri, mod=""):
                 pass
             break
     return out
+
+
+def gdtf_pos(txt):
+    """GDTF Position '{a,b,c,x}{d,e,f,y}{g,h,i,z}{0,0,0,1}' (sütun vektör, mm) -> (R satır vektör düzeni, o metre)."""
+    g = re.findall(r"\{([^}]*)\}", txt or "")
+    try:
+        M = [[float(x) for x in a.split(",")] for a in g[:3]]
+        R = tuple(tuple(M[i][j] for i in range(3)) for j in range(3))
+        return R, tuple(M[i][3] / 1000.0 for i in range(3))
+    except (ValueError, IndexError):
+        return BIRIM_M
+
+
+def gdtf_hucreler(ft, mod=None):
+    """Cihazın hücreleri (pixel / segment) ve cihaz içindeki yerleri: [{ad, konum [x,y,z] m}] belge sırasıyla.
+    GeometryReference (pixel bar'da her pixel) varsa onlar; yoksa renk / dimmer kanalı olan geometriler."""
+    geos = next((e for e in ft if _ad(e) == "Geometries"), None)
+    if geos is None:
+        return []
+    ref, hepsi = [], {}
+
+    def gez(e, M):
+        for c in e:
+            t = _ad(c)
+            if not t.startswith("Geometry") and t not in ("Beam", "Axis", "FilterBeam", "FilterColor", "Inventory", "Display",
+                                                          "Laser", "WiringObject", "Structure", "Support", "Magnet", "MediaServerLayer",
+                                                          "MediaServerCamera", "MediaServerMaster", "FilterGobo", "FilterShaper"):
+                continue
+            Mc = birlestir(M, gdtf_pos(c.get("Position")))
+            if t == "GeometryReference":
+                ref.append({"ad": c.get("Name") or f"Hücre {len(ref) + 1}", "konum": [round(x, 4) for x in Mc[1]]})
+                continue
+            if c.get("Name"):
+                hepsi[c.get("Name")] = [round(x, 4) for x in Mc[1]]
+            gez(c, Mc)
+    gez(geos, BIRIM_M)
+    if len(ref) > 1:
+        return ref
+    out, gor = [], set()
+    for ch in (mod.iter() if mod is not None else []):
+        if _ad(ch) != "DMXChannel" or not ch.get("Geometry") or ch.get("Geometry") in gor:
+            continue
+        if any(_ad(lc) == "LogicalChannel" and (lc.get("Attribute") or "").startswith(("Color", "Dimmer")) for lc in ch.iter()):
+            gor.add(ch.get("Geometry"))
+            if ch.get("Geometry") in hepsi:
+                out.append({"ad": ch.get("Geometry"), "konum": hepsi[ch.get("Geometry")]})
+    return out if len(out) > 1 else []
+
+
+def layoutlar(fikstur):
+    """MVR'deki 3D yerlerden iki layout (MA3 layout biçiminde: eleman fid, x, y): Önden (x, yükseklik) ve Üstten (x, derinlik).
+    Hücreli cihazlarda her hücre kendi yerinde (fid 301.1, 301.2...): pixel line'lar şeritler halinde görünür."""
+    on, ust = [], []
+    for f in fikstur:
+        if not f.get("fid"):
+            continue
+        for h in f.get("hucreler") or [{"fid": f["fid"], "konum": f["konum"]}]:
+            x, y, z = h["konum"]
+            on.append({"fid": h["fid"], "x": round(x * 100, 1), "y": round(-z * 100, 1), "w": 0, "h": 0})
+            ust.append({"fid": h["fid"], "x": round(x * 100, 1), "y": round(-y * 100, 1), "w": 0, "h": 0})
+    return [{"no": "MVR1", "ad": "MVR onden", "eleman": on}, {"no": "MVR2", "ad": "MVR ustten", "eleman": ust}] if on else []
 
 
 # ---------------- MVR ----------------
@@ -192,6 +254,9 @@ def oku(yol_ya_da_bayt):
                             "yon": [round(v, 4) for v in yon(R)], "isin_aci": g.get("isin_aci", 25.0),
                             "pan": list(g.get("pan", (-270, 270))), "tilt": list(g.get("tilt", (-135, 135))),
                             "katman": katman, "gruplar": list(grup_yolu)})
+            if g.get("hucre_yer") and fid:  # hücreler dünyada: cihazın matrisiyle
+                fikstur[-1]["hucreler"] = [{"fid": f"{fid}.{i}", "ad": h["ad"], "konum": [round(v, 4) for v in birlestir(Mc, (BIRIM_M[0], tuple(h["konum"])))[1]]}
+                                           for i, h in enumerate(g["hucre_yer"], 1)]
             for gy in grup_yolu:
                 gruplar.setdefault(gy, []).append(len(fikstur) - 1)
             if _bul(c, "ChildList") is not None:
@@ -245,4 +310,11 @@ def _gruplar(fikstur, grup_obj, katmanlar):
             ekle(k, [i for i, f in enumerate(fikstur) if f["katman"] == k])
     for t in sorted({f["tip"] for f in fikstur}):
         ekle(f"Tüm {t}", [i for i, f in enumerate(fikstur) if f["tip"] == t])
+    # hücreli cihazlar: bütün hücreler 3D yerleriyle bir grupta (pixel efektleri için grid hazır)
+    for t in sorted({f["tip"] for f in fikstur if f.get("hucreler")}):
+        hc = [dict(h, tip=t) for f in fikstur if f["tip"] == t for h in f.get("hucreler") or []]
+        if hc and f"{t} hücreler".lower() not in adlar:
+            adlar.add(f"{t} hücreler".lower())
+            hc.sort(key=lambda f: (-f["konum"][1], f["konum"][0], f["konum"][2]))
+            out.append({"no": str(len(out) + 1), "ad": f"{t} hücreler", "fikstur": _izgara(hc), "kaynak": "mvr"})
     return out

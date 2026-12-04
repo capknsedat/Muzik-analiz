@@ -909,7 +909,9 @@ def mvr_yukle(veri, ad=""):
     ma3_canli.SON_TIP.clear()
     ma3_canli.SON_TIP.update(tipler)
     os.makedirs(os.path.dirname(_rig_yol()), exist_ok=True)
-    rig = {"gruplar": gruplar, "presetler": [], "layoutlar": [], "tipler": tipler, "zaman": time.time(), "kaynak": "mvr", "mvr_ad": ad}
+    lay = mvr.layoutlar(r["fikstur"])
+    ma3_canli.SON_LAYOUT[:] = lay
+    rig = {"gruplar": gruplar, "presetler": [], "layoutlar": lay, "tipler": tipler, "zaman": time.time(), "kaynak": "mvr", "mvr_ad": ad}
     json.dump(rig, open(_rig_yol(), "w", encoding="utf-8"), ensure_ascii=False)
     sahne = {"ad": ad, "fikstur": r["fikstur"], "truss": r["truss"], "katmanlar": r["katmanlar"], "zaman": time.time()}
     json.dump(sahne, open(_sahne3d_yol(), "w", encoding="utf-8"), ensure_ascii=False)
