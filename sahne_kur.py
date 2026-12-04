@@ -10,7 +10,31 @@ VARYANT = {
     "odd_even_ayna": "Odd / Even aynalı",
     "sol_sag": "Sol / Sağ yarı",
     "dis_ic": "Dıştan içe / İçten dışa",
+    "satir": "Satır satır (ön / arka sıralar)",
+    "sutun": "Sütun sütun",
+    "merkez": "Merkezden dışa / Dıştan merkeze",
+    "tip": "Cihaz tipine göre",
+    "simetri": "Simetrik çiftler (dıştan içe)",
 }
+
+
+def layout_grup(lay, gruplar=()):
+    """Layout'u (MA3 layout: eleman = fid, x, y) Sahne Kur'un anladığı gruba çevirir. Tip, group'lardaki aynı FID'den."""
+    tip = {str(f.get("fid")): f.get("tip") for g in gruplar for f in g.get("fikstur") or []}
+    fx = [{"fid": str(e["fid"]).strip(), "x": float(e.get("x") or 0), "y": -float(e.get("y") or 0), "tip": tip.get(str(e["fid"]).strip())}
+          for e in lay.get("eleman") or [] if str(e.get("fid") or "").strip()]
+    return {"no": "L" + str(lay.get("no")), "ad": _temiz(lay.get("ad") or f"Layout {lay.get('no')}", 20), "fikstur": fx}
+
+
+def _kume(vs, tol):
+    """Yakın değerleri aynı sıraya toplar: [(merkez, [indeks..])] küçükten büyüğe."""
+    out = []
+    for i in sorted(range(len(vs)), key=lambda i: vs[i]):
+        if out and abs(vs[i] - out[-1][0]) <= tol:
+            out[-1][1].append(i)
+        else:
+            out.append([vs[i], [i]])
+    return out
 
 # RGB renk preset'leri (ad, R, G, B, W); W yalnız ColorAdd_W'li cihazlarda kullanılır
 RENKLER = (
@@ -66,6 +90,46 @@ def varyantlar(g, secim):
                 sira.append(fid[j])
             i, j = i + 1, j - 1
         out += [(f"{ad} Distan Ice", sira), (f"{ad} Icten Disa", sira[::-1])]
+    if {"satir", "sutun", "merkez", "tip", "simetri"} & set(secim):
+        xs, ys = [float(f.get("x") or 0) for f in fx], [float(f.get("y") or 0) for f in fx]
+        gx, gy = (max(xs) - min(xs)) or 1.0, (max(ys) - min(ys)) or 1.0
+        if "satir" in secim:  # ön sıra = en alttaki (y küçük); her satır soldan sağa
+            k = _kume(ys, gy * 0.08)
+            if 1 < len(k) <= 16:
+                out += [(f"{ad} Satir {n}", [fid[i] for i in sorted(l, key=lambda i: xs[i])]) for n, (_, l) in enumerate(k, 1)]
+        if "sutun" in secim:
+            k = _kume(xs, gx * 0.04)
+            if 1 < len(k) <= 24:
+                out += [(f"{ad} Sutun {n}", [fid[i] for i in sorted(l, key=lambda i: ys[i])]) for n, (_, l) in enumerate(k, 1)]
+        if "merkez" in secim:
+            cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+            sira = sorted(range(n), key=lambda i: ((xs[i] - cx) / gx) ** 2 + ((ys[i] - cy) / gy) ** 2)
+            out += [(f"{ad} Merkezden Disa", [fid[i] for i in sira]), (f"{ad} Distan Merkeze", [fid[i] for i in sira[::-1]])]
+        if "simetri" in secim:  # ortaya göre aynalı çiftler: aynı satırda, orta çizgiye eşit uzaklıkta sol + sağ
+            cx = (max(xs) + min(xs)) / 2
+            kul, ciftler = set(), []
+            for i in sorted(range(n), key=lambda i: -abs(xs[i] - cx)):
+                if i in kul or xs[i] - cx >= -gx * 0.02:
+                    continue
+                aday = [j for j in range(n) if j not in kul and j != i and xs[j] - cx > gx * 0.02
+                        and abs((xs[j] - cx) + (xs[i] - cx)) <= gx * 0.05 and abs(ys[j] - ys[i]) <= gy * 0.08]
+                if aday:
+                    j = min(aday, key=lambda j: abs((xs[j] - cx) + (xs[i] - cx)) + abs(ys[j] - ys[i]))
+                    kul |= {i, j}
+                    ciftler.append((abs(xs[i] - cx), ys[i], [fid[i], fid[j]]))
+            orta = [fid[i] for i in range(n) if abs(xs[i] - cx) <= gx * 0.02]
+            if len(ciftler) >= 2:
+                ciftler.sort(key=lambda c: (-round(c[0] / (gx * 0.05)), c[1]))
+                out += [(f"{ad} Simetri {m}", l) for m, (_, _, l) in enumerate(ciftler[:24], 1)]
+                if orta:
+                    out.append((f"{ad} Orta", orta))
+        if "tip" in secim:
+            tl = {}
+            for f in fx:
+                if f.get("tip"):
+                    tl.setdefault(f["tip"], []).append(str(f["fid"]))
+            if len(tl) > 1:
+                out += [(f"{ad} {_temiz(t, 14)}", l) for t, l in tl.items()]
     return [(a, l) for a, l in out if l]
 
 

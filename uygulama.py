@@ -1091,8 +1091,10 @@ def ma3_efekt_post(h, kind, job, fp, j):
             rig = {}
         sec = {str(x) for x in j.get("gruplar") or []}
         gl = [g for g in rig.get("gruplar") or [] if str(g.get("no")) in sec]
+        lsec = {str(x) for x in j.get("layoutlar") or []}
+        gl += [sahne_kur.layout_grup(L, rig.get("gruplar") or []) for L in (rig.get("layoutlar") or ma3_canli.SON_LAYOUT or []) if str(L.get("no")) in lsec]
         if not gl:
-            return h.send(400, json.dumps({"hata": "Grup seçilmedi (MA3'ten al ile grupları çek, sonra seç)"}, ensure_ascii=False))
+            return h.send(400, json.dumps({"hata": "Grup ya da layout seçilmedi (MA3'ten al ile grupları çek, sonra seç)"}, ensure_ascii=False))
         kl, ng = sahne_kur.grup_komutlari(gl, set(j.get("varyant") or []), int(j.get("grup_no") or 101))
         kr, nr = sahne_kur.renk_komutlari(gl, rig.get("tipler") or {}, bool(j.get("rgb")), bool(j.get("teker")),
                                           int(j.get("preset_no") or 101))

@@ -26,3 +26,13 @@ def test_hucre_grubunda_tilt_ana_cihaza():
     o = e.komutlar([{"tur": "pozisyon", "sekil": "dalga", "grup": "bar"}], 120)
     assert 'Group "bar"' in o
     e.GRUP_FIX, e.TIP_OZ = {}, {}
+
+
+def test_layouttan_simetri_ve_satir():
+    import sahne_kur as sk
+    lay = {"no": 3, "ad": "Sahne", "eleman": [{"fid": str(100 + i + 10 * r), "x": i * 10, "y": r * 50} for r in range(2) for i in range(6)]}
+    g = sk.layout_grup(lay)
+    v = dict(sk.varyantlar(g, {"simetri", "satir"}))
+    assert v["Sahne Simetri 1"] in (["100", "105"], ["110", "115"])
+    assert len([a for a in v if "Simetri" in a]) == 6
+    assert len([a for a in v if "Satir" in a]) == 2
