@@ -685,6 +685,25 @@ def _tc_ekle(tc, ad, olaylar):
         "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
 
 
+def _tc_duzelt(tc, ad, n_ev, degis):
+    """Update'te yalnız yeri / cue'su değişen olaylar: track'teki olay sayısı son gönderimle aynıysa sıradaki olay yerinde
+    düzeltilir (bütün satır silinip yeniden yazılmaz). Sayı tutmazsa (konsolda elle değişmiş) dokunmaz, uyarı verir."""
+    ev = ",".join("{%d,%.3f,'%s',%s}" % (i + 1, e[0], e[1], _cue_no(e[2])) for i, e in degis)
+    return _lua(
+        "local ok,e=pcall(function() local function K(o) local ok,r=pcall(function() return o:Children() end) "
+        "if ok and type(r)=='table' then return r end return {} end local function P(m) Printf('MuzikAnaliz canli: '..m) end "
+        f"local A='{ad}' local t for _,g in ipairs(K(DataPool().Timecodes[{tc}])) do for _,x in ipairs(K(g)) do "
+        "if (x.name or x.Name)==A then t=x end end end if not t then P(A..': track yok, tam gonder') return end "
+        f"local c=K(K(K(t)[1])[1]) if #c~={n_ev} then P(A..': olay sayisi '..#c..', beklenen {n_ev}: tam gonder') return end "
+        "local q=t.target local function CB(no) for _,x in ipairs(K(q)) do "
+        "local n=tonumber(x.no) if n==no or n==math.floor(no*1000+0.5) then return x end end end "
+        f"local L={{{ev}}} local H={{}} for j,x in ipairs(L) do H[j]=c[x[1]] end "  # önce tutamaçlar: Time değişince sıra kayabilir
+        "for j,x in ipairs(L) do local v=H[j] v:Set('Time',string.format('%.3f',x[2])) v:Set('Token',x[3]) "
+        "if x[3]=='Goto' then local d=CB(x[4]) if d then v:Set('CueDestination',d) end end end "
+        "P(A..': '..#L..' olay duzeltildi') "
+        "end) if not ok then Printf('MuzikAnaliz canli hata: '..tostring(e)) end")
+
+
 def _ad_temiz(s):
     return "".join(ch for ch in str(s) if ch not in "'\"\\")[:40]
 
@@ -922,6 +941,12 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         cue_kayit = _js.load(open(cue_yol, encoding="utf-8"))
     except Exception:
         cue_kayit = {}
+    # şerit başına son gönderilen timecode olayları: Update'te sayı aynıysa yalnız değişen olaylar yerinde düzeltilir
+    olay_yol = os.path.join(outdir, ".onbellek", f"ma3_olay_kayit_{tc}.json")
+    try:
+        olay_kayit = _js.load(open(olay_yol, encoding="utf-8"))
+    except Exception:
+        olay_kayit = {}
     bolum_app = _bolum_app_kur(spec, out)  # bölüm renkleri her gönderimde (hangi şerit giderse gitsin) önce kurulur
     for i, s in enumerate(spec["sequenceler"], 1):
         ad = s.get("satir") or s["ad"]
@@ -944,6 +969,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                 olaylar.append((t, tok, 1))
             else:
                 olaylar.append((t, "Go+", 0))
+        olaylar.sort(key=lambda e: e[0])  # konsolda da zaman sırasıyla: olay sırası = liste sırası
         a = _ad_temiz(ad)
         simdi_no = {_cue_no(c) for c in s["cues"]}
         sil = [k for k in s.get("cue_sil") or [] if k not in simdi_no]
@@ -974,15 +1000,36 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
                             f"Printf('MuzikAnaliz canli: renk kontrol: appearance {ano} '..(a and ((a.name or '')..' R'..tostring(a.backr or a.BackR)) or 'YOK')"
                             "..' / sequence '..tostring(q and q.no)..' appearance: '..tostring(q and (q.appearance or q.Appearance) or 'sequence yok')) end) "
                             "if not ok then Printf('MuzikAnaliz canli: renk kontrol hata: '..tostring(e)) end"))
-        out.extend(_tc_sil(tc, a, len(olaylar), s["ad"], app0 + 1 + s.get("sira", i - 1) if len(s.get("renk") or "") == 7 else 0))
-        # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
-        i = 0
-        while i < len(olaylar):
-            n = min(parca, len(olaylar) - i)
-            while n > 1 and len(_tc_ekle(tc, a, olaylar[i:i + n])) > sinir:
-                n -= max(1, n // 5)
-            out.append(_tc_ekle(tc, a, olaylar[i:i + n]))
-            i += n
+        yeni_ol = [[round(e[0], 3), e[1], _cue_no(e[2])] for e in olaylar]
+        eski_ol = olay_kayit.get(a) if istek is not None and a in onceki else None  # MA3'e gönder (hepsi): satır baştan yazılır
+        degis = None
+        if eski_ol is not None and len(eski_ol) == len(yeni_ol):
+            degis = [(k, olaylar[k]) for k in range(len(yeni_ol)) if list(eski_ol[k]) != yeni_ol[k]]
+            if len(degis) > max(12, len(yeni_ol) // 3):  # çok şey değişmiş (ör. ofset): satır baştan yazılır
+                degis = None
+        sil_ekle = _tc_sil(tc, a, len(olaylar), s["ad"], app0 + 1 + s.get("sira", i - 1) if len(s.get("renk") or "") == 7 else 0)
+        if degis is not None:
+            out.append(sil_ekle[0])  # track / hedef / renk kontrolü; eski olaylar silinmez
+            k = 0
+            while k < len(degis):  # Lua satırı karakter sınırını aşmasın
+                n = len(degis) - k
+                while n > 1 and len(_tc_duzelt(tc, a, len(olaylar), degis[k:k + n])) > sinir:
+                    n -= 1
+                out.append(_tc_duzelt(tc, a, len(olaylar), degis[k:k + n]))
+                k += n
+            if degis:
+                ozet.append(f"{a}: {len(degis)} olay düzeltildi")
+        else:
+            out.extend(sil_ekle)
+            # MA3 komut satırı uzun Lua satırlarını kesiyor (~2000+ karakter): parçalar karakter sınırına göre bölünür
+            i = 0
+            while i < len(olaylar):
+                n = min(parca, len(olaylar) - i)
+                while n > 1 and len(_tc_ekle(tc, a, olaylar[i:i + n])) > sinir:
+                    n -= max(1, n // 5)
+                out.append(_tc_ekle(tc, a, olaylar[i:i + n]))
+                i += n
+        olay_kayit[a] = yeni_ol
         out += _seq_cmd(s["ad"], [("Label ", f" Cue {c['no']} \\034{_ad_temiz(c['ad'])}\\034") for c in s["cues"] if (not s.get("koru") and degisen(c)) or c.get("yeni")]
                         + ([("Set ", f" Cue {c['no']} Property \\034Command\\034 \\034{(c.get('komut') or '').replace(chr(39), '').replace(chr(92), '')[:80]}\\034") for c in s["cues"] if degisen(c)]
                            if s.get("komut_var") else [])
@@ -995,6 +1042,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
     try:
         _js.dump(yeni_kayit, open(yeni_yol, "w", encoding="utf-8"), ensure_ascii=False)
         _js.dump(cue_kayit, open(cue_yol, "w", encoding="utf-8"), ensure_ascii=False)
+        _js.dump(olay_kayit, open(olay_yol, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError:
         pass
     if True:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)
