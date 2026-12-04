@@ -958,6 +958,26 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps(dict(rig, ip=c.get("ip", ""), seqler=seqler, bpm_master=c.get("bpm_master") or "", tc_no=c.get("tc_no") or spec["tc_no"],
                                                 hazir=efekt.HAZIR, renk_cs=efekt_hazir.RENK_CS),
                                       ensure_ascii=False))
+    if kind == "efekt" and islem == "show_bilgi":  # Show taşı ekranı: kutular + recipe sequence'leri (konsola gitmez)
+        try:
+            kt = json.load(open(_kutu_yol(), encoding="utf-8")).get("kutular") or []
+        except Exception:
+            kt = []
+        try:
+            sh = json.load(open(os.path.join(os.path.dirname(_kutu_yol()), "show.json"), encoding="utf-8"))
+        except Exception:
+            sh = {}
+        return h.send(200, json.dumps({"kutular": kt, "recipe_seq": sh.get("recipe_seq") or [], "eslesme": sh.get("eslesme") or {}}, ensure_ascii=False))
+    if kind == "efekt" and islem == "show_eslesme_kaydet":
+        sy = os.path.join(os.path.dirname(_kutu_yol()), "show.json")
+        try:
+            sh = json.load(open(sy, encoding="utf-8"))
+        except Exception:
+            sh = {}
+        sh["eslesme"] = j.get("eslesme") or {}
+        os.makedirs(os.path.dirname(sy), exist_ok=True)
+        json.dump(sh, open(sy, "w", encoding="utf-8"), ensure_ascii=False)
+        return h.send(200, json.dumps({"ok": True}))
     if kind == "efekt" and islem in ("kutu_liste", "kutu_kaydet", "kn_kutu_liste", "kn_kutu_kaydet"):  # efekt / kinetik kutuları: bütün projelerde ortak, konsola gitmez
         ky = _kutu_yol() if not islem.startswith("kn_") else os.path.join(os.path.dirname(_kutu_yol()), "kinetik_kutular.json")
         if islem.endswith("kutu_kaydet"):
@@ -1183,8 +1203,23 @@ def ma3_efekt_post(h, kind, job, fp, j):
             kt = json.load(open(_kutu_yol(), encoding="utf-8")).get("kutular") or []
         except Exception:
             kt = []
-        kl = efekt.show_preset_komutlari(kt, float(j.get("bpm") or bpm), j.get("speed_master")) + efekt.show_cook_komutlari(j.get("seqler") or [])
+        seqler = j.get("seqler")
+        if not seqler:
+            try:
+                seqler = json.load(open(os.path.join(os.path.dirname(_kutu_yol()), "show.json"), encoding="utf-8")).get("recipe_seq") or []
+            except Exception:
+                seqler = []
+        kl = efekt.show_preset_komutlari(kt, float(j.get("bpm") or bpm), j.get("speed_master")) + efekt.show_cook_komutlari(seqler)
     elif islem == "cue_preset":
+        try:  # show hafızası: recipe yazılan sequence'ler (show taşırken yalnız bunlar Cook /Overwrite olur)
+            sy = os.path.join(os.path.dirname(_kutu_yol()), "show.json")
+            sh = json.load(open(sy, encoding="utf-8")) if os.path.exists(sy) else {}
+            rs = set(sh.get("recipe_seq") or []) | {int(j.get("seq") or 1)}
+            sh["recipe_seq"] = sorted(rs)
+            os.makedirs(os.path.dirname(sy), exist_ok=True)
+            json.dump(sh, open(sy, "w", encoding="utf-8"), ensure_ascii=False)
+        except Exception:
+            pass
         kl = efekt.cue_preset_komutlari([str(g) for g in (j.get("gruplar") or [])][:16], int(j.get("no") or 1),
                                         int(j.get("seq") or 1), j.get("cue") or 1, str(j.get("ad") or ""), j.get("havuz") or 21)
     elif islem == "kutuphane":

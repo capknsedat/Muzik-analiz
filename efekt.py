@@ -2236,14 +2236,14 @@ def grup_guncelle_komutlari(eslesme):
     cue'lar değişmeden yeni fikstürlere geçer). eslesme: [{eski: group no, yeni: group no/adı ya da fid listesi}]."""
     out = []
     for e in eslesme or []:
-        eski = str(e.get("eski") or "").strip()
-        if not eski.replace(".", "").isdigit():
+        eg = _grup_komutu(str(e.get("eski") or "").strip())
+        if not eg or not eg.startswith("Group"):
             continue
         y = e.get("yeni")
         sec = _fixture_komutu([{"fid": f} for f in y]) if isinstance(y, list) and y else _grup_komutu(y) if y else None
-        if not sec or sec in (f"Group {eski}",):
+        if not sec or sec == eg:
             continue
-        out += ["ClearAll", sec, f"Store Group {eski} /o /nc"]
+        out += ["ClearAll", sec, f"Store {eg} /o /nc"]
     return out + (["ClearAll"] if out else [])
 
 
