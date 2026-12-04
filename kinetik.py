@@ -161,7 +161,75 @@ def _kivrim(x, y, p):
     return 0.12 + 0.76 / (1 + math.exp(-(x - c) * 4.5))
 
 
-SEKILLER = {"duz": _duz, "dalga": _dalga, "kure": _kure, "spiral": _spiral, "piramit": _piramit, "kus": _kus, "egik": _egik, "kivrim": _kivrim, "resim": _resim}
+def _rnd(x, y):
+    """Her noktaya sabit rastgele sayı (0..1), önizlemeyle aynı formül."""
+    v = math.sin(x * 12.9898 + y * 78.233) * 43758.5453
+    return v - math.floor(v)
+
+
+def _halka(x, y, p):
+    """Halka: dış çemberdeki toplar aşağıda, ortası ve köşeler yukarıda. 'Dalga akar' ile halka büyür / küçülür."""
+    r = math.hypot(x, y)
+    R0 = 0.6 + 0.25 * math.sin(p.get("_faz", 0))
+    return 0.15 + 0.7 * math.exp(-((r - R0) / 0.2) ** 2)
+
+
+def _egik_halka(x, y, p):
+    """Eğik halka: halka yatık durur, alçak yanı çember boyunca döner ('Dön' ile)."""
+    r = math.hypot(x, y)
+    a = math.atan2(y, x) - p.get("_faz", 0)
+    ic = math.exp(-((r - 0.65) / 0.22) ** 2)
+    return 0.15 + ic * (0.45 + 0.3 * math.cos(a)) if ic > 0.25 else None
+
+
+def _merkez(x, y, p):
+    """Merkezden dalga: suya taş atılmış gibi halkalar ortadan dışa akar."""
+    r = math.hypot(x, y)
+    return 0.5 + 0.35 * math.sin(math.pi * 2 * r - p.get("_faz", 0))
+
+
+def _capraz(x, y, p):
+    """Çapraz dalga: dalga köşeden köşeye akar."""
+    return 0.5 + 0.35 * math.sin(math.pi * (x + y) / math.sqrt(2) * 1.2 + p.get("_faz", 0))
+
+
+def _cift_dalga(x, y, p):
+    """İki dalga: yatay ve dikey dalga üst üste, yüzey dama gibi tepeli çukurlu."""
+    f = p.get("_faz", 0)
+    return 0.5 + 0.2 * (math.sin(math.pi * x + f) + math.sin(math.pi * y + f))
+
+
+def _vadi(x, y, p):
+    """Vadi (V): orta sıra aşağıda, iki yan yukarı. 'Dalga akar' ile vadi sağa sola gider."""
+    c = 0.5 * math.sin(p.get("_faz", 0))
+    return 0.85 - 0.7 * min(1.0, abs(x - c))
+
+
+def _kase(x, y, p):
+    """Kase: kürenin tersi, ortası yukarıda, kenarlar aşağıda."""
+    return 0.85 - 0.7 * math.sqrt(max(0.0, 1 - min(1.0, (x * x + y * y) / 2)))
+
+
+def _iki_tepe(x, y, p):
+    """İki tepe: iki alçak nokta ortanın çevresinde birbirini kovalar ('Dön' ile)."""
+    a = p.get("_faz", 0)
+    d1 = (x - 0.5 * math.cos(a)) ** 2 + (y - 0.5 * math.sin(a)) ** 2
+    d2 = (x + 0.5 * math.cos(a)) ** 2 + (y + 0.5 * math.sin(a)) ** 2
+    return 0.15 + 0.7 * max(math.exp(-d1 / 0.12), math.exp(-d2 / 0.12))
+
+
+def _rastgele(x, y, p):
+    """Rastgele: her top kendi fazında iner kalkar (yağmur / yıldız gibi)."""
+    return 0.5 + 0.35 * math.sin(p.get("_faz", 0) + 2 * math.pi * _rnd(x, y))
+
+
+def _yilan(x, y, p):
+    """Yılan: dalga sıra sıra kıvrılarak ilerler (her sıra bir öncekinin biraz gerisinde)."""
+    j = (y + 1) / 2
+    return 0.5 + 0.35 * math.sin(math.pi * 1.5 * x + p.get("_faz", 0) - 2.5 * j)
+
+
+SEKILLER = {"duz": _duz, "dalga": _dalga, "kure": _kure, "spiral": _spiral, "piramit": _piramit, "kus": _kus, "egik": _egik, "kivrim": _kivrim, "halka": _halka, "egik_halka": _egik_halka, "merkez": _merkez, "capraz": _capraz, "cift_dalga": _cift_dalga, "vadi": _vadi, "kase": _kase, "iki_tepe": _iki_tepe, "rastgele": _rastgele, "yilan": _yilan, "resim": _resim}
 
 
 def serit_renk(x, y, renkler, yon="x"):
@@ -183,6 +251,15 @@ def hareket_param(hareket, t, bpm=128, tempo=1.0, genlik=1.0):
         return {"_kanat": genlik * math.sin(f)}
     if hareket in ("dalga", "don"):  # dalga ilerler / spiral döner
         return {"_faz": f}
+    if hareket == "git_gel":  # dalga bir ileri bir geri (sarkaç)
+        return {"_faz": 0.5 * math.pi * genlik * math.sin(f)}
+    if hareket == "nabiz":  # vuruşta hızlı iner, yavaş toparlar
+        u = (f / (2 * math.pi)) % 1.0
+        return {"_nefes": -0.15 * genlik * math.exp(-u * 6)}
+    if hareket == "buyu":  # şekil büyür / küçülür
+        return {"_olcek": 1.0 + 0.35 * genlik * math.sin(f)}
+    if hareket == "salla":  # bütün yüzey bir yana bir yana yatar
+        return {"_salla": 0.25 * genlik * math.sin(f)}
     if hareket == "nefes":  # bütün şekil yavaşça aşağı yukarı
         return {"_nefes": 0.1 * genlik * math.sin(f)}
     if hareket == "kaydir":  # resim / şekil bir turda bir kez sola kayar (sarar)
@@ -232,11 +309,20 @@ def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0
     p.update(hareket_param(hareket, t, bpm, tempo, genlik))
     fn = SEKILLER[sekil]
     out = []
-    for idx, (x, y) in enumerate(konumlar(k)):
+    for idx, (x0, y0) in enumerate(konumlar(k)):
+        x, y = x0, y0
+        if sekil != "resim":  # döndür / kaydır / büyü artık her şekilde (resimde resim_nokta yapıyor)
+            if p.get("_dondur"):
+                a = p["_dondur"]
+                x, y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+            if p.get("_kay") is not None:
+                x = (x + 1 + 2 * p["_kay"]) % 2 - 1
+            if p.get("_olcek"):
+                x, y = x / p["_olcek"], y / p["_olcek"]
         v = fn(x, y, p)
         icinde = v is not None
         v = p.get("dis", 0.0) if v is None else v
-        v += p.get("_nefes", 0.0)
+        v += p.get("_nefes", 0.0) + p.get("_salla", 0.0) * x0
         if "_step" in p:
             v += step_hal(idx, *p["_step"], p.get("_sg", 1.0))[0]
         out.append((min(1.0, max(0.0, v)), icinde))
@@ -597,7 +683,7 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
             N = len(R["kareler"])
             adim = 1.0 / max(0.25, float(R.get("fps") or 2))
         elif hareket:
-            N = 8 if s.get("hareket") in ("kaydir", "dondur") else 4
+            N = 4 if s.get("hareket") in ("kanat", "dalga", "don", "nefes", "step") else 8
             adim = tur / N
         else:
             N, adim = 1, 0.0

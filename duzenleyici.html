@@ -3504,8 +3504,8 @@ setTimeout(cwEkrCiz,0);
 const KN={sec:null,t0:performance.now(),acik:false,raf:0,gor:'3d'};
 /* LIVE tek: Konsol'un üstündeki LIVE açıksa kinetik de programmer'a canlı gider (ayrı kinetik Live düğmesi yok) */
 Object.defineProperty(KN,'live',{get:()=>!!($('#ef_live')&&$('#ef_live').checked),set:()=>{}});
-const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş',egik:'Eğik düzlem',kivrim:'Kıvrım',resim:'Resim / video'};
-const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes',step:'Step',kaydir:'Kaydır',dondur:'Döndür'};
+const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş',egik:'Eğik düzlem',kivrim:'Kıvrım',halka:'Halka',egik_halka:'Eğik halka',merkez:'Merkezden dalga',capraz:'Çapraz dalga',cift_dalga:'İki dalga',vadi:'Vadi (V)',kase:'Kase',iki_tepe:'İki tepe',rastgele:'Rastgele',yilan:'Yılan',resim:'Resim / video'};
+const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes',step:'Step',kaydir:'Kaydır',dondur:'Döndür',git_gel:'Git gel',nabiz:'Nabız',buyu:'Büyü küçül',salla:'Salla'};
 function knVars(){D.kinetik=D.kinetik||{};const k=D.kinetik;
   const v={grup:'',tip:'',nesne:'top',dizilim:'kare',sutun:10,satir:10,aralik:0.5,alt:6,ayna_r:0.2,vmax:0.8,amax:0.5,es:{},sira:[],bolum:{}};for(const a in v)if(k[a]===undefined)k[a]=JSON.parse(JSON.stringify(v[a]));return k}
 // nesnelerin yeri (m; x sağa, y arkaya) ve dönüşü: kare ya da üçgen döşeme (kinetik.yerlesim ile aynı)
@@ -3521,6 +3521,16 @@ const KN_F={duz:(x,y,p)=>p.seviye??0.5,
   kure:(x,y)=>0.15+0.7*Math.sqrt(Math.max(0,1-Math.min(1,(x*x+y*y)/2))),
   spiral:(x,y,p)=>{const a=((Math.atan2(y,x)/(2*Math.PI))%1+1)%1,r=Math.hypot(x,y)/Math.SQRT2;return 0.1+0.8*(((a+r*1.5+(p._faz||0)/(2*Math.PI))%1+1)%1)},
   piramit:(x,y)=>0.15+0.7*(1-Math.max(Math.abs(x),Math.abs(y))),
+  halka:(x,y,p)=>{const r=Math.hypot(x,y),R0=0.6+0.25*Math.sin(p._faz||0);return 0.15+0.7*Math.exp(-(((r-R0)/0.2)**2))},
+  egik_halka:(x,y,p)=>{const r=Math.hypot(x,y),a=Math.atan2(y,x)-(p._faz||0),ic=Math.exp(-(((r-0.65)/0.22)**2));return ic>0.25?0.15+ic*(0.45+0.3*Math.cos(a)):null},
+  merkez:(x,y,p)=>0.5+0.35*Math.sin(Math.PI*2*Math.hypot(x,y)-(p._faz||0)),
+  capraz:(x,y,p)=>0.5+0.35*Math.sin(Math.PI*(x+y)/Math.SQRT2*1.2+(p._faz||0)),
+  cift_dalga:(x,y,p)=>{const f=p._faz||0;return 0.5+0.2*(Math.sin(Math.PI*x+f)+Math.sin(Math.PI*y+f))},
+  vadi:(x,y,p)=>{const c=0.5*Math.sin(p._faz||0);return 0.85-0.7*Math.min(1,Math.abs(x-c))},
+  kase:(x,y)=>0.85-0.7*Math.sqrt(Math.max(0,1-Math.min(1,(x*x+y*y)/2))),
+  iki_tepe:(x,y,p)=>{const a=p._faz||0,d1=(x-0.5*Math.cos(a))**2+(y-0.5*Math.sin(a))**2,d2=(x+0.5*Math.cos(a))**2+(y+0.5*Math.sin(a))**2;return 0.15+0.7*Math.max(Math.exp(-d1/0.12),Math.exp(-d2/0.12))},
+  rastgele:(x,y,p)=>{let v=Math.sin(x*12.9898+y*78.233)*43758.5453;v-=Math.floor(v);return 0.5+0.35*Math.sin((p._faz||0)+2*Math.PI*v)},
+  yilan:(x,y,p)=>0.5+0.35*Math.sin(Math.PI*1.5*x+(p._faz||0)-2.5*(y+1)/2),
   kus:(x,y,p)=>{const ax=Math.abs(x),govde=ax<0.18&&y>-0.75&&y<0.8,kuyruk=y>0.55&&ax<0.3+0.4*(y-0.55),kanat=Math.abs(y+0.05-0.25*ax)<0.28-0.12*ax&&ax<1.02;
     if(govde||kuyruk)return 0.4;if(kanat)return 0.4+ax*ax*(0.3+0.25*(p._kanat||0));return null}};
 // step flyout (kinetik.step_hal ile aynı): tekler / çiftler sırayla adım atar, hareket eden yanar, bekleyen söner
@@ -3547,8 +3557,10 @@ async function knResimYukle(file,k,fps,enCok){const Y=knYer(k),xs=Y.map(p=>p[0])
 function knParam(s,t){const bpm=+D.bpm||120,f=2*Math.PI*(t*bpm/60)/Math.max(0.25,+s.tempo||1),g=+s.genlik||1;
   if(s.hareket==='kaydir')return {_kay:(((f/(2*Math.PI))%1)+1)%1};if(s.hareket==='dondur')return {_dondur:f};
   if(s.hareket==='step'){const c=(60/bpm)*Math.max(0.25,+s.tempo||1)/4,q=t/c,n=Math.ceil(q-1e-9)-1;return {_step:[((n%4)+4)%4,q-n],_sg:g}}
+  if(s.hareket==='git_gel')return {_faz:0.5*Math.PI*g*Math.sin(f)};if(s.hareket==='nabiz'){const u=(((f/(2*Math.PI))%1)+1)%1;return {_nefes:-0.15*g*Math.exp(-u*6)}}
+  if(s.hareket==='buyu')return {_olcek:1+0.35*g*Math.sin(f)};if(s.hareket==='salla')return {_salla:0.25*g*Math.sin(f)};
   return s.hareket==='kanat'?{_kanat:g*Math.sin(f)}:(s.hareket==='dalga'||s.hareket==='don')?{_faz:f}:s.hareket==='nefes'?{_nefes:0.1*g*Math.sin(f)}:{}}
-function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;if(s.sekil==='resim'){p._resim=s.resim;p._t=t}const rr=s.sekil==='resim'&&s.resim&&s.renk_mod==='resim';const hm=knKonum(k).map(([x,y,i,j,X,Y,don],idx)=>{let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0);let yan=true;if(p._step){const h=knStep(idx,p._step[0],p._step[1],p._sg);v+=h[0];yan=h[1]}const rgb=rr&&ic?(knResimNokta(s.resim,x,y,t,p)||[0,[0,0,0]])[1]:s.renk_mod==='serit'?knSerit(x,y,s):null;return {h:Math.min(1,Math.max(0,v)),ic,yan,rgb,i,j,X,Y,don,ex:0,ey:0}});
+function knHarita(k,s,t){const p=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;if(s.sekil==='resim'){p._resim=s.resim;p._t=t}const rr=s.sekil==='resim'&&s.resim&&s.renk_mod==='resim';const hm=knKonum(k).map(([x0,y0,i,j,X,Y,don],idx)=>{let x=x0,y=y0;if(s.sekil!=='resim'){if(p._dondur){const a=p._dondur;[x,y]=[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]}if(p._kay!=null)x=(((x+1+2*p._kay)%2)+2)%2-1;if(p._olcek){x/=p._olcek;y/=p._olcek}}let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0)+(p._salla||0)*x0;let yan=true;if(p._step){const h=knStep(idx,p._step[0],p._step[1],p._sg);v+=h[0];yan=h[1]}const rgb=rr&&ic?(knResimNokta(s.resim,x,y,t,p)||[0,[0,0,0]])[1]:s.renk_mod==='serit'?knSerit(x,y,s):null;return {h:Math.min(1,Math.max(0,v)),ic,yan,rgb,i,j,X,Y,don,ex:0,ey:0}});
   if(k.nesne!=='top'){const I=(i,j)=>Math.min(k.satir-1,Math.max(0,j))*k.sutun+Math.min(k.sutun-1,Math.max(0,i)),eg=s.egim||[0,0],yz=s.yuzey!==false&&s.hareket!=='step',M=35;
     hm.forEach(o=>{let gx=0,gy=0;if(yz){const a=hm[I(o.i-1,o.j)],b=hm[I(o.i+1,o.j)],c=hm[I(o.i,o.j+1)],d=hm[I(o.i,o.j-1)];gx=Math.atan((b.h-a.h)*k.alt/((b.X-a.X)||1))*180/Math.PI;gy=Math.atan((d.h-c.h)*k.alt/((d.Y-c.Y)||1))*180/Math.PI}
       o.ex=Math.max(-M,Math.min(M,(+eg[1]||0)+gx));o.ey=Math.max(-M,Math.min(M,(+eg[0]||0)+gy))})}
@@ -3568,7 +3580,7 @@ function knGecisW(a,b,k){let yol=0;a.forEach((x,i)=>{const p=knNokta(x,k).p,q=kn
 function knFazlar(k,s){const R=s.sekil==='resim'?s.resim:null,video=!!(R&&R.kareler.length>1),hr=s.hareket&&s.hareket!=='yok';if(!video&&!hr)return null;
   const key=JSON.stringify([k.sutun,k.satir,k.aralik,k.alt,k.nesne,k.dizilim,k.ayna_r,k.vmax,k.amax,D.bpm,{...s,resim:R&&[R.ad,R.kareler.length,R.fps,R.ters,R.kareler[0].length]}]);
   if(KN.fz&&KN.fz.key===key)return KN.fz;const bpm=+D.bpm||120,tur=60/bpm*(+s.tempo||1);
-  const N=video?R.kareler.length:(['kaydir','dondur'].includes(s.hareket)?8:4),adim0=video?1/Math.max(0.25,+R.fps||2):tur/N,st=[];for(let n=0;n<N;n++)st.push(knHarita(k,s,n*adim0));
+  const N=video?R.kareler.length:(['kanat','dalga','don','nefes','step'].includes(s.hareket)?4:8),adim0=video?1/Math.max(0.25,+R.fps||2):tur/N,st=[];for(let n=0;n<N;n++)st.push(knHarita(k,s,n*adim0));
   let en=0;for(let n=0;n<N;n++)en=Math.max(en,knGecisW(st[n],st[(n+1)%N],k));const adim=Math.max(adim0,Math.ceil(en*100)/100);
   return KN.fz={key,N,adim0,adim,st,video}}
 function knAra(A,B,f){return A.map((a,i)=>{const b=B[i],l=(x,y)=>x+(y-x)*f;return {...a,h:l(a.h,b.h),ex:l(a.ex,b.ex),ey:l(a.ey,b.ey),ic:a.ic||b.ic,yan:b.yan,rgb:a.rgb&&b.rgb?a.rgb.map((c,j)=>Math.round(l(c,b.rgb[j]))):(b.rgb||a.rgb)}})}
@@ -3723,7 +3735,7 @@ function knIzgara(f){f=f.filter(x=>String(x.fid||'').trim());if(!f.length)return
 // Kinetik → All preset (21.x): önce programmer'a kurulur (Live ile aynı), sonra Store Preset 21.x /o. Masada kaydetmekle uğraşılmaz
 async function knPreset(){const no=Math.max(1,parseInt($('#kn_pno').value)||1),ad=$('#kn_pad').value.trim();KN.pno=no;const k=knVars(),s=knS();
   if(!Object.values(k.es||{}).some(r=>/^winch|^r$|^g$|^b$|^dimmer$/.test(r))||!(k.sira||[]).length){msg('Önce group ve kanalları seç',4000);return}
-  try{if(dirty)await save();msg('Kinetik → programmer → All preset 21.'+no+'…',20000);
+  try{if(dirty)await save();msg('Kinetik → programmer → All preset '+(EF.apH||21)+'.'+no+'…',20000);
     let r=await efPost('efekt',{islem:'kinetik_live',bolum:KN.sec,ayar:s,yaz:knYaz()});if(!r.ok){msg('Kinetik: '+((r.j&&r.j.hata)||'gönderilemedi'),6000);return}
     r=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:EF.apH||21});msg(r.ok?'Kinetik All preset '+(EF.apH||21)+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi (programmer\'da duruyor)':'Preset kaydedilemedi: '+((r.j&&r.j.hata)||''),6000);
     if(r.ok)$('#kn_pno').value=KN.pno=no+1}catch(e){msg('Kinetik preset: '+e,6000)}}
@@ -3873,7 +3885,7 @@ async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);t
         d.ondragend=()=>{KT.suruk=null;KT.hedef=null;try{draw()}catch(_){}}});
       $('#ap21_kay').onclick=async()=>{const no=Math.max(1,parseInt($('#ap21_no').value)||1),ad=$('#ap21_ad').value.trim();
         const H=EF.apH||21,{ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:H});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
-        EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset 21.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
+        EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
       $('#ap21_yen').onclick=()=>{const o=$('#ef_oku');if(o)o.click()}};
     apCiz21();const eski=window.efPresetCiz;if(typeof eski==='function'){window.efPresetCiz=function(){const r=eski.apply(this,arguments);try{apCiz21()}catch(_){}return r}}}
 
