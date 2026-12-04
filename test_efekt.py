@@ -104,11 +104,12 @@ def test_dolma():
             assert all(e.dolma_deger(k, 0.02, t2 / 100)[0] == 1 for t2 in range(int(t * 100) + 6, int(U / L * 100)))
             break
     c = e.katman_komutlari(k, 120)
-    assert sum(1 for x in c if x.startswith("Fixture ")) == 15 and c[-1] == "Step 1"
+    # 40 fikstür, 5 blok: 10 eşit hücre (dörder), her blok iki hücre
+    assert sum(1 for x in c if x.startswith("Fixture ")) == 10 and c[-1] == "Step 1"
     # ayna (iki uçtan): simetrik çiftler birlikte
     k2 = e.temizle({"tur": "dimmer", "sekil": "dolma", "grup": "pix", "blok": 5, "yayilim": "dis"})
     c2 = e.katman_komutlari(k2, 120)
-    assert sum(1 for x in c2 if x.startswith("Fixture ")) == 8
+    assert sum(1 for x in c2 if x.startswith("Fixture ")) == 5
     assert all("ColorRGB" not in x for x in c2)
     # fikstür bilgisi yoksa dimmer dolma chase'e düşer, hata vermez
     e.GRUP_FIX = {}

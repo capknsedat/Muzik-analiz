@@ -1401,7 +1401,18 @@ def gecis_hucreleri(g, eksen):
         fx = sorted(fx, key=lambda f: int(f.get("sira") or 0))
     else:
         fx = sorted(fx, key=lambda f: (float(f.get(a) or 0), int(f.get("sira") or 0)))
-    return _sutun_bol(fx, a, min(GECIS_HUCRE, len(fx)))
+    return _sutun_bol(fx, a, _esit_K(len(fx)))
+
+
+def _esit_K(n, kat=1):
+    """n fikstürü eşit parçalara bölen en büyük hücre sayısı (en çok GECIS_HUCRE, kat'ın katı). 24 fikstür -> 12 (ikişer),
+    16'dan büyük asal sayılarda bölünemez: 16 (eşit olmayan, en yakın). Hücreler eşit olmayınca bloklar yamuk görünüyordu."""
+    if n <= GECIS_HUCRE:
+        return n
+    for K in range(GECIS_HUCRE - GECIS_HUCRE % kat, kat - 1, -kat):
+        if K >= GECIS_HUCRE // 2 and n % K == 0:
+            return K
+    return GECIS_HUCRE - GECIS_HUCRE % kat
 
 
 def _sutun_bol(fx, a, K):
@@ -1913,7 +1924,7 @@ def dolma_hucreleri(g, k):
     a = "y" if k.get("eksen") == "Y" else "x"
     n = len({float(f.get(a) or 0) for f in fx})
     n = n if 1 < n < len(fx) else len(fx)  # matris: sütun sayısı
-    K = max(B, (min(GECIS_HUCRE, n) // B) * B) if n >= B else n
+    K = _esit_K(n, B) if n > GECIS_HUCRE else (max(B, (n // B) * B) if n >= B else n)
     return _sutun_bol(fx, a, K)
 
 
