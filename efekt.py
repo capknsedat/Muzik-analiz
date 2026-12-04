@@ -946,7 +946,7 @@ def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None, temel=No
     return out
 
 
-def cue_preset_komutlari(gruplar, no, seq, cue=1, ad="", havuz=21):
+def cue_preset_komutlari(gruplar, no, seq, cue=1, ad="", havuz=21, recipe=True):
     """Kutunun preset'ini sequence / cue'ya yazar: grup(lar) seçilir, At Preset 21.no, Store /o.
     Preset sonradan değişirse onu çağıran bütün cue'lar da değişir."""
     seq, cue = int(seq), str(cue or "1").strip()
@@ -961,7 +961,30 @@ def cue_preset_komutlari(gruplar, no, seq, cue=1, ad="", havuz=21):
     if _ad30(ad):
         out.append(f'Label Sequence {seq} Cue {cue} "{_ad30(ad)}"')
     out.append("ClearAll")
+    if recipe and sec:
+        out += recipe_komutlari(gruplar, f"{h}.{int(no)}", seq, cue)
     return out
+
+
+def recipe_komutlari(gruplar, preset, seq, cue):
+    """MA3 recipe: cue'ya her grup için bir recipe satırı (Selection = grup, Values = preset) yazılır ve pişirilir (Cook).
+    Show başka mekâna taşınınca grupların içi değişir; Cook Sequence /Overwrite ile cue'lar yeni fikstürlerle yeniden dolar.
+    Sözdizimi: Store Sequence s Cue c Part 0.n (satır açar), Assign Group / Preset At Sequence s Cue c Part 0.n, Cook."""
+    out = []
+    gs = [str(g).strip().replace('"', "") for g in gruplar if str(g).strip()]
+    for n, g in enumerate(gs[:16], 1):
+        yer = f"Sequence {int(seq)} Cue {cue} Part 0.{n}"
+        gr = f"Group {g}" if g.replace(".", "").isdigit() else f'Group "{g}"'
+        out += [f"Store {yer} /nc", f"Assign {gr} At {yer}", f"Assign Preset {preset} At {yer}"]
+    if out:
+        out.append(f"Cook Sequence {int(seq)} Cue {cue} /MergeLowPriority")
+    return out
+
+
+def show_cook_komutlari(seqler):
+    """Show taşıma: gruplar yeni mekânda güncellendi, All preset'ler yeniden yazıldı -> bütün sequence'ler recipe'lerinden
+    yeniden pişirilir (eski fikstürlerin değerleri silinir)."""
+    return [f"Cook Sequence {int(s)} /Overwrite" for s in sorted({int(x) for x in seqler})]
 
 
 def kutuphane_komutlari(basliklar, bpm, speed_master=None):

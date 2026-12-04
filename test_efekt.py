@@ -532,7 +532,9 @@ def test_kutu_cue_hedefi():
     assert serit.cue_hedefi(d, "yok", 1) is None
     import efekt
     k = efekt.cue_preset_komutlari(["Spot", "12"], 7, 102, "2", "Drop")
-    assert k[:4] == ["ClearAll", 'Group "Spot" + Group 12', "At Preset 21.7", "Store Sequence 102 Cue 2 /o /nc"] and k[-1] == "ClearAll"
+    assert k[:4] == ["ClearAll", 'Group "Spot" + Group 12', "At Preset 21.7", "Store Sequence 102 Cue 2 /o /nc"]
+    assert 'Assign Group "Spot" At Sequence 102 Cue 2 Part 0.1' in k and "Assign Group 12 At Sequence 102 Cue 2 Part 0.2" in k
+    assert "Assign Preset 21.7 At Sequence 102 Cue 2 Part 0.2" in k and k[-1].startswith("Cook Sequence 102 Cue 2")
     k = efekt.kutu_preset_komutlari([{"tur": "pozisyon", "sekil": "daire", "grup": "Spot", "adet": 8}], 128, 7, "Circle")
     assert k[0] == "ClearAll" and "Store Preset 21.7 /o /nc" in k and k[-1] == "ClearAll"
 
