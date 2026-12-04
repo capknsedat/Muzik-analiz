@@ -156,7 +156,7 @@ header{background:#1e1e1e!important;border-bottom:1px solid #000!important}
 #ef.tam .body.v2.onzbuyuk>*:not(#ef_a_onz),#ef .body.v2.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef_a_onz>h4{flex-wrap:nowrap;align-items:center}#ef_onzbil{flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ef_vw button{padding:1px 8px;font-size:12.5px}#ef_mvr{padding:1px 8px;font-size:12.5px;white-space:nowrap;margin-left:6px}#ef_3d{flex:1;min-height:300px;position:relative;overflow:hidden;background:#05060a;border-radius:4px}#ef_3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab}#ef_3d .s3ust{position:absolute;top:8px;right:8px;display:flex;gap:6px;align-items:center;z-index:2;background:#0d0f13cc;padding:4px 8px;border-radius:4px;font-size:12.5px;color:#b5bac2}#ef_3d .s3bos{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aab0b9;font-size:14px;text-align:center;padding:20px}#ef_3d .s3bil{position:absolute;left:10px;bottom:8px;font-size:12px;color:#6b717c;z-index:2}#ef_a_tip{grid-area:3/1}#ef_a_ayar{grid-area:2/2}#ef_a_gal{grid-area:3/2}#ef_onz{display:none}
 /* galeri kapalı (varsayılan): galeri tek satır, ayar çerçevesi aşağı uzar (MAtricks vb. görünsün); Bölüm tek satır */
 /* galeri açık: galeri alt satırda tam genişlik büyür, Bölüm grupların altına geçer */#ef .body:not(.galkapali) #ef_a_grp{grid-area:1/1}#ef .body:not(.galkapali) #ef_a_tip{grid-area:2/1}#ef .body:not(.galkapali) #ef_a_gal{grid-area:3/1/4/3}
-#ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.onzbuyuk #ef_a_onz{grid-area:1/1/4/3}#ef .body.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef .body.onzbuyuk #ef_cv{flex:1;min-height:0;height:auto!important}/* büyük önizleme: bütün pencere */#ef_onzb{margin-left:6px;padding:1px 8px;font-size:12.5px}#ef_cv{cursor:zoom-in}#ef .body.onzbuyuk #ef_cv{cursor:zoom-out}#ef .body.galkapali #ef_galeri{display:none}
+#ef.tam .body.v2.k3.onzbuyuk{grid-template-rows:1fr!important}#ef.tam .body.v2.k3.onzbuyuk #ef_a_onz{grid-area:1/2/-1/-1!important}/* v7.1 Konsol düzeninde Büyüt önizlemeyi bütün pencereye açmıyordu */#ef .body.galkapali{grid-template-rows:minmax(130px,20%) minmax(0,1fr) 44px}#ef .body.onzbuyuk #ef_a_onz{grid-area:1/1/4/3}#ef .body.onzbuyuk>*:not(#ef_a_onz){display:none!important}#ef .body.onzbuyuk #ef_cv{flex:1;min-height:0;height:auto!important}/* büyük önizleme: bütün pencere */#ef_onzb{margin-left:6px;padding:1px 8px;font-size:12.5px}#ef_cv{cursor:zoom-in}#ef .body.onzbuyuk #ef_cv{cursor:zoom-out}#ef .body.galkapali #ef_galeri{display:none}
 #ef .body.galkapali #ef_a_gal,#ef .body.galkapali #ef_a_tip{overflow:hidden;padding-top:6px;padding-bottom:6px}#ef .body.galkapali #ef_a_tip{display:flex;align-items:center;gap:8px}#ef .body.galkapali #ef_a_tip h4{margin:0}#ef .body.galkapali #ef_a_tip .row{flex:1;margin:0}
 /* v7.1 programmer düzeni: gruplar | presetler + önizleme | programmer + efekt ayarı, altta galeri */
 #ef_tlw{display:flex;align-items:center;gap:8px;padding:6px 12px 0}#ef_tlw button{padding:4px 10px}#ef_cal{min-width:76px}#ef_zm{font-family:'JetBrains Mono',monospace;font-size:14px;min-width:76px}
@@ -2807,10 +2807,19 @@ function efAnim(){if($('#ef').style.display!=='flex')return;requestAnimationFram
     const ust=n>1?22*Math.min(2,devicePixelRatio||1):0;if(n>1){x.strokeStyle='#2c2f36';x.strokeRect(.5,.5,cw-5,ch-5);x.fillStyle='#9aa0aa';x.font=`600 ${Math.round(ust*.55)}px Inter,system-ui`;x.fillText(EF.rig[gi].no+'. '+EF.rig[gi].ad,8,ust*.72)}
     efGrupOnz(x,{width:cw-4,height:ch-4-ust,top:ust,tek:n===1,c},gi);x.restore()});
   if(EF.bos){x.fillStyle='#e9c46a';x.font='600 20px Inter,system-ui';x.textAlign='right';x.fillText('Programmer temizlendi',c.width-14,30);x.textAlign='left'}}
+// v7.1: renk kanalı olmayan hücre (Strike M beam, Jolt beyaz) önizlemede beyaz parlar; masada da yalnız Dimmer çalışır
+const BEYAZ_C=new Map();function beyazMi(f){const k=(f.tip||'')+'|'+String(f.fid||'').split('.')[1];if(BEYAZ_C.has(k))return BEYAZ_C.get(k);const T=(EF.tipler||{})[f.tip]||{},alt=String(f.fid||'').split('.')[1];if(!T.ozellik&&!T.hucreler)return false;
+  let oz=null;if(alt!=null){const h=(T.hucreler||[]).find(h=>String(h.fid).split('.')[1]===alt);if(h)oz=h.oz||[]}if(!oz&&alt==null)oz=T.ozellik||null;
+  const r=!!oz&&oz.length>0&&!oz.some(a=>/^Color(RGB|Add)_|^ColorRGB|^Color1$|^ColorMix/i.test(a));BEYAZ_C.set(k,r);return r}
 function efGrupOnz(x,c,gi){const g=EF.rig[gi],Y0=c.top||0;
   const L=efKatmanlar().flatMap(komboAc).flatMap(hazirAc).filter(k=>k.acik!==false&&String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));
   const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
-  const x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1,cs=Math.min(260,(c.width-20)/W,(c.height-20)/Hh);
+  let x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1;
+  // v7.1: tek satırda uzun hücre şeridi (20 Jolt Bar = 640x1) 1 piksellik çizgi oluyordu: her cihaz kendi satırında çizilir
+  let GX=f=>f.x,GY=f=>f.y;if(Hh===1&&W>48){const dv=[...new Set(fx.slice().sort((a,b)=>a.x-b.x).map(f=>String(f.fid||'').split('.')[0]))];
+    if(dv.length>1&&fx.every(f=>String(f.fid||'').includes('.'))){const bas=new Map();fx.forEach(f=>{const d=String(f.fid).split('.')[0];bas.set(d,Math.min(bas.has(d)?bas.get(d):Infinity,f.x))});
+      GX=f=>f.x-bas.get(String(f.fid).split('.')[0]);GY=f=>dv.indexOf(String(f.fid).split('.')[0]);x0=0;y0=0;W=Math.max(...fx.map(GX))+1;Hh=dv.length}}
+  const cs=Math.min(260,(c.width-20)/W,(c.height-20)/Hh);
   const pos=L.map(k=>[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]);
   const C=(EF._izC=EF._izC||{})[gi]=(EF._izC[gi]||{});
   const izA=JSON.stringify([L,gi]);if(C.izA!==izA){C.izA=izA;C.kuy={};const pk=pos.filter(([k])=>pozVar(k));
@@ -2822,15 +2831,15 @@ function efGrupOnz(x,c,gi){const g=EF.rig[gi],Y0=c.top||0;
   if(LYT)for(const e of LYT.hepsi)if(!LYT.grup.has(e.fid)){const q=LYT.yer(e);x.fillStyle='#1d1d1d';x.strokeStyle='#333';x.fillRect(q.cx-q.r,q.cy-q.r,2*q.r,2*q.r);x.strokeRect(q.cx-q.r,q.cy-q.r,2*q.r,2*q.r)}  // gruptaki olmayanlar sönük
   fx.forEach((f,i)=>{const o={dim:tabanDim,col:tabanCol.slice(),pz:null,beam:null};const le=LYT&&LYT.m.get(String(f.fid)),lq=le&&LYT.yer(le),cs=lq?lq.r/.4:csG;
     for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);if(EF.bos){o.dim=0;o.pz=null}const {dim,col,pz}=o;  // Programmer temizlendi: masadaki gibi karanlık
-    const cx=lq?lq.cx:10+(f.x-x0+.5)*cs,cy=lq?lq.cy:Y0+10+(f.y-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
-    if(!pz){x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
+    const cx=lq?lq.cx:10+(GX(f)-x0+.5)*cs,cy=lq?lq.cy:Y0+10+(GY(f)-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
+    if(!pz){if(beyazMi(f)){const v=Math.round(Math.max(...col)*dim*255);x.fillStyle=`rgb(${v},${v},${Math.round(v*.96)})`}else x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
       const R2=cs*.44,S=R2*.85*izOlcek(C.izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
       const iz=C.iz&&C.iz[i];if(iz&&iz.length>1){x.strokeStyle='#555';x.beginPath();iz.forEach((q,j)=>{const a=cx+PZK(q[0])*S,b=cy-PZK(q[1])*S;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
       const kuy=C.kuy[i]=(C.kuy[i]||[]).concat([pz]).slice(-14);
       kuy.forEach((q,j)=>{x.globalAlpha=(j+1)/kuy.length*.5;x.fillStyle='#ffd166';x.beginPath();x.arc(cx+PZK(q[0])*S,cy-PZK(q[1])*S,2,0,7);x.fill()});x.globalAlpha=1;
       const a=cx+PZK(pz[0])*S,b=cy-PZK(pz[1])*S;x.fillStyle=`rgb(${col.map(v=>Math.round(v*Math.max(dim,.3)*255)).join(',')})`;x.beginPath();x.arc(a,b,Math.max(4,cs*.09),0,7);x.fill();x.strokeStyle='#ffd166';x.lineWidth=2;x.stroke();x.lineWidth=1}
-    if(cs>22){x.fillStyle='#888';x.font='11px Inter,system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
+    if(cs>22&&fx.length<=200){x.fillStyle='#888';x.font='11px Inter,system-ui';x.fillText(f.fid||f.sira,cx-r,cy+r+11)}})}
 // ---- Layout önizlemesi (onaylı taslak): masadaki layout (MA3'ten al ile gelir); seçilmezse grid ----
 let LAYSEC=(()=>{try{return localStorage.getItem('ef_lay')||''}catch(_){return ''}})();
 function layDol(){const s=$('#ef_lay');if(!s)return;const L=EF.layoutlar||[];s.style.display=L.length?'':'none';
