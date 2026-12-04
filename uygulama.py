@@ -1006,7 +1006,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         if not s:
             return h.send(400, json.dumps({"hata": "bu bölüme kinetik şekil verilmemiş"}, ensure_ascii=False))
         try:
-            kl, ozet = kinetik.programmer_komutlari(K, s)
+            kl, ozet = kinetik.programmer_komutlari(K, s, yaz=j.get("yaz") or None)
         except (ValueError, TypeError) as e:
             return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
         _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)

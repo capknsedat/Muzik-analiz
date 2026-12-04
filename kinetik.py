@@ -695,11 +695,31 @@ def preset_komutlari(K, s, no=101, ad="", havuz=21):
     return out
 
 
-def programmer_komutlari(K, s, sinir=1400):
+YAZ_GRUP = {"yukseklik": "Yükseklik", "hiz": "Hız", "renk": "Renk", "dimmer": "Dimmer"}
+
+
+def yaz_grubu(rol):
+    """Kanal rolü -> Live'da seçilebilen grup (yükseklik / hız / renk / dimmer)."""
+    r = str(rol or "")
+    if r.startswith("winch"):
+        return "yukseklik"
+    if r == "hiz":
+        return "hiz"
+    if r in ("r", "g", "b", "w", "a", "uv") or r.startswith("renk"):
+        return "renk"
+    if r == "dimmer":
+        return "dimmer"
+    return r
+
+
+def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     """Live: seçili bölümün şekli / hareketi MA3 programmer'ına phaser olarak (timecode ve sequence YOK).
     Hareket N adım (kanat / dalga / dön / nefes / step 4, kaydır / döndür 8, video her kare); her adımda fikstür başına
     değerler, adımlar arası Transition 100 (step hareketinde 0). Hız Speed Hz: bir tur = BPM'e göre tempo.
-    Kullanıcı beğenince MA3'te istediği yere Store eder. Kontrol / enable kanalı yazılmaz. Dönüş: (komutlar, özet)."""
+    Kullanıcı beğenince MA3'te istediği yere Store eder. Kontrol / enable kanalı yazılmaz. Dönüş: (komutlar, özet).
+    yaz: yalnız bu gruplar yazılır (yukseklik / hiz / renk / dimmer); öbürleri programmer'da olduğu gibi kalır
+    (ör. dimmer'ı presetten açtın, kinetik yalnız yüksekliği oynatır). ClearAll yok (temiz=True hariç); adım sayısı hep
+    aynı (8, video kare sayısı) ki önceki hareketin fazla adımları programmer'da kalmasın."""
     import ma3_canli as M
     K = dict(K)
     if not K.get("es") or not K.get("sira"):
@@ -713,25 +733,34 @@ def programmer_komutlari(K, s, sinir=1400):
     R = s.get("resim") if s.get("sekil") == "resim" else None
     video = bool(R and len(R.get("kareler") or []) > 1)
     tur = 60.0 / float(K["_bpm"]) * float(s.get("tempo") or 1)
+    tekrar = 1
     if video:
         N, adim = min(48, len(R["kareler"])), 1.0 / max(0.25, float(R.get("fps") or 2))
     elif hareket:
         N = 4 if s.get("hareket") == "step" else 8  # 4 adımda dalga baklava gibi köşeli kalıyordu; 8 adım önizlemeye yakın
         adim = tur / N
+        tekrar = 8 // N
     else:
-        N, adim = 1, 0.0
+        N, adim, tekrar = 1, tur, 8  # durağan da 8 aynı adım: önceki hareketin adımları kalıp oynamasın
     ozet = []
     dl = [_degerler(K, s, n * adim) for n in range(N)]
+    secili = [g for g in (yaz or YAZ_GRUP) if g in YAZ_GRUP]
+    ix = [i for i, a in enumerate(adlar) if yaz_grubu(K["es"][a]) in secili]
+    if not ix:
+        raise ValueError("yazılacak bir şey seçilmedi (Yükseklik, Hız, Renk, Dimmer)")
+    adlar = [adlar[i] for i in ix]
+    dl = [[(fid, [v[i] for i in ix], ws) for fid, v, ws in d] for d in dl]
     if N > 1:
         en_yavas = max(gecis_suresi([w for _, _, ws in dl[n] for w in ws], [w for _, _, ws in dl[(n + 1) % N] for w in ws], kr, vmax, amax) for n in range(N))
         if en_yavas > adim + 1e-6:
             ozet.append(f"⚠ motor sınırı: bir tur {adim * N:.1f} yerine {en_yavas * N:.1f} sn")
             adim = en_yavas
+    dl, N = dl * tekrar, N * tekrar
     grup = str(K.get("grup") or "").strip()
     sec = f"Group {grup}" if grup.replace(".", "").isdigit() else None
     if not sec:  # group yoksa fikstürler tek tek
         sec = "Fixture " + " + ".join(str(f) for f in K["sira"])
-    out = ["ClearAll"]
+    out = ["ClearAll"] if temiz else ["ClearSelection"]
     gecis = 0 if s.get("hareket") == "step" else 100
     for n, d in enumerate(dl, 1):
         if N > 1:
@@ -742,7 +771,9 @@ def programmer_komutlari(K, s, sinir=1400):
     if N > 1:
         hz = 1.0 / max(0.05, adim * N)
         out += [sec] + [f'Attribute "{a}" At Speed Hz {hz:.3f}' for a in adlar if K["es"][a] != "hiz"] + ["Step 1"]
-        ozet.insert(0, f"programmer'da {N} adımlı phaser, bir tur {adim * N:.2f} sn")
+        ne = ", ".join(YAZ_GRUP[g] for g in YAZ_GRUP if g in secili)
+        ozet.insert(0, (f"programmer'da {N} adımlı phaser, bir tur {adim * N / tekrar:.2f} sn" if hareket or video else "programmer'da durağan şekil")
+                    + f" · yazılan: {ne}")
     else:
         out.append(sec)
         ozet.insert(0, "programmer'da durağan şekil")
