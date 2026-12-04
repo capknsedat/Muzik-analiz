@@ -358,7 +358,11 @@ _MZK_KUR = [
     "function MZKgoster() local t=MZK.gt or MZK.lt if not t then MZKkapat() return end MZK.t1,MZK.t2,MZK.t3=t[1],t[2],t[3] "
     "if MZK.gt and MZK.gt[1]~='GONDERIM YARIDA KALDI' then MZK.zt=MZKsaat() end "
     "if MZKsag() then for _,k in ipairs(MZK.B) do MZKyaz(k) end else MZKciz() end "
-    "if not MZK.tm then MZK.tm=true pcall(function() Timer(MZKtik,1.5,500000) end) end end",
+    # Timer erken durdurulamıyor (MA3 Lua): 500000 tur yerine 8'er tur (12 sn); kutu açıksa bitince yeniden kurulur, kapanınca durur.
+    # Eskiden kutu kapansa da günlerce her 1.5 sn'de çalışıyordu: MA3'te Lua göstergesi sürekli yanıp sönüyordu.
+    "MZKkur() end "
+    "function MZKbitti() MZK.tm=nil if MZK.gt or MZK.lt then MZKkur() end end "
+    "function MZKkur() if MZK.tm then return end MZK.tm=true if not pcall(function() Timer(MZKtik,1.5,8,MZKbitti) end) then MZK.tm=nil end end",
 ]
 
 
