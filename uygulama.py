@@ -1061,6 +1061,14 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps({"komut": k, "adres": hedef}, ensure_ascii=False))
     import efekt
     _dimmersiz_yukle(efekt)
+    if islem == "patch":  # bütün patch (group'ta olmayanlar dahil): exe'de 3D sahne, MVR'ye dışa aktarılabilir
+        pl, hata = ma3_canli.patch_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
+        if pl:
+            os.makedirs(os.path.dirname(_rig_yol()), exist_ok=True)
+            json.dump({"patch": pl, "zaman": time.time()}, open(os.path.join(os.path.dirname(_rig_yol()), "patch.json"), "w", encoding="utf-8"),
+                      ensure_ascii=False)
+        ana = [f for f in pl if not f.get("ust")]
+        return h.send(200 if pl else 502, json.dumps({"patch": pl, "adet": len(ana), "hucre": len(pl) - len(ana), "hata": hata}, ensure_ascii=False))
     if islem == "oku":
         gruplar, hata, presetler = ma3_canli.rig_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
         if gruplar:
@@ -1409,6 +1417,22 @@ class Handler(BaseHTTPRequestHandler):
             return canli_get(self, "medya:" + parts[3])
         if (len(parts) == 4 and parts[:3] == ["api", "disa", "sarki"]) or u.path in ("/api/disa/proje", "/api/disa/setlist"):
             return self.disa_aktar(parts, parse_qs(u.query))
+        if u.path == "/api/mvr/disari":  # MA3'ten okunan patch -> .mvr indir
+            import mvr
+            try:
+                pl = json.load(open(os.path.join(os.path.dirname(_rig_yol()), "patch.json"), encoding="utf-8")).get("patch") or []
+            except Exception:
+                pl = []
+            if not pl:
+                return self.send(404, json.dumps({"hata": "Önce MA3'ten patch'i oku"}, ensure_ascii=False))
+            veri = mvr.yaz(pl)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="ma3_patch.mvr"')
+            self.send_header("Content-Length", str(len(veri)))
+            self.end_headers()
+            self.wfile.write(veri)
+            return
         if u.path == "/api/sarkilar":
             out = []
             if os.path.isdir(OUT_ROOT):

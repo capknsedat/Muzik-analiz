@@ -106,3 +106,13 @@ def test_pixel_bar_hucre_yerleri_ve_layout():
     assert abs(f0["hucreler"][9]["konum"][0] - f0["hucreler"][0]["konum"][0] - 0.9) < 1e-6
     L = mvr.layoutlar(r["fikstur"])
     assert len(L) == 2 and len(L[0]["eleman"]) == 30
+
+
+def test_patch_mvr_disari_ve_geri_oku():
+    import ma3_canli as m
+    pl = m.patch_coz([f"{101 + i};Spot {i};MegaPointe;Std;1.{1 + i * 30:03d};{i * 1.5};2;6;0;0;0;;Stage 1" for i in range(4)] +
+                     ["101.1;Px;MegaPointe;Std;;0;0;0;0;0;0;101;Stage 1"])
+    assert len(pl) == 5 and pl[-1]["ust"] == "101"
+    r = mvr.oku(mvr.yaz(pl))
+    assert [f["fid"] for f in r["fikstur"]] == ["101", "102", "103", "104"]
+    assert abs(r["fikstur"][2]["konum"][0] - 3.0) < 1e-3 and r["fikstur"][0]["adres"] == "1.001"

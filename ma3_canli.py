@@ -1483,6 +1483,88 @@ def layout_oku_lua(osc_satir=2, osc_dene=True):
         "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_lay.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
 
 
+def patch_oku_lua(osc_satir=2, osc_dene=True, en_cok=3000):
+    """Bütün patch (group'ta olmayanlar dahil): her fikstür ve hücre. Mesaj x|fid;ad;tip;mod;adres;posx;posy;posz;rotx;roty;rotz;ust_fid;stage
+    Dosya: %TEMP%/muzik_patch.txt (onPC aynı bilgisayardaysa)."""
+    return _lua(
+        "local Q=string.char(34) "
+        "local function T(s) return (tostring(s or ''):gsub('[,;|%c]',' '):gsub(Q,'')) end "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} "
+        f"local function S(a,v) B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end "
+        "local function G(o,a) return P(function() local t=o:Get(a) if type(t)=='userdata' then return t.name end return t end) end "
+        "local function V(o,a) return tonumber(G(o,a)) or 0 end local n=0 "
+        "local function gez(o,ust,st) for _,f in ipairs(P(function() return o:Children() end) or {}) do "
+        f"n=n+1 if n>{int(en_cok)} then return end "
+        "local fid=P(function() return f.fid end) or G(f,'FID') or '' if MZF then fid=MZF(f,fid) end "
+        "S('x',T(fid)..';'..T(f.name)..';'..T(G(f,'FixtureType'))..';'..T(G(f,'Mode'))..';'..T(G(f,'Patch'))..';'"
+        "..V(f,'PosX')..';'..V(f,'PosY')..';'..V(f,'PosZ')..';'..V(f,'RotX')..';'..V(f,'RotY')..';'..V(f,'RotZ')..';'..T(ust)..';'..T(st)) "
+        "gez(f,fid,st) end end "
+        "pcall(function() for _,st in ipairs(Patch().Stages:Children()) do local fx=P(function() return st.Fixtures end) "
+        "if fx then gez(fx,'',st.name) end end end) S('xson',n) "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_patch.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
+def patch_coz(satirlar):
+    """patch_oku_lua mesajları ('fid;ad;...' satırları) -> [{fid, ad, tip, mod, adres, konum [x,y,z] m, don [rx,ry,rz], ust, stage}]."""
+    out = []
+    for v in satirlar:
+        p = (str(v).split(";") + [""] * 13)[:13]
+        try:
+            pos = [float(p[5] or 0), float(p[6] or 0), float(p[7] or 0)]
+            rot = [float(p[8] or 0), float(p[9] or 0), float(p[10] or 0)]
+        except ValueError:
+            continue
+        out.append({"fid": p[0].strip(), "ad": p[1].strip(), "tip": p[2].strip(), "mod": p[3].strip(), "adres": p[4].strip(),
+                    "konum": pos, "don": rot, "ust": p[11].strip(), "stage": p[12].strip()})
+    return out
+
+
+def patch_oku(baglanti, dinle_port, osc_satir=2, sure=10.0):
+    """Bütün patch'i okur. Dönüş (liste, hata)."""
+    import os
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError as e:
+        return [], f"{dinle_port} portu dinlenemedi: {e}"
+    s.settimeout(0.5)
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    osc_hazirla(baglanti, dinle_port)
+    baglanti.komut(hucre_fid_lua())
+    time.sleep(0.05)
+    t0 = time.time()
+    baglanti.komut(patch_oku_lua(osc_satir, osc_dene=not yerel))
+    dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_patch.txt")
+    sat, bitti, bitis = [], False, time.monotonic() + sure
+    while time.monotonic() < bitis and not bitti:
+        try:
+            p, _ = s.recvfrom(65535)
+            adres, args = osc_coz(p)
+            v = str(args[0]) if args else ""
+            if adres.endswith("/muzik/x"):
+                sat.append(v)
+                bitis = max(bitis, time.monotonic() + 2)
+            elif adres.endswith("/muzik/xson"):
+                bitti = True
+        except socket.timeout:
+            try:
+                if os.path.getmtime(dosya) >= t0 - 1:
+                    time.sleep(0.3)
+                    with open(dosya, encoding="utf-8", errors="replace") as f:
+                        sat = [ln.partition("|")[2] for ln in f.read().splitlines() if ln.startswith("x|")]
+                    bitti = True
+            except OSError:
+                pass
+        except Exception:
+            continue
+    s.close()
+    out = patch_coz(sat)
+    return out, ("" if out else "Konsoldan patch gelmedi (OSC ayarlarına bak: Send ve Send Command açık mı)")
+
+
 # Fikstür tipleri: her tipin hangi özellikleri var (Dimmer, Pan/Tilt, RGB, Zoom, Shutter ...), kaç hücresi (alt fikstür)
 # var, modu ne. Gruplardaki fikstürler seçilip GetUIChannelIndex ile denenir. Mesaj: /muzik/t "tip;Ozellik+Ozellik;hucre;mod"
 TIP_OZ = ("Dimmer", "Pan", "Tilt", "ColorRGB_R", "ColorRGB_C", "ColorAdd_R", "ColorAdd_W", "CTO", "Color1", "Gobo1", "Zoom",

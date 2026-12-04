@@ -318,3 +318,47 @@ def _gruplar(fikstur, grup_obj, katmanlar):
             hc.sort(key=lambda f: (-f["konum"][1], f["konum"][0], f["konum"][2]))
             out.append({"no": str(len(out) + 1), "ad": f"{t} hücreler", "fikstur": _izgara(hc), "kaynak": "mvr"})
     return out
+
+
+# ---------------- MVR dışa aktarma (MA3'ten okunan patch) ----------------
+
+
+def _rot_matris(rx, ry, rz):
+    """Euler (derece, X sonra Y sonra Z) -> satır vektör düzeninde 3x3."""
+    import math as _m
+    a, b, c = (_m.radians(v) for v in (rx, ry, rz))
+    Rx = ((1, 0, 0), (0, _m.cos(a), _m.sin(a)), (0, -_m.sin(a), _m.cos(a)))
+    Ry = ((_m.cos(b), 0, -_m.sin(b)), (0, 1, 0), (_m.sin(b), 0, _m.cos(b)))
+    Rz = ((_m.cos(c), _m.sin(c), 0), (-_m.sin(c), _m.cos(c), 0), (0, 0, 1))
+    return _carp(_carp(Rx, Ry), Rz)
+
+
+def yaz(patch, ad="MA3 patch"):
+    """MA3'ten okunan patch -> MVR (zip baytları). Yalnız ana fikstürler (hücreler GDTF'ten gelir); GDTF dosyası eklenmez,
+    GDTFSpec tip adıdır (MVR'yi açan program kendi kütüphanesinden eşler). Konum metre -> mm."""
+    import uuid as _u
+    from xml.sax.saxutils import escape as _e, quoteattr as _q
+    fx = []
+    for f in patch:
+        if f.get("ust") or not f.get("fid") or "." in str(f.get("fid")):
+            continue
+        R = _rot_matris(*(f.get("don") or [0, 0, 0]))
+        x, y, z = (v * 1000.0 for v in f.get("konum") or [0, 0, 0])
+        m = "".join("{" + ",".join(f"{v:.6f}" for v in r) + "}" for r in R) + "{" + f"{x:.1f},{y:.1f},{z:.1f}" + "}"
+        adr = ""
+        a = str(f.get("adres") or "")
+        if "." in a:
+            try:
+                u_, c_ = a.split(".")[:2]
+                adr = f'<Addresses><Address break="0">{(int(u_) - 1) * 512 + int(c_)}</Address></Addresses>'
+            except ValueError:
+                pass
+        fx.append(f'<Fixture name={_q(f.get("ad") or f.get("fid"))} uuid="{_u.uuid4()}"><Matrix>{m}</Matrix>'
+                  f'<GDTFSpec>{_e((f.get("tip") or "Generic") + ".gdtf")}</GDTFSpec><GDTFMode>{_e(f.get("mod") or "")}</GDTFMode>'
+                  f'<FixtureID>{_e(str(f["fid"]))}</FixtureID><FixtureIDNumeric>{_e(str(f["fid"]).split(".")[0])}</FixtureIDNumeric>{adr}</Fixture>')
+    xml = ('<?xml version="1.0" encoding="UTF-8"?><GeneralSceneDescription verMajor="1" verMinor="6" provider="MuzikAnaliz">'
+           f'<Scene><Layers><Layer name={_q(ad)} uuid="{_u.uuid4()}"><ChildList>{"".join(fx)}</ChildList></Layer></Layers></Scene></GeneralSceneDescription>')
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("GeneralSceneDescription.xml", xml)
+    return b.getvalue()
