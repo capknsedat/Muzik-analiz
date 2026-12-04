@@ -925,6 +925,10 @@ def _dimmersiz_yukle(efekt, gruplar=None):
             gruplar = []
     efekt.DIMMERSIZ = {str(x).strip().lower() for g in gruplar if g.get("dimmersiz") for x in (g.get("no"), g.get("ad")) if x}
     efekt.GRUP_FIX = {str(x).strip().lower(): g.get("fikstur") or [] for g in gruplar for x in (g.get("no"), g.get("ad")) if x}
+    try:
+        efekt.TIP_OZ = json.load(open(_rig_yol(), encoding="utf-8")).get("tipler") or {}
+    except Exception:
+        efekt.TIP_OZ = dict(getattr(__import__("ma3_canli"), "SON_TIP", {}) or {})
     # MVR'den gelen gruplar konsolda yok olabilir: seçim "Group" yerine fikstür listesiyle (MVR FixtureID = MA3 Fixture ID)
     efekt.MVR_GRUP = {str(x).strip().lower(): g["fikstur"] for g in gruplar if g.get("kaynak") == "mvr" and g.get("fikstur")
                       for x in (g.get("no"), g.get("ad")) if x}

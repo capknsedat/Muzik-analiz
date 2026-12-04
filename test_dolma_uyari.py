@@ -15,3 +15,14 @@ def test_fid_yoksa_uyari_var_varsa_yok():
 def test_rig_lua_satir_siniri():
     assert len(m.hucre_fid_lua()) < 1800 and len(m.rig_oku_lua()) < 1900
     assert "MZF" in m.rig_oku_lua()
+
+
+def test_hucre_grubunda_tilt_ana_cihaza():
+    e.GRUP_FIX = {"bar": [{"fid": f"{301 + i // 4}.{i % 4 + 1}", "x": i, "y": 0, "sira": i, "tip": "Bar"} for i in range(8)]}
+    e.TIP_OZ = {"Bar": {"hucre_oz": ["ColorRGB_R", "ColorRGB_G", "ColorRGB_B"], "ana_oz": ["Dimmer", "Tilt"], "hucre": 4}}
+    o = e.komutlar([{"tur": "pozisyon", "sekil": "dalga", "grup": "bar"}], 120)
+    assert "Fixture 301 + 302" in o and not any(x.startswith('Group "bar"') for x in o)
+    e.TIP_OZ = {"Bar": {"hucre_oz": ["ColorRGB_R", "Tilt"], "ana_oz": ["Dimmer"], "hucre": 4}}
+    o = e.komutlar([{"tur": "pozisyon", "sekil": "dalga", "grup": "bar"}], 120)
+    assert 'Group "bar"' in o
+    e.GRUP_FIX, e.TIP_OZ = {}, {}

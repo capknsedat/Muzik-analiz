@@ -233,6 +233,32 @@ def ayna_yarilar(g, eksen):
     return normal, ters
 
 
+# Konsoldan okunan fikstür tipleri: {tip: {"hucre_oz": [...], "ana_oz": [...], "hucre": n}} (rig okununca uygulama doldurur)
+TIP_OZ = {}
+POZ_OZ = {"Pan", "Tilt"}
+
+
+def ana_yonlendir(g, ozler=POZ_OZ):
+    """Hücre grubunda (301.1, 301.2...) istenen özellik hücrede yok, ana cihazda varsa (pan / tilt gövdede) ana cihazlar.
+    Dönüş: ana fikstür listesi [{fid, x, y, sira}] (hücrelerin ortalama yerinde) ya da None (yönlendirme gerekmez)."""
+    fx = [f for f in GRUP_FIX.get(str(g).strip().replace('"', "").lower(), []) if "." in str(f.get("fid") or "")]
+    if not fx:
+        return None
+    ana = {}
+    for f in fx:
+        b = TIP_OZ.get(f.get("tip")) or {}
+        hc, an = set(b.get("hucre_oz") or []), set(b.get("ana_oz") or [])
+        if not (an & ozler) or (hc & ozler):
+            return None
+        a = str(f["fid"]).split(".")[0]
+        ana.setdefault(a, []).append(f)
+    out = []
+    for i, (a, l) in enumerate(ana.items(), 1):
+        out.append({"fid": a, "x": sum(float(f.get("x") or 0) for f in l) / len(l), "y": sum(float(f.get("y") or 0) for f in l) / len(l),
+                    "sira": i, "tip": l[0].get("tip")})
+    return out
+
+
 def _fixture_komutu(fx):
     return "Fixture " + " + ".join(str(f["fid"]).strip() for f in fx)
 
@@ -683,6 +709,13 @@ def katman_komutlari(k, bpm, tek_attr=False):
         gk = _grup_komutu(g)
         if not gk:
             continue
+        if k["tur"] == "pozisyon":  # hücre grubu: pan / tilt hücrede değil ana gövdede -> ana cihazlar seçilir
+            ana = ana_yonlendir(g)
+            if ana:
+                g = "__ana__" + str(g)
+                GRUP_FIX[g.lower()] = ana
+                gk = _fixture_komutu(ana)
+                UYARI.append(f"{g[7:]}: pan / tilt hücrelerde yok, ana cihazlara ({len(ana)}) yazıldı")
         yari = ayna_yarilar(g, k["ayna_eksen"]) if k["tur"] == "pozisyon" and (k["ayna_pan"] or k["ayna_tilt"]) else None
         if yari:  # mirror: iki yarı ayrı seçilir, ters yarıya Pan / Tilt eksi yazılır
             secimler.append((_fixture_komutu(yari[0]), (adimlar0, gecis0, genislik0)))
