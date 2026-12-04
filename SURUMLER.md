@@ -206,6 +206,7 @@ Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı
 - MA3'e gönder sürerken şarkı değişince: yeni ekranda gönderim çubuğu yeniden çıkar, bitene kadar ikinci gönderim reddedilir ("önceki gönderim sürüyor").
 - Update: bir cue'nun yeri / saniyesi değişince bütün satır değil, yalnız değişen timecode olayı yerinde düzeltilir (olay sayısı değiştiyse satır eskisi gibi baştan yazılır).
 - Timeline: fare tekeri Ctrl'siz de imlecin altına zoom yapar (ileri yakın, geri uzak). Alt+teker aşağı yukarı, Shift+teker yana kaydırır.
+- Olay kutusu: tıklayınca / cue eklenince açılmaz, vuruşa çift tıklayınca açılır. Sil · Tamam (kaydet, Enter) · Kapat (kaydetmeden, Esc).
 
 ## v7.0 iki (2 Aralık, `274e3c2`)
 

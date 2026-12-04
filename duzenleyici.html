@@ -374,7 +374,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <label>Cue<select id="i_ekey" style="width:100%"></select></label></div>
     <label id="i_ksonl">Kutu bitince<select id="i_kson" style="width:100%"><option value="onceki">önceki cue'ya dön</option><option value="off">Off</option></select></label></div>
   <div style="margin-top:6px"><button id="i_yeni" title="Bu olay kendi cue'sunu alır; aynı cue'ya bağlı kopyalardan ayrılır">Yeni cue yap</button></div>
-  <div style="margin-top:10px;display:flex;gap:8px"><button id="i_del">Sil</button><button id="i_close">Kapat</button></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button id="i_del" title="Bu vuruşu sil">Sil</button><button id="i_ok" class="main" title="Değişiklikleri kaydet (Enter)">Tamam</button><button id="i_close" style="margin-left:auto" title="Kaydetmeden kapat (Esc)">Kapat</button></div>
 </div>
 <div id="vs"><h3 id="vs_t">Seçim</h3>
   <div class="vsg"><div><div class="vsh">Yapı</div>
@@ -1403,7 +1403,7 @@ cv.addEventListener('dblclick',ev=>{
   const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=LY(ev.clientY-r.top);
   // bölümler satırında çift tık: bölümün adını değiştir (MA3 marker'ı ve ANA cue adları da bu ad olur)
   if(bolumSatiri(y)){bolumPencere(ev,T(x));return}
-  if(bandde(y))return;const h=hit(x,y);if(h&&h.e)return;
+  if(bandde(y))return;const h=hit(x,y);if(h&&h.e){sel={s:h.s,e:h.e};inspAc();return}  // vuruşa çift tık: olay kutusu
   // çift tık: EXE'NİN BULDUKLARI satırlarında ve başlıklarda çalma imleci oraya gider (aşağıdayken yukarı çıkmadan ileri-geri);
   // MA3'E GİDEN şeridinin boş yerinde eskisi gibi olay eklenir
   if(!h||h.s.bulgu){if(vsec&&!vsec.surukle){vsec=null;$('#vs').style.display='none'}au.currentTime=Math.max(0,T(x)+XOFF);syncCh(true);draw();return}
@@ -1624,7 +1624,12 @@ function renumber(){for(const s of D.seritler){if(s.tur!=='go')continue;if(s.ma3
   if(!s.olaylar.some(e=>e.cue_sabit))s.olaylar.forEach((e,i)=>e.cue=i+1)}}
 function del(){if(MS.size){try{snapshot()}catch(e){return}const n=MS.size;MS.forEach((s,e)=>{const a=s.olaylar,i=a.indexOf(e);if(i>=0)a.splice(i,1)});MS.clear();renumber();sel=null;insp();labels();draw();msg(n+' vuruş silindi · Ctrl+Z: geri al',2500);return}
   if(!sel)return;snapshot();const a=sel.s.olaylar;a.splice(a.indexOf(sel.e),1);renumber();sel=null;insp();labels();draw()}
-function insp(){const p=$('#insp');if(!sel){p.style.display='none';return}const {s,e}=sel;p.style.display='block';
+/* olay kutusu yalnız vuruşa çift tıklayınca açılır. Tamam: değişiklikler kalır, Kapat / Esc: açıldığı hâline döner */
+let INSP=null;function inspAc(){if(!sel)return;const d=dirty;try{snapshot()}catch(_){return}INSP={e:sel.e,n:undo.length,d};insp()}
+function inspTamam(){if(!INSP)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#insp'))a.blur();/* son yazılan alan da işlensin */
+  const z=INSP;INSP=null;if(undo.length===z.n&&undo[undo.length-1]===JSON.stringify({s:D.seritler,b:D.bloklar||[],z:D.zaman||null,bo:D.bolumler,m:D.ma3})){undo.pop();dirty=z.d}insp();draw()}
+function inspIptal(){if(!INSP)return;const z=INSP;INSP=null;while(undo.length>z.n)undo.pop();const ss=sel;doUndo();dirty=z.d;if(ss){const L=D.seritler.find(x=>x.id===ss.s.id);const e=L&&L.olaylar.find(o=>o.id===ss.e.id);if(e)sel={s:L,e}}insp();draw();msg('Kaydedilmeden kapandı',1200)}
+function insp(){const p=$('#insp');if(INSP&&(!sel||sel.e!==INSP.e))INSP=null;/* başka vuruşa geçildi: yapılanlar kalır */if(!sel||!INSP){p.style.display='none';return}const {s,e}=sel;p.style.display='block';
   $('#i_t').textContent=s.ad+' · '+({go:'Goto cue',gop:'Go+ adım',flash:'Flash (bas/bırak)',swap:'Swap (bas/bırak, diğerlerini keser)',temp:'Temp (bas/bırak)',cuecue:'Cue cue (Goto, sonra Off)',toggle:'Toggle (aç/kapa)',top:'Top (ilk cue)'}[s.tur]);
   $('#i_cue').disabled=s.tur!=='cuecue';
   {const ek=!!e.ek;$('#i_ekl').style.display=(ek||!s.bulgu)?'':'none';$('#i_ekey').parentElement.style.display=ek?'':'none';
@@ -1663,7 +1668,8 @@ $('#i_tus').onchange=ev=>{if(!sel||sel.s.bulgu)return;const v=ev.target.value,pe
   if(['Goto','Go+','Off'].includes(v))e.bit=e.bas;else if(!(e.bit>e.bas+0.02))e.bit=+(e.bas+per).toFixed(3);
   if(v!=='Off'&&v!=='Go+'&&!e.ek.no&&sel.s.elle){const no=elleNo(sel.s,sel.e.bas);e.ek.no=no}dirty=true;insp();draw()};
 $('#i_ekey').onchange=ev=>{if(!sel||!sel.e.ek)return;const v=ev.target.value,e=sel.e,s=sel.s;if(v==='__yeni'){yeniCueYap(s,e);return}
-  const f=s.olaylar.find(o=>o.ek&&ekAnahtar(o)===v);if(!f)return;snapshot();e.ek={...e.ek,g:f.ek.g,k:f.ek.k,ad:f.ek.ad};if(f.ek.no)e.ek.no=f.ek.no;else delete e.ek.no;e.ad=f.ek.ad;e.cue=f.cue;dirty=true;insp();draw();msg('Aynı cue: '+f.ek.ad,1500)};$('#i_close').onclick=()=>{sel=null;insp();draw()};
+  const f=s.olaylar.find(o=>o.ek&&ekAnahtar(o)===v);if(!f)return;snapshot();e.ek={...e.ek,g:f.ek.g,k:f.ek.k,ad:f.ek.ad};if(f.ek.no)e.ek.no=f.ek.no;else delete e.ek.no;e.ad=f.ek.ad;e.cue=f.cue;dirty=true;insp();draw();msg('Aynı cue: '+f.ek.ad,1500)};$('#i_close').onclick=inspIptal;$('#i_ok').onclick=inspTamam;
+$('#insp').addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();inspIptal()}else if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ev.preventDefault();ev.stopPropagation();inspTamam()}});
 let KOPYA=false,KOPYA_IS=false,KOPYA_T=0,SONTIK=null;
 function seritleriSil(){const L=[...LSEC].filter(x=>D.seritler.includes(x));if(!L.length)return;
   if(!confirm(L.length+' şerit silinsin mi? (MA3\'teki sequence\'ler silinmez, timecode track\'leri gönderince kalkar)'))return;
@@ -1682,6 +1688,7 @@ window.addEventListener('keydown',ev=>{if(['INPUT','SELECT','TEXTAREA'].includes
   else if(ev.code==='KeyQ'&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();canliEkle(sel?sel.s:aktif)}
   else if(/^Digit[1-9]$/.test(ev.code)&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const ln=D.seritler[+ev.code.slice(5)-1];if(ln){ev.preventDefault();canliEkle(ln)}}
   else if((ev.key==='Delete'||ev.key==='Backspace')&&LSEC.size){ev.preventDefault();seritleriSil()}
+  else if(ev.key==='Escape'&&INSP){inspIptal()}
   else if(ev.key==='Escape'&&LSEC.size){LSEC.clear();labels()}
   else if(ev.key==='Escape'&&MS.size){MS.clear();draw()}
   else if((ev.ctrlKey||ev.metaKey)&&ev.code==='KeyC'){const o=MS.size?[...MS].map(([e,s])=>({e,s})):sel?[sel]:[];if(!o.length)return;ev.preventDefault();
