@@ -466,6 +466,38 @@ def renk(inis, icinde, mod="yukseklik", renkler=("#3a86ff", "#c77dff", "#ff4fd8"
     return tuple(round(c[i][n] + (c[i + 1][n] - c[i][n]) * f) for n in range(3))
 
 
+def _isik_oynar(s):
+    I = s.get("isik") or {}
+    return bool(I.get("mod") == "dalga" or I.get("dimmer") == "chase")
+
+
+def isik_katmani(k, s, t, bpm=120):
+    """Işık katmanı (hareketten ayrı phaser): her nesne için (rgb ya da None = renk değişmez, dimmer 0..1 ya da None).
+    s['isik']: mod ('dalga' renk dalgası / '' yok), dimmer ('ic' şeklin içi / 'hep' hep açık / 'chase'),
+    hiz (hareketin bir turunda kaç tur: 1 / 2 / 4), yayilma (derece), yon (phaser yönleri)."""
+    I = s.get("isik") or {}
+    if not I:
+        return None
+    tur = 60.0 / bpm * max(0.25, float(s.get("tempo") or 1)) / max(1, int(I.get("hiz") or 1))
+    ks = konumlar(k)
+    kay = faz_kaymalari(k, {"yayilma": I.get("yayilma") or 0, "yon": I.get("yon"), "kanat": I.get("kanat"), "blok": I.get("blok")})
+    R = [_hex(x) for x in (s.get("renkler") or ["#3a86ff", "#c77dff", "#ff4fd8"])]
+    out = []
+    for i in range(len(ks)):
+        u = (t / tur + kay[i]) % 1.0
+        rgb = None
+        if I.get("mod") == "dalga" and R:
+            q = u * len(R)
+            a = int(q) % len(R)
+            b = (a + 1) % len(R)
+            f = q - int(q)
+            rgb = tuple(round(R[a][n] + (R[b][n] - R[a][n]) * f) for n in range(3))
+        d = I.get("dimmer")
+        dim = 1.0 if d == "hep" else (1.0 if u < 0.5 else 0.0) if d == "chase" else None
+        out.append((rgb, dim))
+    return out
+
+
 # ---------------- güvenlik ----------------
 
 
@@ -701,9 +733,18 @@ def _degerler(K, s, t, bolum_renk=None):
     out = []
     eg = egimler(hm, kr, s.get("egim") or [0, 0], s.get("yuzey", True) is not False and s.get("hareket") != "step")
     yl = yerlesim(kr)
+    ik = isik_katmani(kr, s, t, K.get("_bpm", 120))
     for n, (fid, (h, ic), (ex, ey)) in enumerate(zip(K.get("sira") or [], hm, eg)):
         w = nesne_winch(h, ex, ey, kr, yl[n][2])
         rgb = (rr[n] if ic and yan(n) else (0, 0, 0)) if rr else renk(h, ic and yan(n), mod, renkler)
+        if ik:
+            lr, ld = ik[n]
+            if lr is not None:
+                rgb = lr if (ic or ld) else (0, 0, 0)
+            if ld is not None:
+                rgb = rgb if ld else (0, 0, 0)
+                if ld and not any(rgb):
+                    rgb = lr or renk(h, True, mod, renkler)
         v = []
         for a, r in K["es"].items():
             if r in ("winch", "winch2", "winch3", "winch4"):
@@ -737,7 +778,7 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     once = None  # ilk bölüm: toplar tavanda (0) kabul edilir, oradan iniş de motor sınırına göre yavaşlatılır
     for i, b in enumerate(bolumler, 1):
         s = K["bolum"][b["ad"]]
-        hareket = s.get("hareket") not in (None, "yok")
+        hareket = s.get("hareket") not in (None, "yok") or _isik_oynar(s)
         tur = vur * float(s.get("tempo") or 1)
         R = s.get("resim") if s.get("sekil") == "resim" else None
         video = bool(R and len(R.get("kareler") or []) > 1)
@@ -746,7 +787,7 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
             N = len(R["kareler"])
             adim = 1.0 / max(0.25, float(R.get("fps") or 2))
         elif hareket:
-            N = 4 if s.get("hareket") in ("kanat", "dalga", "don", "nefes", "step") else 8
+            N = 4 if s.get("hareket") in ("kanat", "dalga", "don", "nefes", "step") and not _isik_oynar(s) else 8
             adim = tur / N
         else:
             N, adim = 1, 0.0
@@ -878,7 +919,7 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     adlar = list(K["es"].keys())
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
-    hareket = s.get("hareket") not in (None, "yok")
+    hareket = s.get("hareket") not in (None, "yok") or _isik_oynar(s)
     R = s.get("resim") if s.get("sekil") == "resim" else None
     video = bool(R and len(R.get("kareler") or []) > 1)
     tur = 60.0 / float(K["_bpm"]) * float(s.get("tempo") or 1)

@@ -3571,7 +3571,12 @@ function knHarita(k,s,t){const ph=s.phaser||null,kay=knKay(k,ph),tur=60/(+D.bpm|
   const uyg=H=>{if(!ph)return;const m=v=>v===''||v==null||isNaN(+v)?null:Math.max(0,Math.min(1,+v/A)),u=m(ph.ust),a=m(ph.alt),rd=s.sekil==='resim'?m(ph.resim_dalga):null;
     if(rd){const ks=knKonum(k);H.forEach((o,i)=>{const ff=2*Math.PI*(t/tur+(kay?kay[i]:-knSira(ks[i][0],ks[i][1],ph.yon)));o.h=Math.min(1,Math.max(0,o.h+rd*Math.sin(ff)))})}
     if(u!=null||a!=null){const U=u??0,L=a??1;H.forEach(o=>{o.h=U+(L-U)*o.h})}};
-  return knHarita0(k,s,t,kay,tur,uyg)}
+  const H=knHarita0(k,s,t,kay,tur,uyg),I=s.isik;
+  if(I&&(I.mod||I.dimmer)){const tI=tur/Math.max(1,+I.hiz||1),kI=knKay(k,{yayilma:+I.yayilma||0,yon:I.yon,kanat:I.kanat,blok:I.blok})||H.map(()=>0),R=(s.renkler&&s.renkler.length?s.renkler:['#3a86ff','#c77dff','#ff4fd8']).map(knHex);
+    H.forEach((o,i)=>{const u=(((t/tI+kI[i])%1)+1)%1;if(I.mod==='dalga'){const q=u*R.length,a=Math.floor(q)%R.length,b=(a+1)%R.length,f=q-Math.floor(q);o.lr=R[a].map((c,n)=>Math.round(c+(R[b][n]-c)*f))}
+      o.ld=I.dimmer==='hep'?1:I.dimmer==='chase'?(u<0.5?1:0):null})}
+  return H}
+const knIsikOynar=s=>!!(s.isik&&(s.isik.mod==='dalga'||s.isik.dimmer==='chase'));
 function knHarita0(k,s,t,kay,tur,uyg){const p0=knParam(s,t),fn=KN_F[s.sekil]||KN_F.duz;let p=p0;if(s.sekil==='resim'){p._resim=s.resim;p._t=t}const rr=s.sekil==='resim'&&s.resim&&s.renk_mod==='resim';const hm=knKonum(k).map(([x0,y0,i,j,X,Y,don],idx)=>{if(kay){p={...knParam(s,t+kay[idx]*tur)};if(s.sekil==='resim'){p._resim=s.resim;p._t=t}}else p=p0;let x=x0,y=y0;if(s.sekil!=='resim'){if(p._dondur){const a=p._dondur;[x,y]=[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]}if(p._kay!=null)x=(((x+1+2*p._kay)%2)+2)%2-1;if(p._olcek){x/=p._olcek;y/=p._olcek}}let v=fn(x,y,p);const ic=v!=null;v=(ic?v:0.04)+(p._nefes||0)+(p._salla||0)*x0;let yan=true;if(p._step){const h=knStep(idx,p._step[0],p._step[1],p._sg);v+=h[0];yan=h[1]}const rgb=rr&&ic?(knResimNokta(s.resim,x,y,t,p)||[0,[0,0,0]])[1]:s.renk_mod==='serit'?knSerit(x,y,s):null;return {h:Math.min(1,Math.max(0,v)),ic,yan,rgb,i,j,X,Y,don,ex:0,ey:0}});
   if(uyg)uyg(hm);
   if(k.nesne!=='top'){const I=(i,j)=>Math.min(k.satir-1,Math.max(0,j))*k.sutun+Math.min(k.sutun-1,Math.max(0,i)),eg=s.egim||[0,0],yz=s.yuzey!==false&&s.hareket!=='step',M=35;
@@ -3590,13 +3595,13 @@ function knGecis(a,b,k){const yol=Math.max(0,...a.map((x,i)=>Math.abs(x.h-b[i].h
 // MA3'te olacağın aynısı: hareket / video N faz cue'su, aralarında doğrusal fade (winch, renk, dimmer aynı fade'le birlikte).
 // Motor iki faz arasını yetiştiremiyorsa adım uzar (kinetik.ma3_komutlari da aynısını yapar): önizleme konsoldaki hızla oynar.
 function knGecisW(a,b,k){let yol=0;a.forEach((x,i)=>{const p=knNokta(x,k).p,q=knNokta(b[i],k).p;p.forEach((z,j)=>{yol=Math.max(yol,Math.abs(z[2]-q[j][2]))})});if(!yol)return 0;const v=+k.vmax||0.8,am=+k.amax||0.5;return yol<=v*v/am?2*Math.sqrt(yol/am):yol/v+v/am}
-function knFazlar(k,s){const R=s.sekil==='resim'?s.resim:null,video=!!(R&&R.kareler.length>1),hr=s.hareket&&s.hareket!=='yok';if(!video&&!hr)return null;
+function knFazlar(k,s){const R=s.sekil==='resim'?s.resim:null,video=!!(R&&R.kareler.length>1),hr=(s.hareket&&s.hareket!=='yok')||knIsikOynar(s);if(!video&&!hr)return null;
   const key=JSON.stringify([k.sutun,k.satir,k.aralik,k.alt,k.nesne,k.dizilim,k.ayna_r,k.vmax,k.amax,D.bpm,{...s,resim:R&&[R.ad,R.kareler.length,R.fps,R.ters,R.kareler[0].length]}]);
   if(KN.fz&&KN.fz.key===key)return KN.fz;const bpm=+D.bpm||120,tur=60/bpm*(+s.tempo||1);
-  const N=video?R.kareler.length:(['kanat','dalga','don','nefes','step'].includes(s.hareket)?4:8),adim0=video?1/Math.max(0.25,+R.fps||2):tur/N,st=[];for(let n=0;n<N;n++)st.push(knHarita(k,s,n*adim0));
+  const N=video?R.kareler.length:(['kanat','dalga','don','nefes','step'].includes(s.hareket)&&!knIsikOynar(s)?4:8),adim0=video?1/Math.max(0.25,+R.fps||2):tur/N,st=[];for(let n=0;n<N;n++)st.push(knHarita(k,s,n*adim0));
   let en=0;for(let n=0;n<N;n++)en=Math.max(en,knGecisW(st[n],st[(n+1)%N],k));const adim=Math.max(adim0,Math.ceil(en*100)/100);
   return KN.fz={key,N,adim0,adim,st,video}}
-function knAra(A,B,f){return A.map((a,i)=>{const b=B[i],l=(x,y)=>x+(y-x)*f;return {...a,h:l(a.h,b.h),ex:l(a.ex,b.ex),ey:l(a.ey,b.ey),ic:a.ic||b.ic,yan:b.yan,rgb:a.rgb&&b.rgb?a.rgb.map((c,j)=>Math.round(l(c,b.rgb[j]))):(b.rgb||a.rgb)}})}
+function knAra(A,B,f){return A.map((a,i)=>{const b=B[i],l=(x,y)=>x+(y-x)*f;return {...a,h:l(a.h,b.h),ex:l(a.ex,b.ex),ey:l(a.ey,b.ey),ic:a.ic||b.ic,yan:b.yan,rgb:a.rgb&&b.rgb?a.rgb.map((c,j)=>Math.round(l(c,b.rgb[j]))):(b.rgb||a.rgb),lr:a.lr&&b.lr?a.lr.map((c,j)=>Math.round(l(c,b.lr[j]))):(b.lr||a.lr),ld:a.ld==null?b.ld:(f<0.5?a.ld:b.ld)}})}
 function knCiz(){if(!KN.el||!KN.acik)return;const k=knVars(),s=knS(),t=(performance.now()-KN.t0)/1000,F=knFazlar(k,s);let hm;
   if(F){const q=t/F.adim,n=Math.floor(q);hm=knAra(F.st[n%F.N],F.st[(n+1)%F.N],q-n)}else hm=knHarita(k,s,t);
   const hz=KN.el.querySelector('#kn_hz');if(hz){const txt=F&&F.adim>F.adim0+1e-6?(F.video?`⚠ Motor yetişmiyor: video ${(1/F.adim0).toFixed(1)} yerine ${(1/F.adim).toFixed(1)} fps oynar (her kare ${F.adim.toFixed(2)} sn)`:`⚠ Motor yetişmiyor: hareket yavaşlar, bir tur ${(F.adim0*F.N).toFixed(1)} yerine ${(F.adim*F.N).toFixed(1)} sn`):F?`Konsoldaki hız: ${F.N} cue, her biri ${F.adim.toFixed(2)} sn fade (motor yetişiyor)`:'';if(hz.textContent!==txt)hz.textContent=txt}
@@ -3609,7 +3614,7 @@ function knNokta(o,k){const tx=Math.tan(o.ex*Math.PI/180),ty=Math.tan(o.ey*Math.
   const ciz=k.nesne==='halka'?Array.from({length:28},(_,i)=>Z(Math.cos(i/28*2*Math.PI)*r,Math.sin(i/28*2*Math.PI)*r)):p;
   return {c:[o.X,o.Y,zc],p,ciz}}
 function knCizV(cv,v,k,s,hm,kucuk){const W=cv.clientWidth||cv.width,H=cv.clientHeight||cv.height;if(!W||!H)return;const R=2;if(cv.width!==W*R||cv.height!==H*R){cv.width=W*R;cv.height=H*R}
-  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#0d0f12';g.fillRect(0,0,W,H);const rk=o=>o.ic?(o.yan===false?[46,50,58]:o.rgb?o.rgb.map(c=>Math.max(c,18)):knRenk(o.h,s)):null,n=k.nesne||'top';
+  const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);g.fillStyle=kucuk?'#15171b':'#0d0f12';g.fillRect(0,0,W,H);const rk=o=>{if(o.ld===0)return [46,50,58];if(!o.ic&&!o.ld)return null;if(o.lr)return o.lr.map(c=>Math.max(c,18));return o.ic?(o.yan===false?[46,50,58]:o.rgb?o.rgb.map(c=>Math.max(c,18)):knRenk(o.h,s)):knRenk(o.h,s)},n=k.nesne||'top';
   const Y=hm.map(o=>[o.X,o.Y]),x0=Math.min(...Y.map(p=>p[0])),x1=Math.max(...Y.map(p=>p[0])),y0=Math.min(...Y.map(p=>p[1])),y1=Math.max(...Y.map(p=>p[1])),r=+k.ayna_r||0.2,gen=Math.max(x1-x0,y1-y0)+2*r||1;
   const sekil=(pts,c,kal,dolu)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(pts.length>2)g.closePath();
     if(dolu){g.fillStyle=`rgba(${c},.28)`;g.fill()}g.lineWidth=kal;g.strokeStyle=`rgb(${c})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=kucuk?0:kal*3;g.stroke();g.shadowBlur=0};
@@ -3685,6 +3690,13 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    ${s.sekil==='resim'?`<div class="row"><label>Resme dalga</label>${nm('resim_dalga',0.1,'0')}<span class="tag">m: resmin üstünden dalga geçer (yön ve yayılmayla)</span></div>`:''}`})()}
    ${k.nesne!=='top'?`<div class="row"><label>Yüzey</label><span class="seg"><button data-yz="1" class="${s.yuzey!==false?'on':''}" title="Nesneler şeklin yüzeyine göre eğilir (dalganın üstünde yatar)">Yüzeyi takip et</button><button data-yz="0" class="${s.yuzey===false?'on':''}">Düz kalsın</button></span></div>`:''}
    ${k.nesne!=='top'?`<div class="row"><label>Eğim</label><input id="kn_e1" type="number" step="5" value="${s.egim[0]}"><span class="tag">öne</span><input id="kn_e2" type="number" step="5" value="${s.egim[1]}"><span class="tag">yana °</span></div>`:''}
+   <h4>Işık <small>hareketten ayrı phaser</small></h4>${(()=>{const I=s.isik||{},sg=(a,l)=>`<span class="seg">${l.map(([v,ad])=>`<button data-is="${a}" data-v="${v}" class="${String(I[a]??l[0][0])===String(v)?'on':''}">${ad}</button>`).join('')}</span>`;
+    return `<div class="row"><label>Renk</label>${sg('mod',[['','Renk modundan (aşağıda)'],['dalga','Renk dalgası']])}</div>
+   <div class="row"><label>Dimmer</label>${sg('dimmer',[['','Şeklin içi'],['hep','Hep açık'],['chase','Chase']])}</div>
+   ${I.mod||I.dimmer?`<div class="row"><label>Hız</label>${sg('hiz',[[1,'hareketle aynı'],[2,'2 kat'],[4,'4 kat']])}</div>
+   <div class="row"><label>Yayılma</label><input data-isn="yayilma" type="number" step="15" value="${I.yayilma??''}" placeholder="0" style="width:62px"><span class="tag">°</span></div>
+   <div class="row"><label>Yön</label>${sg('yon',[['soldan','Soldan sağa'],['sagdan','Sağdan sola'],['onden','Önden arkaya'],['arkadan','Arkadan öne'],['merkez','Merkezden dışa'],['distan','Dıştan içe'],['rastgele','Rastgele']])}</div>`:''}
+   <div class="tag">Renk ve dimmer'ı hiç yazmasın, presetten gelsin dersen aşağıda Yaz'da Renk / Dimmer'ı kapat.</div>`})()}
    <h4>Renk</h4><div class="seg">${[['yukseklik','Yüksekliğe göre'],['tek','Tek renk'],['bolum','Bölüm rengi'],['serit','Bayrak / şerit'],...(s.sekil==='resim'?[['resim','Resmin rengi']]:[])].map(([a,ad])=>`<button data-rm="${a}" class="${s.renk_mod===a?'on':''}">${ad}</button>`).join('')}</div>
    <div class="row">${s.renkler.map((c,i)=>`<input type="color" data-rk="${i}" value="${q(c)}">`).join('')}${s.renk_mod==='serit'?`<button id="kn_r_ek" title="Şerit ekle">+</button>${s.renkler.length>1?'<button id="kn_r_sil" title="Son şeridi çıkar">−</button>':''}`:''}</div>
    ${s.renk_mod==='serit'?`<div class="row"><label>Şeritler</label><span class="seg"><button data-sy="x" class="${s.serit_yon!=='y'?'on':''}">Soldan sağa</button><button data-sy="y" class="${s.serit_yon==='y'?'on':''}">Arkadan öne</button></span></div>`:''}
@@ -3720,6 +3732,8 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
   el.querySelector('#kn_ge').oninput=e=>{s.genlik=+e.target.value;dirty=true};
   el.querySelector('#kn_gc').onchange=e=>ch(()=>s.gecis=Math.max(0,+e.target.value||0));
   el.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>ch(()=>{s.phaser=s.phaser||{};const v=b.dataset.v;s.phaser[b.dataset.ph]=isNaN(+v)?v:+v}));
+  el.querySelectorAll('[data-is]').forEach(b=>b.onclick=()=>ch(()=>{s.isik=s.isik||{};const v=b.dataset.v;s.isik[b.dataset.is]=v===''?'':(isNaN(+v)?v:+v);if(['mod','dimmer'].includes(b.dataset.is)&&v){const y=new Set(knYaz());y.add(b.dataset.is==='mod'?'renk':'dimmer');D.kinetik.yaz=[...y]}}));
+  el.querySelectorAll('[data-isn]').forEach(i=>i.onchange=()=>ch(()=>{s.isik=s.isik||{};s.isik[i.dataset.isn]=i.value===''?0:+i.value}));
   el.querySelectorAll('[data-phn]').forEach(i=>i.onchange=()=>ch(()=>{s.phaser=s.phaser||{};const a=i.dataset.phn;if(i.value==='')delete s.phaser[a];else s.phaser[a]=+i.value}));
   if(el.querySelector('#kn_e1')){el.querySelector('#kn_e1').onchange=e=>ch(()=>s.egim[0]=+e.target.value||0);el.querySelector('#kn_e2').onchange=e=>ch(()=>s.egim[1]=+e.target.value||0)}
   el.querySelector('#kn_kop').onclick=()=>ch(()=>{(D.bolumler||[]).forEach(b=>{if(b.ad!==KN.sec)k.bolum[b.ad]=JSON.parse(JSON.stringify(s))})});

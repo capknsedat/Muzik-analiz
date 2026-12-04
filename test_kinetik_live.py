@@ -39,3 +39,12 @@ def test_phaser_yayilma_ve_aralik():
     assert all(0.2 - 1e-9 <= v <= 0.4 + 1e-9 for v, _ in c)
     kn = k.faz_kaymalari(kr, {"yayilma": 360, "kanat": 2})
     assert abs(kn[0] - kn[-1]) < 1e-6  # aynalı
+
+
+def test_isik_katmani_ayri():
+    import kinetik as k
+    kr = k.kurulum(8, 1)
+    s = {"sekil": "duz", "hareket": "yok", "renkler": ["#ff0000", "#0000ff"], "isik": {"mod": "dalga", "yayilma": 360, "dimmer": "chase"}}
+    a = k.isik_katmani(kr, s, 0.0)
+    assert len({r for r, _ in a}) > 3  # renk dalgası yayılmış
+    assert {d for _, d in a} == {0.0, 1.0}  # chase: yarısı açık
