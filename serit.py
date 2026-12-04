@@ -1153,6 +1153,7 @@ def ma3_spec(data, seq_base=None, tc_no=None, exec_spec=None, ofsetli=True):
                      "komut_var": bool(L0.get("cue_komut") or L0.get("cueler") or kisa_komut),
                      "koru": bool(L0.get("ma3_ad")),  # konsoldan gelen sequence: fazla cue silinmez, cue adları ezilmez
                      "cue_sil": [c for c in (L0.get("cue_sil") or []) if isinstance(c, (int, float))],
+                     "seq_sifirla": bool(L0.get("seq_sifirla")),  # yapısı değişti, Update'te "fazla cue'lar Sil" denildi
                      "duzenlenebilir": L["tur"] not in ("go", "cuecue", "top") and (bool(L0.get("ma3_ad")) or (not (L["tur"] == "temp" and L["ad"] in COK_CUE)
                      and not (L["ad"] in BOLUM_CUE or L["ad"] in BOLUM_TEMP)))})
     # TIME SHIFT: timecode'da olaylar olay ofseti, bölüm marker'ları ve müzik müzik ofseti kadar geç

@@ -63,3 +63,15 @@ def test_cok_olay_satir_siniri(monkeypatch, tmp_path):
     d = [x for x in k if "olay duzeltildi" in x]
     assert len(d) >= 2 and all(len(x) <= 1400 for x in d)
     assert sum(x.count("'Goto',") for x in d) == 40
+
+
+def test_yapi_degisince_fazla_cueler_yedekli_silinir(monkeypatch, tmp_path):
+    _gonder(monkeypatch, tmp_path, 3.0, None)  # ilk gönderim: kayıt oluşur
+    k, _, _ = _gonder(monkeypatch, tmp_path, 3.0, ["LEAD"])
+    yedek = ma3_canli._seq_yedek("LEAD", _spec(3.0)["sequenceler"][0]["cues"])
+    assert yedek not in k  # kayıt varken Goto sequence'e dokunulmaz
+    _kur(monkeypatch, tmp_path, 3.0)
+    sp = _spec(3.0); sp["sequenceler"][0]["seq_sifirla"] = True
+    monkeypatch.setattr(serit, "ma3_spec", lambda d: copy.deepcopy(sp))
+    k, _, _ = ma3_canli.canli_tc_komutlari(str(tmp_path), ["LEAD"], ilk_kez=False)
+    assert yedek in k  # Update'te "Sil" denildi: ilk gönderim gibi yedek + fazlalar silinir

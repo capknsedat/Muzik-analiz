@@ -981,7 +981,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         out.append(_seq_kur(s["no"], s["ad"], s["cues"], s.get("restart"), sil))
         def _cz(c):
             return [_ad_temiz(c.get("ad") or ""), round(float(c.get("fade") or 0), 3), round(float(c.get("cikis") or 0), 3), str(c.get("komut") or "")]
-        once = None if s.get("koru") else cue_kayit.get(s["ad"])
+        once = None if s.get("koru") or s.get("seq_sifirla") else cue_kayit.get(s["ad"])  # seq_sifirla: ilk gönderim gibi, fazlalar yedeklenip silinir
         if not s.get("koru"):  # MA3'ten alınan sequence'in konsoldaki cue'ları (TC'de geçmeyenler de) silinmez
             if once is None:  # ilk gönderim: sequence exe'nin yapısına getirilir (fazla cue'lar yedeklenip silinir)
                 out.append(_seq_yedek(s["ad"], s["cues"]))
