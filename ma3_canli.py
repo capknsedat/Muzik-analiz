@@ -1510,7 +1510,7 @@ def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "function M.L(t) local r={} for a in pairs(t) do r[#r+1]=a end return table.concat(r,'+') end")
     l2 = _lua(
         "local M=MZT local S,T,P,N,A,Z,C=M.S,M.T,M.P,M.N,M.A,M.Z,M.C "
-        "local Y={} local n=0 pcall(function() "
+        "M.Y={} local Y=M.Y local n=0 pcall(function() "
         f"for _,g in ipairs(DataPool().Groups:Children()) do n=n+1 if n>{int(en_cok)} then break end local no=N(g) "
         "if no then Cmd('ClearSelection') Cmd('Group '..no) local i=SelectionFirst() local k=0 "
         "while i and k<500 do k=k+1 local h=GetSubfixture(i) local tp=A(h,'FixtureType') local y=Y[tp] "
@@ -1523,7 +1523,16 @@ def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "while j do local h=GetSubfixture(j) if C(h)>0 then Z(j,y.p) if y.c<C(h) then y.c=C(h) end break end j=SelectionNext(j) end end end end) Cmd('ClearSelection') "
         "for t,y in pairs(Y) do S('t',T(t)..';'..M.L(y.a)..';'..y.c..';'..T(y.m)..';'..M.L(y.p)) end "
         "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
-    return [l1, l2]
+    # 3. cihazın iç yapısı: her tipten bir cihaz (ana + hücreler, 'Fixture 301.' ile) -> hücre adı ve kendi özellikleri
+    # (ortada strobe, iki şerit pixel, arkada RGB plate gibi). Mesaj: h|tip;fid;ad;özellik+özellik
+    l3 = _lua(
+        "local M=MZT local S,T,P,A,Z=M.S,M.T,M.P,M.A,M.Z pcall(function() "
+        "for tp,y in pairs(M.Y or {}) do if y.f then Cmd('ClearSelection') Cmd('Fixture '..y.f..'.') local i=SelectionFirst() local k=0 "
+        "while i and k<200 do k=k+1 local h=GetSubfixture(i) local t={} Z(i,t) "
+        "local fid=P(function() return h.fid end) or '' if MZF then fid=MZF(h,fid) end "
+        "S('h',T(tp)..';'..T(fid)..';'..T(P(function() return h.name end))..';'..M.L(t)) i=SelectionNext(i) end end end end) Cmd('ClearSelection') "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
+    return [l1, l2, l3]
 
 
 def rig_tamamla(gruplar, tipler):
@@ -1580,6 +1589,32 @@ def master_durum(g, tipler):
     ne = " ve ".join(x for x, v in (("master Dimmer", dm), ("Shutter", sh)) if v)
     return {"dimmer": dm, "shutter": sh, "ana_fidler": sorted(ana_fid, key=lambda x: _fid_say(x)),
             "yazi": f"Hücrelerin kendi {'dimmer' if dm else 'shutter'}'ı yok: {ne} ana cihazda. Ana cihaz kapalıysa pixel efekti görünmez"}
+
+
+def cihaz_yapi(b):
+    """Cihazın iç yapısı (MA3 fixture tipinden okunan hücreler): parçalar adlarına göre toplanır.
+    Dönüş [{ad, adet, oz, gorev, fidler}] ve kısa yazı ('Ana: Pan/Tilt, Dimmer · Pixel ×24 RGB · Strobe ×1')."""
+    hl = (b or {}).get("hucreler") or []
+    if not hl:
+        return [], ""
+    parca = {}
+    for i, h in enumerate(hl):
+        ana = "." not in str(h.get("fid") or "") and i == 0
+        ad = "Ana" if ana else (re.sub(r"[\s_\-]*\d+$", "", str(h.get("ad") or "").strip()) or "Hücre")
+        p = parca.setdefault(ad, {"ad": ad, "adet": 0, "oz": set(), "fidler": []})
+        p["adet"] += 1
+        p["oz"] |= set(h.get("oz") or [])
+        p["fidler"].append(h.get("fid"))
+    out = []
+    for p in parca.values():
+        o = p["oz"]
+        renk = bool(o & {"ColorRGB_R", "ColorAdd_R", "ColorRGB_C"})
+        g = ("gövde" if o & {"Pan", "Tilt"} else "pixel" if renk and p["adet"] > 1 else "renk" if renk
+             else "strobe" if o & {"Shutter1", "Dimmer"} and p["ad"] != "Ana" else "ana" if p["ad"] == "Ana" else "diğer")
+        out.append(dict(p, oz=sorted(o), gorev=g))
+    yazi = " · ".join(f"{p['ad']}" + (f" ×{p['adet']}" if p["adet"] > 1 else "") + (f" ({', '.join(yetenek(p['oz']))})" if yetenek(p["oz"]) else "")
+                      for p in out)
+    return out, yazi
 
 
 def yetenek(oz):
@@ -1902,14 +1937,19 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         elif adres.endswith("/muzik/t"):
             ad_, bil = tip_coz(v)
             if ad_:
-                tipler[ad_] = bil
+                tipler[ad_] = dict(bil, hucreler=(tipler.get(ad_) or {}).get("hucreler") or [])
+        elif adres.endswith("/muzik/h"):
+            p4 = (v.split(";") + [""] * 4)[:4]
+            if p4[0].strip():
+                tipler.setdefault(p4[0].strip(), {"ozellik": [], "hucre": 0, "mod": "", "hucre_oz": [], "ana_oz": []}).setdefault("hucreler", []).append(
+                    {"fid": p4[1].strip(), "ad": p4[2].strip(), "oz": [a for a in p4[3].split("+") if a.strip()]})
         elif adres.endswith("/muzik/son"):
             son = v
             break
     s.close()
     SON_LAYOUT[:] = [x for x in layoutlar.values() if x["eleman"]]
     SON_TIP.clear()
-    SON_TIP.update({k: dict(v, yetenek=yetenek(v["ozellik"])) for k, v in tipler.items()})
+    SON_TIP.update({k: dict(v, yetenek=yetenek(v["ozellik"]), yapi=cihaz_yapi(v)[1]) for k, v in tipler.items()})
     out = rig_tamamla(list(gruplar.values()), tipler)
     if son is None and not out:
         return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send ve Send Command açık mı, Enable Output açık mı, IP bu bilgisayar mı, "
