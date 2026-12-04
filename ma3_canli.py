@@ -286,7 +286,9 @@ def osc_hazirla_lua(ip, port):
         "if x then W(x,'destinationip',{ip}) W(x,'port',{tonumber(pt),pt}) W(x,'send',{true,'Yes','1'}) W(x,'receive',{false,'No','0'}) "
         "pcall(function() o:Set('enableoutput','Yes') end) "
         "for i,y in ipairs(o:Children()) do if y==x then bul=i end end end end "
-        "if bul then MZO=bul Printf('MuzikAnaliz: OSC geri satiri '..bul..' -> '..ip..':'..pt) end end)")
+        # OSC menüsündeki genel 'Enable Output' kapalıysa SendOSC 'Illegal property' veriyor (masada görüldü): satır bulununca da açılır
+        "if bul then MZO=bul pcall(function() o:Set('enableoutput','Yes') end) "
+        "Printf('MuzikAnaliz: OSC geri satiri '..bul..' -> '..ip..':'..pt..' (enable output '..G(o,'enableoutput')..')') end end)")
 
 
 def osc_hazirla(baglanti, dinle_port):
