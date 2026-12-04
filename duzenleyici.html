@@ -2821,10 +2821,14 @@ $('#upd').onclick=async()=>{if(!D||CANLI.mesgul)return;const b=bekleyen();if(!b.
   const tg=(x,i,k,dis)=>`<div class="ts${dis?' dis':''}" data-i="${i}" data-k="${k}" title="${dis?'başka vuruş bu cue\'yu kullanıyor':''}"><button data-v="t" class="${x[k]?'':'on'}"${dis?' disabled':''}>Tut</button><button data-v="s" class="${x[k]?'on sil':''}"${dis?' disabled':''}>Sil</button></div>`;
   /* sequence'teki cue silinirse ona giden timecode olayı da gider (boşa giden olay kalmasın); olay Tut denirse cue de kalır */
   const baglanti=(x,k)=>{if(k==='sq'&&x.sq)x.ev=true;if(k==='ev'&&!x.ev)x.sq=false};
-  const slCiz=()=>{const el=$('#ud_sl');if(!el)return;el.innerHTML=SIL.map((x,i)=>`<div class="ud_c"><b>${esc(x.L.ad)}</b><span>${fmt(x.bas)} · cue ${x.no}${x.ad?' · '+esc(x.ad):''}</span><div class="ud_ik">${tg(x,i,'ev')}</div><div class="ud_ik">${tg(x,i,'sq',x.kul)}</div></div>`).join('');
+  let slCiz=()=>{const el=$('#ud_sl');if(!el)return;el.innerHTML=SIL.map((x,i)=>`<div class="ud_c"><b>${esc(x.L.ad)}</b><span>${fmt(x.bas)} · cue ${x.no}${x.ad?' · '+esc(x.ad):''}</span><div class="ud_ik">${tg(x,i,'ev')}</div><div class="ud_ik">${tg(x,i,'sq',x.kul)}</div></div>`).join('');
     el.querySelectorAll('.ts[data-i] button:not([disabled])').forEach(q=>q.onclick=()=>{const p=q.parentElement,x=SIL[+p.dataset.i],sil=q.dataset.v==='s';x[p.dataset.k]=sil;baglanti(x,p.dataset.k);slCiz()})};slCiz();
   w.querySelectorAll('.ts[data-y] button').forEach(q=>q.onclick=()=>{const p=q.parentElement;YAPI[+p.dataset.y].sil=q.dataset.v==='s';p.querySelectorAll('button').forEach(x=>x.className=x.dataset.v===(YAPI[+p.dataset.y].sil?'s':'t')?(x.dataset.v==='s'?'on sil':'on'):'')});
-  w.querySelectorAll('.ud_bas .ts button').forEach(q=>q.onclick=()=>{const k=q.parentElement.dataset.h;SIL.forEach(x=>{if(!(k==='sq'&&x.kul)){x[k]=q.dataset.v==='s';baglanti(x,k)}});slCiz()});
+  /* "Hepsi tut / Hepsi sil": satırların hepsi aynıysa o düğme seçili görünür (eskiden hiç işaretlenmiyordu) */
+  const basCiz=()=>w.querySelectorAll('.ud_bas .ts').forEach(t=>{const k=t.dataset.h,v=SIL.filter(x=>!(k==='sq'&&x.kul)).map(x=>!!x[k]),hep=v.length&&v.every(Boolean),hic=v.length&&!v.some(Boolean);
+    t.querySelectorAll('button').forEach(b=>b.className=b.dataset.v==='s'?(hep?'on sil':''):(hic?'on':''))});
+  {const eski=slCiz;slCiz=()=>{eski();basCiz()}}
+  w.querySelectorAll('.ud_bas .ts button').forEach(q=>q.onclick=()=>{const k=q.parentElement.dataset.h;SIL.forEach(x=>{if(!(k==='sq'&&x.kul)){x[k]=q.dataset.v==='s';baglanti(x,k)}});slCiz()});basCiz();
   w.style.display='block';$('#ud_x').onclick=()=>{w.style.display='none'};
   $('#ud_ok').onclick=async()=>{const ek=!!($('#ud_ilk')&&$('#ud_ilk').checked);w.style.display='none';
     /* cue Sil: sequence'in cue_sil listesi. Olay Tut: vuruş exe'ye geri konur (konsolda olay kalır). Seçilenler bir daha sorulmaz */
