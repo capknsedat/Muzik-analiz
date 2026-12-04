@@ -1156,6 +1156,15 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps({"komut": k, "adres": hedef}, ensure_ascii=False))
     import efekt
     _dimmersiz_yukle(efekt)
+    if islem == "recipe_kesif":  # elle yapılmış recipe preset'in iç adları (preset'e recipe yazmak için)
+        with _EFEKT_KILIT:
+            r, hata = ma3_canli.recipe_kesif(bg, int(c.get("dinle_port") or 8001), int(j.get("havuz") or 21), int(j.get("no") or 1),
+                                             int(c.get("osc_satir") or 2))
+        if r:
+            os.makedirs(os.path.dirname(_show_yol()), exist_ok=True)
+            with open(_show_yol("recipe_kesif.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(f"{x['yol']}  {x['sinif']}  {x['ad']} = {x['deger']}" for x in r))
+        return h.send(200 if r else 502, json.dumps({"satirlar": r, "hata": hata, "dosya": _show_yol("recipe_kesif.txt") if r else ""}, ensure_ascii=False))
     if islem == "cue_oku":  # show hafızası: sequence'lerin cue içleri (hard value, phaser) -> taşınabilir yap planı + eşitle farkı
         import show_tasi
         seqler = [s for s in (j.get("seqler") or []) if str(s).strip()] or _show_seqler()

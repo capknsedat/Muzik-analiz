@@ -375,6 +375,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #stp .st_c b{min-width:42px}#stp .st_ad{min-width:150px;color:#cfd3da}#stp .st_n{width:10px;height:10px;border-radius:50%;background:#666;flex:none}#stp .st_n.ok{background:#7fe08a}#stp .st_n.sari{background:#e9c46a}#stp .st_n.kirmizi{background:#ff7a7a}
 #stp .st_d.ok{color:#7fe08a}#stp .st_d.sari{color:#e9c46a}#stp .st_d.gri{color:#8a8f99}#stp .st_d.kirmizi{color:#ff7a7a}#stp .st_etk{background:#1e3350;color:#9cc9ff;border-radius:10px;padding:1px 8px;font-size:11.5px}
 #stp .st_cat{color:#e9c46a;font-size:12px;display:flex;gap:4px;align-items:center}#stp .st_cat button{font-size:11.5px;padding:2px 8px}#stp .st_cat button.on{background:#e2be3c;color:#111}#stp .st_uy{margin-left:auto;color:#e9c46a;font-size:11.5px}
+#stp .st_rk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px}#stp .st_rkp{max-height:180px;overflow:auto;background:#0f1114;border:1px solid #2a2d34;padding:6px;font-size:11px;margin:6px 0 0;white-space:pre}
 #stp .st_bos{display:flex;flex-direction:column;align-items:center;gap:10px;padding:60px 0;font-size:15px}
 #stp .st_tab{display:flex;gap:2px;margin-right:8px}#stp .st_tab button{font-size:12px;padding:4px 10px;background:#1d2026;border:1px solid #2a2d34;color:#aeb3bd}#stp .st_tab button.on{background:#e2be3c !important;color:#111 !important;border-color:#e2be3c !important}
 </style>
@@ -3977,9 +3978,14 @@ function stCizCue(el){const C=ST.cue||{},P=C.plan||[],F=C.fark||{},n=k=>(F[k]||[
     <div class="mut">${degis?'Masadaki hali exe\'nin hafızasına al.':'Masada yaptığın her şey exe\'de kayıtlı.'}</div>
     ${degis?`<button class="main" id="st_esitle">Hafızaya al</button>`:''}</div></div>
   <div class="st_ust"><span class="mut">${P.length} cue</span><span id="st_dur" class="mut"></span><button id="st_coku" style="margin-left:auto">⟳ Masadan yeniden oku</button></div>
-  <div class="st_liste">${P.map(satir).join('')}${sil}</div>`}`;
+  <div class="st_liste">${P.map(satir).join('')}${sil}</div>`}
+  <div class="st_rk"><span class="mut">Recipe preset kontrolü: 21.1'e elle bir recipe yap, sonra</span><button id="st_rk">Masadaki recipe'yi oku</button>${ST.rk?`<button id="st_rkc">Kopyala</button>`:''}</div>
+  ${ST.rk?`<pre class="st_rkp">${esc(ST.rk)}</pre>`:''}`;
   stTabBagla(el);
   el.querySelectorAll('button[data-c]').forEach(x=>x.onclick=()=>{ST.cat[x.dataset.c]=x.dataset.v;stCiz()});
+  el.querySelector('#st_rk').onclick=async()=>{msg('Preset 21.1 okunuyor…',8000);const {ok,j}=await efPost('efekt',{islem:'recipe_kesif',havuz:21,no:1});
+    ST.rk=ok?j.satirlar.map(x=>x.yol+'  '+x.sinif+'  '+x.ad+' = '+x.deger).join('\n'):'✕ '+(j.hata||'okunamadı');if(ok)msg('Okundu, kaydedildi: '+j.dosya,8000);stCiz()};
+  const rc=el.querySelector('#st_rkc');if(rc)rc.onclick=()=>{try{navigator.clipboard.writeText(ST.rk);msg('Kopyalandı',2500)}catch(_){}};
   el.querySelector('#st_coku').onclick=stCueOku;const tb=el.querySelector('#st_tas');if(tb)tb.onclick=stTasi;const eb=el.querySelector('#st_esitle');if(eb)eb.onclick=stEsitle}
 async function stCueOku(){if(ST.is)return;ST.is=true;const d=t=>{const x=$('#st_dur');if(x)x.textContent=t;msg(t,4000)};d('Konsoldaki cue\'lar okunuyor…');
   try{const {ok,j}=await efPost('efekt',{islem:'cue_oku'});if(!ok)throw new Error(j.hata||'okunamadı');ST.cue=j;d('✓ '+(j.plan||[]).length+' cue okundu'+((j.yok||[]).length?' · konsolda yok: '+j.yok.join(', '):''))}

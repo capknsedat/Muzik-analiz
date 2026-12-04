@@ -2177,3 +2177,41 @@ def cue_icerik_oku(baglanti, dinle_port, seqler, osc_satir=2, sure=30.0):
     if sat is None:
         return {}, hata
     return cue_icerik_coz(sat)
+
+
+def recipe_kesif_lua(havuz=21, no=1, osc_satir=2, osc_dene=True, en_cok=600):
+    """Elle yapılmış recipe preset'in iç yapısı: preset'in ve alt nesnelerinin (recipe satırları, değer kaynakları)
+    bütün property adları ve değerleri. Mesaj r|yol;sınıf;property;değer. Preset'e recipe yazmanın komut satırı
+    karşılığı kılavuzda yok: exe bu adlarla Lua'dan yazacak."""
+    return _lua(
+        "local Q=string.char(34) local function T(s) return (tostring(s or ''):gsub('[;|%c]',' '):gsub(Q,'')) end "
+        f"local B={{}} local OK={'true' if osc_dene else 'false'} local N=0 "
+        f"local function S(a,v) N=N+1 if N>{int(en_cok)} then return end B[#B+1]=a..'|'..v if OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then OK=false end end end "
+        "local function D(o,yol,d) local c=tostring(pcall(function() return o:GetClass() end) and o:GetClass() or '') "
+        "local ok,n=pcall(function() return o:PropertyCount() end) for j=0,(ok and n or 0)-1 do local pn=o:PropertyName(j) "
+        "local ok2,v=pcall(function() return o:Get(pn) end) if ok2 and type(v)=='userdata' then local ok3,a=pcall(function() return v:ToAddr() end) v=ok3 and a or tostring(v.name or v) end "
+        "S('r',yol..';'..c..';'..T(pn)..';'..T(v)) end "
+        "if d<3 then for i,ch in ipairs(pcall(function() return o:Children() end) and o:Children() or {}) do D(ch,yol..'.'..i,d+1) end end end "
+        f"local ok,e=pcall(function() local p=DataPool().PresetPools[{int(havuz)}][{int(no)}] if not p then S('son','yok') return end D(p,'P',0) end) "
+        "if not ok then S('son','hata '..T(e)) else S('son',N) end "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_recipe.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
+
+
+def recipe_kesif(baglanti, dinle_port, havuz=21, no=1, osc_satir=2):
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    sat, hata = _oku_bekle(baglanti, dinle_port, recipe_kesif_lua(havuz, no, osc_satir, osc_dene=not yerel), "muzik_recipe.txt", 12.0)
+    if sat is None:
+        return [], hata
+    out, son = [], None
+    for a, v in sat:
+        if a == "r":
+            p = (v.split(";") + ["", "", "", ""])[:4]
+            out.append({"yol": p[0], "sinif": p[1], "ad": p[2], "deger": p[3]})
+        elif a == "son":
+            son = v
+    if son == "yok":
+        return [], f"Preset {havuz}.{no} masada yok"
+    if son and son.startswith("hata"):
+        return out, "Konsolda hata: " + son[5:]
+    return out, ("" if out else "Konsoldan cevap gelmedi")
