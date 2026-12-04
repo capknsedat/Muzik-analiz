@@ -2659,8 +2659,12 @@ function fazlar(k,fx){if(k.tur==='pozisyon'&&(k.ayna_pan||k.ayna_tilt)){const Y=
 // Kare kare efektlerde hücre yeri (efekt.py kare_x + dolma_komutlari Y faz ile aynı): Grup, Wings (komşu kanat aynalı), Y faz (satırlar zamanda kayar)
 function kareX(k,i,K,fb){const G=Math.max(1,Math.round(+k.kgrup||1)),n=Math.max(1,Math.ceil(K/G));let x=(Math.floor(i/G)+.5)/n;const w=Math.round(+k.kwings||0);
   if(w>=2&&!fb){const sg=Math.min(w-1,Math.floor(x*w));x=x*w-sg;if(sg%2)x=1-x}return x}
-function kareYer(k,fx,fb){const ax=k.eksen==='Y'?'y':'x',vs=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b),ys=[...new Set(fx.map(f=>f.y))].sort((a,b)=>a-b),yf=((+k.kyfaz||0)%360)/360;
-  return fx.map((f,j)=>{const v=new Number(0);v.dx=vs.length>1?kareX(k,vs.indexOf(f[ax]),vs.length,fb):kareX(k,j,fx.length,fb);if(fb)v.fb=true;if(yf&&ys.length>1&&ys.length<=8)v.dt=ys.indexOf(f.y)/ys.length*yf;return v})}
+// efekt.py _cihaz_K ile aynı: birden çok cihazın hücreleri (20 Jolt Bar, 6 Strike) masada cihaz sınırında parçalara bölünür; önizleme de öyle gösterir
+function cihazK(fx,ax){if(!fx.some(f=>String(f.fid||'').includes('.')))return 0;const m=new Map();fx.forEach(f=>{const v=+f[ax]||0;if(!m.has(v))m.set(v,new Set());m.get(v).add(String(f.fid).split('.')[0])});
+  const seg=[];[...m.keys()].sort((a,b)=>a-b).forEach(v=>{const k=[...m.get(v)].sort().join(',');if(seg.length&&seg[seg.length-1][0]===k)seg[seg.length-1][1]++;else seg.push([k,1])});
+  const S=seg.length;if(S<2||S>24||new Set(seg.map(x=>x[1])).size!==1||new Set(seg.map(x=>x[0])).size!==S)return 0;const c=seg[0][1];let mm=1;for(let x=1;x<=c;x++)if(c%x===0&&S*x<=Math.max(16,S))mm=x;return S*mm}
+function kareYer(k,fx,fb){const ax=k.eksen==='Y'?'y':'x',vs=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b),ys=[...new Set(fx.map(f=>f.y))].sort((a,b)=>a-b),yf=((+k.kyfaz||0)%360)/360,CK=cihazK(fx,ax);
+  return fx.map((f,j)=>{const v=new Number(0);v.dx=CK&&vs.length>1?kareX(k,Math.floor(vs.indexOf(f[ax])*CK/vs.length),CK,fb):vs.length>1?kareX(k,vs.indexOf(f[ax]),vs.length,fb):kareX(k,j,fx.length,fb);if(fb)v.fb=true;if(yf&&ys.length>1&&ys.length<=8)v.dt=ys.indexOf(f.y)/ys.length*yf;return v})}
 function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
   if(k.tur==='pozisyon'&&k.sekil==='step_flyout'&&fx.length){/* efekt.py step_flyout_gruplari ile aynı: A = tekler / sol yarı, B = çiftler / sağ yarı */
     const ax=k.eksen==='Y'?'y':'x',sr=fx.map((f,j)=>j).sort((a,b)=>(fx[a][ax]-fx[b][ax])||((fx[a].sira||0)-(fx[b].sira||0))),h=Math.ceil(fx.length/2),out=new Array(fx.length);
@@ -2671,8 +2675,8 @@ function fazlar0(k,fx){let F=+k.faz||0,y=yayOf(k);
     return kareYer(k,fx,false)}
   if(k.tur==='firework'&&k.bounce===true&&fx.length>1)return kareYer(k,fx,true);
   if(k.tur==='firework'&&k.gecis===true&&fx.length>1){/* içinden geçen comet (efekt.py firework_gecis_komutlari ile aynı) */
-    const ax=k.eksen==='Y'?'y':'x',vs=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b),S=Math.abs(+k.faz||0)/360||1;
-    return fx.map((f,j)=>{const u=vs.length>1?(vs.indexOf(f[ax])+.5)/vs.length:(j+.5)/fx.length,v=new Number(u*S);v.g2=(1-u)*S;return v})}
+    const ax=k.eksen==='Y'?'y':'x',vs=[...new Set(fx.map(f=>f[ax]))].sort((a,b)=>a-b),S=Math.abs(+k.faz||0)/360||1,CK=cihazK(fx,ax);
+    return fx.map((f,j)=>{const u=CK&&vs.length>1?(Math.floor(vs.indexOf(f[ax])*CK/vs.length)+.5)/CK:vs.length>1?(vs.indexOf(f[ax])+.5)/vs.length:(j+.5)/fx.length,v=new Number(u*S);v.g2=(1-u)*S;return v})}
   if(k.tur==='firework'){y='sag';if(+k.fw_yfaz){const xs=fx.map(f=>f.x),ys=fx.map(f=>f.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
     return fx.map(f=>((x1>x0?(f.x-x0)/(x1-x0):0)*F+(y1>y0?(f.y-y0)/(y1-y0):0)*(+k.fw_yfaz))/360+(+k.faz0||0)/360)}}
   if(k.tur==='piksel'){F=(k.faz1!=null&&String(k.faz1).trim()!=='')?(+k.faz1)-(+k.faz0||0):360*(k.tekrar||1);if(k.sekil==='cift_kuyruklu')y=y==='merkez'?'merkez':'dis';if(k.sekil==='havai_fisek')y='rastgele';

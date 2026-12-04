@@ -31,7 +31,7 @@ def test_gecis():
     assert c[-1] == "Step 1" and "At Phase 0" in c and "At Transition 100" in c
     assert not any('"Dimmer"' in x for x in c)  # dimmersiz grupta Dimmer yazılmaz
     e.DIMMERSIZ = set()
-    assert any('"Dimmer" At 100' in x for x in e.piksel_komutlari(k, 120))
+    assert any('"Dimmer" At 100' in x or 'Dimmer\\034 At 100' in x for x in e.piksel_komutlari(k, 120))  # kare kare Lua satırında
     # fikstür bilgisi yoksa ya da renk preset ise normal karşılıklı yazım
     e.GRUP_FIX = {}
     assert not any(x.startswith("Fixture ") for x in e.piksel_komutlari(k, 120))
@@ -564,3 +564,18 @@ if __name__ == "__main__":
         if ad.startswith("test_"):
             f()
     print("tamam")
+
+
+def test_cihaz_parca_ve_lua():
+    """20 Jolt Bar x 32 hücre: parçalar bar sınırına oturur (20), kareler Lua satırında, seçim Thru ile kısalır."""
+    import efekt as e
+    fx = [{"fid": f"{3001 + b}.{c + 1}", "x": b * 32 + c, "y": 0, "sira": b * 32 + c + 1} for b in range(20) for c in range(32)]
+    assert e._cihaz_K(fx, "x") == 20
+    st = [{"fid": f"{4001 + r * 6 + c}.{p + 1}", "x": c * 14 + p, "y": r} for r in range(5) for c in range(6) for p in range(14)]
+    assert e._cihaz_K(st, "x") == 12  # 6 cihaz x 2 (16'yı geçmeden, 14'ü bölen)
+    assert e._cihaz_K([{"fid": str(i), "x": i} for i in range(10)], "x") is None  # hücre değil: eski bölme
+    assert e._fixture_komutu(fx[:32] + fx[32:34]) == "Fixture 3001.1 Thru 3001.32 + 3002.1 + 3002.2"
+    L = e._kare_lua([(100, 50, 0)] * 64)
+    assert len(L) <= 2 and all(len(x) < 1830 for x in L) and "Cmd('Step '..(B+s))" in L[0]
+    L2 = e._kare_lua([(1, 2, 3)] * 300)
+    assert len(L2) > 1 and L2[1].startswith('Lua "local B=') and all(len(x) < 1830 for x in L2)

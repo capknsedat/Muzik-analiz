@@ -260,7 +260,48 @@ def ana_yonlendir(g, ozler=POZ_OZ):
 
 
 def _fixture_komutu(fx):
-    return "Fixture " + " + ".join(str(f["fid"]).strip() for f in fx)
+    """Fixture seçimi; aynı cihazın art arda gelen hücreleri 'a.1 Thru a.32' diye kısalır (640 hücrelik satır kısalsın)."""
+    ids = [str(f["fid"]).strip() for f in fx]
+    out, i = [], 0
+    while i < len(ids):
+        a, _, b = ids[i].partition(".")
+        j = i
+        if b.isdigit():
+            while j + 1 < len(ids):
+                a2, _, b2 = ids[j + 1].partition(".")
+                if a2 != a or not b2.isdigit() or int(b2) != int(ids[j].partition(".")[2]) + 1:
+                    break
+                j += 1
+        out.append(ids[i] if j - i < 2 else f"{ids[i]} Thru {ids[j]}")
+        if j - i == 1:
+            out.append(ids[j])
+        i = j + 1
+    return "Fixture " + " + ".join(out)
+
+
+def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1500):
+    """Bir hücrenin kare kare değerleri tek tek komut yerine Lua satırlarına: her satır onlarca adımı Cmd() ile yazar
+    (Jolt bounce 4000+ komut, 2 dk gönderim -> birkaç yüz satır). satir: dimmer ise [d...], değilse [(r,g,b)...]."""
+    if dimmer:
+        govde = "Cmd('Step '..(B+s)) Cmd('Attribute \\034Dimmer\\034 At '..v)"
+        oge = lambda v: f"{v:g}" if isinstance(v, (int, float)) else str(v)
+    else:
+        govde = ("Cmd('Step '..(B+s))" + ("" if dimsiz else " Cmd('Attribute \\034Dimmer\\034 At 100')")
+                 + " Cmd('Attribute \\034ColorRGB_R\\034 At '..v[1]) Cmd('Attribute \\034ColorRGB_G\\034 At '..v[2])"
+                 " Cmd('Attribute \\034ColorRGB_B\\034 At '..v[3])")
+        oge = lambda v: "{" + ",".join(f"{x:g}" for x in v) + "}"
+    out, parca, bas = [], [], 0
+    def yaz():
+        if parca:
+            out.append(f'Lua "local B={bas} for s,v in ipairs({{{",".join(parca)}}}) do {govde} end"')
+    for n, v in enumerate(satir):
+        o = oge(v)
+        if parca and sum(len(x) + 1 for x in parca) + len(o) + len(govde) + 60 > sinir:
+            yaz()
+            parca, bas = [], n
+        parca.append(o)
+    yaz()
+    return out
 
 
 def dimmersiz_mi(g):
@@ -1473,7 +1514,33 @@ def gecis_hucreleri(g, eksen):
         fx = sorted(fx, key=lambda f: int(f.get("sira") or 0))
     else:
         fx = sorted(fx, key=lambda f: (float(f.get(a) or 0), int(f.get("sira") or 0)))
-    return _sutun_bol(fx, a, _esit_K(len(fx)))
+    return _sutun_bol(fx, a, _cihaz_K(fx, a) or _esit_K(len(fx)))
+
+
+CIHAZ_EN_COK = 24  # hücreler cihaz cihaz bölünürken en çok kaç cihaz (20 Jolt Bar = 20 parça)
+
+
+def _cihaz_K(fx, a):
+    """Hücre grubu birden çok cihazdan geliyorsa (Jolt Bar x20, Strike M x6) parçalar cihaz sınırına oturur:
+    parça sayısı = cihaz sayısı (ya da katı, GECIS_HUCRE'yi geçmeden). 640 hücre 16'ya bölününce parça 1.25 bar oluyordu.
+    Cihazlar eşit değilse ya da çok fazlaysa None (eski bölme)."""
+    if not any("." in str(f.get("fid") or "") for f in fx):
+        return None
+    sut = {}
+    for f in fx:
+        sut.setdefault(float(f.get(a) or 0), set()).add(str(f["fid"]).split(".")[0])
+    seg = []
+    for v in sorted(sut):
+        if seg and seg[-1][0] == sut[v]:
+            seg[-1][1] += 1
+        else:
+            seg.append([sut[v], 1])
+    S = len(seg)
+    if not 2 <= S <= CIHAZ_EN_COK or len({c for _, c in seg}) != 1 or len({frozenset(p) for p, _ in seg}) != S:
+        return None
+    c = seg[0][1]
+    m = max(x for x in range(1, c + 1) if c % x == 0 and (S * x <= max(GECIS_HUCRE, S)))
+    return S * m
 
 
 def _esit_K(n, kat=1):
@@ -1582,12 +1649,7 @@ def _gecis_yaz(k, g, tablo_fn, faz_satiri):
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2):
         fx = hc[i] + (hc[K - 1 - i] if K - 1 - i != i else [])
-        out += ["ClearSelection", _fixture_komutu(fx)]
-        for f, (r, g_, b) in enumerate(tablo[i], 1):
-            out.append(_adim(f))
-            if not dimsiz:
-                out.append('Attribute "Dimmer" At 100')
-            out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
+        out += ["ClearSelection", _fixture_komutu(fx)] + _kare_lua(tablo[i], dimsiz=dimsiz)
     out += ["ClearSelection", gk] + MX_SIFIR + faz_satiri
     return out
 
@@ -2036,16 +2098,7 @@ def dolma_komutlari(k, g, dimmer=False, fn=None):
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2 if ayna else K):
         fx = hc[i] + (hc[K - 1 - i] if ayna and K - 1 - i != i else [])
-        out += ["ClearSelection", _fixture_komutu(fx)]
-        for f in range(F):
-            out.append(_adim(f + 1))
-            if dimmer:
-                out.append(f'Attribute "Dimmer" At {tablo[i][f]}')
-            else:
-                r, g_, b = tablo[i][f]
-                if not dimsiz:
-                    out.append('Attribute "Dimmer" At 100')
-                out += [f'Attribute "ColorRGB_R" At {r}', f'Attribute "ColorRGB_G" At {g_}', f'Attribute "ColorRGB_B" At {b}']
+        out += ["ClearSelection", _fixture_komutu(fx)] + _kare_lua(tablo[i][:F], dimmer=dimmer, dimsiz=dimsiz)
     gec = 100 if fn in (gidip_donen_deger, bounce_deger, fw_bounce_deger) else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
     out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [f"At Transition {gec}", _adim(1)]
     return out
