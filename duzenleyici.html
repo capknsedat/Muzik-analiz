@@ -369,7 +369,14 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #stp .st_t td,#stp .st_t th{padding:5px 7px;border-bottom:1px solid #23262d;text-align:left;font-size:12.5px}#stp .st_t th{color:#8a8f99;font-weight:500}#stp select{min-width:170px}
 #stp .st_ok{color:#7fe08a}#stp .st_warn{color:#e9c46a}#stp .st_bad,#stp .st_bad b{color:#ff7a7a}#stp .st_li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #23262d;font-size:12.5px}
 #stp .st_alt{display:flex;gap:10px;align-items:center;margin-top:10px}#stp .st_alt .main{margin-left:auto}
-#stp .st_tab{display:flex;gap:2px;margin-right:8px}#stp .st_tab button{font-size:12px;padding:4px 10px;background:#1d2026;border:1px solid #2a2d34;color:#aeb3bd}#stp .st_tab button.on{background:#e2be3c;color:#111;border-color:#e2be3c}
+#stp .st_kart{display:flex;gap:12px;margin-bottom:12px}#stp .st_k{flex:1;border:1px solid #2a2d34;border-left:4px solid #555;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+#stp .st_k.sari{border-left-color:#e9c46a}#stp .st_k.mavi{border-left-color:#5aa9ff}#stp .st_k.ok{border-left-color:#7fe08a}#stp .st_kb{font-size:16px;font-weight:700;color:#e8e8e8}#stp .st_k .main{align-self:flex-start;margin-top:4px;font-size:14px;padding:6px 18px}
+#stp .st_ust{display:flex;gap:10px;align-items:center;margin-bottom:6px}#stp .st_liste{overflow:auto;flex:1}#stp .st_c{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #23262d;font-size:13px}
+#stp .st_c b{min-width:42px}#stp .st_ad{min-width:150px;color:#cfd3da}#stp .st_n{width:10px;height:10px;border-radius:50%;background:#666;flex:none}#stp .st_n.ok{background:#7fe08a}#stp .st_n.sari{background:#e9c46a}#stp .st_n.kirmizi{background:#ff7a7a}
+#stp .st_d.ok{color:#7fe08a}#stp .st_d.sari{color:#e9c46a}#stp .st_d.gri{color:#8a8f99}#stp .st_d.kirmizi{color:#ff7a7a}#stp .st_etk{background:#1e3350;color:#9cc9ff;border-radius:10px;padding:1px 8px;font-size:11.5px}
+#stp .st_cat{color:#e9c46a;font-size:12px;display:flex;gap:4px;align-items:center}#stp .st_cat button{font-size:11.5px;padding:2px 8px}#stp .st_cat button.on{background:#e2be3c;color:#111}#stp .st_uy{margin-left:auto;color:#e9c46a;font-size:11.5px}
+#stp .st_bos{display:flex;flex-direction:column;align-items:center;gap:10px;padding:60px 0;font-size:15px}
+#stp .st_tab{display:flex;gap:2px;margin-right:8px}#stp .st_tab button{font-size:12px;padding:4px 10px;background:#1d2026;border:1px solid #2a2d34;color:#aeb3bd}#stp .st_tab button.on{background:#e2be3c !important;color:#111 !important;border-color:#e2be3c !important}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -3916,7 +3923,7 @@ async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);t
 <script>
 // ---- Show taşı (sedat 5 Aralık, recipe): show exe'de grup adıyla durur; yeni mekânda group'lar eşleştirilir,
 // eski group'lara yeni fikstürler yazılır, kutulardan All preset'ler yeniden yazılır, recipe'li sequence'ler Cook /Overwrite
-const ST={bilgi:null,es:{},is:false,tab:'grup',cue:null,sec:{},cat:{}};
+const ST={bilgi:null,es:{},is:false,tab:'grup',cue:null,cat:{}};
 function stAc(ac){let el=$('#stp');if(!el){el=document.createElement('div');el.id='stp';el.className='box';document.body.appendChild(el)}
   el.style.display=ac?'flex':'none';if(ac)stYukle()}
 async function stYukle(){const {ok,j}=await efPost('efekt',{islem:'show_bilgi'});if(ok){ST.bilgi=j;ST.es=Object.assign({},j.eslesme||{},ST.es)}stCiz()}
@@ -3946,42 +3953,43 @@ function stCiz(){const el=$('#stp');if(!el||el.style.display==='none')return;if(
   el.querySelector('#st_oku').onclick=()=>{const o=$('#ef_oku');if(o){o.click();setTimeout(stCiz,4000);setTimeout(stCiz,9000)}};
   el.querySelectorAll('select[data-g]').forEach(x=>x.onchange=()=>{ST.es[x.dataset.g]=x.value;efPost('efekt',{islem:'show_eslesme_kaydet',eslesme:ST.es}).catch(()=>{});stCiz()});
   const kb=el.querySelector('#st_kur');if(kb)kb.onclick=stKur}
-function stTab(){return `<span class="st_tab" style="margin-left:auto">${[['grup','Grup eşleştirme'],['cue','Konsoldaki cue\'lar · Eşitle']].map(([k,a])=>`<button data-tab="${k}"${ST.tab===k?' class="on"':''}>${a}</button>`).join('')}</span>`}
+function stTab(){return `<span class="st_tab" style="margin-left:auto">${[['grup','Grup eşleştirme'],['cue','Masadaki cue\'lar']].map(([k,a])=>`<button data-tab="${k}"${ST.tab===k?' class="on"':''}>${a}</button>`).join('')}</span>`}
 function stTabBagla(el){el.querySelector('#st_x').onclick=()=>{try{k3Arac('efekt')}catch(_){stAc(false)}};
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ST.tab=b.dataset.tab;if(ST.tab==='cue'&&!ST.cue)efPost('efekt',{islem:'show_cue'}).then(({ok,j})=>{if(ok&&!j.bos)ST.cue=j;else ST.cue={bos:true,seqler:(j&&j.seqler)||[]};stCiz()});stCiz()})}
 const ST_DUR={tasinir:['st_warn','Taşınır'],recipe:['st_ok','Recipe ✓'],bos:['mut','Boş']};
-function stCizCue(el){const C=ST.cue||{},P=C.plan||[],F=C.fark||{},n=k=>(F[k]||[]).length,ts=P.filter(p=>p.durum==='tasinir');
-  ts.forEach(p=>{const k=p.seq+'.'+p.cue;if(ST.sec[k]===undefined)ST.sec[k]=true});const ns=ts.filter(p=>ST.sec[p.seq+'.'+p.cue]).length;
-  const seqs=Object.entries(C.seqler||{}).map(([s,q])=>`Seq ${s} ${esc(q.ad||'')} (${q.cue})`).join(' · ');
-  const satir=p=>{const k=p.seq+'.'+p.cue,[c,y]=ST_DUR[p.durum]||['mut',p.durum];
-    return `<tr><td>${p.durum==='tasinir'?`<input type="checkbox" data-k="${k}"${ST.sec[k]?' checked':''}>`:''}</td><td><b>${esc(k)}</b></td><td>${esc(p.ad||'')}</td><td class="${c}">${y}</td>
-    <td>${p.gruplar.length?esc(p.gruplar.map(g=>'G'+g).join(' + ')):'<span class="mut">—</span>'}${p.yeni_grup?' <span class="st_warn">(yeni)</span>':''}</td><td>${p.preset?esc(p.preset):'<span class="mut">—</span>'}</td>
-    <td>${p.phaser?'〰 phaser'+(p.yayilma?' · yayılma '+Object.values(p.yayilma)[0].map(v=>Math.round(v)).join('→')+'°':''):'<span class="mut">sabit</span>'}</td><td class="st_warn" style="font-size:11.5px">${esc((p.uyari||[]).join(' · '))}</td></tr>`};
-  const fk=(k,ic,ad)=>`<div class="st_li"><span>${ic} ${ad}</span><b>${n(k)}</b></div>`;
-  const cat=(F.catisma||[]).map(x=>`<div class="st_li"><span>⚠️ ${esc(x.anahtar)} ${esc(x.ad||'')}</span><select data-c="${esc(x.anahtar)}"><option value="konsol">Konsoldaki kalsın</option><option value="exe"${ST.cat[x.anahtar]==='exe'?' selected':''}>Exe'deki kalsın</option></select></div>`).join('');
-  const fl=(k,ic)=>(F[k]||[]).slice(0,6).map(x=>`<div class="st_li mut" style="font-size:11.5px"><span>${ic} ${esc(x.anahtar)} ${esc(x.ad||'')}</span></div>`).join('');
-  const degis=n('eklenen')+n('degisen')+n('silinen')+n('catisma');
-  el.innerHTML=`<h4>🚚 Show taşı <span class="mut" style="font-weight:400;font-size:11.5px">konsolda elle yazılmış cue'lar: hard value ve phaser All preset'e, fikstürler group'a bağlanır (recipe). Başka mekânda yalnız group güncellenir</span>${stTab()}<button class="x" id="st_x">✕</button></h4>
-  <div class="st_ic"><div class="st_sol"><div class="st_bas">KONSOLDAKİ CUE'LAR <span class="mut" style="font-weight:400">${C.bos?'henüz okunmadı'+((C.seqler||[]).length?' · okunacak: Seq '+esc(C.seqler.join(', ')):' · önce MA3\'ten TC al'):seqs}</span><button id="st_coku" style="margin-left:auto">⟳ Konsoldan oku</button></div>
-   ${P.length?`<table class="st_t"><tr><th></th><th>Cue</th><th>Ad</th><th>Durum</th><th>Group</th><th>Preset</th><th>İçerik</th><th>Dikkat</th></tr>${P.map(satir).join('')}</table>`:`<div class="note">Konsoldan oku'ya bas: son TC al'daki sequence'lerin cue'ları okunur (programmer temizlenir, sahne çıkışına dokunmaz).</div>`}</div>
-   <div class="st_sag"><div class="st_bas">EŞİTLE <span class="mut" style="font-weight:400">exe hafızası ↔ konsol</span></div>
-    ${fk('ayni','🟢','Aynı')}${fk('eklenen','🔵','Konsolda eklenmiş')}${fl('eklenen','+')}${fk('degisen','🟡','Konsolda değişmiş')}${fl('degisen','~')}${fk('silinen','🔴','Konsolda silinmiş')}${fl('silinen','−')}${fk('catisma','⚠️','İki tarafta da değişmiş')}
-    ${cat?`<div class="st_bas" style="margin-top:8px">HANGİSİ KALSIN</div>${cat}`:''}
-    <button id="st_esitle" style="margin-top:10px;width:100%"${degis?'':' disabled'}>Eşitle: konsoldaki hali hafızaya al (${degis})</button></div></div>
-  <div class="st_alt"><span class="mut">Cue'ların görüntüsü değişmez: aynı değerler preset'e taşınır, cue recipe'ye bağlanır.</span><span id="st_dur" class="mut"></span><button class="main" id="st_tas"${ns&&!ST.is?'':' disabled'}>Taşınabilir yap (${ns} cue)</button></div>`;
+function stCizCue(el){const C=ST.cue||{},P=C.plan||[],F=C.fark||{},n=k=>(F[k]||[]).length,fk={};
+  ['eklenen','degisen','catisma'].forEach(k=>(F[k]||[]).forEach(x=>fk[x.anahtar]=k));
+  const hazirDegil=P.filter(p=>p.durum==='tasinir'),degis=n('eklenen')+n('degisen')+n('silinen')+n('catisma');
+  const satir=p=>{const k=p.seq+'.'+p.cue,f=fk[k];let nok,yazi;
+    if(p.durum==='recipe'){nok='ok';yazi='Hazır'}else if(p.durum==='bos'){nok='gri';yazi='Boş'}else{nok='sari';yazi='Hazır değil'}
+    const ek=f==='eklenen'?'<span class="st_etk">masada eklendi</span>':f==='degisen'?'<span class="st_etk">masada değişti</span>':'';
+    const cat=f==='catisma'?`<span class="st_cat">iki yerde değişti: <button data-c="${k}" data-v="konsol"${ST.cat[k]!=='exe'?' class="on"':''}>Masadaki</button><button data-c="${k}" data-v="exe"${ST.cat[k]==='exe'?' class="on"':''}>Exe'deki</button></span>`:'';
+    const uy=(p.uyari||[]).some(u=>u.startsWith('Pozisyon'))?'<span class="st_uy" title="Başka tip cihaza taşınırsa hareketin açısını kontrol et">⚠ başka cihazda kontrol et</span>':'';
+    return `<div class="st_c"><i class="st_n ${nok}"></i><b>${esc(k)}</b><span class="st_ad">${esc(p.ad||'')}</span><span class="st_d ${nok}">${yazi}</span>${ek}${cat}${uy}</div>`};
+  const sil=(F.silinen||[]).map(x=>`<div class="st_c"><i class="st_n kirmizi"></i><b>${esc(x.anahtar)}</b><span class="st_ad">${esc(x.ad||'')}</span><span class="st_d kirmizi">Masada silindi</span></div>`).join('');
+  el.innerHTML=`<h4>🚚 Show taşı ${stTab()}<button class="x" id="st_x">✕</button></h4>
+  ${C.bos||!P.length?`<div class="st_bos"><div>Masadaki cue'ları oku.</div><div class="mut">${(C.seqler||[]).length?'Okunacak: Seq '+esc(C.seqler.join(', ')):'Önce MA3\'ten TC al'}</div><button class="main" id="st_coku">⟳ Masadan oku</button><div id="st_dur" class="mut"></div></div>`:`
+  <div class="st_kart">
+   <div class="st_k ${hazirDegil.length?'sari':'ok'}"><div class="st_kb">${hazirDegil.length?hazirDegil.length+' cue taşınmaya hazır değil':'Bütün cue\'lar taşınmaya hazır'}</div>
+    <div class="mut">${hazirDegil.length?'Hazırla: değerler preset\'e, fikstürler group\'a bağlanır. Sahnede bir şey değişmez.':'Başka mekânda sadece group\'ları eşleştirmen yeter.'}</div>
+    ${hazirDegil.length?`<button class="main" id="st_tas">Hazırla</button>`:''}</div>
+   <div class="st_k ${degis?'mavi':'ok'}"><div class="st_kb">${degis?'Masada '+degis+' değişiklik var':'Exe ile masa aynı'}</div>
+    <div class="mut">${degis?'Masadaki hali exe\'nin hafızasına al.':'Masada yaptığın her şey exe\'de kayıtlı.'}</div>
+    ${degis?`<button class="main" id="st_esitle">Hafızaya al</button>`:''}</div></div>
+  <div class="st_ust"><span class="mut">${P.length} cue</span><span id="st_dur" class="mut"></span><button id="st_coku" style="margin-left:auto">⟳ Masadan yeniden oku</button></div>
+  <div class="st_liste">${P.map(satir).join('')}${sil}</div>`}`;
   stTabBagla(el);
-  el.querySelectorAll('input[data-k]').forEach(x=>x.onchange=()=>{ST.sec[x.dataset.k]=x.checked;stCiz()});
-  el.querySelectorAll('select[data-c]').forEach(x=>x.onchange=()=>{ST.cat[x.dataset.c]=x.value});
+  el.querySelectorAll('button[data-c]').forEach(x=>x.onclick=()=>{ST.cat[x.dataset.c]=x.dataset.v;stCiz()});
   el.querySelector('#st_coku').onclick=stCueOku;const tb=el.querySelector('#st_tas');if(tb)tb.onclick=stTasi;const eb=el.querySelector('#st_esitle');if(eb)eb.onclick=stEsitle}
 async function stCueOku(){if(ST.is)return;ST.is=true;const d=t=>{const x=$('#st_dur');if(x)x.textContent=t;msg(t,4000)};d('Konsoldaki cue\'lar okunuyor…');
   try{const {ok,j}=await efPost('efekt',{islem:'cue_oku'});if(!ok)throw new Error(j.hata||'okunamadı');ST.cue=j;d('✓ '+(j.plan||[]).length+' cue okundu'+((j.yok||[]).length?' · konsolda yok: '+j.yok.join(', '):''))}
   catch(e){d('✕ '+e.message)}finally{ST.is=false;stCiz()}}
-async function stTasi(){if(ST.is)return;const sec=Object.keys(ST.sec).filter(k=>ST.sec[k]);
-  if(!confirm(`${sec.length} cue taşınabilir yapılacak: değerleri All preset'e kaydedilir, cue'lar group + preset recipe'sine bağlanır. Cue'ların görüntüsü değişmez. Devam?`))return;
+async function stTasi(){if(ST.is)return;const sec=((ST.cue||{}).plan||[]).filter(p=>p.durum==='tasinir').map(p=>p.seq+'.'+p.cue);
+  if(!confirm(`${sec.length} cue hazırlanacak (preset + group). Sahnede bir şey değişmez. Devam?`))return;
   ST.is=true;const d=t=>{const x=$('#st_dur');if(x)x.textContent=t;msg(t,5000)};
   try{d('Preset\'ler ve recipe\'ler yazılıyor…');let r=await efPost('efekt',{islem:'tasinabilir',secili:sec});if(!r.ok)throw new Error((r.j&&r.j.hata)||'yazılamadı');
     d('Kontrol için yeniden okunuyor…');r=await efPost('efekt',{islem:'cue_oku'});if(r.ok){ST.cue=r.j;await efPost('efekt',{islem:'esitle_uygula',secim:{}}).then(x=>{if(x.ok)ST.cue.fark=x.j.fark})}
-    d('✓ '+sec.length+' cue taşınabilir');ST.sec={}}catch(e){d('✕ '+e.message)}finally{ST.is=false;stCiz()}}
+    d('✓ '+sec.length+' cue taşınabilir')}catch(e){d('✕ '+e.message)}finally{ST.is=false;stCiz()}}
 async function stEsitle(){if(ST.is)return;ST.is=true;try{const {ok,j}=await efPost('efekt',{islem:'esitle_uygula',secim:ST.cat});if(!ok)throw new Error(j.hata||'');ST.cue.fark=j.fark;msg('✓ Exe hafızası konsolla eşitlendi',4000)}
   catch(e){msg('Eşitlenemedi: '+e.message,6000)}finally{ST.is=false;stCiz()}}
 async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[g.ad]).map(g=>({eski:g.ad,yeni:ST.es[g.ad]}));
