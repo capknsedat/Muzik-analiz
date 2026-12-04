@@ -715,6 +715,61 @@ def _ph(s, kr):
     return ph
 
 
+def nesne_esle(motorlar, isiklar=(), wn=3):
+    """Motorları ve ışıkları ayrı fikstür olan kinetik nesneler (üçgen / ayna / halka: 3 motor + LED). Yerlerine göre eşler:
+    her motor en yakın wn-1 motorla bir nesne olur; ışıklar (ya da ışığın hücreleri) en yakın nesneye gider.
+    motorlar / isiklar: [{fid, x, y}]. Dönüş: [{"motor": [fid..], "isik": [fid..], "x", "y"}] soldan sağa, önden arkaya."""
+    import math as _m
+    M = [dict(m, x=float(m.get("x") or 0), y=float(m.get("y") or 0)) for m in motorlar if str(m.get("fid") or "").strip()]
+    wn = max(1, int(wn))
+    kalan, out = list(M), []
+    while len(kalan) >= wn:
+        kalan.sort(key=lambda m: (m["y"], m["x"]))
+        a = kalan.pop(0)
+        kalan.sort(key=lambda m: _m.hypot(m["x"] - a["x"], m["y"] - a["y"]))
+        grup = [a] + kalan[:wn - 1]
+        kalan = kalan[wn - 1:]
+        cx, cy = sum(m["x"] for m in grup) / wn, sum(m["y"] for m in grup) / wn
+        grup.sort(key=lambda m: _m.atan2(m["y"] - cy, m["x"] - cx))  # motorlar çember sırasıyla (çubuk i: motor i - motor i+1)
+        out.append({"motor": [str(m["fid"]) for m in grup], "isik": [], "x": cx, "y": cy})
+    for L in isiklar or []:
+        if not out or not str(L.get("fid") or "").strip():
+            continue
+        x, y = float(L.get("x") or 0), float(L.get("y") or 0)
+        en = min(out, key=lambda o: _m.hypot(o["x"] - x, o["y"] - y))
+        en["isik"].append(str(L["fid"]))
+    for o in out:
+        o["isik"].sort(key=lambda f: [int(p) if p.isdigit() else 0 for p in f.split(".")])
+    out.sort(key=lambda o: (round(o["y"], 3), o["x"]))
+    return out
+
+
+def _nesne_satirlari(K, satir, renk_fn):
+    """K['nesneler'] varsa (motor ve ışık ayrı fikstür): nesne başına hesaplanan winch / renk, gerçek fikstürlere dağıtılır.
+    satir: [(winchler [0..1], rgb, inis)] nesne sırasıyla. Işık sayısı motor sayısına eşitse her çubuk kendi renginde:
+    çubuk i = motor i ile motor i+1'in ortalama yüksekliği."""
+    adlar = list(K["es"].keys())
+    m_birim, alt = K.get("birim") == "m", float(K.get("alt", 6) or 6)
+    out = []
+    for o, (ws, rgb, h, ic) in zip(K["nesneler"], satir):
+        for i, fid in enumerate(o.get("motor") or []):
+            w = ws[min(i, len(ws) - 1)]
+            v = [(round(w * alt, 3) if m_birim else round(w * 100, 1)) if K["es"][a] in ("winch", "winch2", "winch3", "winch4")
+                 else round(float(K.get("hiz_deger", 30)), 1) if K["es"][a] == "hiz" else None for a in adlar]
+            out.append((fid, v, [w]))
+        isk = o.get("isik") or []
+        nm = len(o.get("motor") or [])
+        for i, fid in enumerate(isk):
+            if len(isk) == nm and nm > 1 and ic:
+                c = renk_fn((ws[i % len(ws)] + ws[(i + 1) % len(ws)]) / 2)
+            else:
+                c = rgb
+            v = [round(c["rgb".index(K["es"][a])] / 2.55, 1) if K["es"][a] in ("r", "g", "b")
+                 else (100 if any(c) else 0) if K["es"][a] == "dimmer" else None for a in adlar]
+            out.append((fid, v, []))
+    return out
+
+
 def _degerler(K, s, t, bolum_renk=None):
     """Bir anda her fikstürün attribute değerleri: [(fid, [değer..])], attribute sırası K['es'] sırasıyla."""
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
@@ -734,7 +789,10 @@ def _degerler(K, s, t, bolum_renk=None):
     eg = egimler(hm, kr, s.get("egim") or [0, 0], s.get("yuzey", True) is not False and s.get("hareket") != "step")
     yl = yerlesim(kr)
     ik = isik_katmani(kr, s, t, K.get("_bpm", 120))
-    for n, (fid, (h, ic), (ex, ey)) in enumerate(zip(K.get("sira") or [], hm, eg)):
+    nes = K.get("nesneler") or None
+    ns = []
+    sira = K.get("sira") or ([str(i) for i in range(len(nes))] if nes else [])
+    for n, (fid, (h, ic), (ex, ey)) in enumerate(zip(sira, hm, eg)):
         w = nesne_winch(h, ex, ey, kr, yl[n][2])
         rgb = (rr[n] if ic and yan(n) else (0, 0, 0)) if rr else renk(h, ic and yan(n), mod, renkler)
         if ik:
@@ -745,6 +803,9 @@ def _degerler(K, s, t, bolum_renk=None):
                 rgb = rgb if ld else (0, 0, 0)
                 if ld and not any(rgb):
                     rgb = lr or renk(h, True, mod, renkler)
+        if nes:
+            ns.append((w, rgb, h, bool(ic)))
+            continue
         v = []
         for a, r in K["es"].items():
             if r in ("winch", "winch2", "winch3", "winch4"):
@@ -757,6 +818,8 @@ def _degerler(K, s, t, bolum_renk=None):
             elif r == "hiz":
                 v.append(round(float(K.get("hiz_deger", 30)), 1))
         out.append((fid, v, [h for h in w]))
+    if nes:
+        return _nesne_satirlari(K, ns, lambda h: renk(h, True, mod, renkler))
     return out
 
 
@@ -764,6 +827,8 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     """data: şarkının seritler.json'u (kinetik, bolumler, bpm). Dönüş: (komutlar, özet listesi)."""
     import ma3_canli as M
     K = dict(data.get("kinetik") or {})
+    if K.get("nesneler") and not K.get("sira"):
+        K = dict(K, sira=[str(i) for i in range(len(K["nesneler"]))])
     if not K.get("es") or not K.get("sira"):
         raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
     K["_bpm"] = float(data.get("bpm") or 120)
@@ -851,10 +916,10 @@ def _deger_komutlari(adlar, deg, sinir=1400, aninda=()):
     aninda: bu attribute'lar cue'da fade 0 ile saklanır (step: ışık adımın başında yanar / söner, winch kayar)."""
     import ma3_canli as M
     al = ",".join("'" + a.replace("'", "") + "'" for a in adlar)
-    satir = ["{" + str(fid) + "," + ",".join(str(x) for x in v) + "}" for fid, v, _ in deg]
+    satir = ["{'" + str(fid).replace("'", "") + "'," + ",".join("'n'" if x is None else str(x) for x in v) + "}" for fid, v, _ in deg]
     an = ",".join("'" + a.replace("'", "") + "'" for a in aninda)
     bas = (f"local Z={{{an}}} " if aninda else "") + f"local A={{{al}}} for _,x in ipairs({{"
-    son = ("}) do Cmd('Fixture '..x[1]) for i=1,#A do Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end "
+    son = ("}) do Cmd('Fixture '..x[1]) for i=1,#A do if x[i+1]~='n' then Cmd('Attribute \\034'..A[i]..'\\034 At '..x[i+1]) end end "
            + ("for i=1,#Z do Cmd('Attribute \\034'..Z[i]..'\\034 At Fade 0') end " if aninda else "") + "Cmd('ClearSelection') end")
     out, j = [], 0
     while j < len(satir):
@@ -871,6 +936,8 @@ def preset_komutlari(K, s, no=101, ad="", havuz=21):
     Kontrol / enable kanalı yazılmaz."""
     import ma3_canli as M
     K = dict(K)
+    if K.get("nesneler") and not K.get("sira"):
+        K = dict(K, sira=[str(i) for i in range(len(K["nesneler"]))])
     if not K.get("es") or not K.get("sira"):
         raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
     K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}
@@ -912,6 +979,8 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     aynı (8, video kare sayısı) ki önceki hareketin fazla adımları programmer'da kalmasın."""
     import ma3_canli as M
     K = dict(K)
+    if K.get("nesneler") and not K.get("sira"):
+        K = dict(K, sira=[str(i) for i in range(len(K["nesneler"]))])
     if not K.get("es") or not K.get("sira"):
         raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
     K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}
@@ -949,7 +1018,8 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     grup = str(K.get("grup") or "").strip()
     sec = f"Group {grup}" if grup.replace(".", "").isdigit() else None
     if not sec:  # group yoksa fikstürler tek tek
-        sec = "Fixture " + " + ".join(str(f) for f in K["sira"])
+        fl = [f for o in K["nesneler"] for f in (o.get("motor") or []) + (o.get("isik") or [])] if K.get("nesneler") else K["sira"]
+        sec = "Fixture " + " + ".join(str(f) for f in fl)
     out = ["ClearAll"] if temiz else ["ClearSelection"]
     gecis = 0 if s.get("hareket") == "step" else 100
     for n, d in enumerate(dl, 1):

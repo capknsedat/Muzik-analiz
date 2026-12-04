@@ -230,4 +230,4 @@ def test_egik_kivrim_serit_duz_resim():
             "kinetik": {"sutun": 3, "satir": 1, "es": {"W": "winch", "R": "r", "G": "g", "B": "b"}, "sira": ["1", "2", "3"],
                         "bolum": {"A": {"sekil": "egik", "renk_mod": "serit", "renkler": ["#ff0000", "#ffffff", "#00a000"]}}}}
     kl, _ = k.ma3_komutlari(data, 101)
-    assert any("{1," in x and ",100.0,0.0,0.0}" in x and ",0.0,62.7,0.0}" in x for x in kl)
+    assert any("{'1'," in x and ",100.0,0.0,0.0}" in x and ",0.0,62.7,0.0}" in x for x in kl)

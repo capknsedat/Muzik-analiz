@@ -48,3 +48,28 @@ def test_isik_katmani_ayri():
     a = k.isik_katmani(kr, s, 0.0)
     assert len({r for r, _ in a}) > 3  # renk dalgası yayılmış
     assert {d for _, d in a} == {0.0, 1.0}  # chase: yarısı açık
+
+
+def test_ucgen_motor_ve_isik_ayri():
+    import kinetik as k
+    import math
+    mot, isk = [], []
+    for n in range(4):  # 4 üçgen, her biri 3 motor (201..), LED 3 hücre (301.1-3)
+        cx = n * 3.0
+        for i in range(3):
+            a = i * 2 * math.pi / 3
+            mot.append({"fid": str(201 + n * 3 + i), "x": cx + 0.5 * math.cos(a), "y": 0.5 * math.sin(a)})
+            isk.append({"fid": f"{301 + n}.{i + 1}", "x": cx + 0.25 * math.cos(a + 1), "y": 0.25 * math.sin(a + 1)})
+    ns = k.nesne_esle(mot, isk, 3)
+    assert len(ns) == 4 and all(len(o["motor"]) == 3 and len(o["isik"]) == 3 for o in ns)
+    assert set(ns[0]["motor"]) == {"201", "202", "203"} and ns[0]["isik"] == ["301.1", "301.2", "301.3"]
+    K = {"es": {"Height": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"}, "nesneler": ns, "sutun": 4, "satir": 1,
+         "nesne": "ucgen", "sira": []}
+    d = k._degerler(K, {"sekil": "egik", "hareket": "yok", "egim": [20, 0]}, 0.0)
+    assert len(d) == 24  # 12 motor + 12 çubuk
+    m = [x for x in d if x[0] == "201"][0]
+    assert m[1][0] is not None and m[1][1] is None  # motora yalnız yükseklik
+    c = [x for x in d if x[0].startswith("301.")]
+    assert all(v[0] is None and v[1] is not None for _, v, _ in c)  # çubuğa yalnız renk
+    o, _ = k.programmer_komutlari(dict(K, sira=["1"], grup=""), {"sekil": "duz", "hareket": "yok"}, yaz=["yukseklik", "renk"])
+    assert any("'301.1'" in x for x in o) and any("~='n'" in x for x in o)
