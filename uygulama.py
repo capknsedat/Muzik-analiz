@@ -1186,7 +1186,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
                 hedef += f" ({npk} Lua paketi)"
         else:
             bg.komutlar(kl, ara=0.006)
-    return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef}, ensure_ascii=False))
+    return h.send(200, json.dumps({"adet": len(kl), "komutlar": kl, "adres": hedef, "uyari": " · ".join(efekt.UYARI)}, ensure_ascii=False))
 
 
 def job_json(job):

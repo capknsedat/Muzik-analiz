@@ -198,6 +198,20 @@ MVR_GRUP = {}  # MVR'den okunan rig: grup adı/no -> fikstürler (konsolda grup 
 
 # Konsoldan çekilen grupların fikstürleri (mirror için): {grup no / ad (küçük harf): [{x, y, fid, sira}]}
 GRUP_FIX = {}
+UYARI = []  # son komutlar() çağrısında fikstür bilgisi olmadığı için yedek şekle düşen katmanlar (kullanıcıya gösterilir)
+
+SEKIL_AD = {"dolma": "Dolma", "bounce": "Bounce", "vu": "VU", "dolup_bosalma": "Dolup boşalma", "bloklar": "Bloklar",
+            "gidip_donen": "Gidip dönen", "fw_bounce": "Bounce", "step_flyout": "Step flyout", "cift_kuyruklu": "İçinden geçen"}
+
+
+def _fid_yok(k, g, yedek):
+    """Kare kare efekt grubun fikstür numaraları (FID) olmadan yazılamadı: sessizce yedeğe düşmesin, uyarı kalsın."""
+    ad = SEKIL_AD.get(k.get("sekil"), str(k.get("sekil")))
+    n = len(GRUP_FIX.get(str(g).strip().replace('"', "").lower(), []))
+    neden = "grup MA3'ten okunmamış" if not n else "gruptaki fikstürlerin numarası (FID) okunamadı"
+    m = f"{ad} \"{str(g).strip()}\" grubunda yazılamadı ({neden}), yerine {yedek} gitti. MA3'ten al ile grupları yeniden çek."
+    if m not in UYARI:
+        UYARI.append(m)
 
 
 def ayna_yarilar(g, eksen):
@@ -655,7 +669,10 @@ def katman_komutlari(k, bpm, tek_attr=False):
     if k["tur"] == "dimmer" and k["sekil"] in ("dolma", "bounce", "vu", "dolup_bosalma"):
         out = []
         for g in k["gruplar"]:
-            out += dolma_komutlari(k, g, dimmer=True) or []
+            gc = dolma_komutlari(k, g, dimmer=True)
+            if not gc:
+                _fid_yok(k, g, "chase")
+            out += gc or []
         if out:
             return out
         k = dict(k, sekil="chase")  # fikstür bilgisi yok: en yakın şekil
@@ -757,6 +774,7 @@ def kombo_ac(k):
 def komutlar(katmanlar, bpm, temiz_bas=True, speed_master=None):
     """Tüm katmanlar → programmer. Panel her değişiklikte programmer'ı baştan kurar (tek doğru kaynak exe)."""
     out = ["ClearAll"] if temiz_bas else []
+    UYARI.clear()
     acik = [y for k in katmanlar[:24] for x in kombo_ac(k) for y in hazir_ac(x)]
     temiz = [temizle(k) for k in acik]
     # speed_master: 1-16 -> o mastera bağla; "yok" -> hız yazma (kullanıcı masada bağlar); boş -> BPM'den sabit Hz
@@ -1999,11 +2017,13 @@ def piksel_komutlari(k, bpm):
             if gc:
                 out += gc
                 continue
+            _fid_yok(k, g, "akan color shift")
         if k["sekil"] == "cift_kuyruklu" and k.get("gecis"):
             gc = piksel_gecis_komutlari(k, g)
             if gc:
                 out += gc
                 continue
+            _fid_yok(k, g, "tek yönlü comet")
         out += ["ClearSelection", gk] + MX_SIFIR
         dimsiz = dimmersiz_mi(g)
         nolar = k.get("_nolar") or []

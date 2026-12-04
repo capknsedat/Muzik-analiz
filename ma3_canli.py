@@ -1248,6 +1248,16 @@ def _marker_komutlari(tc, bolumler, bolum_app, ofs=0.0, parca=5):
 # 8000'i o tuttuğu için geri bilgi ayrı porttan gelir.
 # Mesajlar: /muzik/g "no;ad"   /muzik/f "gno;sira;x;y;z;fid;tip;ad;dimmer(1/0)"   /muzik/son "n"
 
+def hucre_fid_lua():
+    """rig_oku'dan önce giden küçük tanım (satır 1800'ü geçmesin): hücrenin (subfixture) kendi FID'si yoksa
+    üstteki fikstürün FID'si + sıra (Fixture 101.3 gibi). Kare kare efektler (Dolma...) hücreleri tek tek seçer."""
+    return _lua(
+        "MZF=function(h,fid) local ok,r=pcall(function() local s=tostring(fid or '') if s~='' and s~='None' then return fid end "
+        "local yol,o='',h for _=1,4 do local p=o:Parent() local pf=p and tostring(p.fid or '') or '' local ix=nil for j,c in ipairs(p and p:Children() or {}) do if c==o then ix=j break end end "
+        "if not ix then return '' end yol='.'..ix..yol if pf~='' and pf~='None' then return pf..yol end o=p end return '' end) "
+        "if ok then return r or '' end return fid or '' end")
+
+
 def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
     return _lua(
         "local Q=string.char(34) "
@@ -1273,6 +1283,7 @@ def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "local i,x,y,z=SelectionFirst() local k=0 "
         "while i do k=k+1 local h=GetSubfixture(i) "
         "local fid=F(h,'fid') or P(function() return h:Get('FID') end) or '' "
+        "if MZF then fid=MZF(h,fid) end "
         "local ad=F(h,'name') or '' "
         # Dimmer kanalı var mı (1/0); fonksiyon yoksa boş = bilinmiyor
         "local dm=GetUIChannelIndex and (P(function() return GetUIChannelIndex(i,DI) end) and 1 or 0) or '' "
@@ -1815,6 +1826,8 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     baglanti.komut(layout_oku_lua(osc_satir, osc_dene=not yerel))  # önce layoutlar (mesajları rig'in 'son'undan önce gelir)
     for k_ in tip_oku_lua(osc_satir, osc_dene=not yerel):  # fikstür tipleri (özellik / hücre / mod / ana master)
         baglanti.komut(k_)
+    baglanti.komut(hucre_fid_lua())
+    time.sleep(0.05)
     baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
     dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", "muzik_rig.txt")
