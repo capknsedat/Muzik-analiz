@@ -181,7 +181,19 @@ def _konsol_mp3_cocuk(yol, hedef):
     _konsol_mp3_yaz(yol, hedef)
 
 
-def _konsol_mp3_yaz(yol, hedef):
+def konsol_mp3_uzak(yol):
+    """Uzak konsola ağdan (OSC, ~1.4 KB'lık Lua satırlarıyla) gidecek mp3: en çok 128 kbps (4 dk ~3.8 MB, ~2-3 dk'da gider).
+    Konsol aynı bilgisayardaysa konsol_mp3 kullanılır (dosyadan alır, boyut sorun değil)."""
+    k = konsol_mp3(yol)
+    if not os.path.isfile(k) or os.path.getsize(k) <= 4.2 * 2**20:
+        return k
+    hedef = os.path.join(os.path.dirname(k), os.path.splitext(os.path.basename(k))[0].replace("_k2", "") + "_u128.mp3")
+    if not (os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(k)):
+        _konsol_mp3_yaz(k, hedef, ust=128)
+    return hedef
+
+
+def _konsol_mp3_yaz(yol, hedef, ust=256):
     import av
     sr = 44100
     y = oku(yol, sr)
@@ -193,7 +205,7 @@ def _konsol_mp3_yaz(yol, hedef):
     # mp3 timecode XML'ine Base64 gömülüyor: uzun şarkıda (ör. 5:23) 320 kbps ile XML ~17 MB oluyor, konsol kütüphanede
     # bulamıyordu (Import Library: Object not found). mp3 en çok ~9 MB (XML ~12 MB) kalacak şekilde bit hızı seçilir.
     sure = y.shape[1] / sr
-    kbps = next((k for k in (256, 224, 192, 160, 128, 112, 96) if k * 1000 / 8 * sure <= 9 * 2**20), 96)
+    kbps = next((k for k in (256, 224, 192, 160, 128, 112, 96) if k <= ust and k * 1000 / 8 * sure <= 9 * 2**20), 96)
     with av.open(gecici, "w", format="mp3") as c:
         st = c.add_stream("libmp3lame", rate=sr)
         st.layout = "stereo"
