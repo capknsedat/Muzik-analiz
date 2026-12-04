@@ -26,3 +26,16 @@ def test_live_yalniz_yukseklik_dimmer_dokunulmaz():
     lua = " ".join(out)
     assert "TARGETHEIGHT" in lua and "Dimmer" not in lua and "ColorRGB" not in lua and "PositionMSpeed" not in lua
     assert "yazılan: Yükseklik" in ozet[0]
+
+
+def test_phaser_yayilma_ve_aralik():
+    import kinetik as k
+    kr = k.kurulum(10, 1)
+    a = k.harita(kr, "duz", {"seviye": 0.5}, t=0.0, hareket="nefes", genlik=5)
+    assert len({round(v, 4) for v, _ in a}) == 1  # yayılma yok: hepsi aynı
+    b = k.harita(kr, "duz", {"seviye": 0.5}, t=0.0, hareket="nefes", genlik=5, ph={"yayilma": 360})
+    assert len({round(v, 4) for v, _ in b}) > 5  # 360: sırayla
+    c = k.harita(kr, "dalga", t=0.1, hareket="dalga", ph={"ust": 0.2, "alt": 0.4})
+    assert all(0.2 - 1e-9 <= v <= 0.4 + 1e-9 for v, _ in c)
+    kn = k.faz_kaymalari(kr, {"yayilma": 360, "kanat": 2})
+    assert abs(kn[0] - kn[-1]) < 1e-6  # aynalı

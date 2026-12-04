@@ -303,13 +303,55 @@ def step_parlak(hareket, t, bpm=128, tempo=1.0):
     return lambda idx: step_hal(idx, n, u)[1]
 
 
-def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0):
-    """Bütün nesneler için iniş (0..1) ve şeklin içinde mi. Dönüş: [(inis, icinde)] patch sırasıyla."""
-    p = dict(p or {})
+def _sira(x, y, yon):
+    """Phaser yönüne göre nesnenin sırası (0..1)."""
+    r = min(1.0, math.hypot(x, y) / math.sqrt(2))
+    return {"sagdan": (1 - x) / 2, "onden": (1 + y) / 2, "arkadan": (1 - y) / 2, "merkez": r, "distan": 1 - r,
+            "rastgele": _rnd(x, y)}.get(yon, (x + 1) / 2)
+
+
+def faz_kaymalari(k, ph):
+    """Phaser (MA3'teki gibi): her nesnenin zaman kayması (tur cinsinden, 0 = kayma yok).
+    ph: yayilma (derece, ör. 540), yon, kanat (1/2/4 aynalı), blok (N yan yana aynı), faz (başlangıç derecesi)."""
+    ks = konumlar(k)
+    if not ph:
+        return [0.0] * len(ks)
+    o = [_sira(x, y, ph.get("yon")) for x, y in ks]
+    kn = max(1, int(ph.get("kanat") or 1))
+    if kn > 1:
+        def ay(u):
+            u = u * kn
+            n = min(kn - 1, int(u))
+            f = u - n
+            return f if n % 2 == 0 else 1 - f
+        o = [ay(u) for u in o]
+    bl = max(1, int(ph.get("blok") or 1))
+    if bl > 1:  # sıraya diz, N'er N'er aynı faz
+        tek = sorted(set(round(u, 6) for u in o))
+        ad = {u: i // bl for i, u in enumerate(tek)}
+        m = max(1, max(ad.values()))
+        o = [ad[round(u, 6)] / m for u in o]
+    y, f0 = float(ph.get("yayilma") or 0) / 360.0, float(ph.get("faz") or 0) / 360.0
+    return [-(y * u + f0) for u in o]
+
+
+def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0, ph=None):
+    """Bütün nesneler için iniş (0..1) ve şeklin içinde mi. Dönüş: [(inis, icinde)] patch sırasıyla.
+    ph: phaser (faz_kaymalari) + 'ust' / 'alt' (0..1 iniş aralığı) + 'resim_dalga' (0..1, resmin üstünden dalga)."""
+    p0 = dict(p or {})
+    p = dict(p0)
     p.update(hareket_param(hareket, t, bpm, tempo, genlik))
+    tur = 60.0 / bpm * max(0.25, tempo)
+    kay = faz_kaymalari(k, ph) if ph and (ph.get("yayilma") or ph.get("faz")) else None
     fn = SEKILLER[sekil]
     out = []
     for idx, (x0, y0) in enumerate(konumlar(k)):
+        if kay and kay[idx]:
+            p = dict(p0)
+            p.update(hareket_param(hareket, t + kay[idx] * tur, bpm, tempo, genlik))
+        elif kay:
+            p = dict(p0)
+            p.update(hareket_param(hareket, t, bpm, tempo, genlik))
         x, y = x0, y0
         if sekil != "resim":  # döndür / kaydır / büyü artık her şekilde (resimde resim_nokta yapıyor)
             if p.get("_dondur"):
@@ -325,6 +367,13 @@ def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0
         v += p.get("_nefes", 0.0) + p.get("_salla", 0.0) * x0
         if "_step" in p:
             v += step_hal(idx, *p["_step"], p.get("_sg", 1.0))[0]
+        if ph and ph.get("resim_dalga") and sekil == "resim":
+            ff = 2 * math.pi * (t / tur + (kay[idx] if kay else -_sira(x0, y0, ph.get("yon"))))
+            v += float(ph["resim_dalga"]) * math.sin(ff)
+        v = min(1.0, max(0.0, v))
+        if ph and (ph.get("ust") is not None or ph.get("alt") is not None):
+            u, a = float(ph.get("ust") or 0.0), float(ph.get("alt") if ph.get("alt") is not None else 1.0)
+            v = u + (a - u) * v
         out.append((min(1.0, max(0.0, v)), icinde))
     return out
 
@@ -503,9 +552,9 @@ def dmx_nesne(profil, winchler, rgb, hiz=1.0, ters=False):
 
 
 def kare(k, profil, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0, renk_mod="yukseklik", renkler=None,
-         egim=None, sinirlayici=None, dt=1 / 30):
+         egim=None, sinirlayici=None, dt=1 / 30, ph=None):
     """Bir karede bütün nesnelerin DMX'i (patch sırasıyla art arda). Ayna: egim=(öne, yana) derece ya da hareketten (dalga)."""
-    hm = harita(k, sekil, p, t, hareket, bpm, tempo, genlik)
+    hm = harita(k, sekil, p, t, hareket, bpm, tempo, genlik, ph)
     inis = [h for h, _ in hm]
     nw = NESNE_WINCH.get(k["nesne"], 1)
     eg = egimler(hm, k, egim or (0.0, 0.0), hareket != "step")  # step: komşular zıt gider, yüzey eğimi anlamsız
@@ -620,12 +669,26 @@ def resim_renkleri(kr, s, t, bpm=120):
     return out
 
 
+def _ph(s, kr):
+    """Bölüm ayarındaki phaser: metre (en üst / en alt, resme dalga) -> 0..1 iniş."""
+    ph = dict(s.get("phaser") or {})
+    if not ph:
+        return None
+    alt = float(kr.get("alt") or 6)
+    for a in ("ust", "alt", "resim_dalga"):
+        if ph.get(a) not in (None, ""):
+            ph[a] = max(0.0, min(1.0, float(ph[a]) / alt))
+        else:
+            ph.pop(a, None)
+    return ph
+
+
 def _degerler(K, s, t, bolum_renk=None):
     """Bir anda her fikstürün attribute değerleri: [(fid, [değer..])], attribute sırası K['es'] sırasıyla."""
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     hr = None if s.get("hareket") in (None, "yok") else s["hareket"]
     p0 = {"_resim": s.get("resim"), "_t": t} if s.get("sekil") == "resim" and s.get("resim") else {}
-    hm = harita(kr, s.get("sekil", "duz"), p0, t, hr, K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1))
+    hm = harita(kr, s.get("sekil", "duz"), p0, t, hr, K.get("_bpm", 120), float(s.get("tempo") or 1), float(s.get("genlik") or 1), _ph(s, kr))
     rr = resim_renkleri(kr, s, t, K.get("_bpm", 120)) if p0 and s.get("renk_mod") == "resim" else None
     if s.get("renk_mod") == "serit":
         rr = [serit_renk(x, y, s.get("renkler") or ["#ff0000", "#ffffff", "#00a000"], s.get("serit_yon", "x")) for x, y in konumlar(kr)]
