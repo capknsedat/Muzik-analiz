@@ -733,7 +733,7 @@ def ma3_kutuphane():
 SES_GECICI_TC = 9990  # ses bu boş timecode'a içe alınır, Sounds havuzuna girince silinir
 
 
-def ses_komutlari(outdir, tc, data, spec):
+def ses_komutlari(outdir, tc, data, spec, uzak=False):
     """Müziği konsoldaki timecode'a ekler: ses track'li küçük timecode XML'i MA3 kütüphanesine yazılır,
     konsol onu geçici bir timecode'a içe alır (ses Sounds havuzuna girer), sonra asıl timecode'a o sese bakan
     bir track açılır ve geçici timecode silinir. Track zaten varsa hiçbir şey yapılmaz.
@@ -752,6 +752,9 @@ def ses_komutlari(outdir, tc, data, spec):
         return [], "müzik mp3 / wav değil"
     if os.path.getsize(yol) > 95 * 2**20:
         return [], "müzik 95 MB'tan büyük (MA3 Sounds havuzu sınırı 100 MB)"
+    if uzak:  # konsol başka bilgisayarda: buradaki kütüphane yolu orada yok (Import boşa gidiyordu). Ses konsolun
+        # Sounds havuzunda zaten varsa (aynı adla) timecode'a bağlanır, yoksa not düşülür.
+        return _ses_uzak(tc, spec, yol)
     kut = ma3_kutuphane()
     if not kut:
         return [], "müzik eklenemedi: bu bilgisayarda grandMA3 onPC kütüphanesi yok (konsol başka cihazdaysa Dosyaları üret ile)"
@@ -809,6 +812,21 @@ def ses_komutlari(outdir, tc, data, spec):
            "Printf('MuzikAnaliz canli: muzik baslangici '..O..' sn') end end end end "
            "end) if not ok then Printf('MuzikAnaliz canli hata (muzik baslangici): '..tostring(e)) end")
     return [_lua(kod1), _lua(kod), _lua(bas)], "müzik" + (f" ({ofs:+.2f} sn)" if ofs else "")
+
+
+def _ses_uzak(tc, spec, yol):
+    """Uzak konsol: ses dosyası OSC ile gitmez. Konsolun Sounds havuzunda aynı adla varsa timecode'a bağlanır."""
+    import ma3
+    ad, tad = ma3.ses_ad(yol), ma3.muzik_track_ad(yol)
+    kod = (f"local ok,e=pcall(function() local ad='{ad}' local sp=ShowData().MediaPools.Sounds local snd=nil "
+           "for _,x in ipairs(sp:Children()) do if string.lower(x.name or '')==string.lower(ad) then snd=x end end "
+           "if not snd then Printf('MuzikAnaliz: muzik ('..ad..') bu konsolun Sounds havuzunda yok: uzak konsola ses ag uzerinden gitmiyor') return end "
+           f"local tc=DataPool().Timecodes[{int(tc)}] if not tc then return end "
+           "for _,g in ipairs(tc:Children()) do for _,t in ipairs(g:Children()) do local ok2,c=pcall(function() return t.target==snd end) if ok2 and c then return end end end "
+           f"local g=tc:Children()[1] or tc:Append('TrackGroup') g=tc:Children()[1] or g local t=g:Append('Track') t:Set('Name','{tad}') t:Set('Target',snd) "
+           "if #t:Children()==0 then pcall(function() t:Append('TimeRange') end) end Printf('MuzikAnaliz: muzik timecode icine eklendi') "
+           "end) if not ok then Printf('MuzikAnaliz hata (uzak muzik): '..tostring(e)) end")
+    return [_lua(kod)], "⚠ müzik uzak konsola otomatik gitmiyor (ses dosyası ağdan aktarılamıyor); konsolun Sounds havuzunda aynı adla varsa bağlandı"
 
 
 def _eski_track_sil(tc, adlar):
@@ -882,7 +900,7 @@ def gonderim_plani(outdir, tc_no=None):
 
 
 def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None,
-                       setlist_tc=None, tc_slot=1, ilk_kez=True, bolum=True):
+                       setlist_tc=None, tc_slot=1, ilk_kez=True, bolum=True, uzak=False):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
@@ -1060,7 +1078,7 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         pass
     if True:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)
         try:
-            sk, notu = ses_komutlari(outdir, tc, data, spec)
+            sk, notu = ses_komutlari(outdir, tc, data, spec, uzak=uzak)
         except Exception as e:
             sk, notu = [], f"müzik eklenemedi: {e}"
         out += sk
