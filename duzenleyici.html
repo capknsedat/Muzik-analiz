@@ -2609,7 +2609,7 @@ function katmanCikti(k,tab,i,cycB,ph,out){if(k.tur==='pozisyon'&&ph&&ph.sf!=null
 // ---- Galeri: aktif katmanın türündeki her şekil x yayılım, canlı mini önizleme, tek tıkla uygula ----
 const GAL_YAY=['sag','sol','merkez','dis','rastgele'];
 // Galeride keskinlik: adım geçişleri hep yumuşaksa Soft, hep sertse Hard, karışıksa Mid; Basepack = sedat'ın phaser paketi
-const SERTLIK={soft:'Soft',mid:'Mid',hard:'Hard',bp:'Basepack',sp:'Sedat paketi'};const PKT={bp:'bp_',sp:'sp_'};
+const SERTLIK={soft:'Soft',mid:'Mid',hard:'Hard',bp:'Basepack'};const PKT={bp:'bp_'};
 function sertlik(a,f){const t=(f.s||[]).flatMap(st=>st.map(x=>x[2]));if(!t.length)return 'mid';return t.every(v=>v>=99)?'soft':t.every(v=>v<=1)?'hard':'mid'}
 function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar()[EF.aktif];
   if(!k){el.innerHTML='<div class="note">Galeri için önce bir katman ekle.</div>';return}

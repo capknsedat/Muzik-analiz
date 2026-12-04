@@ -82,7 +82,7 @@ def _basepack(H):
 
 
 def _sedat_paketi(H, imza):
-    """sedat'ın MA3 efekt paketi (sedat_paket.py, 4 Aralık). Anahtar sp_ ile başlar; galeride "Sedat paketi" grubunda,
+    """sedat'ın MA3 efekt paketi (sedat_paket.py, 4 Aralık). Anahtar sp_ ile başlar; galeride ayrı grup yok, kendi türünde (dim / mov / col / beam)
     diğerleri gibi sertlik (Soft / Mid / Hard), step sayısı ve vuruşa göre sıralı. Adımları birebir aynı olan tekrarlar alınmaz."""
     try:
         from sedat_paket import PAKET
