@@ -2938,7 +2938,11 @@ $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').che
   $('#gd').style.display='none';if(degisti&&!KILIT){D.ma3={...(D.ma3||{}),...yeni};dirty=true}
   const b=bekleyen();const ok=await ma3Gonder(b.length&&!degisti&&!$('#gd_hep').checked?b:null,yeni);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}};
 setInterval(async()=>{if(!D)return;if(!CANLI.mesgul)bekleyenCiz();if(!$('#canli').checked||CANLI.mesgul||drag)return;
-  const b=bekleyen();if(!b.length)return;const ok=await ma3Gonder(b);if(!ok){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}},700);
+  const b=bekleyen();if(!b.length)return;
+  /* Live'da Update penceresi çıkmaz: silinen vuruşun cue'su (başka vuruş kullanmıyorsa) sequence'ten de silinir.
+     Eskiden olay timecode'dan kalkıyor, cue (ör. 1.2 adıyla) sequence'te kalıyordu; araya yeni cue gelince adlar karışıyordu (sedat, 4 Aralık) */
+  for(const L of D.seritler)if(b.includes(L.ad)&&!L.yapi_yeni)for(const x of silinenCueler(L))if(!x.kul){L.cue_sil=[...new Set([...(L.cue_sil||[]),x.no])];dirty=true}
+  const ok=await ma3Gonder(b);if(!ok){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}},700);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 load();setTimeout(gyDevam,800);/* başka şarkıdan sürüp giden MA3 gönderimi varsa çubuğu göster */
 
