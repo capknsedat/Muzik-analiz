@@ -1270,7 +1270,7 @@ def rig_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
                 "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
         "local DI=P(function() return GetAttributeIndex('Dimmer') end) "
         "local ok,e=pcall(function() "
-        "for _,pn in ipairs({4,1,2,3,5}) do pcall(function() local m=0 "
+        "for _,pn in ipairs({4,1,2,3,5,21}) do pcall(function() local m=0 "
         "for _,pr in ipairs(DataPool().PresetPools[pn]:Children()) do m=m+1 if m>250 then break end "
         "local pno=N(pr) "
         "if pno then S('p',pn..';'..pno..';'..T(pr.name)) end end end) end "

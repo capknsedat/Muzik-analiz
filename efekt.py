@@ -911,7 +911,9 @@ def cue_preset_komutlari(gruplar, no, seq, cue=1, ad=""):
     if not cue.replace(".", "", 1).isdigit():
         cue = "1"
     sec = [x for x in (_grup_komutu(g) for g in gruplar) if x]
-    out = ["ClearAll"] + ([" + ".join(sec)] if sec else []) + [f"At Preset {PRESET_HAVUZ['hazir']}.{int(no)}",
+    # grup yoksa (masadaki All preset sürüklendi): "Preset 21.x" kendi fikstürlerini seçip çağırır
+    cag = f"At Preset {PRESET_HAVUZ['hazir']}.{int(no)}" if sec else f"Preset {PRESET_HAVUZ['hazir']}.{int(no)}"
+    out = ["ClearAll"] + ([" + ".join(sec)] if sec else []) + [cag,
                                                                 f"Store Sequence {seq} Cue {cue} /o /nc"]
     if _ad30(ad):
         out.append(f'Label Sequence {seq} Cue {cue} "{_ad30(ad)}"')

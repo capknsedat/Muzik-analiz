@@ -322,6 +322,33 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #cw_ekr .ok{color:#5fd07a}#cw_ekr .er{color:#ff6b6b}#cw_ekr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ef.tam #ef_livel{margin-left:6px}
 #ef.tam #ef_prog h4>.mut{display:none}#ef.cekmece #ef_prog h4{flex-wrap:wrap}#ef.tam #ef_prog h4 button{white-space:nowrap}
+
+/* ---- v7.1 Konsol (onaylı taslak 3): sol menü | SEÇ (gruplar + presetler) | araç | GÖR + KAYDET; altta All preset ---- */
+#ef.tam .body.v2.k3,#ef.tam.cwyok .body.v2.k3{grid-template-columns:176px 230px minmax(0,1fr) minmax(360px,.8fr)!important;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr) auto!important}
+#ef.tam .body.v2.k3 #ef_a_nav{display:block!important;grid-area:1/1/3/2!important;overflow-y:auto;padding:6px 5px}
+#ef.tam .body.v2.k3 #ef_a_grp{grid-area:1/2!important;overflow:auto}
+#ef.tam .body.v2.k3 #ef_a_pr{grid-area:2/2!important;overflow:auto}
+#ef.tam .body.v2.k3 #ef_a_ayar{grid-area:1/3/3/4!important;overflow:auto}
+#ef.tam .body.v2.k3 #ef_a_onz{grid-area:1/4!important}
+#ef.tam .body.v2.k3 #ef_a_prog{grid-area:2/4!important}
+#ef.tam .body.v2.k3 #ef_a_tip{grid-area:3/1!important}
+#ef.tam .body.v2.k3 #ef_a_kt{grid-area:3/2/4/-1!important}
+#ef.tam .body.v2.k3 #ef_a_gal{display:none!important}
+#ef.tam .body.v2.k3 #ef_a_cw{display:none!important}
+#ef.tam .body.v2.k3.arac-cw #ef_a_cw{display:flex!important;grid-area:1/3/3/5!important}
+#ef.tam .body.v2.k3.arac-cw #ef_a_ayar,#ef.tam .body.v2.k3.arac-cw #ef_a_onz,#ef.tam .body.v2.k3.arac-cw #ef_a_prog,
+#ef.tam .body.v2.k3.arac-dock #ef_a_ayar,#ef.tam .body.v2.k3.arac-dock #ef_a_onz,#ef.tam .body.v2.k3.arac-dock #ef_a_prog{visibility:hidden}
+#ef.tam .body.v2.k3 #ef_a_dock{display:block!important;grid-area:1/3/3/5!important;visibility:hidden;pointer-events:none}
+#ef.tam .k3 #ef_grad_ac,#ef.tam .k3 #ef_apoz_ac,#ef.tam .k3 #ef_skur_ac,#ef.tam .k3 #ef_akilli_ac,#ef.tam .k3 #ef_kin_ac,#ef.tam .k3 #ef_kutuya,#ef.tam .k3 #ef_progk{display:none!important}
+#ef.tam.k3dock #galp,#ef.tam.k3dock #app,#ef.tam.k3dock #akp,#ef.tam.k3dock #knp{border-radius:5px!important}
+#ef_a_nav .nh{font-size:10.5px;letter-spacing:.08em;color:#6c707a;margin:8px 6px 3px;font-weight:700}
+#ef_a_nav .ni{display:flex;align-items:center;gap:6px;width:100%;padding:7px 8px;margin-bottom:2px;border:0;border-left:3px solid transparent;border-radius:4px;background:none;color:#ddd;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#ef_a_nav .ni:hover{background:#1f2227}#ef_a_nav .ni.sel{background:#2b2718;color:#e2be3c;border-left-color:#e2be3c}#ef_a_nav .ni small{margin-left:auto;font-size:10.5px;color:#8b909a}
+#ef_a_kt.ap21{display:flex!important;align-items:center;gap:8px;overflow-x:auto;padding:4px 8px}
+#ef_a_kt.ap21 .apb{font-size:11px;font-weight:700;letter-spacing:.08em;color:#b9bdc5;white-space:nowrap}#ef_a_kt.ap21 .apb span{display:block;font-weight:400;letter-spacing:0;color:#8b909a}
+#ef_a_kt.ap21 .apt{flex:none;width:96px;height:40px;padding:3px 6px;border-radius:4px;background:#22252b;border:1px solid #353944;font-size:11px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
+#ef_a_kt.ap21 .apt:hover{border-color:#e2be3c}#ef_a_kt.ap21 .apt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ef_a_kt.ap21 .apt span{color:#8b909a}
+#ef_a_kt.ap21 .apk{display:flex;gap:4px;align-items:center;margin-left:auto;flex:none}#ef_a_kt.ap21 .apk input{width:52px}#ef_a_kt.ap21 .apk input.ad{width:120px}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -1905,7 +1932,7 @@ async function efAc(){$('#ef').style.display='flex';
 $('#efb').onclick=()=>{$('#ef').style.display==='flex'?$('#ef').style.display='none':efAc()};
 $('#efx').onclick=()=>{$('#ef').style.display='none';if($('#ef_live')&&$('#ef_live').checked){$('#ef_live').checked=false;$('#ef_livel').classList.remove('on');efUyari()}};
 // Konsoldaki presetler (MA3'ten al ile gelir): havuz sekmeleri; üstünden tutup renk kartına / renk kutusuna bırakılır
-const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam'};let PR_SURUK=null;
+const PR_HAVUZ={1:'Dimmer',2:'Position',3:'Gobo',4:'Color',5:'Beam',21:'All'};let PR_SURUK=null;
 // Galeri aç / kapa (seçim bu bilgisayarda hatırlanır)
 // önizleme büyüt / küçült (hatırlanır)
 function onzBuyuk(ac){const b=$('#ef .body');if(!b)return;b.classList.toggle('onzbuyuk',ac);const t=$('#ef_onzb');if(t)t.textContent=ac?'⤡ Küçült':'⤢ Büyüt';try{localStorage.setItem('ef_onzb',ac?'1':'0')}catch(_){}}
@@ -3786,4 +3813,52 @@ async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);t
   catch(e){msg('MVR okunamadı: '+e.message,8000)}}
 {const v=$('#ef_vw');if(v)v.querySelectorAll('button').forEach(b=>b.onclick=()=>s3Ac(b.dataset.vw==='3d'));const m=$('#ef_mvr'),fi=$('#ef_mvrf');if(m&&fi){m.onclick=()=>fi.click();fi.onchange=()=>{mvrYukle(fi.files[0]);fi.value=''}}
   let a=false;try{a=localStorage.getItem('ef_3d')==='1'}catch(_){}if(a)setTimeout(()=>s3Ac(true),800)}
+</script>
+<script>
+// ---- v7.1 Konsol (onaylı taslak 3): sol menü, araçlar ortada açılır, tek LIVE, altta MA3'ün All preset havuzu (21.x) ----
+(()=>{const ef=$('#ef'),b=$('#ef .body');if(!ef||!b)return;b.classList.add('k3');
+  const nav=document.createElement('div');nav.className='box';nav.id='ef_a_nav';
+  const M=[['h','EFEKT'],['efekt','〰 Efekt yap'],['galeri','🖼 Galeri'],['h','ARAÇLAR'],['kinetik','🪽 Kinetik'],['apoz','📐 Auto position'],['grad','🎨 Magic color'],['skur','🧩 Sahne Kur'],['akilli','✨ Akıllı öneri']];
+  nav.innerHTML=M.map(([k,a])=>k==='h'?`<div class="nh">${a}</div>`:`<button type="button" class="ni" data-a="${k}">${a}<small></small></button>`).join('');b.appendChild(nav);
+  const dock=document.createElement('div');dock.id='ef_a_dock';b.appendChild(dock);
+  let ARAC='efekt';
+  const kapat=k=>{try{if(k==='kinetik')knAc(false);else if(k==='apoz')apAc(false);else if(k==='akilli')akAc(false);else if(k==='galeri'){const g=$('#galp');if(g&&g.style.display==='flex')galDurum(true)}
+    else if(k==='grad')grAc(false);else if(k==='skur')skAc(false)}catch(_){}};
+  const DOCK={kinetik:()=>KN.el,apoz:()=>$('#app'),akilli:()=>$('#akp'),galeri:()=>$('#galp')};
+  const yerlestir=()=>{const f=DOCK[ARAC];if(!f||!ef.classList.contains('tam'))return;const el=f();if(!el||el.style.display==='none')return;const r=dock.getBoundingClientRect();
+    Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})};
+  window.k3Arac=k=>{if(k!==ARAC)kapat(ARAC);ARAC=k;nav.querySelectorAll('.ni').forEach(x=>x.classList.toggle('sel',x.dataset.a===k));
+    b.classList.remove('arac-cw');b.classList.toggle('arac-dock',!!DOCK[k]);ef.classList.toggle('k3dock',!!DOCK[k]);
+    try{if(k==='kinetik')knAc(true);else if(k==='apoz')apAc(true);else if(k==='akilli')akAc(true);else if(k==='galeri'){const g=$('#galp');if(!g||g.style.display!=='flex')galDurum(true)}
+      else if(k==='grad')grAc(true);else if(k==='skur')skAc(true)}catch(e){console.warn(e)}
+    setTimeout(yerlestir,30);setTimeout(yerlestir,250)};
+  nav.querySelectorAll('.ni').forEach(x=>x.onclick=()=>k3Arac(x.dataset.a===ARAC&&x.dataset.a!=='efekt'?'efekt':x.dataset.a));
+  new ResizeObserver(()=>yerlestir()).observe(dock);addEventListener('resize',yerlestir);
+  // panelin kendi ✕'i: menü Efekt yap'a döner
+  new MutationObserver(()=>{const f=DOCK[ARAC];if(f){const el=f();if(el&&el.style.display==='none')k3Arac('efekt')}}).observe(document.body,{attributes:true,subtree:true,attributeFilter:['style']});
+  // menüdeki durum yazıları
+  const durum=()=>{const y=(k,t)=>{const e=nav.querySelector(`[data-a="${k}"] small`);if(e)e.textContent=t||''};try{y('efekt',(efKatmanlar()||[]).length?efKatmanlar().length+' katman':'')}catch(_){}
+};
+  // Command wing yalnız sağ üstteki düğmeden: açıkken (ayrı pencerede değilse) ortadaki alanı alır, kapanınca seçili araç geri gelir
+  const cwEski=cwAc;cwAc=function(v){if(v&&DOCK[ARAC])k3Arac('efekt');const r=cwEski.apply(this,arguments);try{const w=cwq('#cw');b.classList.toggle('arac-cw',!!v&&!w.classList.contains('pop'))}catch(_){}return r};setInterval(()=>{if(ef.style.display==='flex')durum()},1500);
+  // üstte yalnız LIVE: timecode'u gönderen "MA3'e gönder" Şeritler'de kalır; MA3'E GİDEN şeritleri başta kapalı
+  ef.querySelectorAll('header>button.main.tamb').forEach(x=>{if(/MA3'e gönder/.test(x.textContent))x.style.display='none'});
+  // ---- All preset (21.x): MA3'ten okunur, exe kapansa da masada durur ----
+  const kt=$('#ef_a_kt');if(kt){kt.classList.add('ap21');
+    window.apCiz21=()=>{const P=(EF.presetler||[]).filter(p=>+p.havuz===21).sort((a,b)=>a.no-b.no);const bos=(()=>{let n=1;const v=new Set(P.map(p=>+p.no));while(v.has(n))n++;return n})();
+      const q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+      kt.innerHTML=`<div class="apb">ALL PRESET<span>MA3'te durur</span></div>`+(P.length?P.map(p=>`<div class="apt" data-no="${p.no}" draggable="true" title="Tıkla: programmer'a çağır (LIVE açıksa masada görünür)\nSürükle: MA3'E GİDEN'de bir cue'nun üstüne bırak, o cue'ya yazılır"><span>21.${p.no}</span><b>${q(p.ad||'')}</b></div>`).join(''):'<span class="mut" style="font-size:12px;white-space:nowrap">Henüz yok: efekti kur, sağdan "All preset\'e kaydet"</span>')+
+        `<div class="apk"><span class="mut" style="font-size:12px">21.</span><input id="ap21_no" type="number" min="1" step="1" value="${bos}"><input id="ap21_ad" class="ad" placeholder="ad"><button id="ap21_kay" class="main" title="MA3 programmer'ındaki her şeyi All preset 21.x'e kaydeder (varsa üstüne)">⤓ All preset'e kaydet</button><button id="ap21_yen" title="All preset havuzunu MA3'ten yeniden oku">⟳</button></div>`;
+      kt.querySelectorAll('.apt').forEach(d=>{d.onclick=()=>efPost('efekt',{islem:'komut',komut:'Preset 21.'+d.dataset.no}).then(({ok,j})=>msg(ok?'All preset 21.'+d.dataset.no+' → programmer':'MA3: '+((j&&j.hata)||'gönderilemedi'),2500)).catch(()=>{});
+        d.ondragstart=e=>{const p=P.find(x=>+x.no===+d.dataset.no);KT.suruk={ad:p.ad||('21.'+p.no),preset:+p.no,katmanlar:[]};try{e.dataTransfer.setData('text/plain','p21:'+p.no);e.dataTransfer.effectAllowed='copy'}catch(_){}};
+        d.ondragend=()=>{KT.suruk=null;KT.hedef=null;try{draw()}catch(_){}}});
+      $('#ap21_kay').onclick=async()=>{const no=Math.max(1,parseInt($('#ap21_no').value)||1),ad=$('#ap21_ad').value.trim();
+        const {ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
+        EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===21&&+p.no===no)).concat([{havuz:21,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset 21.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
+      $('#ap21_yen').onclick=()=>{const o=$('#ef_oku');if(o)o.click()}};
+    apCiz21();const eski=window.efPresetCiz;if(typeof eski==='function'){window.efPresetCiz=function(){const r=eski.apply(this,arguments);try{apCiz21()}catch(_){}return r}}}
+  // MA3'E GİDEN şeritleri Konsol'da ilk açılışta kapalı (yer araçlara kalsın; başlığa tıklayınca açılır)
+  try{if(!localStorage.getItem('ef_ln_k3')){localStorage.setItem('ef_ln_k3','1');if(localStorage.getItem('ef_ln')!=='0'){const h=$('#ef_lnh');if(h)h.click()}}}catch(_){}
+  {const t=[...document.querySelectorAll('#ef_lnh .mut')][0];if(t)t.textContent="aç / kapat · All preset'i bir cue'nun üstüne bırak: o sequence'ın o cue'suna yazılır"}
+  setTimeout(()=>{k3Arac('efekt');try{const w=cwq('#cw');b.classList.toggle('arac-cw',w.classList.contains('ac')&&!w.classList.contains('pop'))}catch(_){}},0)})();
 </script></body></html>
