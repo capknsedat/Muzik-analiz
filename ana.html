@@ -77,7 +77,14 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 #ilerleme .now{font-size:15px;color:#fff;margin-bottom:8px}
 #ilerleme ul{color:#b4b4b4;margin:10px 0 0;padding-left:18px;max-height:60vh;overflow:auto}
 #ilerleme pre{color:#ff9a9a;white-space:pre-wrap;font-size:13px}
-#ayarlar{grid-template-columns:380px 1fr}#ayarlar>.col{overflow-y:auto}
+#ayarlar{grid-template-columns:230px 1fr}#ayarlar>.col{overflow-y:auto}
+#ay_nav{background:#15171b;border-right:1px solid #262930;padding:10px 8px;overflow-y:auto}
+#ay_nav .ni{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;border-left:3px solid transparent;border-radius:5px;margin-bottom:3px;background:none;color:#ddd;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+#ay_nav .ni:hover{background:#1f2227}#ay_nav .ni.sel{background:#2b2718;color:var(--ma-gold);border-left-color:var(--ma-gold)}
+#ay_nav .ni small{margin-left:auto;font-size:11px;color:#8b909a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:95px}
+#ay_nav .ni small.ok{color:var(--ma-green)}#ay_nav .ni small.no{color:#ff7a7a}
+#ay_ic{min-width:0;min-height:0;display:flex;flex-direction:column}#ay_ic>.col{padding:14px 20px;max-width:900px;overflow-y:auto}#ay_ic>.col>.mawin{display:none}#ay_ic>.col>.mawin.gor{display:block}
+#ay_ic>iframe{flex:1;border:0;width:100%}#ay_ic.yerel>iframe{display:none}#ay_ic:not(.yerel)>.col{display:none}
 #rcp,#pdjl{grid-template-columns:1fr}
 .f label{display:block;color:#c2c2c2;font-size:13px;margin-bottom:9px}
 .f label input{display:block;width:100%;margin-top:3px;padding:6px 8px}
@@ -122,21 +129,33 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 </div>
 
 <div id="ayarlar" class="sayfa">
+  <div id="ay_nav">
+    <button class="ni" data-k="ma3">🎚 grandMA3 <small></small></button>
+    <button class="ni" data-k="ses">🔊 Ses ve müzik <small></small></button>
+    <button class="ni" data-k="tc">⏱ Timecode çıkışı <small></small></button>
+    <button class="ni" data-k="chase">⇄ Dış senkron <small></small></button>
+    <button class="ni" data-k="midi">🎹 MIDI kontrol <small></small></button>
+    <button class="ni" data-k="rcp">🎬 Resolume <small></small></button>
+    <button class="ni" data-k="pdjl">💿 Pro DJ Link <small></small></button>
+    <button class="ni" data-k="analiz">🧠 Analiz <small></small></button>
+    <p class="note" style="font-size:11.5px;padding:12px 10px">Her başlıkta yalnız gereken ayarlar. Nadiren değişenler "Gelişmiş"in altında.</p>
+  </div>
+  <div id="ay_ic">
   <div class="col">
-    <div class="mawin"><div class="mt">Analiz</div><div class="mb f">
+    <div class="mawin" data-k="analiz"><div class="mt">Analiz</div><div class="mb f">
       <label>İlk sequence numarası<input id="o_seq" value="101"></label>
       <label>Timecode numarası<input id="o_tc" value="101"></label>
       <label>Executor (sayfa.numara, boş = atama yok)<input id="o_ex" placeholder="1.201"></label>
       <label class="cb"><input type="checkbox" id="o_derin" checked> Derin analiz: gitar / piyano / koro ayrı, AI bölümler, notalar (+4-6 dk)</label>
       <p class="note">Bu ayarlar bundan sonra bırakacağın dosyalar için geçerli.</p>
     </div></div>
-    <div class="mawin"><div class="mt">Resolume (RCP)</div><div class="mb f">
+    <div class="mawin" data-k="rcp"><div class="mt">Resolume (RCP)</div><div class="mb f">
       <label>Resolume adresi (IP)<input id="r_host" placeholder="127.0.0.1"></label>
       <label>Port (Resolume › Preferences › Webserver)<input id="r_port" placeholder="8080"></label>
       <label class="cb"><input type="checkbox" id="r_djbpm"> BPM'i Pro DJ Link'ten al, barın 1. vuruşunda RESYNC</label>
       <p class="note"><span id="r_dur">…</span> · Klip ızgarası, layer'lar ve sahneler üstteki <b>RCP</b> sekmesinde.</p>
     </div></div>
-    <div class="mawin"><div class="mt">Pro DJ Link (Pioneer)</div><div class="mb f">
+    <div class="mawin" data-k="pdjl"><div class="mt">Pro DJ Link (Pioneer)</div><div class="mb f">
       <label class="cb"><input type="checkbox" id="p_acik"> Pioneer çalarları dinle (exe ağa sanal CDJ olarak katılır)</label>
       <label>Pioneer ağ kartı<select id="p_kart" style="display:block;width:100%;margin-top:3px;padding:5px"></select></label>
       <label class="cb"><input type="checkbox" id="p_chase"> Timecode DJ'i takip etsin (Dış senkron kaynağı: Pro DJ Link)</label>
@@ -144,6 +163,7 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
     </div></div>
   </div>
   <iframe id="ayarf" title="Ses ve senkron ayarları"></iframe>
+  </div>
 </div>
 <div id="rcp" class="sayfa"><iframe id="rcpf" title="Resolume Control Panel"></iframe></div>
 <div id="pdjl" class="sayfa"><iframe id="pdjlf" title="Pro DJ Link"></iframe></div>
@@ -162,10 +182,22 @@ let SEC=ls.get('sec',null),LISTE={sarkilar:[],suren:[]};
 document.querySelectorAll('#top [data-s]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#top [data-s]').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.sayfa').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
-  if(b.dataset.s==='ayarlar'&&!$('#ayarf').src)$('#ayarf').src='/canli?bolum=ayar';
+  if(b.dataset.s==='ayarlar'){if(!$('#ayarf').src)$('#ayarf').src='/canli?bolum=ayar&kat='+(ls.get('ay_kat','ma3'));ayKat(ls.get('ay_kat','ma3'))}
   if(b.dataset.s==='rcp'&&!$('#rcpf').src)$('#rcpf').src='/rcp';
   if(b.dataset.s==='pdjl'&&!$('#pdjlf').src)$('#pdjlf').src='/pdjl';
 });
+// Ayarlar (v7.1 sade): solda başlık, sağda yalnız o başlığın ayarları. Ses / timecode / MA3 / senkron / MIDI iframe'de (canli.html)
+const AY_YEREL=new Set(['analiz','rcp','pdjl']);
+function ayKat(k){ls.set('ay_kat',k);document.querySelectorAll('#ay_nav .ni').forEach(b=>b.classList.toggle('sel',b.dataset.k===k));
+  const ic=$('#ay_ic');ic.classList.toggle('yerel',AY_YEREL.has(k));document.querySelectorAll('#ay_ic>.col>.mawin').forEach(m=>m.classList.toggle('gor',m.dataset.k===k));
+  if(!AY_YEREL.has(k)){const f=$('#ayarf');try{f.contentWindow.ayarKat(k)}catch(e){}}ayDurum()}
+document.querySelectorAll('#ay_nav .ni').forEach(b=>b.onclick=()=>ayKat(b.dataset.k));
+$('#ayarf').addEventListener('load',()=>{const k=ls.get('ay_kat','ma3');if(!AY_YEREL.has(k))try{$('#ayarf').contentWindow.ayarKat(k)}catch(e){}setTimeout(ayDurum,800)});
+function ayDurum(){const y=(k,t,c)=>{const e=$('#ay_nav [data-k="'+k+'"] small');if(e){e.textContent=t||'';e.className=c||''}};let d={};try{d=$('#ayarf').contentWindow.ayarDurum()||{}}catch(e){}
+  for(const k of ['ma3','ses','tc','chase','midi'])if(d[k])y(k,d[k][0],d[k][1]);
+  const r=$('#r_dur'),p=$('#p_dur');if(r)y('rcp',/bağlı değil/.test(r.textContent)?'● bağlı değil':/bağlı/.test(r.textContent)?'● bağlı':'',/bağlı değil/.test(r.textContent)?'no':/bağlı/.test(r.textContent)?'ok':'');
+  if(p)y('pdjl',p.textContent.replace(/^●\s*/,'').slice(0,16),p.className);}
+setInterval(()=>{if($('#ayarlar').classList.contains('on'))ayDurum()},3000);
 // Ayarlar > Resolume (RCP): RCP sekmesiyle aynı ayar dosyası
 (()=>{const yaz=async d=>{try{const a=await (await fetch('/api/rcp/ayar',{method:'POST',body:JSON.stringify(d)})).json();goster(a);dene()}catch(e){}};
   const goster=a=>{$('#r_host').value=a.host;$('#r_port').value=a.port;$('#r_djbpm').checked=!!a.dj_bpm};

@@ -67,6 +67,10 @@ label.cb{display:flex;align-items:center;gap:7px;color:#ddd}label.cb input{width
 .note{color:#a8a8a8;font-size:13px;margin:8px 0 0;line-height:1.5}
 #ayarlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:3px;align-content:start;overflow-y:auto}
 body.ayar #ayarlar{height:100vh}
+body.kat #ayarlar{display:block;padding:14px 20px;max-width:900px}
+body.kat #ayarlar>.mawin{display:none;margin-bottom:10px}body.kat #ayarlar>.mawin.gor{display:block}
+.mawin .ileri{display:none!important}.mawin.ileriac .ileri{display:revert!important}.mawin.ileriac label.ileri.cb{display:flex!important}
+.ilerib{grid-column:1/-1;margin-top:6px;padding:7px 0 0;border-top:1px solid #2a2d34;color:#b9bdc5;font-size:12.5px;cursor:pointer;user-select:none}.ilerib b{font-weight:600}.ilerib span{color:#8b909a}
 #sl .al{padding:0 5px;margin-left:3px;font-size:11.5px;color:#ff5a5a!important;background:none!important;border:1px solid #6a2a2a!important;border-radius:3px;cursor:pointer}#sl .al:hover{background:#3a1515!important}#sl .al:disabled{opacity:.35;cursor:default}
 #sl .kilit{padding:0 4px;margin-left:3px;font-size:12px;background:none;border:0;cursor:pointer;opacity:.5}#sl .kilit.on{opacity:1}#sl input:disabled{opacity:.7}
 #b_oto{white-space:nowrap}#b_oto.on,#b_oto.on:hover{background:#1f7a3a!important;border-color:#35b45e!important;color:#fff!important;font-weight:600}
@@ -99,61 +103,61 @@ body.ayar #ayarlar{height:100vh}
  </div>
 
  <div id="ayarlar">
-  <div class="mawin"><div class="mt">Ses kartı</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="ses"><div class="mt">Ses kartı</div><div class="mb"><div class="f">
     <label style="grid-column:1/-1">Çıkış cihazı<select id="a_cihaz"></select></label>
-    <label>Örnekleme<select id="a_sr"><option>44100</option><option>48000</option><option>96000</option></select></label>
-    <label>Tampon (örnek)<select id="a_blok"><option>128</option><option>256</option><option>512</option><option>1024</option><option>2048</option></select></label>
+    <label class="ileri">Örnekleme<select id="a_sr"><option>44100</option><option>48000</option><option>96000</option></select></label>
+    <label class="ileri">Tampon (örnek)<select id="a_blok"><option>128</option><option>256</option><option>512</option><option>1024</option><option>2048</option></select></label>
     <label>Müzik sol → kanal<select id="a_muzik_sol" class="kan"></select></label>
     <label>Müzik sağ → kanal<select id="a_muzik_sag" class="kan"></select></label>
     <label>Müzik seviyesi (dB)<input id="a_muzik_db" type="number" step="0.5"></label>
     <label class="cb" style="grid-column:1/-1"><input type="checkbox" id="a_otomatik_devam"> Şarkı bitince sonrakine geç, arada <input id="a_bosluk" type="number" step="0.5" min="0" style="width:64px;display:inline-block;margin:0 4px"> sn</label>
-    <label class="cb" style="grid-column:1/-1" title="Kapalı (önerilen, v3 gibi): şarkı önce tamamen belleğe alınır, sonra çalar; en stabili. Açık: ilk 4 sn hazır olunca çalar, kalanı çalarken arkada okunur (geçiş daha hızlı ama zayıf bilgisayarda ses / video takılabilir)."><input type="checkbox" id="a_hizli_ac"> Hızlı şarkı açma (çalarken arkada oku)</label>
+    <label class="cb ileri" style="grid-column:1/-1" title="Kapalı (önerilen, v3 gibi): şarkı önce tamamen belleğe alınır, sonra çalar; en stabili. Açık: ilk 4 sn hazır olunca çalar, kalanı çalarken arkada okunur (geçiş daha hızlı ama zayıf bilgisayarda ses / video takılabilir)."><input type="checkbox" id="a_hizli_ac"> Hızlı şarkı açma (çalarken arkada oku)</label>
   </div><div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="main" id="b_ses" style="white-space:nowrap;flex:none">Sesi aç / yeniden başlat</button><span id="ses_bilgi" class="note" style="margin:0"></span></div></div></div>
-  <div class="mawin"><div class="mt">LTC çıkışı</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="tc"><div class="mt">LTC çıkışı</div><div class="mb"><div class="f">
     <label>LTC → kanal<select id="a_ltc_kanal" class="kan"></select></label>
     <label title="LTC ve Art-Net timecode kare hızı. MA3 gelen timecodeun hızını paketten okur; MA3 TCSlot ayarlarındaki fps yalnız kendi generatoru içindir. 60 fps LTC/Art-Net standardında yok.">Kare hızı (LTC, Art-Net ve MTC için ortak)<select id="a_fps"><option>24</option><option>25</option><option>30</option></select></label>
-    <label>LTC seviyesi (dB)<input id="a_ltc_db" type="number" step="1"></label>
-    <label>Ön LTC (sn)<input id="a_on_ltc" type="number" step="0.5" min="0"></label>
-    <label>Son LTC (sn)<input id="a_son_ltc" type="number" step="0.5" min="0"></label>
+    <label class="ileri">LTC seviyesi (dB)<input id="a_ltc_db" type="number" step="1"></label>
+    <label class="ileri">Ön LTC (sn)<input id="a_on_ltc" type="number" step="0.5" min="0"></label>
+    <label class="ileri">Son LTC (sn)<input id="a_son_ltc" type="number" step="0.5" min="0"></label>
   </div><p class="note">Her şarkının TC başlangıcı grandMA3'teki o şarkının timecode'u ile aynı olmalı. Plugin'i kurarken "LTC başlangıç saati" kutusuna şarkının sırasını yaz (ör. 3).</p></div></div>
-  <div class="mawin"><div class="mt">Art-Net timecode gönder</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="tc"><div class="mt">Art-Net timecode gönder</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_artnet_gonder"> Gönder</label>
     <label class="cb"><input type="checkbox" id="a_artnet_hep"> Dururken de gönder</label>
     <label style="grid-column:1/-1">Ağ kartı (Art-Net bu karttan çıkar)<select id="a_artnet_kart" class="agk" data-bos="Otomatik (Windows seçer)"></select></label>
     <label style="grid-column:1/-1">Hedef IP (kart seçince o ağın yayın adresi gelir · tek cihaz: onun IP'si)<input id="a_artnet_ip"></label>
   </div></div></div>
-  <div class="mawin"><div class="mt">MIDI Timecode (MTC) çıkışı</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="tc"><div class="mt">MIDI Timecode (MTC) çıkışı</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_mtc_gonder"> Gönder</label>
     <label class="cb"><input type="checkbox" id="a_mtc_hep"> Dururken de gönder</label>
     <label style="grid-column:1/-1">MIDI çıkışı (ses kartının 5 pin MIDI OUT'u ya da USB MIDI)<select id="a_mtc_port" class="midic"></select></label>
   </div><p class="note">Kare hızı LTC ile aynı. Başlatınca ve atlayınca tam kare mesajı, çalarken saniyede kare×4 çeyrek kare gider. MA3'te MTC'yi bir TC Slot'a bağla.</p></div></div>
-  <div class="mawin"><div class="mt">grandMA3 canlı bağlantı (OSC)</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="ma3"><div class="mt">grandMA3 canlı bağlantı (OSC)</div><div class="mb"><div style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><button class="main" id="b_ma3test">Bağlantıyı test et</button><span id="ma3_sonuc" class="note" style="margin:0"></span></div><div class="f">
     <label>Konsol / onPC IP<input id="a_ma3_ip" placeholder="192.168.1.50"></label>
     <label>OSC port<input id="a_ma3_port" type="number" min="1" step="1"></label>
     <label>Prefix<input id="a_ma3_prefix"></label>
     <label style="display:none">Test sequence no<input id="a_ma3_test_seq" type="number" min="1" step="1"></label>
     <label style="display:none">Test timecode no<input id="a_ma3_test_tc" type="number" min="1" step="1"></label>
-    <label>BPM speed master (ör. 3.1; boş = kapalı)<input id="a_ma3_bpm_master" placeholder="3.1"></label>
-    <label>Canlı timecode no (boş = analizdeki)<input id="a_ma3_tc_no" type="number" min="1" step="1"></label>
-    <label>Timecode ofset (kare, 30 fps)<input id="a_ma3_ofset_kare" type="number" step="1"></label>
-    <label title="Setlistteki şarkı MA3'e gönderilince timecode bu TC Slot'u (LTC girişi) izler, offset setlistteki Out TC olur, Auto Start / Stop açılır">LTC TC Slot (MA3)<input id="a_ma3_tc_slot" type="number" min="1" max="8" step="1" placeholder="1"></label>
+    <label class="ileri">BPM speed master (ör. 3.1; boş = kapalı)<input id="a_ma3_bpm_master" placeholder="3.1"></label>
+    <label class="ileri">Canlı timecode no (boş = analizdeki)<input id="a_ma3_tc_no" type="number" min="1" step="1"></label>
+    <label class="ileri">Timecode ofset (kare, 30 fps)<input id="a_ma3_ofset_kare" type="number" step="1"></label>
+    <label class="ileri" title="Setlistteki şarkı MA3'e gönderilince timecode bu TC Slot'u (LTC girişi) izler, offset setlistteki Out TC olur, Auto Start / Stop açılır">LTC TC Slot (MA3)<input id="a_ma3_tc_slot" type="number" min="1" max="8" step="1" placeholder="1"></label>
     <label title="Setlistte parça değişince MA3'te o parçanın timecode'u seçilir (Select Timecode), önceki parçanın timecode'u Off olur (sequence'ları Playbacks Off ayarı kapatır). Parçalar MA3'e gönderilmiş olmalı." style="display:flex;gap:6px;align-items:center"><input id="a_ma3_oto_play" type="checkbox" style="width:auto;margin:0">Auto play: parça değişince timecode'u seç, önceki timecode'u Off yap</label>
-    <label title="Açık (önerilen): efekt komutları birkaç Lua paketinde gider, masa programmer'ı kendi içinde kurar; yüzlerce satırlık piksel efektlerde bile hızlı. Kapalı: komutlar tek tek OSC ile gider (yavaş, yalnız paketler sorun çıkarırsa)." style="display:flex;gap:6px;align-items:center"><input id="a_ma3_lua_paket" type="checkbox" style="width:auto;margin:0">Efektleri Lua paketiyle gönder (önerilen, açık kalsın)</label>
-    <label>Geri bilgi OSC satırı (SendOSC no)<input id="a_ma3_osc_satir" type="number" min="1" step="1"></label>
-    <label>Geri bilgi dinleme portu<input id="a_ma3_dinle_port" type="number" min="1" step="1"></label>
+    <label class="ileri" title="Açık (önerilen): efekt komutları birkaç Lua paketinde gider, masa programmer'ı kendi içinde kurar; yüzlerce satırlık piksel efektlerde bile hızlı. Kapalı: komutlar tek tek OSC ile gider (yavaş, yalnız paketler sorun çıkarırsa)." style="display:flex;gap:6px;align-items:center"><input id="a_ma3_lua_paket" type="checkbox" style="width:auto;margin:0">Lua paketi (önerilen, açık kalsın)</label>
+    <label class="ileri">Geri bilgi OSC satırı (SendOSC no)<input id="a_ma3_osc_satir" type="number" min="1" step="1"></label>
+    <label class="ileri">Geri bilgi dinleme portu<input id="a_ma3_dinle_port" type="number" min="1" step="1"></label>
   </div>
-  <p class="note">Düzenleyicideki "Canlı → MA3" ve "Konsol" paneli bu bağlantıyı kullanır. Konsoldan grup ve grid okumak için MA3'te ikinci bir OSC satırı ekle: Send ve Send Command açık, Receive kapalı, Enable Output açık, IP = bu bilgisayar (onPC aynı bilgisayardaysa 127.0.0.1), Port = geri bilgi portu (8001). Satır numarası "Geri bilgi OSC satırı" ile aynı olmalı.</p>
-  <p class="note">Şarkı değişince analizdeki BPM, OSC ile "Master 3.x At BPM …" olarak gider. 16. speed master MA3'te sesle BPM takip eder, onu kullanma.</p>
-  <p class="note">onPC'de önce Menü › Network'te bir session başlat (aynı PC'de 127.0.0.1): session yokken OSC portu açılmaz. Sonra MA3'te: Menü › In &amp; Out › OSC: yeni satır, Receive ve Receive Command açık, aynı port ve prefix. Test, MA3'te test numaralarına bir sequence ve bir timecode (marker + olay) kurar ve her adımın sonucunu System Monitor'e yazar.</p>
-  <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="main" id="b_ma3test">Bağlantıyı test et</button><span id="ma3_sonuc" class="note" style="margin:0"></span></div>
+  <p class="note"><b>MA3'te bir kez:</b> Menü › In &amp; Out › OSC › 2. satır: Send + Send Command açık, Enable Output açık, IP = bu bilgisayar, port = geri bilgi portu (8001). "Bağlantıyı test et" bu satırı masada kendisi de kurar.</p>
+  <p class="note ileri">Şarkı değişince analizdeki BPM, OSC ile "Master 3.x At BPM …" olarak gider. 16. speed master MA3'te sesle BPM takip eder, onu kullanma.</p>
+  <p class="note ileri">onPC'de önce Menü › Network'te bir session başlat (aynı PC'de 127.0.0.1): session yokken OSC portu açılmaz. Sonra MA3'te: Menü › In &amp; Out › OSC: yeni satır, Receive ve Receive Command açık, aynı port ve prefix. Test, MA3'te test numaralarına bir sequence ve bir timecode (marker + olay) kurar ve her adımın sonucunu System Monitor'e yazar.</p>
+
   <pre id="ma3_log" style="display:none;max-height:150px;overflow:auto;background:#000;border:1px solid #333;padding:6px;font-size:11px;color:#bbb;white-space:pre-wrap"></pre></div></div>
-  <div class="mawin"><div class="mt">MIDI kontrol (pad / tuş ile setlist)</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="midi"><div class="mt">MIDI kontrol (pad / tuş ile setlist)</div><div class="mb"><div class="f">
     <label style="grid-column:1/-1">MIDI cihazı (USB ya da ağdan rtpMIDI)<select id="a_midi_kontrol_port" class="midig"></select></label>
     <button id="b_sc" style="grid-column:1/-1;padding:6px" title="Map: MIDI cihazdaki pad / tuşları düğmelere ata (Resolume gibi)">Map</button>
     <div id="midi_mon">–<small>cihazda bir tuşa bas: notası / kanalı burada görünür</small></div>
     <div id="midi_liste"></div>
   </div><p class="note">Atamak için "Map"e bas: atanabilen düğmeler (şarkıların ▶'ı, Önceki / Çal / Dur / Sonraki) mor olur. Birine tıkla, cihazda pad / tuşa bas: kodu düğmenin üstüne yazılır. Bitince Map'i kapat. Sağ tık atamayı siler. Nota, CC ve Program Change olur; aynı tuş başka işe atanmışsa oradan kalkar. Ağdan MIDI için Windows'ta rtpMIDI kur; oturum açınca burada port olarak görünür.</p></div></div>
-  <div class="mawin"><div class="mt">Dış senkron (chase)</div><div class="mb"><div class="f">
+  <div class="mawin" data-k="chase"><div class="mt">Dış senkron (chase)</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_chase_acik"> Açık</label>
     <label>Kaynak<select id="a_chase_kaynak"><option value="ltc">LTC (ses girişi)</option><option value="artnet">Art-Net timecode (ağ)</option><option value="mtc">MIDI Timecode (MTC)</option><option value="pdjl">Pro DJ Link (Pioneer çalarlar)</option></select></label>
     <p class="note pdjlgir" style="margin:-4px 0 8px">DJ'in çaldığı parça ve konumu setlistteki şarkıya çevrilir; müzik DJ'den gelir, exe yalnız timecode üretir. Cihazlar, parça eşleme ve ağ kartı üstteki <b>Pro DJ Link</b> sekmesinde.</p>
@@ -161,10 +165,10 @@ body.ayar #ayarlar{height:100vh}
     <label style="grid-column:1/-1" class="ltcgir">Giriş cihazı<select id="a_chase_cihaz"></select></label>
     <label class="ltcgir">Giriş kanalı<input id="a_chase_kanal" type="number" min="1" step="1"></label>
     <label class="artgir" style="grid-column:1/-1">Dinlenecek ağ kartı<select id="a_chase_artnet_ip" class="agk" data-bos="Hepsi (0.0.0.0)" data-bosd="0.0.0.0"></select></label>
-    <label>Yeniden kilit eşiği (kare)<input id="a_chase_kilit_kare" type="number" min="1" step="1"></label>
-    <label>Timecode kesilince dur (ms)<input id="a_chase_birak_ms" type="number" min="200" step="50"></label>
+    <label class="ileri">Yeniden kilit eşiği (kare)<input id="a_chase_kilit_kare" type="number" min="1" step="1"></label>
+    <label class="ileri">Timecode kesilince dur (ms)<input id="a_chase_birak_ms" type="number" min="200" step="50"></label>
   </div><div id="dis_ayar" class="yok">–</div><p class="note">Gelen zaman hangi şarkının In TC aralığındaysa (In boşsa Out TC) o şarkı o noktadan çalar, biz de o şarkının Out TC'sinden göndeririz; timecode durunca müzik de durur. Art-Net dinlerken kendi Art-Net gönderimimiz kapanır.</p>
-  <p class="note">Denemek için: <a href="/api/canli/ltc_test.wav" style="color:var(--acc)">deneme LTC dosyası indir</a> (01:00:00:00'dan 4 dk, kare hızı yukarıdaki gibi). Telefondan ya da başka bir çıkıştan kabloyla ses kartının girişine çal, ya da sanal ses kablosuyla (VB-Cable) aynı bilgisayarda dene.</p></div></div>
+  <p class="note ileri">Denemek için: <a href="/api/canli/ltc_test.wav" style="color:var(--acc)">deneme LTC dosyası indir</a> (01:00:00:00'dan 4 dk, kare hızı yukarıdaki gibi). Telefondan ya da başka bir çıkıştan kabloyla ses kartının girişine çal, ya da sanal ses kablosuyla (VB-Cable) aynı bilgisayarda dene.</p></div></div>
  </div>
 </div>
 <script src="/ekran.js"></script>
@@ -179,6 +183,18 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 const BOLUM=new URLSearchParams(location.search).get('bolum')||'tam';
+// Ayarlar (v7.1 sade): ana sayfadaki soldaki başlık hangi panellerin görüneceğini seçer; nadir ayarlar "Gelişmiş" altında
+window.ayarKat=k=>{document.body.classList.add('kat');document.querySelectorAll('#ayarlar>.mawin').forEach(m=>m.classList.toggle('gor',m.dataset.k===k));const a=document.getElementById('ayarlar');if(a)a.scrollTop=0};
+addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('#ayarlar>.mawin').forEach(m=>{const il=[...m.querySelectorAll('.ileri')];if(!il.length)return;
+  const ad=il.map(e=>(e.matches('p')?'':(e.childNodes[0]&&e.childNodes[0].textContent||e.textContent).trim().replace(/\s*\(.*$/,'').slice(0,28))).filter(Boolean);
+  const b=document.createElement('div');b.className='ilerib';const ciz=()=>{const ac=m.classList.contains('ileriac');b.innerHTML=(ac?'▾':'▸')+' <b>Gelişmiş</b>'+(ac?'':' <span>· '+esc(ad.join(' · '))+'</span>')};ciz();
+  b.onclick=()=>{m.classList.toggle('ileriac');ciz()};const mb=m.querySelector('.mb');mb.appendChild(b)});
+  const k=new URLSearchParams(location.search).get('kat');if(k)ayarKat(k)});
+// soldaki başlıkların yanındaki durum
+window.ayarDurum=()=>{if(typeof A==='undefined'||!A)return {};const tc=[A.ltc_kanal>0&&'LTC',A.artnet&&A.artnet.gonder&&'Art-Net',A.mtc&&A.mtc.gonder&&'MTC'].filter(Boolean);
+  const kay={ltc:'LTC',artnet:'Art-Net',mtc:'MTC',pdjl:'Pro DJ Link'};const sb=(document.getElementById('ses_bilgi')||{}).textContent||'';
+  return {ma3:A.ma3&&A.ma3.ip?[A.ma3.ip,'']:['IP yok','no'],ses:[/açık|çalışıyor|hazır/i.test(sb)?'açık':'kapalı',/açık|çalışıyor|hazır/i.test(sb)?'ok':''],tc:[tc.length?tc.join(' · '):'kapalı',tc.length?'ok':''],
+    chase:A.chase&&A.chase.acik?[kay[A.chase.kaynak]||'açık','ok']:['kapalı',''],midi:A.midi_kontrol&&A.midi_kontrol.port?[A.midi_kontrol.port.slice(0,14),'ok']:['yok','']}};
 document.body.className=BOLUM;
 let A=null,SL={ad:'Setlist',parcalar:[]},CIH=[],D={},TCANA=[];
 async function api(yol,veri,ham){
