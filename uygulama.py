@@ -1019,7 +1019,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
                                                      bolum=j.get("bolum", True) is not False)
         if kl and kl[0] != "ClearAll":
             kl = ["ClearAll"] + kl  # MA3'e gönder / Update / Live: programmer'da açık kalan değer (preset vb.) cue'lara yazılmasın
-        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03,
+                                            ad=job.get("slug") or job.get("ad") or job["id"])
         if gnot:
             ozet = list(ozet) + ["⚠ " + gnot]
         try:
@@ -1891,7 +1892,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(500, json.dumps({"hata": f"yeniden analiz olmadı: {e}"}, ensure_ascii=False))
                 return self.send(200, json.dumps({"ekle": ekle, "yeni_satir": yeni_satir, "ozet": oz}, ensure_ascii=False))
             if kind in ("efekt", "canli_tc"):
-                return ma3_efekt_post(self, kind, job, fp, json.loads(body.decode("utf-8") or "{}"))
+                import ma3_canli
+                try:
+                    return ma3_efekt_post(self, kind, job, fp, json.loads(body.decode("utf-8") or "{}"))
+                except ma3_canli.Mesgul as e:  # önceki şarkının gönderimi sürerken ikinci gönderim konsola karışmasın
+                    return self.send(409, json.dumps({"hata": str(e), "mesgul": True}, ensure_ascii=False))
             if kind == "yaz":
                 oz = regenerate(job)
                 files = sorted(f for f in os.listdir(job["outdir"])

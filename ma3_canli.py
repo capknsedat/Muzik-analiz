@@ -8,6 +8,7 @@ her adımın sonucunu MA3'ün komut satırı geri bildirimine (System Monitor) y
 import re
 import socket
 import struct
+import threading
 import time
 
 
@@ -50,7 +51,12 @@ def osc_coz(p):
 
 
 # MA3'e gönder ilerlemesi (düzenleyicideki çubuk bunu okur): n = konsola giden (uzakta: konsolun onayladığı) komut sayısı
-ILERLEME = {"n": 0, "top": 0, "onayli": False, "bitti": True}
+ILERLEME = {"n": 0, "top": 0, "onayli": False, "bitti": True, "ad": ""}
+_GONDERIM = threading.Lock()  # aynı anda iki gönderim konsola karışık gitmesin (şarkı değiştirip yeniden gönderince)
+
+
+class Mesgul(Exception):
+    """Önceki MA3 gönderimi daha bitmedi."""
 
 
 class Baglanti:
@@ -84,14 +90,23 @@ class Baglanti:
         return len(liste)
 
 
-def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, grup=12, bekle=15.0, log=None):
+def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, grup=12, bekle=15.0, log=None, ad=None):
     """Uzak konsola (başka bilgisayar / gerçek konsol) UDP komutları kaybolmadan gider: her `grup` komuttan sonra konsola
     'SendOSC ... /muzik/ack,s,N' yollanır, cevap gelmeden sonraki gruba geçilmez (konsol meşgulken, ör. müzik içe alırken,
     art arda gelen paketler Windows'un UDP tamponunda taşıp kayboluyordu: Alienware'de LEAD sequence'i boş kaldı).
     Cevap `bekle` sn gelmezse o grup bir kez daha gider. Konsol bu bilgisayardaysa (onPC) eski yol: paket kaybolmuyor.
     Dönüş: (gönderilen komut sayısı, not)"""
+    if not _GONDERIM.acquire(blocking=False):
+        raise Mesgul(f"önceki gönderim sürüyor ({ILERLEME.get('ad') or 'başka şarkı'}: {ILERLEME['n']}/{ILERLEME['top']}), bitince tekrar gönder")
+    try:
+        return _komutlar_onayli_kilitli(baglanti, liste, dinle_port, osc_satir, ara, grup, bekle, log, ad)
+    finally:
+        _GONDERIM.release()
+
+
+def _komutlar_onayli_kilitli(baglanti, liste, dinle_port, osc_satir, ara, grup, bekle, log, ad):
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
-    ILERLEME.update(n=0, top=len(liste), onayli=False, bitti=False)
+    ILERLEME.update(n=0, top=len(liste), onayli=False, bitti=False, ad=ad or "")
     if liste:
         _ma3_cubuk(baglanti, "ac", top=len(liste))  # MA3 ekranında da: gönderiliyor, dokunmayın
     try:

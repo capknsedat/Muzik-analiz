@@ -2764,10 +2764,12 @@ async function ma3Gonder(liste,numara,ilk){if(liste&&liste.includes(ZKEY))liste=
     let ok,j;try{({ok,j}=await efPost('canli_tc',{seritler:liste,numara:numara||null,oto,ilk_kez:ilk!==false,bolum}))}catch(e){ok=false;j={hata:'exe cevap vermedi'}}finally{dur=true}
     if(gy)gyBitir(ok,j);
     if(ok){if(j.sira)D.seritler.forEach(L=>{if(L.id in j.sira)L.ma3_sira=j.sira[L.id]});D.seritler.forEach(L=>{if(!L.bulgu&&L.acik!==false&&(!liste||liste.includes(L.ad))){const c=cueListe(L);if(c.length||L.ma3_cue_son){L.ma3_cue_son=c;dirty=true}if(L.cue_sil){delete L.cue_sil;dirty=true}/* silme bir kez gitti: aynı numara sonra yeniden kullanılırsa sorulmadan silinmesin */}});if(j.ma3)D.ma3={...(D.ma3||{}),...j.ma3};const im=seritImza();if(liste){liste.forEach(a=>{if(im[a]===undefined)delete CANLI.son[a];else CANLI.son[a]=im[a]});CANLI.son[BKEY]=im[BKEY];CANLI.son[SKEY]=im[SKEY]}else CANLI.son=im;msg('MA3 ← '+j.ozet,4000)}
-    else msg('MA3: '+(j.hata||'gönderilemedi'),6000);return ok}
+    else{msg('MA3: '+(j.hata||'gönderilemedi'),6000);if(j.mesgul)gyDevam()}return ok}
   finally{CANLI.mesgul=false;bekleyenCiz()}}
 /* MA3'e gönder ilerleme penceresi: konsola giden (uzak konsolda konsolun onayladığı) komut sayısıyla dolar, bitince kendisi kapanır */
 function gyAc(liste){const g=$('#gy');clearTimeout(g._t);g.className='';g.style.display='block';$('#gy_b').textContent='MA3\'e gönderiliyor…';$('#gy_c i').style.width='3%';$('#gy_s').textContent=liste?(liste.length?liste.length+' şerit':'bölüm marker\'ları'):'bütün şeritler hazırlanıyor'}
+/* Şarkı değişince gönderim arkada sürer: açılışta (veya "önceki gönderim sürüyor" cevabında) çubuk yeniden bağlanır, bitince "Tamamlandı" der */
+let GYD=false;async function gyDevam(){if(GYD)return;GYD=true;try{let ilk=true,son=null;while(true){let p;try{const r=await fetch('/api/canli_tc/'+JID,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"ilerleme":true}'});p=await r.json()}catch(_){break}if(p.bitti){if(!ilk)gyBitir(true,{adet:son&&son.top,ozet:(son&&son.ad?son.ad+' ':'')+'gönderimi bitti'});break}if(ilk){gyAc([]);$('#gy_b').textContent='Önceki gönderim sürüyor'+(p.ad?' ('+p.ad+')':'')+'…';ilk=false}son=p;if(p.top)gyCiz(p.n,p.top,p.onayli);await new Promise(r=>setTimeout(r,400))}}finally{GYD=false}}
 function gyCiz(n,top,onayli){$('#gy_c i').style.width=Math.max(3,Math.round(100*n/top))+'%';$('#gy_s').textContent=`${n} / ${top} komut`+(onayli?' · konsol onayladı':'')}
 function gyBitir(ok,j){const g=$('#gy');clearTimeout(g._t);if(ok){const uy=/⚠/.test(j.ozet||'');g.className=uy?'uyari':'tamam';$('#gy_c i').style.width='100%';$('#gy_b').textContent=uy?'Gönderildi, uyarı var':'Tamamlandı ✓';$('#gy_s').textContent=(j.adet?j.adet+' komut · ':'')+(j.ozet||'');if(!uy)g._t=setTimeout(()=>{g.style.display='none'},1800)}
   else{g.className='hata';$('#gy_b').textContent='Gönderilemedi';$('#gy_s').textContent=j&&j.hata||'MA3 cevap vermedi'}}
@@ -2914,7 +2916,7 @@ $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').che
 setInterval(async()=>{if(!D)return;if(!CANLI.mesgul)bekleyenCiz();if(!$('#canli').checked||CANLI.mesgul||drag)return;
   const b=bekleyen();if(!b.length)return;const ok=await ma3Gonder(b);if(!ok){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}},700);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-load();
+load();setTimeout(gyDevam,800);/* başka şarkıdan sürüp giden MA3 gönderimi varsa çubuğu göster */
 
 // Paneller (Efekt, Bloklar, Vuruş seçimi): başlığından tutup taşı, sağ alt köşeden büyüt/küçült; yeri hatırlanır. Başlığa çift tık: eski yerine.
 const ls=window.ls||{get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};

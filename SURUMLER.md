@@ -203,6 +203,7 @@ Eklenen: Konsol'da da 📦 Kutular: kutuyu üstteki müzik şeridine bırak, şe
 Düzeltilen: Art-Net TC eksik kare, + Phaser yanlış grup, Tornado / Strike M Wash görünmesi.
 Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı (biraz yavaş).
 Çıkan: yok.
+- MA3'e gönder sürerken şarkı değişince: yeni ekranda gönderim çubuğu yeniden çıkar, bitene kadar ikinci gönderim reddedilir ("önceki gönderim sürüyor").
 
 ## v7.0 iki (2 Aralık, `274e3c2`)
 
