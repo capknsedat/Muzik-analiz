@@ -798,9 +798,18 @@ def komutlar(katmanlar, bpm, temiz_bas=True, speed_master=None):
     return out
 
 
-def preset_komutlari(tur, no, ad=""):
-    """Programmer'daki o türün değerlerini preset havuzuna yazar (/o: varsa üzerine)."""
-    havuz = PRESET_HAVUZ.get(tur, 1)
+def _all_havuz(h):
+    """All 1-5 = preset havuzu 21-25; başka değer 21."""
+    try:
+        h = int(h)
+    except (TypeError, ValueError):
+        return 21
+    return h if 21 <= h <= 25 else 21
+
+
+def preset_komutlari(tur, no, ad="", havuz=None):
+    """Programmer'daki o türün değerlerini preset havuzuna yazar (/o: varsa üzerine). havuz: All 1-5 (21-25) için."""
+    havuz = _all_havuz(havuz) if havuz else PRESET_HAVUZ.get(tur, 1)
     no = int(no)
     out = [f"Store Preset {havuz}.{no} /o /nc"]
     ad = str(ad or "").replace('"', "").strip()[:30]
@@ -904,7 +913,7 @@ def kutu_preset_komutlari(katmanlar, bpm, no, ad="", speed_master=None, temel=No
     return out
 
 
-def cue_preset_komutlari(gruplar, no, seq, cue=1, ad=""):
+def cue_preset_komutlari(gruplar, no, seq, cue=1, ad="", havuz=21):
     """Kutunun preset'ini sequence / cue'ya yazar: grup(lar) seçilir, At Preset 21.no, Store /o.
     Preset sonradan değişirse onu çağıran bütün cue'lar da değişir."""
     seq, cue = int(seq), str(cue or "1").strip()
@@ -912,7 +921,8 @@ def cue_preset_komutlari(gruplar, no, seq, cue=1, ad=""):
         cue = "1"
     sec = [x for x in (_grup_komutu(g) for g in gruplar) if x]
     # grup yoksa (masadaki All preset sürüklendi): "Preset 21.x" kendi fikstürlerini seçip çağırır
-    cag = f"At Preset {PRESET_HAVUZ['hazir']}.{int(no)}" if sec else f"Preset {PRESET_HAVUZ['hazir']}.{int(no)}"
+    h = _all_havuz(havuz)
+    cag = f"At Preset {h}.{int(no)}" if sec else f"Preset {h}.{int(no)}"
     out = ["ClearAll"] + ([" + ".join(sec)] if sec else []) + [cag,
                                                                 f"Store Sequence {seq} Cue {cue} /o /nc"]
     if _ad30(ad):
