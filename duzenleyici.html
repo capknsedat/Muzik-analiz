@@ -1545,7 +1545,7 @@ function vsHedefYap(T,s,ev){const rid=()=>Math.random().toString(16).slice(2,12)
   const bpb=+D.olcu_basina_vurus||4,N=VS.y==='cok'?vsN(ev.length):VS.y==='olcu'?bpb:1,bs=parseFloat($('#vs_sure').value),basma=bs>0&&$('#vs_sl').style.display!=='none'?bs:0;
   const sira=[...ev].sort((a,b)=>a.bas-b.bas),nokta=['Go+','Top','Goto'].includes(VS.t),tasi=$('#vs_tasi').checked&&!ev[0]._bos;
   sira.forEach((e,i)=>{const k=VS.y==='olcu'?olcuSira(e.bas):VS.y==='cok'?i%N+1:1;let o=e;
-    if(T!==s){o={...e,id:rid()};delete o.blok;if(tasi)s.olaylar=s.olaylar.filter(x=>x!==e);T.olaylar.push(o)}
+    if(T!==s||e._bos){o={...e,id:rid()};delete o.blok;delete o._bos;if(tasi&&T!==s)s.olaylar=s.olaylar.filter(x=>x!==e);T.olaylar.push(o)}  // boş alan: olay şeritte yoktu, aynı şeride de eklenir (eskiden kayboluyordu)
     const son=i<sira.length-1?sira[i+1].bas-0.02:Infinity;
     if(!nokta){if(basma)o.bit=+Math.max(o.bas+0.02,Math.min(o.bas+basma,son)).toFixed(3);else if(!(o.bit>o.bas+0.02))o.bit=+(o.bas+per/4).toFixed(3)}
     o.ek={g,k,ad:N>1?kok+' '+k:kok,tus:VS.t}});
