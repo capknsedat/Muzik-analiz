@@ -2039,3 +2039,141 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     if son and son.startswith("hata"):
         return out, "Konsolda hata: " + son[5:], presetler
     return out, "", presetler
+
+
+# ---- Show hafızası: konsolda yazılmış cue'ların içi (taşınabilir yap + eşitle) ----
+# Her cue programmer'a alınır (SelFix + At Sequence s Cue c), seçimdeki her fikstürün her özelliği GetProgPhaser ile okunur:
+# tek değer ya da phaser'ın bütün adımları. Mesajlar: c|seq;cue;ad;recipe_satiri  v|seq;cue;fid;ozellik;abs1/abs2/...
+# Programmer temizlenir (ClearAll): okuma sırasında programmer'da iş olmamalı.
+CUE_OZ = TIP_OZ + ("Gobo1_Pos", "Gobo2", "Color2", "Prism1_Pos", "Animation1", "StrobeRatio")
+
+
+def cue_icerik_lua(seqler, osc_satir=2, osc_dene=True, en_cok=20000):
+    """İki Lua satırı (MA3 ~1830 karakterden uzun satırı keser): 1. yardımcılar MZC tablosuna, 2. okuma."""
+    sl = ",".join(str(int(s)) if str(s).strip().isdigit() else "'" + _ad_temiz(str(s)).replace("'", "") + "'"
+                  for s in seqler if str(s).strip()) or "0"
+    oz = ",".join(f"'{a}'" for a in dict.fromkeys(CUE_OZ))
+    l1 = _lua(
+        "MZC={} local M=MZC local Q=string.char(34) "
+        "function M.T(s) return (tostring(s or ''):gsub('[;|/%c]',' '):gsub(Q,'')) end "
+        f"M.B={{}} M.OK={'true' if osc_dene else 'false'} M.N=0 "
+        f"function M.S(a,v) M.N=M.N+1 if M.N>{int(en_cok)} then return end M.B[#M.B+1]=a..'|'..v if M.OK then local r=Cmd('SendOSC '..(MZO or {int(osc_satir)})..' '..Q..'/muzik/'..a..',s,'..v..Q) "
+        "if tostring(r):lower():find('illegal') then M.OK=false end end end "
+        "function M.P(f) local ok,r=pcall(f) if ok then return r end return nil end "
+        "function M.K(o) local ok,r=pcall(function() return o:Children() end) if ok and type(r)=='table' then return r end return {} end "
+        f"M.AI={{}} for _,a in ipairs({{{oz}}}) do local ix=M.P(function() return GetAttributeIndex(a) end) if ix then M.AI[#M.AI+1]={{a,ix}} end end "
+        "function M.V(s,cn) local i=SelectionFirst() while i do local sf=GetSubfixture(i) local fid=M.P(function() return sf.fid end) or '' "
+        "if MZF then fid=MZF(sf,fid) end for _,a in ipairs(M.AI) do local u=M.P(function() return GetUIChannelIndex(i,a[2]) end) "
+        "local r=u and M.P(function() return GetProgPhaser(u,false) end) "
+        "if type(r)=='table' and r[1] then local w={} for j,st in ipairs(r) do w[j]=tostring(st.absolute or st.abs or '') end "
+        "local ph=M.P(function() return r.phase or r.Phase end) local wd=M.P(function() return r.width or r.Width end) "
+        "M.S('v',s..';'..cn..';'..M.T(fid)..';'..a[1]..';'..table.concat(w,'/')..';'..tostring(ph or '')..';'..tostring(wd or '')) end end i=SelectionNext(i) end end")
+    l2 = _lua(
+        "local M=MZC local S,T,K=M.S,M.T,M.K pcall(function() "
+        f"for _,a in ipairs({{{sl}}}) do local q=nil if type(a)=='number' then q=DataPool().Sequences[a] else for _,x in ipairs(K(DataPool().Sequences)) do if tostring(x.name)==a then q=x end end end "
+        "if not q then S('q','0;yok;'..T(a)) else local s=q.no S('q',s..';'..T(q.name)..';'..T(a)) "
+        "local cs,bin={},false for _,x in ipairs(K(q)) do local k=tonumber(x.no) local nm=tostring(x.name or '') "
+        "if k and k>0 and nm~='OffCue' and nm~='CueZero' then cs[#cs+1]=x if k>=1000 then bin=true end end end "
+        "for _,x in ipairs(cs) do local cn=tonumber(x.no) if bin then cn=cn/1000 end if cn==math.floor(cn) then cn=math.floor(cn) end local rc=0 "
+        "for _,p in ipairs(K(x)) do rc=rc+#K(p) end S('c',s..';'..cn..';'..T(x.name)..';'..rc) "
+        "Cmd('ClearAll') Cmd('SelFix Sequence '..s..' Cue '..cn) Cmd('At Sequence '..s..' Cue '..cn) M.V(s,cn) end end end end) "
+        "Cmd('ClearAll') S('son',M.N) "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_cue.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
+    return [l1, l2]
+
+
+def cue_icerik_coz(satirlar):
+    """[(adres, değer)] -> ({seq: {ad, cueler: {cue: {ad, recipe, deger: {fid: {ozellik: [adım değerleri]}}}}}}, hata)."""
+    out, son = {}, None
+    for a, v in satirlar:
+        p = str(v).split(";")
+        try:
+            if a == "q":
+                if p[1] == "yok":
+                    out.setdefault("_yok", []).append(p[2] if len(p) > 2 else p[0])
+                else:
+                    out[str(int(p[0]))] = {"ad": p[1].strip(), "cueler": {}}
+            elif a == "c":
+                q = out.setdefault(str(int(p[0])), {"ad": "", "cueler": {}})
+                q["cueler"][_cue_ad(p[1])] = {"ad": p[2].strip(), "recipe": int(float(p[3] or 0)), "deger": {}}
+            elif a == "v":
+                q = out.setdefault(str(int(p[0])), {"ad": "", "cueler": {}})
+                cu = q["cueler"].setdefault(_cue_ad(p[1]), {"ad": "", "recipe": 0, "deger": {}})
+                adim = []
+                for x in p[4].split("/"):
+                    try:
+                        adim.append(round(float(x), 2))
+                    except ValueError:
+                        adim.append(None)
+                cu["deger"].setdefault(p[2].strip(), {})[p[3].strip()] = adim
+                try:
+                    if len(p) > 5 and p[5] not in ("", "nil"):
+                        cu.setdefault("faz", {}).setdefault(p[2].strip(), {})[p[3].strip()] = round(float(p[5]), 2)
+                except ValueError:
+                    pass
+            elif a == "son":
+                son = v
+        except (ValueError, IndexError):
+            continue
+    if son is None and not out:
+        return {}, "Konsoldan cevap gelmedi (OSC geri bilgi ayarı: Ayarlar > grandMA3 canlı bağlantı)."
+    return out, ""
+
+
+def _cue_ad(x):
+    v = round(float(x), 3)
+    return str(int(v)) if v == int(v) else str(v)
+
+
+def _oku_bekle(baglanti, dinle_port, lua, dosya_ad, sure=20.0):
+    """Ortak okuyucu: lua'yı yollar; OSC mesajlarını ya da (onPC aynı bilgisayarda) %TEMP% dosyasını 'son' gelene kadar toplar."""
+    import os
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(dinle_port)))
+    except OSError as e:
+        return None, f"{dinle_port} portu dinlenemedi: {e}"
+    s.settimeout(0.4)
+    dosya = os.path.join(os.environ.get("TEMP") or os.environ.get("TMP") or ".", dosya_ad)
+    t0 = time.time()
+    osc_hazirla(baglanti, dinle_port)
+    baglanti.komut(hucre_fid_lua())
+    for x in (lua if isinstance(lua, list) else [lua]):
+        time.sleep(0.05)
+        baglanti.komut(x)
+    satirlar, bitis = [], time.monotonic() + sure
+    try:
+        while time.monotonic() < bitis:
+            try:
+                p, _ = s.recvfrom(65535)
+                adres, args = osc_coz(p)
+                a = adres.rsplit("/", 1)[-1]
+                satirlar.append((a, str(args[0]) if args else ""))
+                bitis = max(bitis, time.monotonic() + 2)
+                if a == "son":
+                    break
+                continue
+            except socket.timeout:
+                pass
+            except Exception:
+                continue
+            try:
+                if os.path.getmtime(dosya) >= t0 - 1:
+                    time.sleep(0.3)
+                    with open(dosya, encoding="utf-8", errors="replace") as f:
+                        satirlar = [tuple(x.partition("|")[::2]) for x in f.read().splitlines()]
+                    break
+            except OSError:
+                pass
+    finally:
+        s.close()
+    return satirlar, ""
+
+
+def cue_icerik_oku(baglanti, dinle_port, seqler, osc_satir=2, sure=30.0):
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    sat, hata = _oku_bekle(baglanti, dinle_port, cue_icerik_lua(seqler, osc_satir, osc_dene=not yerel), "muzik_cue.txt", sure)
+    if sat is None:
+        return {}, hata
+    return cue_icerik_coz(sat)

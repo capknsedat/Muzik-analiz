@@ -409,6 +409,13 @@ def ma3_tc_ac(xml, tc_no):
             f.write(ses["veri"])
     ad = re.sub(r"\s+TC$", "", tc["ad"].strip()) or f"Timecode {tc_no}"
     tc.update({"tc_no": int(tc_no), "parca": ad, "muzik": muzik})
+    try:  # show hafızası: bu timecode'un sequence'leri (Show taşı > Konsoldan oku bunları okur)
+        sh = _show_oku()
+        sh["tc_seq"] = list(dict.fromkeys(str(t["seq"]) for t in tc["trackler"] if str(t.get("seq") or "").strip()))
+        sh["tc_no"] = int(tc_no)
+        _show_yaz(sh)
+    except Exception:
+        pass
     with open(os.path.join(d, "tc.json"), "w", encoding="utf-8") as f:
         json.dump(tc, f, ensure_ascii=False)
     oz = {"serit": len([t for t in tc["trackler"] if t["olaylar"]]), "olay": sum(1 for t in tc["trackler"] for e in t["olaylar"] if e[1] != "Off"),
@@ -889,6 +896,57 @@ def _kutu_yol():
     return os.path.join(OUT_ROOT, "canli", "kutular.json")
 
 
+def _show_yol(ad="show.json"):
+    return os.path.join(OUT_ROOT, "canli", ad)
+
+
+def _show_oku():
+    try:
+        return json.load(open(_show_yol(), encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _show_yaz(sh):
+    os.makedirs(os.path.dirname(_show_yol()), exist_ok=True)
+    json.dump(sh, open(_show_yol(), "w", encoding="utf-8"), ensure_ascii=False)
+
+
+def _show_seqler():
+    """Okunacak sequence'ler: son MA3'ten TC al'ın track'leri + recipe yazılmış sequence'ler."""
+    sh = _show_oku()
+    return list(dict.fromkeys([str(s) for s in (sh.get("tc_seq") or [])] + [str(s) for s in (sh.get("recipe_seq") or [])]))
+
+
+def _show_plan(ic):
+    import show_tasi
+    try:
+        rig = json.load(open(_rig_yol(), encoding="utf-8"))
+    except Exception:
+        rig = {}
+    dolu = [int(p.get("no")) for p in rig.get("presetler") or [] if str(p.get("havuz")) == "21" and str(p.get("no") or "").isdigit()]
+    try:
+        dolu += [int(k.get("preset")) for k in json.load(open(_kutu_yol(), encoding="utf-8")).get("kutular") or []
+                 if str(k.get("preset") or "").isdigit() and str(k.get("havuz") or 21) == "21"]
+    except Exception:
+        pass
+    return show_tasi.plan(ic, rig.get("gruplar") or [], dolu_preset=dolu)
+
+
+def _show_cue_kaydet(ic, yaz=True):
+    """Okunan cue içeriğini saklar; plan + eşitle farkı döner. Hafıza boşsa (ilk okuma) konsoldaki hal hafızaya alınır."""
+    import show_tasi
+    sh = _show_oku()
+    if yaz:
+        os.makedirs(os.path.dirname(_show_yol()), exist_ok=True)
+        json.dump(ic, open(_show_yol("cue_icerik.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        if not sh.get("cue_iz"):
+            sh["cue_iz"] = show_tasi.hafiza_guncelle({}, ic)
+            _show_yaz(sh)
+    seqler = {k: {"ad": v.get("ad"), "cue": len(v.get("cueler") or {})} for k, v in ic.items() if not k.startswith("_")}
+    return {"seqler": seqler, "yok": ic.get("_yok") or [], "plan": _show_plan(ic), "fark": show_tasi.esitle(sh.get("cue_iz") or {}, ic)}
+
+
 def _rig_yol():
     return os.path.join(OUT_ROOT, "canli", "rig.json")
 
@@ -968,6 +1026,23 @@ def ma3_efekt_post(h, kind, job, fp, j):
         except Exception:
             sh = {}
         return h.send(200, json.dumps({"kutular": kt, "recipe_seq": sh.get("recipe_seq") or [], "eslesme": sh.get("eslesme") or {}}, ensure_ascii=False))
+    if kind == "efekt" and islem == "esitle_uygula":  # eşitle onayı: konsoldaki hal hafızaya (çatışmada seçilen taraf)
+        import show_tasi
+        try:
+            ic = json.load(open(_show_yol("cue_icerik.json"), encoding="utf-8"))
+        except Exception:
+            return h.send(400, json.dumps({"hata": "Önce konsoldan oku"}, ensure_ascii=False))
+        sh = _show_oku()
+        sh["cue_iz"] = show_tasi.hafiza_guncelle(sh.get("cue_iz") or {}, ic, j.get("secim") or {})
+        _show_yaz(sh)
+        return h.send(200, json.dumps({"ok": True, "adet": len(sh["cue_iz"]),
+                                       "fark": show_tasi.esitle(sh["cue_iz"], ic)}, ensure_ascii=False))
+    if kind == "efekt" and islem == "show_cue":  # son okunan cue içeriği (konsola gitmez)
+        try:
+            ic = json.load(open(_show_yol("cue_icerik.json"), encoding="utf-8"))
+        except Exception:
+            return h.send(200, json.dumps({"bos": True, "seqler": _show_seqler()}, ensure_ascii=False))
+        return h.send(200, json.dumps(_show_cue_kaydet(ic, yaz=False), ensure_ascii=False))
     if kind == "efekt" and islem == "show_eslesme_kaydet":
         sy = os.path.join(os.path.dirname(_kutu_yol()), "show.json")
         try:
@@ -1081,6 +1156,16 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps({"komut": k, "adres": hedef}, ensure_ascii=False))
     import efekt
     _dimmersiz_yukle(efekt)
+    if islem == "cue_oku":  # show hafızası: sequence'lerin cue içleri (hard value, phaser) -> taşınabilir yap planı + eşitle farkı
+        import show_tasi
+        seqler = [s for s in (j.get("seqler") or []) if str(s).strip()] or _show_seqler()
+        if not seqler:
+            return h.send(400, json.dumps({"hata": "Okunacak sequence yok: önce MA3'ten TC al ya da sequence numarası yaz"}, ensure_ascii=False))
+        with _EFEKT_KILIT:
+            ic, hata = ma3_canli.cue_icerik_oku(bg, int(c.get("dinle_port") or 8001), seqler, int(c.get("osc_satir") or 2))
+        if not ic:
+            return h.send(502, json.dumps({"hata": hata or "Konsoldan cue gelmedi"}, ensure_ascii=False))
+        return h.send(200, json.dumps(_show_cue_kaydet(ic), ensure_ascii=False))
     if islem == "patch":  # bütün patch (group'ta olmayanlar dahil): exe'de 3D sahne, MVR'ye dışa aktarılabilir
         pl, hata = ma3_canli.patch_oku(bg, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2))
         if pl:
@@ -1196,6 +1281,23 @@ def ma3_efekt_post(h, kind, job, fp, j):
     elif islem == "kutu_preset":
         kl = efekt.kutu_preset_komutlari(j.get("katmanlar") or [], float(j.get("bpm") or bpm), int(j.get("no") or 1),
                                          str(j.get("ad") or ""), speed_master=j.get("speed_master"), temel=j.get("temel"), havuz=j.get("havuz"))
+    elif islem == "tasinabilir":  # elle yazılmış cue'lar: hard value -> All preset + recipe (group + preset)
+        import show_tasi
+        try:
+            ic = json.load(open(_show_yol("cue_icerik.json"), encoding="utf-8"))
+        except Exception:
+            return h.send(400, json.dumps({"hata": "Önce konsoldan cue'ları oku (Show taşı > Konsoldan oku)"}, ensure_ascii=False))
+        pl = _show_plan(ic)
+        sec = j.get("secili")
+        kl = show_tasi.komutlar(pl, set(sec) if isinstance(sec, list) else None)
+        if not kl:
+            return h.send(400, json.dumps({"hata": "Taşınabilir yapılacak cue yok (hepsi zaten recipe'li ya da boş)"}, ensure_ascii=False))
+        try:
+            sh = _show_oku()
+            sh["recipe_seq"] = sorted(set(sh.get("recipe_seq") or []) | {p["seq"] for p in pl if p["durum"] == "tasinir"})
+            _show_yaz(sh)
+        except Exception:
+            pass
     elif islem == "show_grup":  # show taşı 1: eski group numaralarına bu mekânın fikstürleri
         kl = efekt.grup_guncelle_komutlari(j.get("eslesme") or [])
     elif islem == "show_preset":  # show taşı 2 (grupları yeniden okuduktan sonra): kutulardan All preset'ler + Cook
