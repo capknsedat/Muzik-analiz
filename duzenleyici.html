@@ -3159,7 +3159,11 @@ $('#ef_kutuya').onclick=async()=>{const L=efKatmanlar().filter(k=>k.acik!==false
 // Başka mekânda gruplar değişince exe All preset'i kutudan yeniden yazar (Show taşı), cue'lar recipe ile Cook olur.
 async function ktMasaKutu(no,ad,H,kaynak,mod){if(!KT.yuklendi){KT.yuklendi=true;try{const r=await efPost('efekt',{islem:'kutu_liste'});if(r.ok)KT.liste=r.j.kutular||[]}catch(_){}}
   KT.liste=KT.liste.filter(x=>!(+x.preset===+no&&(+x.havuz||21)===+H));
-  KT.liste.push({id:Math.random().toString(16).slice(2,12),ad,renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:[],temel:null,tarih:Date.now(),preset:+no,havuz:+H,gruplar:[],kaynak:'masa:'+kaynak,mod:mod||''});await ktKaydet()}
+  // numara değil VERİ: preset masadan okunur (her fikstürün değeri, phaser adımları, faz, cihaz tipi) ve kutuya yazılır
+  let veri=null;try{const [ph,pn]=String(kaynak).split('.');const r=await efPost('efekt',{islem:'preset_oku',havuz:+ph,no:+pn});if(r.ok)veri=r.j.veri;else msg('Değerler okunamadı: '+((r.j&&r.j.hata)||'')+' · kutu numarayla kaydedildi',6000)}catch(_){}
+  const ozet=veri?{fikstur:Object.keys(veri.deger||{}).length,ozellik:[...new Set(Object.values(veri.deger||{}).flatMap(o=>Object.keys(o)))],phaser:Object.values(veri.deger||{}).some(o=>Object.values(o).some(a=>a.length>1)),tip:[...new Set(Object.values(veri.tip||{}))]}:null;
+  KT.liste.push({id:Math.random().toString(16).slice(2,12),ad,renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:[],temel:null,tarih:Date.now(),preset:+no,havuz:+H,gruplar:[],kaynak:'masa:'+kaynak,mod:mod||'',veri,veri_ozet:ozet});await ktKaydet();
+  if(ozet)msg(`📦 ${ad}: ${ozet.fikstur} fikstür · ${ozet.ozellik.length} özellik${ozet.phaser?' · phaser':''} kutuya kaydedildi`,4500)}
 async function ktPresetKutu(no,ad,H){try{const L=efKatmanlar().filter(k=>k.acik!==false),TM=(typeof progTemel==='function')?progTemel():null;if(!L.length&&!TM)return;
   if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
   const vars=(L.map(ktKatAd).join(' + ')||(TM?TM.prog.map(x=>x.presetler.join(' ')).join(' · '):'')).slice(0,30);

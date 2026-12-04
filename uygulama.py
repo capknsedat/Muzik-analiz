@@ -1156,6 +1156,11 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200, json.dumps({"komut": k, "adres": hedef}, ensure_ascii=False))
     import efekt
     _dimmersiz_yukle(efekt)
+    if islem == "preset_oku":  # masadaki preset'in değerleri (kutuya numara değil veri olarak)
+        with _EFEKT_KILIT:
+            v, hata = ma3_canli.preset_oku(bg, int(c.get("dinle_port") or 8001), int(j.get("havuz") or 21), int(j.get("no") or 1),
+                                           int(c.get("osc_satir") or 2))
+        return h.send(200 if v else 502, json.dumps({"veri": v, "hata": hata}, ensure_ascii=False))
     if islem == "recipe_kesif":  # elle yapılmış recipe preset'in iç adları (preset'e recipe yazmak için)
         with _EFEKT_KILIT:
             r, hata = ma3_canli.recipe_kesif(bg, int(c.get("dinle_port") or 8001), int(j.get("havuz") or 21), int(j.get("no") or 1),

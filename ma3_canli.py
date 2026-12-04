@@ -2215,3 +2215,38 @@ def recipe_kesif(baglanti, dinle_port, havuz=21, no=1, osc_satir=2):
     if son and son.startswith("hata"):
         return out, "Konsolda hata: " + son[5:]
     return out, ("" if out else "Konsoldan cevap gelmedi")
+
+
+def preset_oku_lua(havuz, no, osc_satir=2, osc_dene=True):
+    """Masadaki preset'in DEĞERLERİ (numara değil): preset programmer'a alınır (SelFix + At Preset), seçimdeki her fikstürün
+    her özelliği GetProgPhaser ile okunur (tek değer ya da phaser adımları + faz), fikstür tipi de yazılır.
+    Mesajlar cue okuyucuyla aynı: v|havuz;no;fid;ozellik;adimlar;faz;genislik  t|fid;tip. 1. satır cue_icerik_lua'nın yardımcıları."""
+    l1 = cue_icerik_lua([0], osc_satir, osc_dene)[0]
+    h, n = int(havuz), int(no)
+    l2 = _lua(
+        "local M=MZC local S,T=M.S,M.T pcall(function() "
+        f"Cmd('ClearAll') Cmd('SelFix Preset {h}.{n}') Cmd('At Preset {h}.{n}') "
+        "local i=SelectionFirst() while i do local sf=GetSubfixture(i) local fid=M.P(function() return sf.fid end) or '' "
+        "if MZF then fid=MZF(sf,fid) end local tp=M.P(function() local t=sf:Get('FixtureType') return type(t)=='userdata' and t.name or t end) "
+        "S('t',T(fid)..';'..T(tp)) i=SelectionNext(i) end "
+        f"M.V({h},{n}) end) Cmd('ClearAll') S('son',M.N) "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_preset.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
+    return [l1, l2]
+
+
+def preset_oku(baglanti, dinle_port, havuz, no, osc_satir=2, sure=12.0):
+    """Dönüş ({deger: {fid: {ozellik: [adımlar]}}, faz: {...}, tip: {fid: tip}}, hata)."""
+    yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
+    sat, hata = _oku_bekle(baglanti, dinle_port, preset_oku_lua(havuz, no, osc_satir, osc_dene=not yerel), "muzik_preset.txt", sure)
+    if sat is None:
+        return {}, hata
+    tip = {}
+    for a, v in sat:
+        if a == "t":
+            f, _, t = v.partition(";")
+            tip[f.strip()] = t.strip()
+    ic, hata = cue_icerik_coz([x for x in sat if x[0] != "t"])
+    cu = ((ic.get(str(int(havuz))) or {}).get("cueler") or {}).get(str(int(no))) or {}
+    if not cu.get("deger"):
+        return {}, hata or "Preset'ten değer okunamadı (preset boş ya da OSC geri bilgi kapalı)"
+    return {"deger": cu["deger"], "faz": cu.get("faz") or {}, "tip": tip}, ""
