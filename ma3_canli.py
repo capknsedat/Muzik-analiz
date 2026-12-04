@@ -289,12 +289,13 @@ def osc_hazirla_lua(ip, port):
         "if G(x,'destinationip')==ip then bul=i break end ilk=ilk or i end end "
         "if not bul and ilk then W(o:Children()[ilk],'destinationip',{ip}) bul=ilk end "
         "if not bul then local x=nil pcall(function() x=o:Append() end) if not x then pcall(function() x=o:Acquire() end) end "
-        "if x then W(x,'destinationip',{ip}) W(x,'port',{tonumber(pt),pt}) W(x,'send',{true,'Yes','1'}) W(x,'receive',{false,'No','0'}) "
+        "if x then W(x,'destinationip',{ip}) W(x,'port',{tonumber(pt),pt}) W(x,'send',{true,'Yes','1'}) W(x,'sendcommand',{true,'Yes','1'}) W(x,'receive',{false,'No','0'}) "
         "pcall(function() o:Set('enableoutput','Yes') end) "
         "for i,y in ipairs(o:Children()) do if y==x then bul=i end end end end "
-        # OSC menüsündeki genel 'Enable Output' kapalıysa SendOSC 'Illegal property' veriyor (masada görüldü): satır bulununca da açılır
-        "if bul then MZO=bul pcall(function() o:Set('enableoutput','Yes') end) "
-        "Printf('MuzikAnaliz: OSC geri satiri '..bul..' -> '..ip..':'..pt..' (enable output '..G(o,'enableoutput')..')') end end)")
+        # SendOSC, satırda 'Send Command' kapalıysa 'Illegal property' veriyor (masada görüldü, 4.12.2026; Send=Yes yetmiyor).
+        # Genel 'Enable Output' da açılır. Satır bulununca her bağlantıda ikisi de açılır.
+        "if bul then MZO=bul local y=o:Children()[bul] W(y,'sendcommand',{true,'Yes','1'}) pcall(function() o:Set('enableoutput','Yes') end) "
+        "Printf('MuzikAnaliz: OSC geri satiri '..bul..' -> '..ip..':'..pt..' (send command '..G(y,'sendcommand')..', enable output '..G(o,'enableoutput')..')') end end)")
 
 
 def osc_hazirla(baglanti, dinle_port):
