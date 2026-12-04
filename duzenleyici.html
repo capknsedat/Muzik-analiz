@@ -1344,8 +1344,15 @@ function yeniCueYap(s,e){try{snapshot()}catch(_){return}
 function gopAraCue(s,e){
     const nc=s.tur==='gop'?Math.max(1,+s.cue_sayisi||(s.cueler&&s.cueler.length)||4):1,bas=s.olaylar.filter(o=>o!==e&&o.bas<e.bas&&(!o.ek||o.ek.tus==='Go+'||o.ek.tus==='Top')).length;
     const onc=s.olaylar.filter(o=>o!==e&&o.bas<e.bas).pop(),k=s.tur==='top'?1:s.gop_mod==='dongu'?(onc?(onc.ek&&onc.ek.no?+onc.ek.no:+onc.cue||0):0):(bas?((bas-1)%nc)+1:0),dolu=new Set(s.olaylar.filter(o=>o.ek&&o.ek.no).map(o=>+(+o.ek.no).toFixed(3)));
-    let no=null;for(const d of [.1,.2,.3,.4,.5,.6,.7,.8,.9,.15,.25,.35,.45,.55,.65,.75,.85,.95])/* MArkers gibi: 1 ile 2 arası 1.1, sonra 1.2 */{const n=+(k+d).toFixed(3);if(!dolu.has(n)){no=n;break}}
-    if(no==null)no=+(k+.99).toFixed(3);const ad=(e.ek&&e.ek.ad&&!/ Y$/.test(e.ek.ad)?e.ek.ad:s.ad+' '+no);
+    /* numara zamandaki yerine göre: öncekinin numarasıyla sonrakinin arası (1.1 ile 1.2 arasına konan 1.15 olur, 1.3 değil),
+       sequence'te de cue'lar timecode'daki sırayla dizilir. Sona eklenince MArkers gibi 0.1 adım: 1.1, 1.2, 1.3 */
+    const noOf=o=>o&&o.ek&&o.ek.no!=null?+o.ek.no:null,sn=s.olaylar.find(o=>o!==e&&o.bas>e.bas);
+    let a=noOf(onc);if(a==null||a<k||a>=k+1)a=k;let b=noOf(sn);if(b==null||b<=a||b>k+1)b=k+1;
+    const bos=v=>v>a+1e-9&&v<b-1e-9&&!dolu.has(v);let no=null;
+    for(let v=+(Math.floor(a*10+1e-6)/10+.1).toFixed(3);v<b-1e-9&&no==null;v=+(v+.1).toFixed(3))if(bos(v))no=v;
+    for(const st of [.05,.01,.005,.001]){if(no!=null)break;const m=+(Math.round(((a+b)/2)/st)*st).toFixed(3);if(bos(m)){no=m;break}
+      for(let v=+(Math.ceil((a+1e-9)/st)*st).toFixed(3);v<b-1e-9;v=+(v+st).toFixed(3))if(bos(v)){no=v;break}}
+    if(no==null)no=+(k+.999).toFixed(3);const ad=(e.ek&&e.ek.ad&&!/ Y$/.test(e.ek.ad)?e.ek.ad:s.ad+' '+no);
     e.ek={...(e.ek||{}),g:'e',k:1,no,ad,tus:'Goto'};e.ad=ad;dirty=true;insp();draw();msg(`Ayrı cue oldu: ${ad} (cue ${no}, sonraki Go+ ${k+1>nc?1:k+1}'den devam)`,2600)}
 function addAt(ln,t,secili){if(ln.elle){elleEkle({L:ln,t0:+t.toFixed(3),t1:null});return ln.olaylar.find(o=>o.bas===+t.toFixed(3))}snapshot();const per=60/D.bpm;t=+t.toFixed(3);
   const len=ln.tur==='flash'||ln.tur==='swap'||ln.tur==='cuecue'?per/4:(ln.tur==='temp'||ln.tur==='toggle'?per*4:0);

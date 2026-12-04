@@ -207,6 +207,7 @@ Değişen: analiz setlist çalarken en düşük öncelikte, çekirdek sınırlı
 - Update: bir cue'nun yeri / saniyesi değişince bütün satır değil, yalnız değişen timecode olayı yerinde düzeltilir (olay sayısı değiştiyse satır eskisi gibi baştan yazılır).
 - Timeline: fare tekeri Ctrl'siz de imlecin altına zoom yapar (ileri yakın, geri uzak). Alt+teker aşağı yukarı, Shift+teker yana kaydırır.
 - Olay kutusu: tıklayınca / cue eklenince açılmaz, vuruşa çift tıklayınca açılır. Sil · Tamam (kaydet, Enter) · Kapat (kaydetmeden, Esc).
+- Go+ şeritte araya konan cue numarası zamandaki yerine göre: 1.1 ile 1.2 arasına konan 1.15 olur (eskiden 1.3), sequence'te de sırası timecode'la aynı.
 
 ## v7.0 iki (2 Aralık, `274e3c2`)
 
