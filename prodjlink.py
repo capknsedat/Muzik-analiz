@@ -158,7 +158,7 @@ class DJLink:
                 b = dbserver.parca_bilgi(ip, self._soran_no(), kaynak_no, slot, parca, tip)
                 self.bilgi[anahtar] = dict(b, t=time.monotonic())
                 g = self.goruldu.setdefault(anahtar, {})
-                if b.get("sure") and not g.get("uzunluk"):
+                if b.get("sure"):  # çalardaki gerçek süre: eski / tahmini değerin üstüne yazılır
                     g["uzunluk"] = b["sure"]
             except Exception as e:
                 self.bilgi[anahtar] = {"hata": f"{type(e).__name__}: {e}"[:120], "t": time.monotonic()}
@@ -207,7 +207,8 @@ class DJLink:
     def esle(self, anahtar, analiz, ad, ofs=0):
         with self.kilit:
             if analiz or ad:
-                self.ayar["esle"][anahtar] = {"analiz": analiz or "", "ad": ad or "", "ofs": int(ofs or 0)}
+                dj = (self.bilgi.get(anahtar) or {}).get("ad") or ""
+                self.ayar["esle"][anahtar] = {"analiz": analiz or "", "ad": ad or "", "ofs": int(ofs or 0), "dj": dj}
             else:
                 self.ayar["esle"].pop(anahtar, None)
         self.kaydet()
@@ -333,6 +334,9 @@ class DJLink:
                 yeni = f"{p['kaynak_no']}:{p['slot']}:{p['parca']}" if p["parca"] else ""
                 if yeni != c["anahtar"]:  # parça değişti: eski parçanın süresi / konumu yenisine geçmesin
                     c["uzunluk"], c["konum_ms"] = None, None
+                    if yeni:  # yeni yükleme: aynı slot / numarada başka USB'nin parçası olabilir, bilgi ve süre tazelenir
+                        self.bilgi.pop(yeni, None)
+                        (self.goruldu.get(yeni) or {}).pop("uzunluk", None)
                 c["anahtar"] = yeni
                 if c["anahtar"]:
                     self._bilgi_iste(c["anahtar"], p["kaynak_no"], p["slot"], p["tip"] or 1, p["parca"])
@@ -383,9 +387,19 @@ class DJLink:
             v = self._vurus_cache[analiz] = (time.monotonic(), [float(x) for x in b])
         return v[1]
 
+    def _esle_al(self, anahtar):
+        """Eşleme; çalardaki parça adı eşlemedeki adla tutmuyorsa (aynı numarada başka USB'nin parçası) None."""
+        e = self.ayar["esle"].get(anahtar)
+        if not e:
+            return None
+        simdi = _sade((self.bilgi.get(anahtar) or {}).get("ad"))
+        if e.get("dj") and simdi and _sade(e["dj"]) != simdi:
+            return None
+        return e
+
     def sarki_bul(self, anahtar, parcalar):
         """Parçanın eşlendiği setlist şarkısının sırası ya da None."""
-        e = self.ayar["esle"].get(anahtar)
+        e = self._esle_al(anahtar)
         if not e:
             return None
         for i, it in enumerate(parcalar):
@@ -399,7 +413,7 @@ class DJLink:
     def oto_esle(self, parcalar):
         """Eşlenmemiş görülen parçalar: adı tutan tek şarkı ya da süresi + BPM'i tutan tek şarkı varsa kendiliğinden eşle."""
         for k, g in list(self.goruldu.items()):
-            if k in self.ayar["esle"]:
+            if self._esle_al(k):
                 continue
             ad = _sade((self.bilgi.get(k) or {}).get("ad"))
             if ad:

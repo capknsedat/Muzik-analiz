@@ -1062,6 +1062,25 @@ def ma3_efekt_post(h, kind, job, fp, j):
             return h.send(400, json.dumps({"hata": "Ana cihaz bulunamadı (MA3'ten al ile yeniden çek)"}, ensure_ascii=False))
         bg.komutlar(kl, ara=0.05)
         return h.send(200, json.dumps({"adet": len(kl), "adres": hedef}, ensure_ascii=False))
+    if islem == "sahne_kur":  # Sahne Kur: otomatik group + renk preset'leri (sequence / cue'ya hiçbir şey yazmaz)
+        import sahne_kur
+        try:
+            rig = json.load(open(_rig_yol(), encoding="utf-8"))
+        except Exception:
+            rig = {}
+        sec = {str(x) for x in j.get("gruplar") or []}
+        gl = [g for g in rig.get("gruplar") or [] if str(g.get("no")) in sec]
+        if not gl:
+            return h.send(400, json.dumps({"hata": "Grup seçilmedi (MA3'ten al ile grupları çek, sonra seç)"}, ensure_ascii=False))
+        kl, ng = sahne_kur.grup_komutlari(gl, set(j.get("varyant") or []), int(j.get("grup_no") or 101))
+        kr, nr = sahne_kur.renk_komutlari(gl, rig.get("tipler") or {}, bool(j.get("rgb")), bool(j.get("teker")),
+                                          int(j.get("preset_no") or 101))
+        if not kl and not kr:
+            return h.send(400, json.dumps({"hata": "Yapılacak bir şey yok: seçili gruplarda FID'li fikstür ya da renk özelliği bulunamadı"},
+                                          ensure_ascii=False))
+        bg.komutlar(kl + kr, ara=0.05)
+        return h.send(200, json.dumps({"grup": ng, "rgb": nr["rgb"], "teker": nr["teker"], "adet": len(kl + kr), "adres": hedef},
+                                      ensure_ascii=False))
     if islem == "hucre_grup":  # tipe göre: ana cihazlardan hücre grubu (grid tek satır) boş bir gruba yazılır
         sec = str(j.get("sec") or "").strip()
         if not re.fullmatch(r"[0-9. +Thru]+", sec):

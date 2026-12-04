@@ -81,9 +81,25 @@ def _basepack(H):
                                    "s": [[[float(a), 100.0, 100.0]], [[float(b), 100.0, 100.0]]]}
 
 
+def _sedat_paketi(H, imza):
+    """sedat'ın MA3 efekt paketi (sedat_paket.py, 4 Aralık). Anahtar sp_ ile başlar; galeride "Sedat paketi" grubunda,
+    diğerleri gibi sertlik (Soft / Mid / Hard), step sayısı ve vuruşa göre sıralı. Adımları birebir aynı olan tekrarlar alınmaz."""
+    try:
+        from sedat_paket import PAKET
+    except ImportError:
+        return
+    for k, fx in PAKET.items():
+        im = (fx["kat"], tuple(fx["a"]), str(fx["s"]), float(fx["m"]))
+        if k in H or im in imza:
+            continue
+        imza.add(im)
+        H[k] = {a: b for a, b in fx.items() if a != "kaynak"}
+
+
 def ekle(H):
     _basepack(H)
     imza = {(v["kat"], tuple(v.get("a", [])), str(v.get("s")), float(v.get("m", 0))) for v in H.values() if "s" in v}
+    _sedat_paketi(H, imza)
 
     def koy(k, fx):
         im = (fx["kat"], tuple(fx["a"]), str(fx["s"]), float(fx["m"]))
