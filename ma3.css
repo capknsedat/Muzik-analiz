@@ -2,7 +2,7 @@
 /* grandMA3 görünümü: tüm sayfalar (ana sayfa, düzenleyici, canlı mod, video) bu dosyayı en son yükler.
    Renkler timecode PNG'si (tc_gorsel.py) ile aynı. */
 :root{
-  --bg:#000;--panel:#111;--line:#2c2c2c;--tx:#ebebeb;--mut:#a5a5a5;--acc:#e2be3c;--ok:#3cdc3c;--err:#e04040;--warn:#e2be3c;
+  --bg:#000;--panel:#111;--line:#2c2c2c;--tx:#ebebeb;--mut:#bdbdbd;--acc:#e2be3c;--ok:#3cdc3c;--err:#e04040;--warn:#e2be3c;
   --ma-title:#5e5e5e;--ma-box:#3a3a3a;--ma-box2:#4e4e4e;--ma-head:#282828;--ma-cell:#1e1e1e;--ma-sep:#0c0c0c;
   --ma-gold:#e2be3c;--ma-green:#28ff28;--ma-navy:#0e165c;--ma-font:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;--ma-mono:"JetBrains Mono",Consolas,ui-monospace,monospace;
 }
@@ -22,17 +22,17 @@ input[type=checkbox]{accent-color:var(--ma-gold)}
 a{color:var(--ma-gold)}
 /* pencere: başlık çubuğu + koyu gövde */
 .mawin{background:var(--panel);border:1px solid #2a2a2a;border-radius:2px;display:flex;flex-direction:column;min-width:0}
-.mawin>.mt{background:linear-gradient(#6a6a6a,#555);color:#fff;font:600 13px/1 var(--ma-font);padding:6px 10px;display:flex;align-items:center;gap:10px;
+.mawin>.mt{background:linear-gradient(#6a6a6a,#555);color:#fff;font:600 14px/1 var(--ma-font);padding:6px 10px;display:flex;align-items:center;gap:10px;
   border-bottom:1px solid #000;letter-spacing:.2px;min-height:28px}
 .mawin>.mt .sp{flex:1}.mawin>.mt small{font-weight:400;color:#ddd}
-.mawin>.mt button{padding:2px 9px;font-size:12px}
+.mawin>.mt button{padding:2px 9px;font-size:13px}
 .mawin>.mb{padding:10px;flex:1;min-height:0}
 /* MA logosu */
 .malogo{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none;width:30px;height:24px;background:#000;border:1px solid #444;border-radius:3px;
-  font:800 13px/1 var(--ma-font);color:#fff;letter-spacing:-.5px}
+  font:800 14px/1 var(--ma-font);color:#fff;letter-spacing:-.5px}
 .malogo i{font-style:normal;color:var(--ma-gold)}
 /* MA sheet tablosu (sequence sheet) */
-table.sheet{border-collapse:collapse;width:100%;font-size:13px}
+table.sheet{border-collapse:collapse;width:100%;font-size:14px}
 table.sheet th{background:var(--ma-head);color:#cfcfcf;font-weight:600;text-align:left;padding:5px 7px;border:1px solid var(--ma-sep)}
 table.sheet td{background:var(--ma-cell);padding:4px 7px;border:1px solid var(--ma-sep);vertical-align:middle}
 table.sheet tr.cur td{background:#2e2a12;color:var(--ma-gold)}
