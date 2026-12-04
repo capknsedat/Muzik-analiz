@@ -997,6 +997,20 @@ def ma3_efekt_post(h, kind, job, fp, j):
             return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
         _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
         return h.send(200, json.dumps({"ozet": f"preset 21.{int(j.get('no') or 101)}'den ilk boş numaraya" + (" ⚠ " + gnot if gnot else ""), "adet": len(kl)}, ensure_ascii=False))
+    if kind == "efekt" and islem == "kinetik_live":  # Kinetik Live: seçili bölüm programmer'a phaser olarak (timecode yok)
+        import kinetik
+        import serit
+        data = serit.yukle(fp)
+        K = dict(data.get("kinetik") or {}, _bpm=float(data.get("bpm") or 120))
+        s = j.get("ayar") or (K.get("bolum") or {}).get(str(j.get("bolum") or ""))
+        if not s:
+            return h.send(400, json.dumps({"hata": "bu bölüme kinetik şekil verilmemiş"}, ensure_ascii=False))
+        try:
+            kl, ozet = kinetik.programmer_komutlari(K, s)
+        except (ValueError, TypeError) as e:
+            return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        return h.send(200, json.dumps({"ozet": ", ".join(ozet) + (" ⚠ " + gnot if gnot else ""), "adet": len(kl)}, ensure_ascii=False))
     if kind == "efekt" and islem == "kinetik":  # Kinetik: bölüm bölüm şekil -> sequence cue'ları + timecode track
         import kinetik
         import serit

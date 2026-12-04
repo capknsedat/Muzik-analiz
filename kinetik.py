@@ -693,3 +693,58 @@ def preset_komutlari(K, s, no=101, ad="", havuz=21):
                       f"Printf('MuzikAnaliz: kinetik preset {int(havuz)}.'..n..' {a}')"))
     out.append("ClearAll")
     return out
+
+
+def programmer_komutlari(K, s, sinir=1400):
+    """Live: seçili bölümün şekli / hareketi MA3 programmer'ına phaser olarak (timecode ve sequence YOK).
+    Hareket N adım (kanat / dalga / dön / nefes / step 4, kaydır / döndür 8, video her kare); her adımda fikstür başına
+    değerler, adımlar arası Transition 100 (step hareketinde 0). Hız Speed Hz: bir tur = BPM'e göre tempo.
+    Kullanıcı beğenince MA3'te istediği yere Store eder. Kontrol / enable kanalı yazılmaz. Dönüş: (komutlar, özet)."""
+    import ma3_canli as M
+    K = dict(K)
+    if not K.get("es") or not K.get("sira"):
+        raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
+    K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}
+    K.setdefault("_bpm", 120)
+    adlar = list(K["es"].keys())
+    kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
+    vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    hareket = s.get("hareket") not in (None, "yok")
+    R = s.get("resim") if s.get("sekil") == "resim" else None
+    video = bool(R and len(R.get("kareler") or []) > 1)
+    tur = 60.0 / float(K["_bpm"]) * float(s.get("tempo") or 1)
+    if video:
+        N, adim = min(48, len(R["kareler"])), 1.0 / max(0.25, float(R.get("fps") or 2))
+    elif hareket:
+        N = 8 if s.get("hareket") in ("kaydir", "dondur") else 4
+        adim = tur / N
+    else:
+        N, adim = 1, 0.0
+    ozet = []
+    dl = [_degerler(K, s, n * adim) for n in range(N)]
+    if N > 1:
+        en_yavas = max(gecis_suresi([w for _, _, ws in dl[n] for w in ws], [w for _, _, ws in dl[(n + 1) % N] for w in ws], kr, vmax, amax) for n in range(N))
+        if en_yavas > adim + 1e-6:
+            ozet.append(f"⚠ motor sınırı: bir tur {adim * N:.1f} yerine {en_yavas * N:.1f} sn")
+            adim = en_yavas
+    grup = str(K.get("grup") or "").strip()
+    sec = f"Group {grup}" if grup.replace(".", "").isdigit() else None
+    if not sec:  # group yoksa fikstürler tek tek
+        sec = "Fixture " + " + ".join(str(f) for f in K["sira"])
+    out = ["ClearAll"]
+    gecis = 0 if s.get("hareket") == "step" else 100
+    for n, d in enumerate(dl, 1):
+        if N > 1:
+            out.append(f"Step {n}")
+        out += _deger_komutlari(adlar, d, sinir)
+        if N > 1:
+            out += [sec] + [f'Attribute "{a}" At Transition {gecis}' for a in adlar if K["es"][a] != "hiz"] + ["ClearSelection"]
+    if N > 1:
+        hz = 1.0 / max(0.05, adim * N)
+        out += [sec] + [f'Attribute "{a}" At Speed Hz {hz:.3f}' for a in adlar if K["es"][a] != "hiz"] + ["Step 1"]
+        ozet.insert(0, f"programmer'da {N} adımlı phaser, bir tur {adim * N:.2f} sn")
+    else:
+        out.append(sec)
+        ozet.insert(0, "programmer'da durağan şekil")
+    ozet.append("beğenince MA3'te istediğin yere Store et")
+    return out, ozet
