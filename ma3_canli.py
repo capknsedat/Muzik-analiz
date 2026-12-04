@@ -120,15 +120,21 @@ def _komutlar_onayli_kilitli(baglanti, liste, dinle_port, osc_satir, ara, grup, 
                 pass
 
 
+def _gruplu_onaysiz(baglanti, liste, ara, grup, log):
+    """Onaysız gönderim, ama gruplar halinde: MA3 ekranındaki sayaç her grupta ilerler (onay gelmeyince sayaç 0'da kalıp
+    30 sn sonra yanlışlıkla 'GONDERIM YARIDA KALDI' yazıyordu, komutlar ise gidiyordu)."""
+    for i in range(0, len(liste), grup):
+        baglanti.komutlar(liste[i:i + grup], ara=ara, log=log)
+        ILERLEME["n"] = min(len(liste), i + grup)
+        _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
+    return len(liste)
+
+
 def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, bekle, log):
     if not liste:
         return 0, ""
     if yerel:  # aynı bilgisayar: paket kaybolmuyor, onaysız; MA3 çubuğu her grupta ilerler
-        for i in range(0, len(liste), grup):
-            baglanti.komutlar(liste[i:i + grup], ara=ara, log=log)
-            ILERLEME["n"] = min(len(liste), i + grup)
-            _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
-        return len(liste), ""
+        return _gruplu_onaysiz(baglanti, liste, ara, grup, log), ""
     osc_hazirla(baglanti, dinle_port)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -136,7 +142,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
         s.bind(("0.0.0.0", int(dinle_port)))
     except OSError:
         s.close()
-        return baglanti.komutlar(liste, ara=max(ara, 0.12), log=log), f"{dinle_port} portu dinlenemedi: onaysız ve yavaş gönderildi"
+        return _gruplu_onaysiz(baglanti, liste, max(ara, 0.12), grup, log), f"{dinle_port} portu dinlenemedi: onaysız ve yavaş gönderildi"
     s.settimeout(0.25)
     sayac = [0]
 
@@ -159,7 +165,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
 
     try:
         if not (onay(2.0) or onay(2.0) or onay(3.0)):  # kayıplı ağda ilk soru da kaybolabilir: 3 kez sorulur. MA3'te geri OSC satırı (Send açık, bu bilgisayarın IP'si, 8001) yoksa onay hiç gelmez
-            return baglanti.komutlar(liste, ara=max(ara, 0.12), log=log), \
+            return _gruplu_onaysiz(baglanti, liste, max(ara, 0.12), grup, log), \
                 "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send açık satır yok?): onaysız ve yavaş gönderildi, eksik cue olabilir"
         ILERLEME["onayli"] = True
         # Her paket onayı KENDİ İÇİNDE taşır: komutlar + en sonda SendOSC ack tek UDP paketinde (Lua) gider.
