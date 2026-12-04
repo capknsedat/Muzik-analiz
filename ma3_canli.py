@@ -166,7 +166,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
     try:
         if not (onay(2.0) or onay(2.0) or onay(3.0)):  # kayıplı ağda ilk soru da kaybolabilir: 3 kez sorulur. MA3'te geri OSC satırı (Send açık, bu bilgisayarın IP'si, 8001) yoksa onay hiç gelmez
             return _gruplu_onaysiz(baglanti, liste, max(ara, 0.12), grup, log), \
-                "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send açık satır yok?): onaysız ve yavaş gönderildi, eksik cue olabilir"
+                "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send + Send Command açık satır yok, Enable Output kapalı?): onaysız ve yavaş gönderildi, eksik cue olabilir"
         ILERLEME["onayli"] = True
         # Her paket onayı KENDİ İÇİNDE taşır: komutlar + en sonda SendOSC ack tek UDP paketinde (Lua) gider.
         # Eskiden 12 komut ayrı ayrı, onay ayrı paketti: arada kaybolan komut fark edilmiyordu (onay gelince grup tamam sayılıyordu).
@@ -459,7 +459,7 @@ def baglanti_testi(baglanti, dinle_port=8001, osc_satir=2, sure=3.0):
         return True, "masa cevap verdi"
     if yerel:
         return False, "masadan cevap gelmedi: onPC açık mı, In & Out > OSC'de 8000 Receive Command satırı var mı"
-    return False, ("komut gitti ama cevap gelmedi: MA3 In & Out > OSC'de bu bilgisayarın IP'sine 8001 Send satırı yok mu?"
+    return False, ("komut gitti ama cevap gelmedi: MA3 In & Out > OSC'de bu bilgisayarın IP'sine 8001 Send + Send Command açık satır yok mu, Enable Output kapalı mı?"
                    if dinliyor else f"{dinle_port} portu dinlenemedi")
 
 
@@ -1795,7 +1795,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
     SON_TIP.update({k: dict(v, yetenek=yetenek(v["ozellik"])) for k, v in tipler.items()})
     out = rig_tamamla(list(gruplar.values()), tipler)
     if son is None and not out:
-        return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send açık mı, IP bu bilgisayar mı, "
+        return [], (f"Konsoldan cevap gelmedi. MA3 > In & Out > OSC: {osc_satir}. satırda Send ve Send Command açık mı, Enable Output açık mı, IP bu bilgisayar mı, "
                     f"port {dinle_port} mi? (Ayrıca bilgisayarın güvenlik duvarı UDP {dinle_port}'e izin vermeli.)"), []
     if son and son.startswith("hata"):
         return out, "Konsolda hata: " + son[5:], presetler
