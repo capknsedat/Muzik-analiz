@@ -716,7 +716,7 @@ def programmer_komutlari(K, s, sinir=1400):
     if video:
         N, adim = min(48, len(R["kareler"])), 1.0 / max(0.25, float(R.get("fps") or 2))
     elif hareket:
-        N = 8 if s.get("hareket") in ("kaydir", "dondur") else 4
+        N = 4 if s.get("hareket") == "step" else 8  # 4 adımda dalga baklava gibi köşeli kalıyordu; 8 adım önizlemeye yakın
         adim = tur / N
     else:
         N, adim = 1, 0.0
