@@ -2364,7 +2364,7 @@ $('#ef_gonder').onclick=efGonder;
 /* LIVE açıkken MA3 ekranında '<kullanıcı> bağlı, konsola dokunmayın' çubuğu; LIVE kapanınca / ekran kapanınca / sayfa kapanınca kalkar */
 let UYARI_SON=false;/* efekt LIVE ya da timecode Live açıksa kutu durur, ikisi de kapanınca kalkar */
 const efUyari=()=>{const ac=!!(($('#ef_live')&&$('#ef_live').checked)||($('#canli')&&$('#canli').checked)||(typeof KN!=='undefined'&&KN&&KN.live));if(ac===UYARI_SON)return;UYARI_SON=ac;efPost('efekt',{islem:'uyari',ac}).catch(()=>{})};
-$('#ef_live').onchange=()=>{const on=$('#ef_live').checked;$('#ef_livel').classList.toggle('on',on);efUyari();if(on)efGonder()};
+$('#ef_live').onchange=()=>{const on=$('#ef_live').checked;$('#ef_livel').classList.toggle('on',on);efUyari();if(on){if(KN.acik)knLive(true);else efGonder()}try{if(KN.acik)knPanel()}catch(_){}};
 window.addEventListener('beforeunload',()=>{if(UYARI_SON)try{fetch('/api/efekt/'+JID,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({islem:'uyari',ac:false})})}catch(_){}});
 $('#ef_temizle').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'temizle'});if(ok)EF.bos=true;efLog(ok?'ClearAll gönderildi (önizleme de karardı; gönderince ya da bir şey değiştirince yeniden oynar)':(j.hata||'hata'))};
 $('#ef_preset').onclick=async()=>{const {ok,j}=await efPost('efekt',{islem:'preset',tur:$('#ef_ptur').value,no:+$('#ef_pno').value,ad:$('#ef_pad').value||$('#ef_bolum').value});
@@ -3461,6 +3461,8 @@ function cwEkrCiz(){const e=cwq('#cw_ekr');if(!e)return;e.innerHTML=CW.gec.lengt
 setTimeout(cwEkrCiz,0);
 // ---- Kinetik: winch'e asılı RGB toplar / 3 winch'li aynalar (onaylı kinetik taslağı). Şekil exe'de hesaplanır (kinetik.py ile aynı formüller) ----
 const KN={sec:null,t0:performance.now(),acik:false,raf:0,gor:'3d'};
+/* LIVE tek: Konsol'un üstündeki LIVE açıksa kinetik de programmer'a canlı gider (ayrı kinetik Live düğmesi yok) */
+Object.defineProperty(KN,'live',{get:()=>!!($('#ef_live')&&$('#ef_live').checked),set:()=>{}});
 const KN_SEKIL={duz:'Düz',dalga:'Dalga',kure:'Küre',spiral:'Spiral',piramit:'Piramit',kus:'Kuş',egik:'Eğik düzlem',kivrim:'Kıvrım',resim:'Resim / video'};
 const KN_HAREKET={yok:'Sabit',kanat:'Kanat çırp',dalga:'Dalga akar',don:'Dön',nefes:'Nefes',step:'Step',kaydir:'Kaydır',dondur:'Döndür'};
 function knVars(){D.kinetik=D.kinetik||{};const k=D.kinetik;
@@ -3614,11 +3616,10 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    <div class="row">${s.renkler.map((c,i)=>`<input type="color" data-rk="${i}" value="${q(c)}">`).join('')}${s.renk_mod==='serit'?`<button id="kn_r_ek" title="Şerit ekle">+</button>${s.renkler.length>1?'<button id="kn_r_sil" title="Son şeridi çıkar">−</button>':''}`:''}</div>
    ${s.renk_mod==='serit'?`<div class="row"><label>Şeritler</label><span class="seg"><button data-sy="x" class="${s.serit_yon!=='y'?'on':''}">Soldan sağa</button><button data-sy="y" class="${s.serit_yon==='y'?'on':''}">Arkadan öne</button></span></div>`:''}
    <h4>Gönderim</h4><div class="tag" style="line-height:1.5"><b>Live → programmer:</b> seçili bölüm MA3 programmer'ına phaser olarak gider, her değişiklikte tazelenir; beğenince masada istediğin yere Store et (timecode / sequence yazılmaz).<br><b>MA3'e gönder (timecode):</b> her bölüm bir giriş cue'su (geçiş süresiyle), hareket 4 cue'yla döner (çeyrek turda bir; kaydır / döndür 8, video her kare bir cue), hepsi timecode'a bağlanır. Motor sınırını aşan hareket gönderirken uyarılır.</div>
-   <div class="row" style="margin-top:8px"><button id="kn_live" class="${KN.live?'on':''}" title="Live: seçili bölümün şekli / hareketi MA3 programmer'ına phaser olarak gider (timecode ve sequence yazılmaz). Her değişiklikte tazelenir. Beğenince MA3'te istediğin yere Store et.">${KN.live?'● Live (programmer)':'Live → programmer'}</button><button id="kn_kop" title="Bu bölümün ayarını bütün bölümlere kopyala">Hepsine kopyala</button><button id="kn_gon" class="main" title="Bütün bölümler sequence cue'ları + timecode olarak">MA3'e gönder (timecode)</button></div>
+   <div class="row" style="margin-top:8px"><span class="mut" style="font-size:12px;align-self:center">${KN.live?'● LIVE açık: her değişiklik programmer\'a gider':'Üstteki LIVE açıkken her değişiklik programmer\'a gider'}</span><button id="kn_kop" title="Bu bölümün ayarını bütün bölümlere kopyala">Hepsine kopyala</button><button id="kn_gon" class="main" title="Bütün bölümler sequence cue'ları + timecode olarak">MA3'e gönder (timecode)</button></div>
    <div class="row" style="margin-top:6px;align-items:center;gap:6px"><span class="mut" style="font-size:12px">All preset 21.</span><input id="kn_pno" type="number" min="1" step="1" value="${KN.pno||1}" style="width:56px"><input id="kn_pad" value="${(knS().ad||KN.sec||'Kinetik').toString().replace(/"/g,'')}" style="width:130px" placeholder="ad"><button id="kn_pre" class="main" title="Bu bölümün şekli / hareketi programmer'a kurulur ve MA3'te All preset 21.x'e kaydedilir (varsa üstüne). Sonra masada istediğin cue'ya çağırırsın">⤓ All preset'e kaydet</button></div></div>`;
   const ch=(f)=>{try{snapshot()}catch(_){}f();dirty=true;knPanel();if(KN.live)knLive()};
   el.querySelector('#kn_pre').onclick=knPreset;
-  el.querySelector('#kn_live').onclick=()=>{KN.live=!KN.live;try{efUyari()}catch(_){}knPanel();if(KN.live)knLive(true);else msg('Kinetik Live kapandı: programmer\'daki değerler MA3\'te kalır (Clear ile temizle)',4000)};
   el.querySelector('#kn_grup').onchange=e=>ch(()=>{k.grup=e.target.value;const G=(EF.rig||[]).find(g=>String(g.no)===k.grup);if(G){const f=G.fikstur||[];k.tip=(f[0]||{}).tip||k.tip;const iz=knIzgara(f);if(iz){k.sutun=iz.sutun;k.satir=iz.satir;k.aralik=iz.aralik;k.sira=iz.sira}knTipEs(k)}});
   el.querySelector('#kn_tip').onchange=e=>ch(()=>{k.tip=e.target.value;knTipEs(k)});
   el.querySelectorAll('[data-ne]').forEach(b=>b.onclick=()=>ch(()=>k.nesne=b.dataset.ne));
