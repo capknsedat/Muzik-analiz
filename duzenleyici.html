@@ -379,6 +379,14 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #stp .st_rk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px}#stp .st_rkp{max-height:180px;overflow:auto;background:#0f1114;border:1px solid #2a2d34;padding:6px;font-size:11px;margin:6px 0 0;white-space:pre}
 #stp .st_bos{display:flex;flex-direction:column;align-items:center;gap:10px;padding:60px 0;font-size:15px}
 #stp .st_tab{display:flex;gap:2px;margin-right:8px}#stp .st_tab button{font-size:12px;padding:4px 10px;background:#1d2026;border:1px solid #2a2d34;color:#aeb3bd}#stp .st_tab button.on{background:#e2be3c !important;color:#111 !important;border-color:#e2be3c !important}
+
+#sq .sqint{font-size:13px;margin:0 0 10px;color:#cfd3da}#sq .sqe{margin-bottom:12px}#sq .sqeb{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px;letter-spacing:.04em;color:#aeb3bd;text-transform:uppercase;margin-bottom:4px}
+#sq .sqeb i{width:10px;height:10px;border-radius:3px}#sq .sqeb .mut{font-weight:400;text-transform:none;letter-spacing:0}
+#sq .sqm{border:1px solid #262930;border-radius:6px;padding:7px 10px;margin-bottom:4px;background:#17191d}#sq .sqm.ok{border-color:#2f5d3a}
+#sq .sqm1{display:flex;align-items:center;gap:10px;font-size:13px}#sq .sqm1 b{min-width:72px}#sq .sqm1 .mut{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sq .sqsag{margin-left:auto;display:flex;gap:6px;align-items:center;flex:none}#sq .sqok{color:#7fe08a;font-size:12px}
+#sq .sqay{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#8a8f99}#sq .sqay input,#sq .sqay select{margin-left:4px}#sq .sqay .f_seq{width:120px}#sq .sqay .f_cue{width:50px}
+#sq .sqkg{font-size:12px;color:#8a8f99;margin-top:8px}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -451,7 +459,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
   <div class="note" id="vs_not"></div>
   <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button id="vs_ok" class="main">Ata</button><button id="vs_solo" title="Döngüde dinle: yalnız bunu bulan kanal (ör. kick) çalar. Bitince başa döner, tekrar bas: dur">🎧 Solo dinle</button><button id="vs_dinle" title="Döngüde dinle: parçanın bu kısmı bütün kanallarla çalar. Bitince başa döner (sonrası çalmaz), tekrar bas: dur">🔁 Dinle</button><span style="flex:1"></span><button id="vs_geri" title="Bu şeridi MA3'e gitmeyen 'exe'nin buldukları' katına geri koy">Bulgulara geri</button><button id="vs_sil">Sil</button><button id="vs_x">Kapat</button></div>
 </div>
-<div id="sq"><header><b>Bloklar</b><span class="mut" style="font-size:12px">dinle, karar ver: sequence, cue, tuş</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
+<div id="sq"><header><b>Tekrar eden parçalar</b><span class="mut" style="font-size:12px">riff, desen, break</span><button id="sqx" style="margin-left:auto">Kapat</button></header>
   <div class="body" id="sqbody"></div></div>
 <div id="ef"><header><b>Konsol</b><span class="mut" style="font-size:12px">masaya canlı bağlı: grupları / layoutları okur, programmer'a yazar, kaydetmeyi masadan yaparsın</span><button id="ef_cwb" style="margin-left:auto" title="Command wing: tuşlarla MA3 komut satırı (Please gönderir)">⌨ Command wing</button><button id="efx">Kapat</button></header>
   <div id="ef_tlw"><button id="ef_cal" class="main" title="Müziği çal / durdur (Boşluk)">▶ Çal</button><span id="ef_zm">0:00.000</span><button id="ef_vid" title="Video penceresi (müzikle senkron)">🎬 Video</button><canvas id="ef_tl" title="Tıkla: müziğin o yerine git"></canvas></div>
@@ -712,32 +720,39 @@ function blkRow(b){const f=blkForm(b),done=!!b.karar,n=(b.vuruslar||[]).length;
   <select class="f_tus">${['Temp','Flash','Swap','Goto','Go'].map(t=>`<option${t===f.tus?' selected':''}>${t}</option>`).join('')}</select>
   <select class="f_basis"><option value="kare"${f.basis==='kare'?' selected':''}>kare boyunca</option><option value="vurus"${f.basis==='vurus'?' selected':''}>her vuruşta</option></select></div>
   <div class="ctl" style="margin-top:6px">${(()=>{const on=DONGU&&DONGU.blok===b,ki=kanalOf(b);return `<button data-k="solo"${on&&DONGU.tip==='solo'?' class="main"':''}${ki>0?'':' disabled title="Bu bloğun ayrı kanalı yok"'}>${on&&DONGU.tip==='solo'?'■ Durdur':'🎧 Solo dinle'}</button><button data-k="dinle"${on&&DONGU.tip==='tam'?' class="main"':''}>${on&&DONGU.tip==='tam'?'■ Durdur':'🔁 Dinle'}</button>`})()}<button data-k="uygula" class="main">${done?'Güncelle':'Uygula'}</button>${done?'<button data-k="kaldir">Kaldır</button>':''}${b.elle?'<button data-k="sil">Bloğu sil</button>':''}</div></div>`}
+// Bloklar penceresi (sade): enstrüman başına tekrar eden motifler; her motif tek satır: Dinle + MA3'e al. Ayar (sequence, cue, tuş) ⚙ altında.
+let SQ_AC=null;
+function sqMotifAd(r){const m=/([A-Z])$/.exec(String(r||''));return m?'Motif '+m[1]:String(r||'')}
 function sqDraw(){
   const B=$('#sqbody');if(!D)return;brBuild();const BL=D.bloklar||[];
-  const img=`<a href="/dosya/${JID}/bloklar.png" target="_blank"><img src="/dosya/${JID}/bloklar.png?${BL.filter(b=>b.karar).length}" alt="bloklar haritası" onerror="this.parentNode.remove()"></a>`;
-  const intro=`<p class="mut" style="font-size:12.5px;margin:0 0 8px">Exe şarkıdaki riffleri, desenleri ve break'leri buldu; her biri bir <b>blok</b> (haritada kare). Bloğu <b>Dinle</b>, sonra karar ver: hangi <b>sequence</b>, kaç <b>cue</b>, hangi <b>tuş</b> (Temp, Flash, Swap, Goto, Go) ve <b>kare boyunca</b> mı <b>her vuruşta</b> mı. N cue + Temp/Flash/Swap seçersen sequence'a <i>Restart Mode = Next Cue</i> yazılır, her basış sıradaki cue'ya geçer. Kendi bloğunu yapmak için zaman çizelgesindeki blok satırında <b>Shift + sürükle</b>.</p>`;
-  const KG=D.kurgu?`<details style="margin-bottom:8px"><summary style="cursor:pointer"><b>Senaryo</b> <span class="mut" style="font-size:12px">(bölüm bölüm hangi sequence, hangi cue mantığı)</span></summary>${D.kurgu.hikaye.map(h=>`<p style="font-size:12px;margin:6px 0">${h}</p>`).join('')}</details>`:'';
-  const fl=`<div class="ctl" style="display:flex;gap:6px;margin-bottom:8px;align-items:center"><span class="mut" style="font-size:12px">Göster</span><select id="bfilt">${[['hepsi','Hepsi'],['bekleyen','Karar bekleyen'],['verilen','Karar verilen']].map(([k,v])=>`<option value="${k}"${k===BFILT?' selected':''}>${v}</option>`).join('')}</select><span class="mut" style="font-size:12px">${BL.filter(b=>b.karar).length}/${BL.length} blokta karar var</span></div>`;
-  const vis=b=>BFILT==='hepsi'||(BFILT==='verilen')===!!b.karar;
-  const groups={};BL.forEach(b=>{(groups[b.riff||b.ad]=groups[b.riff||b.ad]||[]).push(b)});
+  const motif={};BL.forEach(b=>{const k=b.riff||b.ad;(motif[k]=motif[k]||{ad:k,kaynak:b.kaynak||'',bl:[]}).bl.push(b)});
+  const enst={};Object.values(motif).forEach(m=>{const r=BR.find(x=>x.kaynak===m.kaynak)||{ad:m.ad==='Break'?'Break':m.ad==='Yoğun vuruş'?'Yoğun vuruş':'Genel',renk:'#adb5bd'};(enst[r.ad]=enst[r.ad]||{r,m:[]}).m.push(m)});
+  const satir=m=>{const n=m.bl.length,kd=m.bl.filter(b=>b.karar),bol=[...new Set(m.bl.map(b=>b.bolum).filter(Boolean))],f=blkForm(m.bl[0]),on=DONGU&&m.bl.includes(DONGU.blok),acik=SQ_AC===m.ad;
+    return `<div class="sqm${kd.length?' ok':''}" data-m="${esc(m.ad)}"><div class="sqm1"><b>${esc(m.ad==='Break'||m.ad==='Yoğun vuruş'?m.ad:sqMotifAd(m.ad))}</b><span class="mut">${n} kez${bol.length?' · '+esc(bol.slice(0,3).join(', '))+(bol.length>3?' …':''):''}</span>
+      <span class="sqsag"><button data-k="dinle"${on?' class="main"':''}>${on?'■ Durdur':'🔁 Dinle'}</button>
+      ${kd.length?`<span class="sqok" title="${esc((kd[0].karar||{}).seq||'')}">✓ MA3'te</span><button data-k="kaldir">Geri al</button>`:`<button data-k="al" class="main">MA3'e al</button>`}
+      <button data-k="ayar" title="Sequence, cue, tuş">⚙</button></span></div>
+      ${acik?`<div class="sqay"><label>Sequence <input class="f_seq" list="seqlist" value="${esc(f.seq)}"></label><label>Cue <input class="f_cue" type="number" min="1" max="32" value="${f.cue}"></label>
+        <label>Tuş <select class="f_tus">${['Temp','Flash','Swap','Goto','Go'].map(t=>`<option${t===f.tus?' selected':''}>${t}</option>`).join('')}</select></label>
+        <label>Basış <select class="f_basis"><option value="kare"${f.basis==='kare'?' selected':''}>parça boyunca</option><option value="vurus"${f.basis==='vurus'?' selected':''}>her vuruşta</option></select></label></div>`:''}</div>`};
   let html='';
-  if(BSEL&&BL.includes(BSEL))html+=`<p class="mut" style="font-size:12px;margin:0 0 4px">Seçili blok</p>`+blkRow(BSEL);
-  for(const [g,arr] of Object.entries(groups)){const v=arr.filter(vis);if(!v.length)continue;const nd=arr.filter(b=>b.karar).length;
-    html+=`<details${arr.includes(BSEL)?' open':''} style="margin-bottom:6px" data-g="${g}"><summary style="cursor:pointer;padding:4px 0"><b>${g}</b> <span class="mut" style="font-size:12px">${arr.length} blok, ${nd} karar</span></summary>
-    ${arr.length>1?`<div style="margin:4px 0 8px"><button data-k="hepsi" data-g="${g}" title="Bu gruptaki ilk bloğun formundaki kararı gruptaki tüm bloklara uygular">İlk bloğun kararını gruptaki hepsine uygula</button></div>`:''}${v.map(blkRow).join('')}</details>`}
+  for(const [ad,E] of Object.entries(enst)){E.m.sort((a,b)=>b.bl.length-a.bl.length);
+    html+=`<div class="sqe"><div class="sqeb"><i style="background:${E.r.renk}"></i>${esc(ad)}<span class="mut">${E.m.length} motif</span></div>${E.m.map(satir).join('')}</div>`}
   const SK=(D.adaylar||[]).filter(a=>a.sakin);
-  if(SK.length)html+='<p class="mut" style="font-size:12px;margin:12px 0 4px">Sakin bölüm önerileri</p>'+SK.map((a,i)=>{const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
-      return `<div class="it" data-s="${i}"><h4>${a.ad} <span class="tag">öneri</span></h4><p>${a.aciklama}</p><div class="ctl"><button data-k="ekle"${har?'':' class="main"'}>Ekle</button><button data-k="cikar"${har?' class="main"':''}>Çıkar</button></div></div>`}).join('');
+  if(SK.length)html+=`<div class="sqe"><div class="sqeb"><i style="background:#666"></i>Sakin bölümler</div>`+SK.map((a,i)=>{const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);const har=L2&&L2.olaylar.some(e=>e.oneri&&e.haric);
+      return `<div class="sqm" data-s="${i}"><div class="sqm1"><b>${esc(a.ad)}</b><span class="mut">${esc(a.aciklama||'')}</span><span class="sqsag"><button data-k="ekle"${har?'':' class="main"'}>Yazılsın</button><button data-k="cikar"${har?' class="main"':''}>Yazılmasın</button></span></div></div>`}).join('')+'</div>';
   const seqs=[...new Set(D.seritler.map(s=>s.ad).concat(BL.map(b=>b.seq||'')).filter(Boolean))];
-  B.innerHTML=img+intro+KG+fl+`<datalist id="seqlist">${seqs.map(x=>`<option value="${x}">`).join('')}</datalist>`+(html||'<p>Blok yok (derin analiz kapalıysa riffler bulunmaz). Blok satırında Shift + sürükleyerek kendin seçebilirsin.</p>');
-  $('#bfilt').onchange=e=>{BFILT=e.target.value;sqDraw()};
-  B.querySelectorAll('.it[data-b]').forEach(el=>{const b=BL.find(x=>x.id===el.dataset.b);if(!b)return;
-    el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.k;
-      if(k==='solo'||k==='dinle'){BSEL=b;sc.scrollLeft=Math.max(0,SX(b.aralik[0]+DE())-sc.clientWidth*.15);donguBasla(k==='solo'?'solo':'tam',{aralik:[...b.aralik],ki:kanalOf(b),blok:b,bagli:'#sq'})}else if(k==='uygula')blkUygula(b,formOf(el));else if(k==='kaldir')blkKaldir(b);
-      else if(k==='sil'){blkKaldir(b,true)}})});
-  B.querySelectorAll('button[data-k=hepsi]').forEach(bt=>bt.onclick=()=>{const arr=groups[bt.dataset.g];const el=B.querySelector(`details[data-g="${CSS.escape(bt.dataset.g)}"] .it[data-b]`);
-    const f=formOf(el);let n=0;snapshot();for(const b of arr){if(blkUygula(b,f,true))n++}afterLanes();msg(n+' bloğa uygulandı')});
-  B.querySelectorAll('.it[data-s]').forEach(el=>{const a=SK[+el.dataset.s];el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{snapshot();const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);
+  B.innerHTML=`<p class="sqint">Şarkıda tekrar eden parçalar. <b>Dinle</b>, beğendiğini <b>MA3'e al</b>: her biri MA3'e giden'de bir şerit olur.</p>`
+    +`<datalist id="seqlist">${seqs.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`+(html||'<p class="mut">Tekrar eden parça bulunmadı. Bulduklarında blok satırında Shift + sürükleyerek kendin seçebilirsin.</p>')
+    +(D.kurgu?`<details class="sqkg"><summary>Senaryo</summary>${D.kurgu.hikaye.map(h=>`<p>${h}</p>`).join('')}</details>`:'');
+  B.querySelectorAll('.sqm[data-m]').forEach(el=>{const m=motif[el.dataset.m];if(!m)return;
+    const form=()=>el.querySelector('.f_seq')?formOf(el):blkForm(m.bl[0]);
+    el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.k,b=m.bl[0];
+      if(k==='dinle'){if(DONGU&&m.bl.includes(DONGU.blok)){donguDur();sqDraw();return}BSEL=b;sc.scrollLeft=Math.max(0,SX(b.aralik[0]+DE())-sc.clientWidth*.15);donguBasla('tam',{aralik:[...b.aralik],ki:kanalOf(b),blok:b,bagli:'#sq'})}
+      else if(k==='al'){const f=form();snapshot();let n=0;m.bl.forEach(x=>{if(blkUygula(x,f,true))n++});afterLanes();msg(sqMotifAd(m.ad)+': '+n+' parça MA3\'e giden\'e alındı')}
+      else if(k==='kaldir'){snapshot();m.bl.forEach(x=>{blkTemizle(x);x.karar=null});afterLanes()}
+      else if(k==='ayar'){SQ_AC=SQ_AC===m.ad?null:m.ad;sqDraw()}})});
+  B.querySelectorAll('.sqm[data-s]').forEach(el=>{const a=SK[+el.dataset.s];el.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{snapshot();const L2=D.seritler.find(s=>'serit:'+s.ad===a.kaynak);
     if(L2)L2.olaylar.forEach(e=>{if(e.oneri)e.haric=(bt.dataset.k==='cikar')});afterLanes()})});
 }
 function formOf(el){return {seq:(el.querySelector('.f_seq').value||'').trim().toUpperCase()||'YENI',cue:Math.max(1,Math.min(32,parseInt(el.querySelector('.f_cue').value)||1)),
