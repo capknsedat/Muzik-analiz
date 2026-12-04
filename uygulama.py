@@ -2006,15 +2006,16 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(q.get("bolumler"), list):
                     data["bolumler"] = q["bolumler"]
                 sp = serit.ma3_spec(data, ofsetli=False)
-                out = {}
+                out, seqb = {}, {}
                 for sq in sp["sequenceler"]:
+                    seqb[sq.get("id") or ""] = {"no": sq.get("no"), "ad": sq.get("ad") or "", "cue": len(sq.get("cues") or sq.get("cueler") or [])}
                     lst = out.setdefault(sq.get("id") or "", [])
                     for ev in sq.get("olaylar") or []:
                         try:
                             lst.append([round(float(ev[1]), 3), ev[2], ev[3] or "", ev[0], sq["no"]])
                         except (TypeError, ValueError, IndexError):
                             pass
-                return self.send(200, json.dumps({"etiket": out}, ensure_ascii=False))
+                return self.send(200, json.dumps({"etiket": out, "seq": seqb}, ensure_ascii=False))
             if kind == "kanal_sil":  # düzenleyicide kanal (stem) "gizle ve dosyayı sil": dosya diskten silinir, listeden kalkar
                 dosya = str(json.loads(body.decode("utf-8") or "{}").get("dosya") or "").replace("\\", "/")
                 if not dosya.startswith("kanallar/") or "/" in dosya[9:] or ".." in dosya:
