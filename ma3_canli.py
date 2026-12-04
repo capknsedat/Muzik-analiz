@@ -1475,7 +1475,9 @@ def layout_oku_lua(osc_satir=2, osc_dene=True):
 # Fikstür tipleri: her tipin hangi özellikleri var (Dimmer, Pan/Tilt, RGB, Zoom, Shutter ...), kaç hücresi (alt fikstür)
 # var, modu ne. Gruplardaki fikstürler seçilip GetUIChannelIndex ile denenir. Mesaj: /muzik/t "tip;Ozellik+Ozellik;hucre;mod"
 TIP_OZ = ("Dimmer", "Pan", "Tilt", "ColorRGB_R", "ColorRGB_C", "ColorAdd_R", "ColorAdd_W", "CTO", "Color1", "Gobo1", "Zoom",
-          "Focus1", "Shutter1", "Prism1", "Frost1", "Iris", "Effect1")
+          "Focus1", "Shutter1", "Prism1", "Frost1", "Iris", "Effect1",
+          # kinetik (winch) cihazlar: yükseklik, hız, kontrol ve tüm RGB kanalları (OrbisFly: TARGETHEIGHT, PositionMSpeed, RESET)
+          "ColorRGB_G", "ColorRGB_B", "TARGETHEIGHT", "PositionMSpeed", "XYZ_Z", "Position_Z", "Winch", "Height", "RESET", "Control")
 
 
 def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):

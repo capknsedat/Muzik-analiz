@@ -452,7 +452,7 @@ def evrenlere_bol(baytlar, profil, ilk_evren=1, ilk_adres=1):
 
 # ---------------- MA3'ten profil (fixture type özellikleri / group) ----------------
 # MA3'ten gelen tip bilgisinde kanal adları (attribute) var; winch'ler cihaza göre farklı adlandırılıyor, adından tanınır.
-_WINCH_AD = ("winch", "hoist", "lift", "height", "hub", "xyz_z", "posz", "position_z", "z")
+_WINCH_AD = ("winch", "hoist", "lift", "height", "hub", "xyz_z", "posz", "position_z", "targetheight", "targetpos", "zpos", "z")
 _HIZ_AD = ("speed", "hiz", "msspeed", "positionmspeed")
 # motoru açan / kilitleyen kanal (enable, control, safety): exe buna HİÇBİR ZAMAN değer yazmaz, motorları konsolda operatör açar
 # (sedat: kontrol kanalı yanlışlıkla açıkken winch'e At verilince toplar bir anda indi, kablolar elle sarıldı)
@@ -473,7 +473,7 @@ def _rol(ad):
         return "kontrol"
     if any(x in a for x in _HIZ_AD):  # önce hız: 'WinchSpeed' winch değil
         return "hiz"
-    if any(a == x or a.startswith(x) for x in _WINCH_AD if len(x) > 1) or a in ("z",):
+    if any(a == x or a.startswith(x) for x in _WINCH_AD if len(x) > 1) or "height" in a or a in ("z",):  # OrbisFly: TARGETHEIGHT
         return "winch"
     return None
 
