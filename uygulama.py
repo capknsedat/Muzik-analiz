@@ -1185,6 +1185,8 @@ def ma3_efekt_post(h, kind, job, fp, j):
         k = " ".join(str(j.get("komut") or "").replace("\r", " ").replace("\n", " ").split())[:1800]
         if not k:
             return h.send(400, json.dumps({"hata": "komut boş"}, ensure_ascii=False))
+        if k.lower() == "clearall":  # Programmer temizle: süren Kinetik LIVE gönderiminin kalanı da gitmesin
+            ma3_canli.yeni_istek("kinetik")
         with _EFEKT_KILIT:
             bg.komut(k)
         return h.send(200, json.dumps({"komut": k, "adres": hedef}, ensure_ascii=False))
