@@ -3295,10 +3295,14 @@ const CW_FG=[['DIMMER',[['Dimmer','Dim',2]]],['POSITION',[['Pan','Pan',2],['Tilt
   ['GOBO',[['Gobo1','Gobo 1',2],['Gobo1_Pos','Gobo 1 wheel',2],['Gobo2','Gobo 2',2],['Gobo2_Pos','Gobo 2 wheel',2]]],
   ['COLOR',[['ColorRGB_R','R',2],['ColorRGB_G','G',2],['ColorRGB_B','B',2],['Color1','Color wheel',2],['CTO','CTO',2]]],
   ['BEAM',[['Shutter1','Shutter',2],['Prism1','Prism',2],['Prism1_Pos','Prism rot',2],['Effect1','Effect',2],['Frost1','Frost',2]]],
-  ['FOCUS',[['Zoom','Zoom',2],['Focus1','Focus',2],['Iris','Iris',2]]]];
+  ['FOCUS',[['Zoom','Zoom',2],['Focus1','Focus',2],['Iris','Iris',2]]],
+  ['CONTROL',[['Control1','Control',2]]]];  // sedat 5.12: kinetik motor enable / reset için; attribute'lar okunan tiplerden (cwKontrol)
+// CONTROL sekmesi: rig'deki tiplerde geçen kontrol kanalları (RESET, Control, Enable, Mode...) ilk 5; yoksa Control1
+function cwKontrol(){const S=new Set();for(const t of Object.values(EF.tipler||{}))for(const a of (t.ozellik||[]))if(/^(control|reset|enable|mode|lamp|fan|function|maintenance)/i.test(a))S.add(a);
+  const L=[...S].slice(0,5);return L.length?L.map(a=>[a,a.replace(/_/g,' '),2]):[['Control1','Control',2]]}
 const CW_ENC=[0,1,2,3,4].map(()=>({t:'Encoder: çevir = seçili fikstürlerde + / − (tekerlek ya da yukarı-aşağı sürükle). Orta: PUSH (0 / Full), onun dışı: kaba, en dış halka: ince (fine, 1/10). Üstteki çubuktan feature group seç',pt:'PUSH: Dimmer Full, diğerleri 0'}));
 CW.fg=(()=>{try{return +localStorage.getItem('ed_cwfg')||0}catch(_){return 0}})();CW.enc={};CW.encBek={};
-const cwSlot=i=>{const a=(CW_FG[CW.fg]||CW_FG[0])[1][i];return a?{at:a[0],ad:a[1],adim:a[2]}:null};
+const cwSlot=i=>{const fg=CW_FG[CW.fg]||CW_FG[0],a=(fg[0]==='CONTROL'?cwKontrol():fg[1])[i];return a?{at:a[0],ad:a[1],adim:a[2]}:null};
 function cwEncCiz(){const bar=cwq('#cw_encbar');if(!bar)return;
   if(!bar.dataset.k){bar.dataset.k=1;bar.innerHTML=`<div class="fg">${CW_FG.map(([ad],j)=>`<span data-fg="${j}">${ad}</span>`).join('')}</div><div class="at">${[0,1,2,3,4].map(i=>`<div data-encad="${i}"></div>`).join('')}</div>`;
     bar.querySelectorAll('[data-fg]').forEach(e=>e.onmousedown=ev=>{ev.preventDefault();CW.fg=+e.dataset.fg;try{localStorage.setItem('ed_cwfg',CW.fg)}catch(_){}cwEncCiz()})}
@@ -3312,7 +3316,9 @@ function cwEnc(i,n){const E=cwSlot(i);if(!E)return;CW.rot=CW.rot||{};const R=CW.
   CW.encBek[E.at]=(CW.encBek[E.at]||0)+d;clearTimeout(CW['encZ'+E.at]);
   CW['encZ'+E.at]=setTimeout(()=>{const t=Math.round(CW.encBek[E.at]*100)/100;CW.encBek[E.at]=0;if(!t)return;
     const k=`Attribute "${E.at}" At ${t>0?'+':'-'} ${Math.abs(t)}`;efPost('efekt',{islem:'komut',komut:k}).then(({ok,j})=>{CW.gec.unshift({k,ok,h:ok?'':(j&&j.hata)||''});cwEkrCiz()}).catch(()=>{})},150)}
-function cwPush(i){const E=cwSlot(i);if(!E)return;const k=E.at==='Dimmer'?'Attribute "Dimmer" At Full':`Attribute "${E.at}" At 0`;CW.enc[E.at]=0;cwEncCiz();cwGonder(k)}
+function cwPush(i){const E=cwSlot(i);if(!E)return;const kon=(CW_FG[CW.fg]||[])[0]==='CONTROL';CW.kpush=CW.kpush||{};
+  if(kon){const ac=CW.kpush[E.at]=!CW.kpush[E.at];CW.enc[E.at]=ac?100:0;cwEncCiz();cwGonder(`Attribute "${E.at}" At ${ac?'Full':'0'}`);return}  // CONTROL: PUSH Full ↔ 0 (enable aç / kapat)
+  const k=E.at==='Dimmer'?'Attribute "Dimmer" At Full':`Attribute "${E.at}" At 0`;CW.enc[E.at]=0;cwEncCiz();cwGonder(k)}
 function cwKur(){const y=cwq('#cw_y');let h='';
   [915,1120,1325,1530,1735].forEach((x,i)=>{const E=CW_ENC[i];h+=`<div class="enc aktif" data-enc="${i}" style="left:${x-760}px;top:16px;width:190px;height:190px" title="${E.t}"><i></i><u></u><b></b><s></s></div><div class="t" data-push="${i}" style="left:${x+2-760}px;top:192px;width:34px;height:32px;font-size:10px" title="${E.pt}">PUSH</div>`});
   [1288,1352,1416,1480,1561,1625,1689,1753].forEach((x,i)=>{h+=`<div class="yu" style="left:${x-16-760}px;top:285px;width:32px;height:32px">${291+i}</div>`});
