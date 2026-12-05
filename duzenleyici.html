@@ -4050,7 +4050,10 @@ function knDur(t,ok){const d=KN.el&&KN.el.querySelector('#kn_dur');if(d){d.textC
 function knHazir(){const k=knVars();if(!k.grup&&!(k.sira||[]).length)return 'Önce soldan Group seç (fikstürler oradan gelir)';if(!Object.values(k.es||{}).some(r=>/^winch|^r$|^g$|^b$|^dimmer$/.test(r)))return 'Kanallar eşlenmedi: Group seçince gelir, gelmezse Fixture type seç';return ''}
 async function knProg(){const h=knHazir();if(h){knDur('⚠ '+h,false);return}const s=knS();
   try{if(dirty)await save();knDur('Kinetik → programmer…');const {ok,j}=await efPost('efekt',{islem:'kinetik_live',bolum:KN.sec,ayar:s,yaz:knYaz()});knDur(ok?'✓ Programmer\'a gitti: '+(j.ozet||KN.sec):'⚠ Programmer: '+((j&&j.hata)||'gönderilemedi'),ok)}catch(e){knDur('⚠ Programmer: '+e,false)}}
-function knGrupKur(k,no){k.grup=String(no||'');const G=(EF.rig||[]).find(g=>String(g.no)===k.grup);if(G){const f=G.fikstur||[];k.tip=(f[0]||{}).tip||k.tip;const iz=knIzgara(f);if(iz){k.sutun=iz.sutun;k.satir=iz.satir;k.aralik=iz.aralik;k.sira=iz.sira}knTipEs(k)}}
+function knGrupKur(k,no){k.grup=String(no||'');const G=(EF.rig||[]).find(g=>String(g.no)===k.grup);if(G){const f=G.fikstur||[];k.tip=(f[0]||{}).tip||k.tip;const iz=knIzgara(f);if(iz){k.sutun=iz.sutun;k.satir=iz.satir;k.aralik=iz.aralik;k.sira=iz.sira;
+    /* sedat 5.12: grup grid'i okunamazsa (hepsi tek sırada / konum yok) ve sayı kare ise (64 = 8×8) kare ızgara kurulur */
+    const n=iz.sira.length,r=Math.round(Math.sqrt(n));if((iz.satir===1||iz.sutun===1)&&n>=9&&r*r===n){k.sutun=k.satir=r;msg(`Group'un grid'i tek sıra okundu: ${n} fikstür ${r}×${r} kuruldu (MA3'te group'u grid'de ${r}×${r} dizersen kendiliğinden gelir)`,7000)}
+    else msg(`Group grid'den ${k.sutun}×${k.satir} okundu (${n} fikstür)`,4000)}knTipEs(k)}}
 async function knPreset(){const no=Math.max(1,parseInt($('#kn_pno').value)||1),ad=$('#kn_pad').value.trim();KN.pno=no;const k=knVars(),s=knS();
   {const h=knHazir();if(h||!(k.sira||[]).length){knDur('⚠ '+(h||'Group seç: fikstürler group\'tan gelir'),false);return}}
   try{if(dirty)await save();knDur('Kinetik → programmer → All preset '+(EF.apH||21)+'.'+no+'…');
