@@ -95,7 +95,8 @@ def _kus(x, y, p):
 
 
 # ---------------- resim / video (Madrix'teki gibi): parlaklık -> yükseklik, piksel rengi -> RGB ----------------
-# R = {"g": genişlik, "y": yükseklik, "fps": kare/sn, "kareler": [base64 RGB (g*y*3 bayt)], "ters": açık renk yukarı mı}
+# R = {"g": genişlik, "y": yükseklik, "fps": kare/sn, "kareler": [base64 RGB (g*y*3 bayt)], "ters": açık renk yukarı mı,
+#      "h": (hazır hayvanlar) base64 g*y bayt yükseklik, 255 = en aşağı; yoksa yükseklik parlaklıktan}
 # Düzenleyici resmi / videoyu tarayıcıda küçültür (en çok 64 piksel, en çok 48 kare), burada ızgaraya örneklenir.
 
 
@@ -130,6 +131,8 @@ def resim_nokta(R, x, y, t=0.0, p=None):
     o = (py * W + px) * 3
     r, g, bb = b[o], b[o + 1], b[o + 2]
     lum = (0.299 * r + 0.587 * g + 0.114 * bb) / 255
+    if R.get("h"):  # hazır hayvan: yükseklik ayrı kanaldan (şeklin içi = 255, aşağı iner), renk ayrı
+        lum = _kare_bayt(R["h"])[py * W + px] / 255
     if R.get("ters"):
         lum = 1 - lum
     if R.get("duz"):  # yalnız ışıkla çizim: bütün toplar aynı yükseklikte, resim renkle

@@ -257,3 +257,16 @@ def test_y_faz_ve_dimmer_preset():
     K = {"grup": "7", "es": {"W": "winch", "Dim": "dimmer"}, "sira": ["1", "2", "3", "4"], "sutun": 2, "satir": 2, "aralik": 1, "alt": 6, "_bpm": 120}
     kl, oz = kinetik.programmer_komutlari(K, {"sekil": "duz", "hareket": "dalga", "isik": {"dimmer": "preset", "dim_pr": {"havuz": 21, "no": 3}}})
     assert "At Preset 21.3" in kl and not any("'Dim'" in x for x in kl)
+
+
+def test_hazir_hayvan_yukseklik():
+    """sedat 5.12: hazır hayvan R.h kanalı: şeklin içi aşağı iner, dışı yukarıda; renk RGB'den."""
+    import base64
+    W = H = 4
+    rgb = bytes([0, 0, 255] * (W * H))
+    h = bytes([255 if (i % W) >= 2 else 0 for i in range(W * H)])
+    R = {"g": W, "y": H, "fps": 2, "kareler": [base64.b64encode(rgb).decode()], "h": base64.b64encode(h).decode()}
+    ic = k.resim_nokta(R, 0.75, 0.0)
+    dis = k.resim_nokta(R, -0.75, 0.0)
+    assert abs(ic[0] - 0.9) < 1e-6 and abs(dis[0] - 0.1) < 1e-6 and ic[1] == (0, 0, 255)
+    assert abs(k.resim_nokta(dict(R, ters=True), 0.75, 0.0)[0] - 0.1) < 1e-6
