@@ -1053,6 +1053,14 @@ def ma3_efekt_post(h, kind, job, fp, j):
         os.makedirs(os.path.dirname(sy), exist_ok=True)
         json.dump(sh, open(sy, "w", encoding="utf-8"), ensure_ascii=False)
         return h.send(200, json.dumps({"ok": True}))
+    if kind == "efekt" and islem in ("sfx_plan", "sfx_profiller"):  # SFX önizleme: desen planı (konsola gitmez)
+        import sfx
+        import serit
+        if islem == "sfx_profiller":
+            return h.send(200, json.dumps({"profiller": sfx.PROFILLER, "tur_profil": sfx.TUR_PROFIL}, ensure_ascii=False))
+        data = serit.yukle(fp)
+        cfg = j.get("cfg") or ((data.get("sfx") or {}).get(str(j.get("tur") or "flame")) or {})
+        return h.send(200, json.dumps(sfx.plan(cfg, float(data.get("bpm") or 120)), ensure_ascii=False))
     if kind == "efekt" and islem in ("kutu_liste", "kutu_kaydet", "kn_kutu_liste", "kn_kutu_kaydet"):  # efekt / kinetik kutuları: bütün projelerde ortak, konsola gitmez
         ky = _kutu_yol() if not islem.startswith("kn_") else os.path.join(os.path.dirname(_kutu_yol()), "kinetik_kutular.json")
         if islem.endswith("kutu_kaydet"):
@@ -1087,6 +1095,26 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(400, json.dumps({"hata": "Konsol IP'si boş: Ayarlar > grandMA3 canlı bağlantı (OSC) > Konsol / onPC IP (onPC bu bilgisayardaysa 127.0.0.1)"}, ensure_ascii=False))
     bg = ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3"))
     hedef = f"{bg.adres} → {c['ip']}:{bg.hedef[1]}"
+    if kind == "efekt" and islem in ("sfx_live", "sfx_preset", "sfx_arm"):  # SFX: programmer'a phaser / All preset / ARM-DISARM
+        import sfx
+        import serit
+        data = serit.yukle(fp)
+        cfg = j.get("cfg") or ((data.get("sfx") or {}).get(str(j.get("tur") or "flame")) or {})
+        bpm = float(data.get("bpm") or 120)
+        try:
+            if islem == "sfx_live":
+                kl, ozet = sfx.programmer_komutlari(cfg, bpm)
+            elif islem == "sfx_preset":
+                kl, ozet = sfx.preset_komutlari(cfg, bpm, int(j.get("no") or 101), str(j.get("ad") or ""), int(j.get("havuz") or 21))
+                ozet = [f"preset {int(j.get('havuz') or 21)}.{int(j.get('no') or 101)}'den ilk boş numaraya"] + ozet
+            else:
+                arm = bool(j.get("arm"))
+                kl = sfx.arm_komutlari(cfg, arm, int(j["no"]) if j.get("no") else None, int(j.get("havuz") or 21))
+                ozet = ["SFX ARM" if arm else "SFX DISARM"] + (["All preset'e kaydedildi"] if j.get("no") else [])
+        except (ValueError, TypeError, KeyError) as e:
+            return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
+        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        return h.send(200, json.dumps({"ozet": ", ".join(ozet) + (" ⚠ " + gnot if gnot else ""), "adet": len(kl)}, ensure_ascii=False))
     if kind == "efekt" and islem == "kinetik_preset":  # Kinetik kutu preset'e bırakıldı: durağan şekil All preset'e
         import kinetik
         import serit

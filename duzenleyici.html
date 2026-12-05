@@ -341,7 +341,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #ef.tam .body.v2.k3.arac-dock #ef_a_ayar,#ef.tam .body.v2.k3.arac-dock #ef_a_onz,#ef.tam .body.v2.k3.arac-dock #ef_a_prog{visibility:hidden}
 #ef.tam .body.v2.k3 #ef_a_dock{display:block!important;grid-area:1/3/3/5!important;visibility:hidden;pointer-events:none}
 #ef.tam .k3 #ef_grad_ac,#ef.tam .k3 #ef_apoz_ac,#ef.tam .k3 #ef_skur_ac,#ef.tam .k3 #ef_akilli_ac,#ef.tam .k3 #ef_kin_ac,#ef.tam .k3 #ef_kutuya,#ef.tam .k3 #ef_progk{display:none!important}
-#ef.tam.k3dock #galp,#ef.tam.k3dock #app,#ef.tam.k3dock #akp,#ef.tam.k3dock #knp{border-radius:5px!important}
+#ef.tam.k3dock #galp,#ef.tam.k3dock #app,#ef.tam.k3dock #akp,#ef.tam.k3dock #knp,#ef.tam.k3dock #sxp{border-radius:5px!important}
 #ef_a_nav .nh{font-size:10.5px;letter-spacing:.08em;color:#6c707a;margin:8px 6px 3px;font-weight:700}
 #ef_a_nav .ni{display:flex;align-items:center;gap:6px;width:100%;padding:7px 8px;margin-bottom:2px;border:0;border-left:3px solid transparent;border-radius:4px;background:none;color:#ddd;font:inherit;font-size:13px;text-align:left;cursor:pointer}
 #ef_a_nav .ni:hover{background:#1f2227}#ef_a_nav .ni.sel{background:#2b2718;color:#e2be3c;border-left-color:#e2be3c}#ef_a_nav .ni small{margin-left:auto;font-size:10.5px;color:#8b909a}
@@ -4031,6 +4031,123 @@ function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().ho
   Object.assign(KN.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(640,VH*.9)+'px',left:Math.max(0,VW*.04)+'px',top:'30px',display:'flex'});knSigdir();if(!D)return;
   {const k=knVars();if(!k.grup&&!(k.sira||[]).length&&EF.sec&&EF.sec.size===1){const G=(EF.rig||[])[[...EF.sec][0]];if(G&&(G.fikstur||[]).length){knGrupKur(k,G.no);dirty=true;msg('Kinetik: soldaki seçili group alındı ('+G.no+'. '+G.ad+')',4000)}}}  // soldan seçtiğin group Kinetik'e de gelsin (sedat: tip seçilmedi diye preset kaydetmiyordu)
   knPanel();if(!KN.kutular)knKutuYukle()}
+// ---- SFX: Flame / CO2 / Spark / Confetti (sedat 5.12, onaylı taslak efekt_makineleri_taslak2.png) ----
+// Kinetik gibi: group + tip -> kanallar tahmin, safety aralığı, güvenlik sınırları, dağılım / desen / zaman; LIVE programmer'a phaser, All preset'e kayıt
+const SFXW={tur:'flame',el:null,acik:false,raf:0,P:null,prof:null,t0:performance.now(),pno:{}};
+const SX_TUR={flame:'🔥 Flame',co2:'❄ CO2',spark:'✨ Spark',confetti:'🎉 Confetti'};
+const SX_ROL={yok:'—',ates:'Ateş / atış',safety:'Safety / arm',sure:'Atış süresi',aci:'Açı (dönüş)',hiz:'Dönüş hızı',yukseklik:'Yükseklik (spark)',basinc:'Basınç / pompa',mod:'Mod',
+  'ates:-45':'Ateş -45°','ates:-22':'Ateş -22°','ates:0':'Ateş 0°','ates:22':'Ateş +22°','ates:45':'Ateş +45°'};
+const SX_DESEN={soldan:'Soldan',sagdan:'Sağdan',orta:'Ortadan dışa',dis:'Dıştan içe',tekcift:'Tek / çift',rastgele:'Rastgele'};
+const SX_ZAMAN={yarim:'½ vuruş',vurus:'Vuruş',iki:'2 vuruş',bar:'Bar',iki_bar:'2 bar'};
+function sxRol(a){const x=String(a||'').toLowerCase();if(/safety|enable|arm|mode|lock|kilit/.test(x))return 'safety';if(/press|basin/.test(x))return 'basinc';if(/time|durat|open|sure/.test(x))return 'sure';
+  if(/pan|angle|tilt|rot|aci/.test(x))return 'aci';if(/speed|hiz/.test(x))return 'hiz';if(/height|fountain|yuksek/.test(x))return 'yukseklik';if(/prog|sequence|preset|macro|color|red|green|blue|dim/.test(x))return 'yok';
+  if(/fire|ignit|flame|valve|shot|output|co2|fog|spark|effect|confetti|ates|control/.test(x))return 'ates';return 'yok'}
+function sxVars(tur){D.sfx=D.sfx||{};const t=tur||SFXW.tur;const P={flame:'genel',co2:'co2',spark:'sparkular',confetti:'shotbase'}[t];
+  const v={tur:t,grup:'',tip:'',sira:[],es:{},profil:P,arm:null,exe_safety:true,guv:{uzun:t==='co2'?3:1,ara:t==='co2'?5:0.5,donus:360},
+    desen:{dagilim:'faz',tek:[],tek_sira:false,desen:'soldan',wings:1,group:1,faz0:0,faz1:360,zaman:'vurus',sure:0.3,acilar:[-45,0,45],donus_mod:'vurus',yukseklik:5,tohum:1}};
+  const k=D.sfx[t]=D.sfx[t]||{};for(const a in v)if(k[a]===undefined)k[a]=JSON.parse(JSON.stringify(v[a]));for(const a in v.desen)if(k.desen[a]===undefined)k.desen[a]=v.desen[a];for(const a in v.guv)if(k.guv[a]===undefined)k.guv[a]=v.guv[a];
+  if(!k.arm&&SFXW.prof){const p=SFXW.prof.profiller[k.profil];k.arm=p&&p.arm?[...p.arm]:[102,153]}return k}
+function sxTipEs(k){const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];if(!oz.length)return;const es={};oz.forEach(a=>es[a]=sxRol(a));k.es=es}
+function sxGrupKur(k,no){k.grup=String(no||'');const G=(EF.rig||[]).find(g=>String(g.no)===k.grup);if(!G)return;const f=(G.fikstur||[]).filter(x=>String(x.fid||'').trim());
+  k.sira=[...f].sort((a,b)=>(+a.x||0)-(+b.x||0)).map(x=>String(x.fid));k.tip=(f[0]||{}).tip||k.tip;k.desen.tek=[];sxTipEs(k)}
+function sxDur(t,ok){const d=SFXW.el&&SFXW.el.querySelector('#sx_dur');if(d){d.textContent=t;d.style.color=ok===true?'#7bd88f':ok===false?'#ff8a65':'#aab0b9'}msg(t,ok===false?8000:5000)}
+function sxHazir(k){if(!(k.sira||[]).length)return 'Önce Group seç: cihazlar group\'tan gelir';if(!Object.values(k.es||{}).some(r=>r==='ates'||String(r).startsWith('ates:')||r==='yukseklik'))return 'Kanallar\'da atış kanalını seç';return ''}
+async function sxPlan(){clearTimeout(SFXW.pt);SFXW.pt=setTimeout(async()=>{try{const {ok,j}=await efPost('efekt',{islem:'sfx_plan',cfg:sxVars()});if(ok){SFXW.P=j;sxUyari()}}catch(_){}},120)}
+function sxUyari(){const u=SFXW.el&&SFXW.el.querySelector('#sx_uy');if(!u||!SFXW.P)return;const P=SFXW.P,q=v=>String(v??'').replace(/</g,'&lt;');
+  u.innerHTML=`<div class="tag">${P.n} cihaz · ${P.slotlar.length} adım · bir tur <b>${(+P.tur_sn).toFixed(2)} sn</b> · atış ${(+P.atis).toFixed(2)} sn${P.donerli?' · dönerli':''}</div>`+(P.uyari||[]).map(x=>`<div class="uy">⚠ ${q(x)}</div>`).join('')}
+function sxPanel(){const el=SFXW.el.querySelector('.sxb');const sc=[...el.querySelectorAll('.knp')].map(x=>x.scrollTop);sxPanel0(el);el.querySelectorAll('.knp').forEach((x,i)=>{if(sc[i])x.scrollTop=sc[i]})}
+function sxPanel0(el){const k=sxVars(),s=k.desen,q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');const PR=(SFXW.prof&&SFXW.prof.profiller)||{},p=PR[k.profil]||{};
+  const gr=(EF.rig||[]).map(g=>`<option value="${q(g.no)}"${String(k.grup)===String(g.no)?' selected':''}>${q(g.no)} ${q(g.ad)} (${(g.fikstur||[]).length})</option>`).join('');
+  const tp=Object.keys(EF.tipler||{}).map(t=>`<option${k.tip===t?' selected':''}>${q(t)}</option>`).join('');
+  const pl=((SFXW.prof&&SFXW.prof.tur_profil[k.tur])||[k.profil]).map(a=>`<option value="${a}"${k.profil===a?' selected':''}>${q((PR[a]||{}).ad||a)}</option>`).join('');
+  const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];const sat=(oz.length?oz:Object.keys(k.es)).map(a=>`<tr><td class="ch">${q(a)}</td><td><select data-es="${q(a)}">${Object.entries(SX_ROL).map(([r,ad])=>`<option value="${r}"${(k.es[a]||'yok')===r?' selected':''}>${ad}</option>`).join('')}</select></td></tr>`).join('');
+  const seg=(at,obj,cur)=>Object.entries(obj).map(([a,ad])=>`<button data-${at}="${a}" class="${String(cur)===a?'on':''}">${ad}</button>`).join('');
+  const don=!!(p.aci||p.aci_kanal||p.aci_deger),arm=k.arm||p.arm||[0,0];
+  el.innerHTML=`<div class="knp"><h4>Kurulum <small>${(k.sira||[]).length} cihaz</small></h4>
+   ${!(k.sira||[]).length?'<div class="uy" style="color:#ff8a65;border-color:#8a3b2a;background:#2a1a16">⚠ Önce Group seç: cihazlar ve kanallar oradan gelir.</div>':''}
+   <div class="row"><label>Group</label><select id="sx_grup"><option value="">—</option>${gr}</select></div>
+   <div class="row"><label>Fixture type</label><select id="sx_tip"><option value="">—</option>${tp}</select></div>
+   <div class="row"><label>Cihaz</label><select id="sx_prof" title="Kılavuzdaki DMX değerleri: arm aralığı, ateş değeri, süre / açı kanalı">${pl}</select></div>
+   <h4>Kanallar <small>tipten tahmin, değiştir</small></h4><table>${sat||'<tr><td class="tag">Fixture type seç</td></tr>'}</table>
+   <h4>Safety</h4>
+   <div class="row"><label>Arm aralığı</label><input id="sx_a0" type="number" min="0" max="255" value="${+arm[0]||0}"> – <input id="sx_a1" type="number" min="0" max="255" value="${+arm[1]||0}"></div>
+   <div class="row"><label style="width:auto"><input id="sx_exs" type="checkbox"${k.exe_safety?' checked':''}> Safety'yi exe yazsın (deneme)</label></div>
+   <div class="row"><button id="sx_arm" title="Safety kanallarına aralığın ortası, ateş kapalı (programmer'a)">SFX ARM</button><button id="sx_dis" title="Safety 0, ateş kapalı">SFX DISARM</button><button id="sx_armp" title="ARM ve DISARM'ı All preset'e de kaydeder">⤓ preset</button></div>
+   <h4>Güvenlik</h4>
+   <div class="row"><label>En uzun atış</label><input id="sx_uzun" type="number" step="0.1" min="0.05" value="${k.guv.uzun}"> sn</div>
+   <div class="row"><label>Atış arası</label><input id="sx_ara" type="number" step="0.1" min="0" value="${k.guv.ara}"> sn en az</div>
+   ${don?`<div class="row"><label>Dönüş hızı</label><input id="sx_dh" type="number" step="10" min="10" value="${k.guv.donus}"> °/sn</div>`:''}
+  </div>
+  <div class="knm"><div class="knc" style="flex:1"><span class="lb">Önizleme · cihaza tıkla: Tek tek'te seç</span><canvas id="sx_cv"></canvas></div><div id="sx_uy" style="padding:6px 10px;border-top:1px solid #2a2d33;max-height:120px;overflow:auto"></div></div>
+  <div class="knp"><h4>Dağılım</h4>
+   <div class="seg">${seg('dg',{hepsi:'Hepsi aynı anda',tek:'Tek tek',faz:'Faz'},s.dagilim)}</div>
+   ${s.dagilim==='tek'?`<div class="row"><span class="tag">${(s.tek||[]).length?(s.tek||[]).length+' cihaz seçili':'seçili yok: hepsi'}</span><label style="width:auto"><input id="sx_tsr" type="checkbox"${s.tek_sira?' checked':''}> sırayla</label></div>`:''}
+   ${s.dagilim==='faz'?`<div class="row"><label>Faz</label><input id="sx_f0" type="number" step="15" value="${s.faz0}"> thru <input id="sx_f1" type="number" step="15" value="${s.faz1}"></div>
+   <div class="row"><label>Wings</label><input id="sx_wg" type="number" min="1" value="${s.wings}"><label style="width:auto">Group</label><input id="sx_gp" type="number" min="1" value="${s.group}"></div>
+   <h4>Desen</h4><div class="seg">${seg('ds',SX_DESEN,s.desen)}</div>`:''}
+   <h4>Zaman</h4><div class="seg">${seg('zm',SX_ZAMAN,s.zaman)}</div>
+   <div class="row"><label>Atış süresi</label><input id="sx_sure" type="number" step="0.05" min="0.05" value="${s.sure}"> sn</div>
+   ${don?`<h4>Dönerli</h4><div class="row"><label>Açılar</label><input id="sx_acl" value="${q((s.acilar||[]).join(' '))}" style="width:120px" title="derece, boşlukla: -45 0 45"></div>
+   <div class="seg">${seg('dm',{vurus:'Her açıda bir vuruş',tarama:'Tarama'},s.donus_mod)}</div>`:''}
+   ${k.tur==='spark'?`<div class="row"><label>Yükseklik</label><input id="sx_yk" type="range" min="1" max="10" value="${s.yukseklik}"><b>${s.yukseklik}</b></div>`:''}
+   ${p.tek_atim?'<div class="uy">Tek atımlık: her top bir kez atar, yeniden doldurulmadan tekrar ateşlemez.</div>':''}
+   <h4>Gönderim</h4>
+   <div class="row"><button id="sx_live" class="main" title="Desen MA3 programmer'ına phaser olarak gider">▶ LIVE programmer'a</button></div>
+   <div class="row"><span class="tag">All preset ${EF.apH||21}.</span><input id="sx_pno" type="number" min="1" value="${SFXW.pno[k.tur]||1}"><input id="sx_pad" value="${q(SX_TUR[k.tur].slice(2)+' '+(SX_DESEN[s.desen]||''))}" style="width:110px"></div>
+   <div class="row"><button id="sx_pre">⤓ All preset'e kaydet</button></div><div id="sx_dur" class="tag" style="min-height:16px"></div></div>`;
+  const ch=f=>e=>{f(e);dirty=true;sxPanel();sxPlan();if(SFXW.live)sxLive()},$$=id=>el.querySelector(id),num=(id,f)=>{const x=$$(id);if(x)x.onchange=ch(e=>f(+e.target.value))};
+  $$('#sx_grup').onchange=ch(e=>sxGrupKur(k,e.target.value));$$('#sx_tip').onchange=ch(e=>{k.tip=e.target.value;sxTipEs(k)});
+  $$('#sx_prof').onchange=ch(e=>{k.profil=e.target.value;const P=PR[k.profil]||{};k.arm=P.arm?[...P.arm]:k.arm;if(P.en_uzun)k.guv.uzun=Math.min(k.guv.uzun,P.en_uzun);if(P.en_az_ara)k.guv.ara=Math.max(k.guv.ara,P.en_az_ara);if(P.donus)k.guv.donus=P.donus});
+  el.querySelectorAll('[data-es]').forEach(x=>x.onchange=ch(e=>{k.es[x.dataset.es]=e.target.value}));
+  num('#sx_a0',v=>{k.arm=[v,(k.arm||arm)[1]]});num('#sx_a1',v=>{k.arm=[(k.arm||arm)[0],v]});$$('#sx_exs').onchange=ch(e=>{k.exe_safety=e.target.checked});
+  num('#sx_uzun',v=>k.guv.uzun=v);num('#sx_ara',v=>k.guv.ara=v);num('#sx_dh',v=>k.guv.donus=v);
+  el.querySelectorAll('[data-dg]').forEach(b=>b.onclick=ch(()=>s.dagilim=b.dataset.dg));el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=ch(()=>{s.desen=b.dataset.ds;if(s.desen==='rastgele')s.tohum=(s.tohum||1)+1}));
+  el.querySelectorAll('[data-zm]').forEach(b=>b.onclick=ch(()=>s.zaman=b.dataset.zm));el.querySelectorAll('[data-dm]').forEach(b=>b.onclick=ch(()=>s.donus_mod=b.dataset.dm));
+  num('#sx_f0',v=>s.faz0=v);num('#sx_f1',v=>s.faz1=v);num('#sx_wg',v=>s.wings=Math.max(1,v|0));num('#sx_gp',v=>s.group=Math.max(1,v|0));num('#sx_sure',v=>s.sure=v);
+  {const x=$$('#sx_tsr');if(x)x.onchange=ch(e=>s.tek_sira=e.target.checked)}{const x=$$('#sx_acl');if(x)x.onchange=ch(e=>{s.acilar=e.target.value.split(/[\s,;]+/).map(Number).filter(v=>isFinite(v)&&String(v)!=='');if(!s.acilar.length)s.acilar=[0]})}
+  {const x=$$('#sx_yk');if(x)x.onchange=ch(e=>s.yukseklik=+e.target.value)}
+  $$('#sx_arm').onclick=()=>sxArm(true);$$('#sx_dis').onclick=()=>sxArm(false);$$('#sx_armp').onclick=()=>sxArm(null);$$('#sx_live').onclick=()=>sxLive(true);$$('#sx_pre').onclick=sxPreset;
+  const cv=$$('#sx_cv');cv.onclick=e=>{if(s.dagilim!=='tek')return;const r=cv.getBoundingClientRect(),n=(k.sira||[]).length;if(!n)return;const i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n)));
+    const T=new Set(s.tek||[]);T.has(i)?T.delete(i):T.add(i);s.tek=[...T].sort((a,b)=>a-b);dirty=true;sxPanel();sxPlan()};
+  sxUyari()}
+async function sxArm(arm){const k=sxVars();if(!(k.sira||[]).length){sxDur('⚠ Önce Group seç',false);return}
+  try{if(dirty)await save();if(arm===null){const no=SFXW.pno[k.tur+'_arm']||1;for(const a of [true,false]){const {ok,j}=await efPost('efekt',{islem:'sfx_arm',cfg:k,arm:a,no,havuz:EF.apH||21});if(!ok){sxDur('⚠ '+((j&&j.hata)||'gönderilemedi'),false);return}}sxDur('✓ SFX ARM / DISARM All preset\'e kaydedildi',true);return}
+    const {ok,j}=await efPost('efekt',{islem:'sfx_arm',cfg:k,arm});sxDur(ok?'✓ '+(j.ozet||''):'⚠ '+((j&&j.hata)||'gönderilemedi'),ok)}catch(e){sxDur('⚠ '+e,false)}}
+async function sxLive(elle){const k=sxVars(),h=sxHazir(k);if(h){if(elle)sxDur('⚠ '+h,false);return}clearTimeout(SFXW.lt);SFXW.lt=setTimeout(async()=>{
+  try{if(dirty)await save();sxDur(SX_TUR[k.tur]+' → programmer…');const {ok,j}=await efPost('efekt',{islem:'sfx_live',cfg:k});sxDur(ok?'✓ Programmer: '+(j.ozet||''):'⚠ '+((j&&j.hata)||'gönderilemedi'),ok)}catch(e){sxDur('⚠ '+e,false)}},elle?0:400)}
+Object.defineProperty(SFXW,'live',{get:()=>!!($('#ef_live')&&$('#ef_live').checked),set:()=>{}});
+async function sxPreset(){const k=sxVars(),h=sxHazir(k);if(h){sxDur('⚠ '+h,false);return}const no=Math.max(1,parseInt(SFXW.el.querySelector('#sx_pno').value)||1),ad=SFXW.el.querySelector('#sx_pad').value.trim();
+  try{if(dirty)await save();sxDur('→ All preset '+(EF.apH||21)+'.'+no+'…');const {ok,j}=await efPost('efekt',{islem:'sfx_preset',cfg:k,no,ad,havuz:EF.apH||21});
+    sxDur(ok?'✓ '+(j.ozet||'kaydedildi'):'⚠ '+((j&&j.hata)||'kaydedilemedi'),ok);if(ok){SFXW.pno[k.tur]=no+1;SFXW.el.querySelector('#sx_pno').value=no+1}}catch(e){sxDur('⚠ '+e,false)}}
+// önizleme: cihazlar soldan sağa (group'taki x sırası); slot sırasıyla atar
+function sxCiz(){if(!SFXW.acik||!SFXW.el)return;SFXW.raf=requestAnimationFrame(sxCiz);const cv=SFXW.el.querySelector('#sx_cv');if(!cv)return;const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;
+  if(cv.width!==W*dp||cv.height!==H*dp){cv.width=W*dp;cv.height=H*dp}const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.fillStyle='#0d0f12';g.fillRect(0,0,W,H);
+  const k=sxVars(),P=SFXW.P,n=(k.sira||[]).length||0;g.fillStyle='#1c1f24';g.fillRect(0,H-34,W,34);if(!n){g.fillStyle='#aab0b9';g.font='13px sans-serif';g.fillText('Group seç',W/2-30,H/2);return}
+  const t=(performance.now()-SFXW.t0)/1000,S=(P&&P.slotlar)||[],sl=Math.max(0.05,+(P&&P.slot)||0.5),ks=S.length?Math.floor(t/sl)%S.length:0,u=(t%sl)/sl,at=Math.min(0.95,((P&&P.atis)||0.3)/sl);
+  const aci=(P&&P.aci&&P.aci.length?P.aci[ks]:0)||0,tek=new Set(k.desen.tek||[]),dw=W/n;
+  for(let i=0;i<n;i++){const x=dw*(i+.5),y=H-34,on=S[ks]&&S[ks].includes(i)&&u<at,e=on?Math.sin(Math.PI*Math.min(1,u/at)):0;
+    g.fillStyle=k.desen.dagilim==='tek'&&tek.has(i)?'#e2be3c':'#3a3f47';g.fillRect(x-Math.min(18,dw*.3),y,Math.min(36,dw*.6),14);g.fillStyle='#aab0b9';g.font='11px sans-serif';g.textAlign='center';g.fillText(k.sira[i],x,y+28);
+    if(!on)continue;g.save();g.translate(x,y);g.rotate(aci*Math.PI/180);const h=(H-60)*(k.tur==='spark'?(k.desen.yukseklik||5)/10:1)*(.5+.5*e);
+    if(k.tur==='flame'){const gr=g.createLinearGradient(0,0,0,-h);gr.addColorStop(0,'#fff3b0');gr.addColorStop(.3,'#ff9f1c');gr.addColorStop(1,'rgba(200,40,0,0)');g.fillStyle=gr;g.beginPath();g.moveTo(-8,0);g.quadraticCurveTo(-dw*.25,-h*.5,0,-h);g.quadraticCurveTo(dw*.25,-h*.5,8,0);g.fill()}
+    else if(k.tur==='co2'){const gr=g.createLinearGradient(0,0,0,-h);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(200,230,255,0)');g.fillStyle=gr;g.beginPath();g.moveTo(-5,0);g.lineTo(-dw*.3,-h);g.lineTo(dw*.3,-h);g.lineTo(5,0);g.fill()}
+    else{const C=k.tur==='spark'?['#ffd166','#fff','#ffb703']:['#ef476f','#ffd166','#06d6a0','#118ab2','#fff'];for(let j=0;j<40;j++){const r1=Math.sin(j*12.9898+i*7.1)*43758.5;const f=r1-Math.floor(r1),sp=(f-.5)*dw*.6,hy=h*(.3+.7*((j*.618)%1));g.fillStyle=C[j%C.length];g.fillRect(sp*(hy/h),-hy,2.5,2.5)}}
+    g.restore()}g.textAlign='left'}
+function sxAc(ac,tur){if(tur){SFXW.tur=tur;if(D)sxVars()}if(!SFXW.el){const ef=$('#ef'),kok=ef&&ef.getRootNode().host?ef.getRootNode():document.body,w=document.createElement('div');w.id='sxp';
+    w.innerHTML=`<style>#sxp{position:fixed;z-index:46;display:none;flex-direction:column;background:#17191d;border:1px solid #e2be3c;border-radius:6px;box-shadow:0 10px 40px #000d;overflow:hidden;font-size:13px;color:#ddd}
+#sxp>header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#2c2f35,#24272c);font-weight:600;color:#e2be3c}#sxp>header .mut{font-weight:400;font-size:12.5px;color:#aab0b9}#sxp>header button{margin-left:auto;padding:2px 9px}
+#sxp .sxb{flex:1;display:grid;grid-template-columns:280px 1fr 270px;min-height:0}#sxp .knp{padding:6px 10px;overflow:auto;border-right:1px solid #2a2d33}#sxp .knp:last-child{border-right:0;border-left:1px solid #2a2d33}
+#sxp h4{margin:8px 0 5px;font-size:13px;color:#e2be3c;display:flex;gap:6px}#sxp h4 small{color:#aab0b9;font-weight:400;margin-left:auto}#sxp .row{display:flex;gap:5px;align-items:center;margin:4px 0;flex-wrap:wrap}#sxp .row label{color:#aab0b9;width:82px}
+#sxp input[type=number]{width:54px}#sxp select{max-width:160px}#sxp .seg{display:flex;gap:4px;flex-wrap:wrap}#sxp button.on{border-color:#e2be3c!important;color:#e2be3c!important;background:#2e2a1c!important}#sxp button.main{background:#e2be3c;color:#111;border-color:#e2be3c;font-weight:600}
+#sxp table{width:100%;border-collapse:collapse}#sxp td{padding:2px 3px;border-bottom:1px solid #22252b}#sxp .ch{color:#2ec4b6}#sxp .tag{color:#aab0b9;font-size:12px}#sxp .tag b{color:#ddd}
+#sxp .uy{background:#2a2316;border:1px solid #6b5520;color:#e9c46a;border-radius:4px;padding:5px 7px;font-size:12px;margin-top:5px}#sxp .knm{display:flex;flex-direction:column;min-width:0}#sxp .knc{position:relative;min-height:0}#sxp .knc canvas{position:absolute;left:0;top:0;width:100%;height:100%}#sxp .knc .lb{position:absolute;left:8px;top:5px;z-index:1;color:#aab0b9;font-size:12px}</style>
+<header><span id="sx_bas"></span><span class="mut">group'taki cihazlar · safety aralığı · desen exe'de hesaplanır</span><button type="button" title="Kapat">✕</button></header><div class="sxb"></div>`;
+    kok.appendChild(w);SFXW.el=w;w.querySelector('header button').onclick=()=>sxAc(false)}
+  SFXW.acik=!!ac;if(!ac){SFXW.el.style.display='none';cancelAnimationFrame(SFXW.raf);return}
+  let VW=innerWidth,VH=innerHeight;try{const v=frameElement.ownerDocument.defaultView;VW=v.innerWidth;VH=v.innerHeight}catch(_){}
+  Object.assign(SFXW.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(640,VH*.9)+'px',left:Math.max(0,VW*.04)+'px',top:'30px',display:'flex'});if(!D)return;
+  SFXW.el.querySelector('#sx_bas').textContent=SX_TUR[SFXW.tur];
+  const go=()=>{const k=sxVars();if(!(k.sira||[]).length&&EF.sec&&EF.sec.size===1){const G=(EF.rig||[])[[...EF.sec][0]];if(G&&(G.fikstur||[]).length){sxGrupKur(k,G.no);dirty=true}}sxPanel();sxPlan();cancelAnimationFrame(SFXW.raf);sxCiz()};
+  if(!SFXW.prof)efPost('efekt',{islem:'sfx_profiller'}).then(({ok,j})=>{if(ok)SFXW.prof=j;go()}).catch(go);else go()}
 {const b=$('#ef_kin_ac');if(b)b.onclick=()=>knAc(!KN.acik)}
 {const b=$('#ef_ekle_g');if(b)b.onclick=()=>{const ef=$('#ef');if(ef&&ef.classList.contains('tam')&&window.k3Arac)k3Arac('galeri');else{try{galDurum(true)}catch(_){}}}}
 // ---- 3D sahne (MVR): fikstürler gerçek yerinde, truss, ışınlar; efekt katmanlarının çıktısı canlı (grid önizlemesiyle aynı hesap) ----
@@ -4191,18 +4308,18 @@ async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[
 // ---- v7.1 Konsol (onaylı taslak 3): sol menü, araçlar ortada açılır, tek LIVE, altta MA3'ün All preset havuzu (21.x) ----
 (()=>{const ef=$('#ef'),b=$('#ef .body');if(!ef||!b)return;b.classList.add('k3');
   const nav=document.createElement('div');nav.className='box';nav.id='ef_a_nav';
-  const M=[['h','EFEKT'],['efekt','〰 Efekt yap'],['galeri','🖼 Galeri'],['h','ARAÇLAR'],['kinetik','🪽 Kinetik'],['apoz','📐 Auto position'],['grad','🎨 Magic color'],['skur','🧩 Sahne Kur'],['akilli','✨ Akıllı öneri'],['h','SHOW'],['tasi','🚚 Show taşı']];
+  const M=[['h','EFEKT'],['efekt','〰 Efekt yap'],['galeri','🖼 Galeri'],['h','ARAÇLAR'],['kinetik','🪽 Kinetik'],['sfx_flame','🔥 Flame'],['sfx_co2','❄ CO2'],['sfx_spark','✨ Spark'],['sfx_confetti','🎉 Confetti'],['apoz','📐 Auto position'],['grad','🎨 Magic color'],['skur','🧩 Sahne Kur'],['akilli','✨ Akıllı öneri'],['h','SHOW'],['tasi','🚚 Show taşı']];
   nav.innerHTML=M.map(([k,a])=>k==='h'?`<div class="nh">${a}</div>`:`<button type="button" class="ni" data-a="${k}">${a}<small></small></button>`).join('');b.appendChild(nav);
   const dock=document.createElement('div');dock.id='ef_a_dock';b.appendChild(dock);
   let ARAC='efekt';
-  const kapat=k=>{try{if(k==='kinetik')knAc(false);else if(k==='apoz')apAc(false);else if(k==='akilli')akAc(false);else if(k==='galeri'){const g=$('#galp');if(g&&g.style.display==='flex')galDurum(true)}
+  const kapat=k=>{try{if(k.startsWith('sfx_'))sxAc(false);else if(k==='kinetik')knAc(false);else if(k==='apoz')apAc(false);else if(k==='akilli')akAc(false);else if(k==='galeri'){const g=$('#galp');if(g&&g.style.display==='flex')galDurum(true)}
     else if(k==='grad')grAc(false);else if(k==='skur')skAc(false);else if(k==='tasi')stAc(false)}catch(_){}};
-  const DOCK={kinetik:()=>KN.el,apoz:()=>$('#app'),akilli:()=>$('#akp'),galeri:()=>$('#galp'),tasi:()=>$('#stp')};
+  const DOCK={kinetik:()=>KN.el,sfx_flame:()=>SFXW.el,sfx_co2:()=>SFXW.el,sfx_spark:()=>SFXW.el,sfx_confetti:()=>SFXW.el,apoz:()=>$('#app'),akilli:()=>$('#akp'),galeri:()=>$('#galp'),tasi:()=>$('#stp')};
   const yerlestir=()=>{const f=DOCK[ARAC];if(!f||!ef.classList.contains('tam'))return;const el=f();if(!el||el.style.display==='none')return;const r=dock.getBoundingClientRect();
     Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})};
   window.k3Arac=k=>{if(k!==ARAC)kapat(ARAC);ARAC=k;nav.querySelectorAll('.ni').forEach(x=>x.classList.toggle('sel',x.dataset.a===k));
     b.classList.remove('arac-cw');b.classList.toggle('arac-dock',!!DOCK[k]);ef.classList.toggle('k3dock',!!DOCK[k]);
-    try{if(k==='kinetik')knAc(true);else if(k==='apoz')apAc(true);else if(k==='akilli')akAc(true);else if(k==='galeri'){const g=$('#galp');if(!g||g.style.display!=='flex')galDurum(true)}
+    try{if(k.startsWith('sfx_'))sxAc(true,k.slice(4));else if(k==='kinetik')knAc(true);else if(k==='apoz')apAc(true);else if(k==='akilli')akAc(true);else if(k==='galeri'){const g=$('#galp');if(!g||g.style.display!=='flex')galDurum(true)}
       else if(k==='grad')grAc(true);else if(k==='skur')skAc(true);else if(k==='tasi')stAc(true)}catch(e){console.warn(e)}
     setTimeout(yerlestir,30);setTimeout(yerlestir,250)};
   nav.querySelectorAll('.ni').forEach(x=>x.onclick=()=>k3Arac(x.dataset.a===ARAC&&x.dataset.a!=='efekt'?'efekt':x.dataset.a));
