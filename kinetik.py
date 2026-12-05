@@ -834,6 +834,8 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
     K["_bpm"] = float(data.get("bpm") or 120)
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    if not K.get("sinir"):  # sedat 5.12: şimdilik hız sınırı kapalı (release'te açılacak): geçişler tempoda yazılır
+        vmax, amax = 1e6, 1e6
     K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}  # kontrol (enable) kanalı asla gönderilmez
     adlar = list(K["es"].keys())
     bolumler = [b for b in data.get("bolumler") or [] if (K.get("bolum") or {}).get(b.get("ad"))]
@@ -988,6 +990,8 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     adlar = list(K["es"].keys())
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
     vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    if not K.get("sinir"):  # sedat 5.12: şimdilik hız sınırı kapalı (release'te açılacak): geçişler tempoda yazılır
+        vmax, amax = 1e6, 1e6
     hareket = s.get("hareket") not in (None, "yok") or _isik_oynar(s)
     R = s.get("resim") if s.get("sekil") == "resim" else None
     video = bool(R and len(R.get("kareler") or []) > 1)

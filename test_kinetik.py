@@ -67,7 +67,7 @@ def test_izgara_konumdan():
 def test_ma3_komutlari():
     data = {"parca": "Deneme", "bpm": 120, "bolumler": [{"ad": "Intro", "bas": 0, "bit": 8, "renk": "#6c757d"}, {"ad": "Drop", "bas": 8, "bit": 16, "renk": "#e63946"}],
             "kinetik": {"sutun": 4, "satir": 4, "alt": 6, "es": {"Winch": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"},
-                        "sira": [str(501 + i) for i in range(16)], "vmax": 0.8, "amax": 0.5,
+                        "sira": [str(501 + i) for i in range(16)], "vmax": 0.8, "amax": 0.5, "sinir": True,
                         "bolum": {"Intro": {"sekil": "duz", "hareket": "yok", "gecis": 0}, "Drop": {"sekil": "kus", "hareket": "kanat", "tempo": 4, "genlik": 0.5, "gecis": 1}}}}
     kl, ozet = k.ma3_komutlari(data, 101)
     import re
@@ -163,7 +163,7 @@ def test_step_flyout():
     # MA3: step cue'larında renk anında (fade 0), winch fade'le
     data = {"parca": "S", "bpm": 120, "bolumler": [{"ad": "A", "bas": 0, "bit": 16}],
             "kinetik": {"sutun": 4, "satir": 2, "alt": 6, "es": {"Control": "kontrol", "Winch": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"},
-                        "sira": [str(501 + i) for i in range(8)], "vmax": 3, "amax": 3,
+                        "sira": [str(501 + i) for i in range(8)], "vmax": 3, "amax": 3, "sinir": True,
                         "bolum": {"A": {"sekil": "duz", "hareket": "step", "tempo": 8, "genlik": 0.5, "gecis": 4}}}}
     kl, ozet = k.ma3_komutlari(data, 101)
     fz = [x for x in kl if "At Fade 0" in x]
@@ -193,7 +193,7 @@ def test_resim_ve_video():
     assert k.resim_nokta(R2, 0, 0, 0.0)[1] != (0, 0, 255) and k.resim_nokta(R2, 0, 0, 0.5)[1] == (0, 0, 255)
     data = {"parca": "V", "bpm": 120, "bolumler": [{"ad": "A", "bas": 0, "bit": 10}],
             "kinetik": {"sutun": 4, "satir": 2, "alt": 6, "es": {"Winch": "winch", "ColorRGB_R": "r", "ColorRGB_G": "g", "ColorRGB_B": "b"},
-                        "sira": [str(501 + i) for i in range(8)], "vmax": 3, "amax": 3,
+                        "sira": [str(501 + i) for i in range(8)], "vmax": 3, "amax": 3, "sinir": True,
                         "bolum": {"A": {"sekil": "resim", "renk_mod": "resim", "resim": _resim_R([img, [0, 0, 255] * 8, img], fps=1), "gecis": 4}}}}
     kl, ozet = k.ma3_komutlari(data, 101)
     import re
@@ -231,3 +231,10 @@ def test_egik_kivrim_serit_duz_resim():
                         "bolum": {"A": {"sekil": "egik", "renk_mod": "serit", "renkler": ["#ff0000", "#ffffff", "#00a000"]}}}}
     kl, _ = k.ma3_komutlari(data, 101)
     assert any("{'1'," in x and ",100.0,0.0,0.0}" in x and ",0.0,62.7,0.0}" in x for x in kl)
+
+
+def test_hiz_siniri_kapaliyken_sure_uzamaz():
+    """sedat 5.12: şimdilik hız sınırı kapalı (varsayılan): adım tempoda kalır, 'Motor yetişmiyor' özeti çıkmaz."""
+    import kinetik as k
+    kr = k.kurulum(4, 2, 0.5, 6)
+    assert k.gecis_suresi([0.0], [1.0], kr, vmax=1e6, amax=1e6) < 0.01
