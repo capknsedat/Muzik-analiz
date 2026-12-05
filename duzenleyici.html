@@ -3919,12 +3919,13 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
    <div class="row"><label>Yayılma</label><input data-isn="yayilma" type="number" step="15" value="${I.yayilma??''}" placeholder="0" style="width:62px"><span class="tag">°</span></div>
    <div class="row"><label>Yön</label>${sg('yon',[['soldan','Soldan'],['sagdan','Sağdan'],['onden','Önden'],['arkadan','Arkadan'],['merkez','Merkezden'],['distan','Dıştan'],['rastgele','Rastgele']])}</div>`:''}`})()}</div>`;
   const ch=(f)=>{try{snapshot()}catch(_){}f();dirty=true;knPanel();if(KN.live)knLive()};
+  const rY=()=>{const y=new Set(knYaz());if(!y.has('renk')){y.add('renk');D.kinetik.yaz=[...y];msg('Renk seçildi: "Renk" yazımı açıldı',2500)}};
   el.querySelector('#kn_pre').onclick=knPreset;
   el.querySelector('#kn_live').onchange=e=>{const L=$('#ef_live');if(L){L.checked=e.target.checked;L.dispatchEvent(new Event('change',{bubbles:true}))}knPanel();if(e.target.checked)knLive(true)};
   el.querySelectorAll('canvas[data-skc]').forEach(c=>{const g=c.getContext('2d'),f=KN_F[c.dataset.skc];g.fillStyle='#0b0c0e';g.fillRect(0,0,132,64);for(let i=0;i<9;i++){const x=-1+i/4;let v=0.5;try{const r=f?f(x,0,{}):0.5;v=r==null||isNaN(r)?0.5:r}catch(_){}const px=10+i*14,py=6+v*50;g.strokeStyle='#555';g.beginPath();g.moveTo(px,0);g.lineTo(px,py);g.stroke();g.fillStyle='#c77dff';g.beginPath();g.arc(px,py,3.6,0,7);g.fill()}});
   {const d=el.querySelector('details.knd');if(d)d.ontoggle=()=>{KN.kanAc=d.open}}
   {const f0=el.querySelector('#kn_f0'),f1=el.querySelector('#kn_f1'),fy=el.querySelector('#kn_fy'),set=()=>ch(()=>{s.phaser=s.phaser||{};const a=+f0.value||0,b=+f1.value||0;s.phaser.faz=a;s.phaser.yayilma=b-a;s.phaser.yayilma_y=+fy.value||0});[f0,f1,fy].forEach(x=>{if(x)x.onchange=set})}
-  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>ch(()=>{s.renkler=[...KN_KART[+b.dataset.rc][1]];if(s.renk_mod!=='serit')s.renk_mod='yukseklik'}));
+  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>ch(()=>{s.renkler=[...KN_KART[+b.dataset.rc][1]];if(s.renk_mod!=='serit')s.renk_mod='yukseklik';rY()}));
   {const x=el.querySelector('#kn_dpr');if(x)x.onchange=()=>ch(()=>{s.isik=s.isik||{};const [hv,no]=x.value.split('.');s.isik.dim_pr=x.value?{havuz:+hv,no:+no}:null})}
   for(const [id,uc] of [['kn_ust_pr','ust'],['kn_alt_pr','alt']]){const x=el.querySelector('#'+id);if(!x)continue;x.onchange=async()=>{s.phaser=s.phaser||{};const v=x.value;s.phaser[uc+'_pr']=v;if(!v){dirty=true;knPanel();return}
     const [hv,no]=v.split('.');knDur('Preset '+v+' okunuyor…');try{const {ok,j}=await efPost('efekt',{islem:'preset_oku',havuz:+hv,no:+no});const D0=(j&&j.veri&&j.veri.deger)||{},w=Object.keys(k.es||{}).filter(a=>/^winch/.test(k.es[a]));let t=0,n=0;
@@ -3953,8 +3954,8 @@ Sürükle: alttaki bir bölüme (cue) ya da sağdaki Preset'e bırak · çift t�
   el.querySelectorAll('.knbo').forEach(d=>d.onclick=()=>{KN.sec=d.dataset.b;knPanel();if(KN.live)knLive()});
   el.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>ch(()=>s.sekil=b.dataset.sk));
   el.querySelectorAll('[data-hr]').forEach(b=>b.onclick=()=>ch(()=>s.hareket=b.dataset.hr));
-  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>ch(()=>s.renk_mod=b.dataset.rm));
-  el.querySelectorAll('[data-rk]').forEach(x=>x.onchange=()=>ch(()=>s.renkler[+x.dataset.rk]=x.value));
+  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>ch(()=>{s.renk_mod=b.dataset.rm;rY()}));
+  el.querySelectorAll('[data-rk]').forEach(x=>{x.oninput=()=>{s.renkler[+x.dataset.rk]=x.value;dirty=true};x.onchange=()=>ch(()=>{s.renkler[+x.dataset.rk]=x.value;rY()})});
   el.querySelector('#kn_te').onchange=e=>ch(()=>s.tempo=+e.target.value);
   if(el.querySelector('#kn_rf')){el.querySelector('#kn_rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{msg('Resim hazırlanıyor…',2000);const R=await knResimYukle(f,k,+(s.resim_fps||2),48);ch(()=>{R.ters=!!(s.resim&&s.resim.ters);R.duz=!!(s.resim&&s.resim.duz);s.resim=R;if(!s.renk_mod||s.renk_mod==='yukseklik')s.renk_mod='resim'})}catch(x){msg('Resim / video okunamadı: '+x.message,5000)}};
     el.querySelector('#kn_fps').onchange=e=>ch(()=>{s.resim_fps=+e.target.value;if(s.resim&&s.resim.kareler.length>1)msg('fps değişti: videoyu yeniden seç ki kareler buna göre alınsın',5000)});
