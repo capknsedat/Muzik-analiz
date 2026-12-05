@@ -4324,14 +4324,14 @@ async function mvrYukle(f){if(!f)return;msg(`MVR okunuyor: ${f.name}…`,3000);t
 // eski group'lara yeni fikstürler yazılır, kutulardan All preset'ler yeniden yazılır, recipe'li sequence'ler Cook /Overwrite
 const ST={bilgi:null,es:{},is:false,tab:'grup',cue:null,cat:{}};
 function stAc(ac){let el=$('#stp');if(!el){el=document.createElement('div');el.id='stp';el.className='box';document.body.appendChild(el)}
-  el.style.display=ac?'flex':'none';if(ac)stYukle()}
-async function stYukle(){const {ok,j}=await efPost('efekt',{islem:'show_bilgi'});if(ok){ST.bilgi=j;ST.es=Object.assign({},j.eslesme||{},ST.es)}stCiz()}
+  el.style.display=ac?'flex':'none';if(ac){stCiz();stYukle()}}  /* sedat 5.12: v7.2'de veri gelene kadar pencere bomboş kalıyordu: önce çizilir */
+async function stYukle(){try{const {ok,j}=await efPost('efekt',{islem:'show_bilgi'});if(ok){ST.bilgi=j;ST.es=Object.assign({},j.eslesme||{},ST.es)}else msg('Show taşı: show bilgisi okunamadı ('+((j&&j.hata)||'')+')',6000)}catch(e){msg('Show taşı: '+e,6000)}stCiz()}
 function stGruplar(){const B=(ST.bilgi&&ST.bilgi.kutular)||[],m={};B.forEach(k=>{(k.gruplar&&k.gruplar.length?k.gruplar:[...new Set((k.katmanlar||[]).flatMap(x=>String(x.grup||'').split(',')).map(x=>x.trim()).filter(Boolean))]).forEach(g=>{
   const b=(k.grup_bilgi||{})[g]||{};m[g]=m[g]||{ad:g,adet:b.adet||0,tip:b.tip||'',kutu:0,preset:0};m[g].kutu++;if(k.preset)m[g].preset++})});return Object.values(m)}
 function stOner(g){const R=EF.rig||[],a=String(g.ad).toLowerCase();let r=R.find(x=>String(x.no)===String(g.ad)||String(x.ad).toLowerCase()===a);if(r)return [r,'ok','✓ aynı ad'];
   if(g.tip){r=R.find(x=>(x.fikstur||[]).some(f=>f.tip&&g.tip.includes(f.tip)));if(r)return [r,'warn','≈ aynı cihaz tipi']}
   r=R.find(x=>String(x.ad).toLowerCase().includes(a)||a.includes(String(x.ad).toLowerCase()));if(r)return [r,'warn','≈ benzer ad'];return [null,'bad','eşi yok: bu grubun efektleri atlanır']}
-function stCiz(){try{stCiz0()}finally{const e=$('#stp');if(e&&e.style.display!=='none')panelDisariDugme(e,'Show taşı')}}
+function stCiz(){try{stCiz0()}catch(e){const el=$('#stp');if(el)el.innerHTML=`<h4>🚚 Show taşı</h4><div class="note" style="color:#ff8a65">Bu pencere çizilemedi: ${esc(String(e&&e.message||e))}. Bu yazının fotoğrafını Claude'a gönder.</div>`;console.error(e)}finally{const e=$('#stp');if(e&&e.style.display!=='none')panelDisariDugme(e,'Show taşı')}}
 function stCiz0(){const el=$('#stp');if(!el||el.style.display==='none')return;if(ST.tab==='cue')return stCizCue(el);const G=stGruplar(),R=EF.rig||[],B=(ST.bilgi&&ST.bilgi.kutular)||[],RS=(ST.bilgi&&ST.bilgi.recipe_seq)||[];
   G.forEach(g=>{if(ST.es[g.ad]===undefined){const [r]=stOner(g);ST.es[g.ad]=r?String(r.no):''}});
   const satir=g=>{const sec=ST.es[g.ad]||'',r=R.find(x=>String(x.no)===sec),[,c,yazi]=r?(String(r.no)===String(g.ad)||String(r.ad).toLowerCase()===String(g.ad).toLowerCase()?[0,'ok','✓ aynı ad']:[0,'warn','≈ elle / tahmin']):[0,'bad','eşi yok: atlanır'];
