@@ -3305,7 +3305,8 @@ CW.fg=(()=>{try{return +localStorage.getItem('ed_cwfg')||0}catch(_){return 0}})(
 const cwSlot=i=>{const fg=CW_FG[CW.fg]||CW_FG[0],a=(fg[0]==='CONTROL'?cwKontrol():fg[1])[i];return a?{at:a[0],ad:a[1],adim:a[2]}:null};
 function cwEncCiz(){const bar=cwq('#cw_encbar');if(!bar)return;
   if(!bar.dataset.k){bar.dataset.k=1;bar.innerHTML=`<div class="fg">${CW_FG.map(([ad],j)=>`<span data-fg="${j}">${ad}</span>`).join('')}</div><div class="at">${[0,1,2,3,4].map(i=>`<div data-encad="${i}"></div>`).join('')}</div>`;
-    bar.querySelectorAll('[data-fg]').forEach(e=>e.onmousedown=ev=>{ev.preventDefault();CW.fg=+e.dataset.fg;try{localStorage.setItem('ed_cwfg',CW.fg)}catch(_){}cwEncCiz()})}
+    bar.querySelectorAll('[data-fg]').forEach(e=>e.onmousedown=ev=>{ev.preventDefault();CW.fg=+e.dataset.fg;try{localStorage.setItem('ed_cwfg',CW.fg)}catch(_){}cwEncCiz();
+      const ad=(CW_FG[CW.fg]||[''])[0];if(ad)cwGonder('FeatureGroup "'+ad[0]+ad.slice(1).toLowerCase()+'"')})}  // sedat: sekme seçince konsolda da o feature group seçilsin
   bar.querySelectorAll('[data-fg]').forEach(e=>e.classList.toggle('on',+e.dataset.fg===CW.fg));
   [0,1,2,3,4].forEach(i=>{const S=cwSlot(i),el=bar.querySelector(`[data-encad="${i}"]`),v=S&&(CW.enc[S.at]||0);
     if(el){el.className=S?'':'bos';el.innerHTML=S?`${S.ad}<small>${v>0?'+':''}${v}</small>`:'&nbsp;<small>&nbsp;</small>'}
@@ -3366,7 +3367,9 @@ function cwTus([l,,,,,t,v],bas=true){if(t==='x')return;
   if(t==='u'){cwGonder(`Lua "Keyboard(1,'press','${v}');Keyboard(1,'release','${v}')"`);return}  // ok tuşları: masadaki pencerede yukarı / aşağı (PC klavyesindeki ok gibi)
   if(t==='b'){cwGonder(v);return}
   if(t==='m'){CW.ma=!CW.ma;cwSatir();return}
-  if(t==='n'){cwEkle(v);return}
+  if(t==='n'){if(v===' At '&&/(^|\s)At\s*$/.test(CW.satir)){const s=CW.satir.replace(/(^|\s)At\s*$/,'').trim();CW.satir='';cwGonder((s?s+' ':'')+'Normal');return}  // MA3: At'a iki kez = Normal (seçili fikstürler)
+    cwEkle(v);return}
+  if(t==='k'&&v==='Align'&&!CW.satir.trim()){CW.align=((CW.align|0)+1)%6;cwGonder('Align '+CW.align);cwAlignCiz();return}  // MA3'teki gibi: her basış sonraki align modu (Off, /, <, >, ><, <>), hemen gider
   if(t==='k'){cwEkle(v+' ');return}
   if(t==='a'){const s=CW.satir.trim();CW.satir='';cwGonder(s?s+' '+v:v);return}
   if(t==='p'){const s=CW.satir.trim();CW.satir='';s?cwGonder(s):cwSatir();return}
@@ -3374,6 +3377,7 @@ function cwTus([l,,,,,t,v],bas=true){if(t==='x')return;
   if(t==='o'){CW.satir='';cwGonder('Oops');return}
   if(t==='e'){CW.satir='';cwSatir();return}
   if(t==='c'){if(CW.satir){CW.satir='';cwSatir()}else cwGonder('Clear');return}}
+const CW_ALIGN=['','/','<','>','><','<>'];function cwAlignCiz(){const i=CW_TUS.findIndex(x=>x[0]==='ALIGN'),e=i>=0&&cwq(`[data-i="${i}"]`);if(!e)return;const m=CW_ALIGN[CW.align|0];e.innerHTML=m?'ALIGN<br><small style="color:#e9c46a">'+m.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</small>':'ALIGN';e.classList.toggle('on',!!m)}
 function cwOlcek(){const a=cwq('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/(CW.genis?2000:1240),a.clientHeight/960);cwq('#cw_y').style.transform=`scale(${s})`}
 function cwAc(v){const w=cwq('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);$('#ef_cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
     let p={x:innerWidth-660,y:90,w:640,h:560};try{Object.assign(p,JSON.parse(localStorage.getItem('ed_cw')||'{}'))}catch(e){}
