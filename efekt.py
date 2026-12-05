@@ -279,7 +279,7 @@ def _fixture_komutu(fx):
     return "Fixture " + " + ".join(out)
 
 
-def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1500):
+def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1350):
     """Bir hücrenin kare kare değerleri tek tek komut yerine Lua satırlarına: her satır onlarca adımı Cmd() ile yazar
     (Jolt bounce 4000+ komut, 2 dk gönderim -> birkaç yüz satır). satir: dimmer ise [d...], değilse [(r,g,b)...]."""
     if dimmer:

@@ -209,7 +209,21 @@ def test_sahte_konsol_lua():
     e.DIMMERSIZ = {"pix"}
     L = lupa.LuaRuntime()
     gelen = []
-    L.globals().Cmd = lambda c: gelen.append(c)
+    def cmd(c):  # MA3'te Cmd('Lua "..."') içteki Lua'yı çalıştırır: kare kare tablo satırları da açılır
+        m_ = re.fullmatch(r'Lua "(.*)"', str(c), re.S)
+        L.execute(m_.group(1)) if m_ else gelen.append(c)
+    L.globals().Cmd = cmd
+
+    def ac(liste):
+        out = []
+        for c in liste:
+            if c.startswith('Lua "'):
+                gelen.clear()
+                L.execute(re.fullmatch(r'Lua "(.*)"', c, re.S).group(1))
+                out += gelen
+            else:
+                out.append(c)
+        return out
     katmanlar = [
         {"tur": "piksel", "sekil": "cift_kuyruklu", "gecis": True},
         {"tur": "firework", "fw_hazir": "İçinden geçen (X)", "gecis": True, "wings": 2},
@@ -227,6 +241,7 @@ def test_sahte_konsol_lua():
         k["tohum"] = 7
         kl = e.katman_komutlari(k, 120)
         pk = ma3_canli.lua_paketle(kl)
+        kl = ac(kl)
         gelen.clear()
         for p_ in pk:
             assert len(p_) <= 1400, len(p_)
