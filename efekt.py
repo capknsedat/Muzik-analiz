@@ -286,30 +286,30 @@ def _kare_blok(fx, satir, dimmer=False, dimsiz=True):
     sec = _fixture_komutu(fx)
     if len(sec) <= 500:
         on = "Cmd('ClearSelection') Cmd('" + sec.replace("\\", "\\\\").replace("'", "\\'").replace('"', "\\034") + "') "
-        return _kare_lua(satir, dimmer=dimmer, dimsiz=dimsiz, sinir=1350 - len(on), on=on)
+        return _kare_lua(satir, dimmer=dimmer, dimsiz=dimsiz, sinir=1200 - len(on), on=on)
     return ["ClearSelection", sec] + _kare_lua(satir, dimmer=dimmer, dimsiz=dimsiz)
 
 
-def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1350, on=""):
-    """Bir hücrenin kare kare değerleri tek tek komut yerine Lua satırlarına: her satır onlarca adımı Cmd() ile yazar
-    (Jolt bounce 4000+ komut, 2 dk gönderim -> birkaç yüz satır). satir: dimmer ise [d...], değilse [(r,g,b)...]."""
-    if dimmer:
-        govde = "Cmd('Step '..(B+s)) Cmd('Attribute \\034Dimmer\\034 At '..v)"
-        oge = lambda v: f"{v:g}" if isinstance(v, (int, float)) else str(v)
-    else:
-        govde = ("Cmd('Step '..(B+s))" + ("" if dimsiz else " Cmd('Attribute \\034Dimmer\\034 At 100')")
-                 + " Cmd('Attribute \\034ColorRGB_R\\034 At '..v[1]) Cmd('Attribute \\034ColorRGB_G\\034 At '..v[2])"
-                 " Cmd('Attribute \\034ColorRGB_B\\034 At '..v[3])")
-        oge = lambda v: "{" + ",".join(f"{x:g}" for x in v) + "}"
-    out, parca, bas = [], [], 0
+def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1200, on=""):
+    """Bir hücrenin kare kare değerleri Lua satırlarına: her satır düz Cmd('Step n') Cmd('Attribute ... At v') dizisi
+    (çalışan comet / color shift gönderimiyle aynı biçim). sedat 5.12: for döngüsü + tablo ({...}, '..') olan eski
+    biçimde bounce / içinden geçen konsolda simsiyah kalıyordu; döngüsüz yazım. satir: dimmer ise [d...], değilse [(r,g,b)...]."""
+    q = lambda a: "\\034" + a + "\\034"
+    def adim(n, v):
+        if dimmer:
+            return f"Cmd('Step {n}') Cmd('Attribute {q('Dimmer')} At {v:g}')" if isinstance(v, (int, float)) else \
+                f"Cmd('Step {n}') Cmd('Attribute {q('Dimmer')} At {v}')"
+        return (f"Cmd('Step {n}')" + ("" if dimsiz else f" Cmd('Attribute {q('Dimmer')} At 100')")
+                + "".join(f" Cmd('Attribute {q(a)} At {x:g}')" for a, x in zip(("ColorRGB_R", "ColorRGB_G", "ColorRGB_B"), v)))
+    out, parca = [], []
     def yaz():
         if parca:
-            out.append(f'Lua "{on}local B={bas} for s,v in ipairs({{{",".join(parca)}}}) do {govde} end"')
-    for n, v in enumerate(satir):
-        o = oge(v)
-        if parca and sum(len(x) + 1 for x in parca) + len(o) + len(govde) + 60 > sinir:
+            out.append(f'Lua "{on}{" ".join(parca)}"')
+    for n, v in enumerate(satir, 1):
+        o = adim(n, v)
+        if parca and len(on) + sum(len(x) + 1 for x in parca) + len(o) + 10 > sinir:
             yaz()
-            parca, bas = [], n
+            parca = []
         parca.append(o)
     yaz()
     return out

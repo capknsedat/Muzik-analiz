@@ -5,7 +5,7 @@ import efekt as e
 
 def _secim_say(c):
     """Hücre seçimleri: ayrı "Fixture ..." satırı ya da kare kare Lua satırının başında (hücrenin ilk satırı: B=0)."""
-    return sum(1 for x in c if x.startswith("Fixture ") or (x.startswith('Lua "Cmd(\'ClearSelection\') Cmd(\'Fixture ') and "local B=0 " in x))
+    return sum(1 for x in c if x.startswith("Fixture ") or (x.startswith('Lua "Cmd(\'ClearSelection\') Cmd(\'Fixture ') and "Cmd('Step 1')" in x))
 
 def _k(**o):
     k = e.temizle({"tur": "piksel", "sekil": "cift_kuyruklu", "grup": "pix", "renk1": "kirmizi", "renk2": "kirmizi",
@@ -596,9 +596,13 @@ def test_cihaz_parca_ve_lua():
     assert e._cihaz_K([{"fid": str(i), "x": i} for i in range(10)], "x") is None  # hücre değil: eski bölme
     assert e._fixture_komutu(fx[:32] + fx[32:34]) == "Fixture 3001.1 Thru 3001.32 + 3002.1 + 3002.2"
     L = e._kare_lua([(100, 50, 0)] * 64)
-    assert len(L) <= 2 and all(len(x) < 1830 for x in L) and "Cmd('Step '..(B+s))" in L[0]
-    L2 = e._kare_lua([(1, 2, 3)] * 300)
-    assert len(L2) > 1 and L2[1].startswith('Lua "local B=') and all(len(x) < 1830 for x in L2)
+    # sedat 5.12: döngü / tablo yok, düz Cmd dizisi (çalışan comet gönderimiyle aynı biçim); her adım sırayla, hiçbiri atlanmaz
+    assert all(len(x) < 1300 for x in L) and "for " not in "".join(L) and "{" not in "".join(L)
+    import re as _re
+    assert [int(n) for n in _re.findall(r"Cmd\('Step (\d+)'\)", "".join(L))] == list(range(1, 65))
+    import ma3_canli as m
+    for kap, g, _ in m._onayli_paketler(e._kare_blok([{"fid": "3001.1"}, {"fid": "3001.2"}], [(1, 2, 3)] * 32)):
+        assert len(m._lua(g + " Cmd('SendOSC '..(MZO or 2)..' \\034/muzik/ack,s,99999\\034')")) <= 1800 and "/muzik/hata" in g
 
 
 def test_dolma_cihaz_siniri():

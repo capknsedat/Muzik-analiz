@@ -216,6 +216,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
             return _gruplu_onaysiz(baglanti, liste, max(ara, 0.12), grup, log), \
                 "konsoldan onay gelmedi (MA3 In & Out > OSC'de bu bilgisayara Send + Send Command açık satır yok, Enable Output kapalı?): onaysız ve yavaş gönderildi, eksik cue olabilir"
         ILERLEME["onayli"] = True
+        HATALAR.clear()
         # Her paket onayı KENDİ İÇİNDE taşır: komutlar + en sonda SendOSC ack tek UDP paketinde (Lua) gider.
         # Eskiden 12 komut ayrı ayrı, onay ayrı paketti: arada kaybolan komut fark edilmiyordu (onay gelince grup tamam sayılıyordu).
         # Paket kaybolursa onay gelmez, aynı paket yeniden gider; onay gelmişse paketin hepsi masaya ulaşmıştır.
@@ -245,6 +246,13 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
                         adres, args = osc_coz(p)
                     except Exception:
                         continue
+                    if adres.endswith("/muzik/hata") and args:
+                        h = str(args[0])
+                        if h not in HATALAR and len(HATALAR) < 20:
+                            HATALAR.append(h)
+                            if log:
+                                log("KONSOL REDDETTİ: " + h)
+                        continue
                     if adres.endswith("/muzik/ack") and args and str(args[0]) == no:
                         ok = True
                         break
@@ -259,7 +267,10 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
                 _ma3_cubuk(baglanti, "n", n=bitti)
             time.sleep(ara)
         ILERLEME["tekrar"] = n
-        return len(liste), (f"{eksik} komutun onayı 4 denemede gelmedi, konsolda eksik olabilir" if eksik else "")
+        uy = f"{eksik} komutun onayı 4 denemede gelmedi, konsolda eksik olabilir" if eksik else ""
+        if HATALAR:
+            uy = (uy + " · " if uy else "") + "konsol şu komutu reddetti: " + HATALAR[0]
+        return len(liste), uy
     finally:
         s.close()
 
@@ -277,6 +288,8 @@ def _onayli_paketler(liste, grup=12, sinir=1100):
         if k.startswith('Lua "') and k.endswith('"') and '"' not in k[5:-1]:
             bosalt()
             ic = k[5:-1]
+            if ic.startswith("Cmd('"):  # kare kare satırı (düz Cmd dizisi): konsolun reddettiği komut exe'ye geri bildirilir
+                ic = _HATA_BAS + ic + _HATA_SON
             out.append(([k], "pcall(function() " + ic + " end)", "Import(" in ic or "Sounds" in ic))
             continue
         c = _lua_cmd(k)
@@ -285,6 +298,14 @@ def _onayli_paketler(liste, grup=12, sinir=1100):
         cur.append(k)
     bosalt()
     return out
+
+
+# Kare kare satırlarında Cmd yerel olarak sarılır: Syntax / Illegal dönen ilk komut OSC /muzik/hata ile exe'ye gelir
+# (sedat 5.12: bounce / içinden geçen konsolda simsiyah, ama neden belli değildi; pcall hatayı yutuyordu).
+_HATA_BAS = ("local C0=Cmd local E='' local Cmd=function(x) local r=C0(x) local s=tostring(r):lower() "
+             "if E=='' and (s:find('syntax') or s:find('illegal')) then E=x..' = '..tostring(r) end return r end ")
+_HATA_SON = (" if E~='' then C0('SendOSC '..(MZO or 2)..' \\034/muzik/hata,s,'..(E:gsub('[,\\034]',' ')):sub(1,200)..'\\034') end")
+HATALAR = []  # son gönderimde konsolun reddettiği komutlar
 
 
 def _lua_cmd(k):
