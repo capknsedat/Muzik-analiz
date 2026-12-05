@@ -2841,11 +2841,10 @@ function efGrupOnz(x,c,gi){const g=EF.rig[gi],Y0=c.top||0;
   const L=efKatmanlar().flatMap(komboAc).flatMap(hazirAc).filter(k=>k.acik!==false&&String(k.grup).split(',').map(s=>s.trim()).some(s=>s===g.ad||s===String(g.no)));
   const t=au.paused?performance.now()/1000:au.currentTime;const fx=g.fikstur,xs=fx.map(f=>f.x),ys=fx.map(f=>f.y);
   let x0=Math.min(...xs),y0=Math.min(...ys),W=Math.max(...xs)-x0+1,Hh=Math.max(...ys)-y0+1;
-  // v7.1: tek satırda uzun hücre şeridi (20 Jolt Bar = 640x1) 1 piksellik çizgi oluyordu: her cihaz kendi satırında çizilir
-  let GX=f=>f.x,GY=f=>f.y;if(Hh===1&&W>48){const dv=[...new Set(fx.slice().sort((a,b)=>a.x-b.x).map(f=>String(f.fid||'').split('.')[0]))];
-    if(dv.length>1&&fx.every(f=>String(f.fid||'').includes('.'))){const bas=new Map();fx.forEach(f=>{const d=String(f.fid).split('.')[0];bas.set(d,Math.min(bas.has(d)?bas.get(d):Infinity,f.x))});
-      GX=f=>f.x-bas.get(String(f.fid).split('.')[0]);GY=f=>dv.indexOf(String(f.fid).split('.')[0]);x0=0;y0=0;W=Math.max(...fx.map(GX))+1;Hh=dv.length}}
-  const cs=Math.min(260,(c.width-20)/W,(c.height-20)/Hh);
+  // tek satırda uzun hücre şeridi (160x1, 640x1): konsoldaki selection grid gibi TEK SATIR çizilir (sedat: cihaz cihaz alt alta yanlıştı);
+  // 1 piksellik çizgi olmasın diye hücreler dikey çubuk (yükseklik en çok 60 px)
+  let GX=f=>f.x,GY=f=>f.y;const SERIT=Hh===1&&W>48;
+  const cs=Math.min(260,(c.width-20)/W,(c.height-20)/Hh);const sH=SERIT?Math.max(cs,Math.min(60,(c.height||80)-20)):0;
   const pos=L.map(k=>[k,efPoz(k,g),k.tur==='piksel'?pikselTablo(k):null]);
   const C=(EF._izC=EF._izC||{})[gi]=(EF._izC[gi]||{});
   const izA=JSON.stringify([L,gi]);if(C.izA!==izA){C.izA=izA;C.kuy={};const pk=pos.filter(([k])=>pozVar(k));
@@ -2858,7 +2857,7 @@ function efGrupOnz(x,c,gi){const g=EF.rig[gi],Y0=c.top||0;
   fx.forEach((f,i)=>{const o={dim:tabanDim,col:tabanCol.slice(),pz:null,beam:null};const le=LYT&&LYT.m.get(String(f.fid)),lq=le&&LYT.yer(le),cs=lq?lq.r/.4:csG;
     for(const [k,ph,tab] of pos)katmanCikti(k,tab,i,t*fxBpm(k)/60/(+k.vurus||1),ph[i],o);if(EF.bos){o.dim=0;o.pz=null}const {dim,col,pz}=o;  // Programmer temizlendi: masadaki gibi karanlık
     const cx=lq?lq.cx:10+(GX(f)-x0+.5)*cs,cy=lq?lq.cy:Y0+10+(GY(f)-y0+.5)*cs,r=cs*.38*(o.beam==null?1:.35+.65*o.beam);
-    if(!pz){if(beyazMi(f)){const v=Math.round(Math.max(...col)*dim*255);x.fillStyle=`rgb(${v},${v},${Math.round(v*.96)})`}else x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}  // fikstür kare (MA3 grid gibi)
+    if(!pz){if(beyazMi(f)){const v=Math.round(Math.max(...col)*dim*255);x.fillStyle=`rgb(${v},${v},${Math.round(v*.96)})`}else x.fillStyle=`rgb(${col.map(v=>Math.round(v*dim*255)).join(',')})`;if(SERIT&&!lq){const w=Math.max(1,cs*.86),yy=Y0+10;x.fillRect(cx-w/2,yy,w,sH);if(cs>=4){x.strokeStyle='#444';x.strokeRect(cx-w/2,yy,w,sH)}}else{x.fillRect(cx-r,cy-r,2*r,2*r);x.strokeStyle='#444';x.strokeRect(cx-r,cy-r,2*r,2*r)}}  // fikstür kare (MA3 grid gibi); şeritte dikey çubuk
     if(pz){// pan/tilt pedi: kare, artı, döngü izi, o anki nokta (fikstürün rengiyle), son konumların kuyruğu
       const R2=cs*.44,S=R2*.85*izOlcek(C.izAll);x.strokeStyle='#333';x.strokeRect(cx-R2,cy-R2,2*R2,2*R2);x.beginPath();x.moveTo(cx-R2,cy);x.lineTo(cx+R2,cy);x.moveTo(cx,cy-R2);x.lineTo(cx,cy+R2);x.stroke();
       const iz=C.iz&&C.iz[i];if(iz&&iz.length>1){x.strokeStyle='#555';x.beginPath();iz.forEach((q,j)=>{const a=cx+PZK(q[0])*S,b=cy-PZK(q[1])*S;j?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}
