@@ -842,6 +842,9 @@ def ses_komutlari(outdir, tc, data, spec, uzak=False, ses_var=None):
     return [_lua(kod1), _lua(kod), _lua(bas)], "müzik" + (f" ({ofs:+.2f} sn)" if ofs else "")
 
 
+AG_SES = False  # mp3'ü OSC Lua satırlarıyla uzak konsolun diskine yazma (v7.1-7.2): kapalı
+
+
 def _ses_uzak(tc, spec, yol, outdir=None, ses_var=None, sinir=1600):
     """Uzak konsol: ses dosyası konsolun diskine Lua satırlarıyla parça parça yazılır (io.open 'ab'), oradan geçici
     timecode'a içe alınır (yerel yolla aynı: Import(klasör, dosya) -> Sounds havuzu), sonra timecode'a bağlanır.
@@ -855,8 +858,8 @@ def _ses_uzak(tc, spec, yol, outdir=None, ses_var=None, sinir=1600):
         pass
     ad, tad = ma3.ses_ad(yol), ma3.muzik_track_ad(yol)
     g = SES_GECICI_TC
-    out, notu = [], "müzik (konsolda vardı, bağlandı)" if ses_var else "⚠ müzik: konsoldan cevap gelmedi, gönderilmedi (Sounds havuzunda varsa bağlandı)"
-    if ses_var is False:  # yalnız konsol "yok" dediyse gider (cevap gelmezse her Live gönderiminde binlerce satır gitmesin)
+    out, notu = [], "müzik (konsolda vardı, bağlandı)" if ses_var else "müzik ağdan gönderilmez: konsolun Sounds havuzunda varsa timecode'a bağlandı (yoksa exe'nin bilgisayarındaki onPC'ye 127.0.0.1 ile gönder, session konsola taşır)"
+    if ses_var is False and AG_SES:  # sedat 5.12: kapalı (müzik yarıda kesik geliyordu, binlerce satır)  # yalnız konsol "yok" dediyse gider (cevap gelmezse her Live gönderiminde binlerce satır gitmesin)
         d = os.path.join(outdir or os.path.dirname(yol), ".onbellek")
         os.makedirs(d, exist_ok=True)
         dosya = "ma_ses4u_" + "".join(c if (c.isascii() and c.isalnum()) else "_" for c in ad)[:40] + ".xml"

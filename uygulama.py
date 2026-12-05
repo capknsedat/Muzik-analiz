@@ -1157,7 +1157,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         ad = j.get("seritler")
         uzak = not ma3_canli._yerel_mi(bg)
         ses = j.get("ses", True) is not False  # "Müziği de gönder" kutusu: kapalıysa mp3 konsola gitmez, konsola sorulmaz da
-        ses_var = ma3_canli.ses_uzakta_var(bg, job["outdir"], int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2)) if (uzak and ses) else None
+        ses_var = None  # sedat 5.12: mp3 ağdan parça parça gitmez (müzik yarıda kesik geliyordu); uzak konsolda Sounds havuzunda varsa yalnız bağlanır
         kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
                                                      c.get("tc_no") or None, int(c.get("ofset_kare") or 0),
                                                      numara=j.get("numara") if isinstance(j.get("numara"), dict) else None,
