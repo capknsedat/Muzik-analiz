@@ -1130,7 +1130,7 @@ def ma3_efekt_post(h, kind, job, fp, j):
         import kinetik
         import serit
         data = serit.yukle(fp)
-        K = dict(data.get("kinetik") or {}, _bpm=float(data.get("bpm") or 120))
+        K = dict(j.get("kinetik") or data.get("kinetik") or {}, _bpm=float(data.get("bpm") or 120))  # Live: kaydetmeden (anlık) ayar gelir
         s = j.get("ayar") or (K.get("bolum") or {}).get(str(j.get("bolum") or ""))
         if not s:
             return h.send(400, json.dumps({"hata": "bu bölüme kinetik şekil verilmemiş"}, ensure_ascii=False))
@@ -1138,7 +1138,12 @@ def ma3_efekt_post(h, kind, job, fp, j):
             kl, ozet = kinetik.programmer_komutlari(K, s, yaz=j.get("yaz") or None)
         except (ValueError, TypeError) as e:
             return h.send(400, json.dumps({"hata": str(e)}, ensure_ascii=False))
-        _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03)
+        canli = bool(j.get("canli"))  # LIVE'ın otomatik gönderimi: yeni seçim gelince eskisi kesilir, MA3'te kırmızı kutu çıkmaz
+        try:
+            _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03,
+                                                iptal=ma3_canli.yeni_istek("kinetik") if canli else None, cubuk=not canli)
+        except ma3_canli.Mesgul as e:
+            return h.send(409, json.dumps({"hata": str(e)}, ensure_ascii=False))
         return h.send(200, json.dumps({"ozet": ", ".join(ozet) + (" ⚠ " + gnot if gnot else ""), "adet": len(kl)}, ensure_ascii=False))
     if kind == "efekt" and islem == "kinetik":  # Kinetik: bölüm bölüm şekil -> sequence cue'ları + timecode track
         import kinetik

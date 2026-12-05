@@ -112,30 +112,53 @@ def secim_bol(liste, sinir=SECIM_SINIR):
     return out
 
 
-def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, grup=12, bekle=15.0, log=None, ad=None):
+_IPTAL = [None]  # süren gönderimi kesen fonksiyon (Live: yeni seçim gelince eskisinin kalanı gitmez)
+_ISTEK = {}
+
+
+def yeni_istek(ad):
+    """Live gönderimi: aynı addaki önceki gönderim yarıda kesilir (sedat 5.12: Kinetik'te seçince hemen geçmiyordu)."""
+    no = _ISTEK.get(ad, 0) + 1
+    _ISTEK[ad] = no
+    return lambda: _ISTEK.get(ad) != no
+
+
+def _iptal():
+    f = _IPTAL[0]
+    try:
+        return bool(f and f())
+    except Exception:
+        return False
+
+
+def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, grup=12, bekle=15.0, log=None, ad=None, iptal=None, cubuk=True):
     """Uzak konsola (başka bilgisayar / gerçek konsol) UDP komutları kaybolmadan gider: her `grup` komuttan sonra konsola
     'SendOSC ... /muzik/ack,s,N' yollanır, cevap gelmeden sonraki gruba geçilmez (konsol meşgulken, ör. müzik içe alırken,
     art arda gelen paketler Windows'un UDP tamponunda taşıp kayboluyordu: Alienware'de LEAD sequence'i boş kaldı).
     Cevap `bekle` sn gelmezse o grup bir kez daha gider. Konsol bu bilgisayardaysa (onPC) eski yol: paket kaybolmuyor.
     Dönüş: (gönderilen komut sayısı, not)"""
-    if not _GONDERIM.acquire(blocking=False):
+    if not _GONDERIM.acquire(blocking=iptal is not None, timeout=20 if iptal is not None else -1):  # Live: önceki (kesilen) gönderimin bitmesini bekler
         raise Mesgul(f"önceki gönderim sürüyor ({ILERLEME.get('ad') or 'başka şarkı'}: {ILERLEME['n']}/{ILERLEME['top']}), bitince tekrar gönder")
     try:
-        return _komutlar_onayli_kilitli(baglanti, secim_bol(list(liste)), dinle_port, osc_satir, ara, grup, bekle, log, ad)
+        if iptal is not None and iptal():
+            return 0, "yeni seçim geldi, bu gönderim atlandı"
+        _IPTAL[0] = iptal
+        return _komutlar_onayli_kilitli(baglanti, secim_bol(list(liste)), dinle_port, osc_satir, ara, grup, bekle, log, ad, cubuk)
     finally:
+        _IPTAL[0] = None
         _GONDERIM.release()
 
 
-def _komutlar_onayli_kilitli(baglanti, liste, dinle_port, osc_satir, ara, grup, bekle, log, ad):
+def _komutlar_onayli_kilitli(baglanti, liste, dinle_port, osc_satir, ara, grup, bekle, log, ad, cubuk=True):
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     ILERLEME.update(n=0, top=len(liste), onayli=False, bitti=False, ad=ad or "")
-    if liste:
+    if liste and cubuk:
         _ma3_cubuk(baglanti, "ac", top=len(liste))  # MA3 ekranında da: gönderiliyor, dokunmayın
     try:
         return _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, bekle, log)
     finally:
         ILERLEME["bitti"] = True
-        if liste:
+        if liste and cubuk:
             try:
                 _ma3_cubuk(baglanti, "kapat")
             except Exception:
@@ -146,9 +169,12 @@ def _gruplu_onaysiz(baglanti, liste, ara, grup, log):
     """Onaysız gönderim, ama gruplar halinde: MA3 ekranındaki sayaç her grupta ilerler (onay gelmeyince sayaç 0'da kalıp
     30 sn sonra yanlışlıkla 'GONDERIM YARIDA KALDI' yazıyordu, komutlar ise gidiyordu)."""
     for i in range(0, len(liste), grup):
+        if _iptal():
+            return i
         baglanti.komutlar(liste[i:i + grup], ara=ara, log=log)
         ILERLEME["n"] = min(len(liste), i + grup)
-        _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
+        if _IPTAL[0] is None:
+            _ma3_cubuk(baglanti, "n", n=ILERLEME["n"])
     return len(liste)
 
 
@@ -195,6 +221,8 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
         # Paket kaybolursa onay gelmez, aynı paket yeniden gider; onay gelmişse paketin hepsi masaya ulaşmıştır.
         eksik, bitti, n = 0, 0, 0
         for kapsam, govde, uzun in _onayli_paketler(liste, grup):
+            if _iptal():  # Live: yeni seçim geldi, kalan gitmez
+                return bitti, "yeni seçim geldi, kesildi"
             sayac[0] += 1
             no = str(sayac[0])
             ack = f" Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,{no}\\034')"
@@ -227,7 +255,7 @@ def _komutlar_onayli(baglanti, liste, yerel, dinle_port, osc_satir, ara, grup, b
                 eksik += len(kapsam)
             bitti += len(kapsam)
             ILERLEME["n"] = bitti
-            if bitti // 12 != (bitti - len(kapsam)) // 12 or bitti == len(liste):
+            if _IPTAL[0] is None and (bitti // 12 != (bitti - len(kapsam)) // 12 or bitti == len(liste)):
                 _ma3_cubuk(baglanti, "n", n=bitti)
             time.sleep(ara)
         ILERLEME["tekrar"] = n

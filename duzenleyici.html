@@ -3996,10 +3996,10 @@ async function knPreset(){const no=Math.max(1,parseInt($('#kn_pno').value)||1),a
     r=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:EF.apH||21});knDur(r.ok?'✓ All preset '+(EF.apH||21)+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi (programmer\'da duruyor)':'⚠ Preset kaydedilemedi: '+((r.j&&r.j.hata)||''),r.ok);
     if(r.ok)$('#kn_pno').value=KN.pno=no+1}catch(e){knDur('⚠ Kinetik preset: '+e,false)}}
 function knYaz(){const v=(D&&D.kinetik&&D.kinetik.yaz)||['yukseklik','hiz'];return Array.isArray(v)&&v.length?v:['yukseklik','hiz']}
-function knLive(hemen){clearTimeout(KN.lt);KN.lt=setTimeout(async()=>{if(!KN.live)return;if(KN.lg){KN.lb=true;return}const k=knVars(),s=knS();
+function knLive(hemen){clearTimeout(KN.lt);KN.lt=setTimeout(async()=>{if(!KN.live)return;const k=knVars(),s=knS();/* sedat 5.12: önceki gönderim bitmesin beklenmez, exe eskisini keser */
     if(!Object.values(k.es||{}).some(r=>/^winch|^r$|^g$|^b$|^dimmer$/.test(r))||!(k.sira||[]).length){msg('Kinetik Live: önce group ve kanalları seç',4000);return}
-    KN.lg=true;try{if(dirty)await save();msg('Kinetik → programmer…',15000);const {ok,j}=await efPost('efekt',{islem:'kinetik_live',bolum:KN.sec,ayar:s,yaz:knYaz()});msg(ok?'Kinetik Live ← '+(j.ozet||''):'Kinetik Live: '+((j&&j.hata)||'gönderilemedi'),6000)}
-    finally{KN.lg=false;if(KN.lb){KN.lb=false;knLive(true)}}},hemen?0:700)}
+    const no=KN.lno=(KN.lno||0)+1;try{msg('Kinetik → programmer…',15000);const {ok,j}=await efPost('efekt',{islem:'kinetik_live',canli:true,kinetik:k,bolum:KN.sec,ayar:s,yaz:knYaz()});if(no===KN.lno)msg(ok?'Kinetik Live ← '+(j.ozet||''):'Kinetik Live: '+((j&&j.hata)||'gönderilemedi'),6000)}
+    catch(e){if(no===KN.lno)msg('Kinetik Live: '+e,6000)}},hemen?0:250)}
 async function knGonder(){if(!knVars().es||!Object.values(D.kinetik.es).includes('winch')&&!Object.values(D.kinetik.es).includes('winch2')){msg('Önce kanalları eşle: en az bir winch kanalı gerekli',5000);return}
   if(!(D.kinetik.sira||[]).length){msg('Group seç: fikstürler (FID) group\'tan gelir',5000);return}
   if(dirty)await save();msg('Kinetik MA3\'e gönderiliyor…',30000);const {ok,j}=await efPost('efekt',{islem:'kinetik'});msg(ok?'Kinetik ← '+(j.ozet||'gönderildi'):'Kinetik: '+((j&&j.hata)||'gönderilemedi'),6000)}
