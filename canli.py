@@ -48,7 +48,7 @@ VARSAYILAN = {
     "midi_kontrol": {"port": "", "esle": {}},
     "ma3": {"ip": "", "port": 8000, "prefix": "gma3", "test_seq": 999, "test_tc": 999, "bpm_master": "",
             "tc_no": "", "ofset_kare": 0, "tc_slot": 1, "osc_satir": 2, "dinle_port": 8001,
-            "oto_play": False, "lua_paket": True},  # lua_paket: efekt komutları Lua paketleriyle (kapalı: tek tek OSC, yavaş, yedek)  # oto_play: setlistte parça değişince MA3'te o parçanın timecode'u seçilir, önceki parçanın sequence'ları Off
+            "oto_play": False, "lua_paket": True, "gorunen_ad": ""},  # lua_paket: efekt komutları Lua paketleriyle (kapalı: tek tek OSC, yavaş, yedek)  # oto_play: setlistte parça değişince MA3'te o parçanın timecode'u seçilir, önceki parçanın sequence'ları Off
 }
 
 

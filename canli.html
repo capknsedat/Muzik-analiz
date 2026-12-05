@@ -134,6 +134,7 @@ body.kat #ayarlar>.mawin{display:none;margin-bottom:10px}body.kat #ayarlar>.mawi
   </div><p class="note">Kare hızı LTC ile aynı. Başlatınca ve atlayınca tam kare mesajı, çalarken saniyede kare×4 çeyrek kare gider. MA3'te MTC'yi bir TC Slot'a bağla.</p></div></div>
   <div class="mawin" data-k="ma3"><div class="mt">grandMA3 canlı bağlantı (OSC)</div><div class="mb"><div style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><button class="main" id="b_ma3test">Bağlantıyı test et</button><span id="ma3_sonuc" class="note" style="margin:0"></span></div><div class="f">
     <label>Konsol / onPC IP<input id="a_ma3_ip" placeholder="192.168.1.50"></label>
+    <label title="LIVE açıkken MA3 ekranında yanıp sönen kutuda yazan ad (ör. SEDAT BAGLI). Boş: Windows kullanıcı adı.">Konsolda görünen ad<input id="a_ma3_gorunen_ad" maxlength="24" placeholder="Windows kullanıcı adı"></label>
     <label>OSC port<input id="a_ma3_port" type="number" min="1" step="1"></label>
     <label>Prefix<input id="a_ma3_prefix"></label>
     <label style="display:none">Test sequence no<input id="a_ma3_test_seq" type="number" min="1" step="1"></label>
@@ -204,7 +205,7 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk','hizli_ac'];
-const ALT={artnet:['gonder','hep','ip','kart','akis'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],midi_kontrol:['port'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','lua_paket','osc_satir','dinle_port']};
+const ALT={artnet:['gonder','hep','ip','kart','akis'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],midi_kontrol:['port'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','lua_paket','osc_satir','dinle_port','gorunen_ad']};
 let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}

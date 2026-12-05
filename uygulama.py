@@ -1265,10 +1265,12 @@ def ma3_efekt_post(h, kind, job, fp, j):
         return h.send(200 if q else 502, json.dumps({"seq": q, "hata": hata}, ensure_ascii=False))
     if islem == "uyari":  # Konsol ekranı LIVE: MA3'te "<kullanıcı> bağlı, dokunmayın" çubuğu aç / kapat
         import getpass
-        try:
-            ad = getpass.getuser()
-        except Exception:
-            ad = ""
+        ad = str(c.get("gorunen_ad") or "").strip()  # Canlı mod › MA3 › Konsolda görünen ad (boş: Windows kullanıcı adı)
+        if not ad:
+            try:
+                ad = getpass.getuser()
+            except Exception:
+                ad = ""
         ma3_canli.ma3_bagli_uyari(bg, bool(j.get("ac")), ad)
         return h.send(200, json.dumps({"ok": True}, ensure_ascii=False))
     if islem == "akilli":  # akıllı öneri: şarkının bölüm / cümle / enerji / kick / impact bilgisine göre grup grup karışık efekt
