@@ -1646,6 +1646,9 @@ def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "M.AI={} for _,a in ipairs({" + ",".join(f"'{a}'" for a in TIP_OZ) + "}) do M.AI[a]=P(function() return GetAttributeIndex(a) end) end "
         # Z: bu seçim sırasındaki (alt) fikstürde hangi özellikler var. Hücreli cihazda ana fikstürün (master dimmer /
         # shutter) özellikleri ayrı tutulur (y.p): pixel efekti çalışsın diye ana cihazın master'ı açık olmalı
+        # sedat 5.12: SFX / yeni cihazlar: bilinen liste dışındaki özellikler de (show'daki bütün attribute tanımları)
+        "pcall(function() for _,a in ipairs(ShowData().LivePatch.AttributeDefinitions.Attributes:Children()) do local nm=a.name "
+        "if nm and M.AI[nm]==nil then M.AI[nm]=P(function() return GetAttributeIndex(nm) end) end end end) "
         "function M.Z(i,t) for a,ix in pairs(M.AI) do if ix and P(function() return GetUIChannelIndex(i,ix) end) then t[a]=1 end end end "
         "function M.C(h) return P(function() return #h:Children() end) or 0 end "
         "function M.L(t) local r={} for a in pairs(t) do r[#r+1]=a end return table.concat(r,'+') end")
@@ -1673,7 +1676,18 @@ def tip_oku_lua(osc_satir=2, en_cok=60, osc_dene=True):
         "local fid=P(function() return h.fid end) or '' if MZF then fid=MZF(h,fid) end "
         "S('h',T(tp)..';'..T(fid)..';'..T(P(function() return h.name end))..';'..M.L(t)) i=SelectionNext(i) end end end end) Cmd('ClearSelection') "
         "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
-    return [l1, l2, l3]
+    # 4. group'ta olmayan tipler (sedat 5.12: MA3'te daha fazla fixture type var, exe göstermiyordu): patch'ten her tipin
+    # ilk fikstürü seçilip özellikleri denenir
+    l4 = _lua(
+        "local M=MZT local S,T,P,A,Z=M.S,M.T,M.P,M.A,M.Z M.Y=M.Y or {} local G={} local n=0 pcall(function() "
+        "local function gez(o) for _,f in ipairs(P(function() return o:Children() end) or {}) do n=n+1 if n>5000 then return end "
+        "local tp=A(f,'FixtureType') if tp~='' and not M.Y[tp] and G[tp]==nil then G[tp]=P(function() return f.fid end) or false end end end "
+        "for _,st in ipairs(Patch().Stages:Children()) do local fx=P(function() return st.Fixtures end) if fx then gez(fx) end end "
+        "for tp,fid in pairs(G) do if fid then Cmd('ClearSelection') Cmd('Fixture '..fid) local i=SelectionFirst() if i then "
+        "local y={a={},p={},c=0,n=1} y.m=A(GetSubfixture(i),'Mode') Z(i,y.a) M.Y[tp]=y S('t',T(tp)..';'..M.L(y.a)..';0;'..T(y.m)..';') end end end "
+        "end) Cmd('ClearSelection') "
+        "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_tip.txt','w') f:write(table.concat(M.B,string.char(10))) f:close() end)")
+    return [l1, l2, l3, l4]
 
 
 def rig_tamamla(gruplar, tipler):
