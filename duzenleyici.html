@@ -4230,7 +4230,7 @@ function panelCss(el){const id=el.id;let css='';const ok=t=>t&&t.includes('#'+id
   const al=sh=>{let R;try{R=sh.cssRules}catch(_){return}for(const r of R||[])if(ok(r.selectorText))css+=r.cssText+'\n'};
   for(const sh of document.styleSheets)al(sh);try{const kok=el.getRootNode();if(kok&&kok.host)for(const st of kok.querySelectorAll('style'))if(st.sheet&&!el.contains(st))al(st.sheet)}catch(_){}
   try{const v=getComputedStyle(document.documentElement);let d='';for(const n of ['--bg','--fg','--mut','--ac','--line','--panel'])if(v.getPropertyValue(n))d+=n+':'+v.getPropertyValue(n)+';';css=':root{'+d+'}'+css}catch(_){}return css}
-function panelDisari(el,ad){if(!el||PDIS.has(el))return;const g=(()=>{try{return JSON.parse(localStorage.getItem('pdis_'+el.id)||'null')}catch(_){return null}})()||{w:1200,h:700,x:60,y:60};
+function panelDisari(el,ad){if(!el||PDIS.has(el))return;const g=(()=>{try{return JSON.parse(localStorage.getItem('pdis_'+el.id)||'null')}catch(_){return null}})()||{w:Math.max(900,(screen.availWidth||1400)-40),h:Math.max(600,(screen.availHeight||860)-60),x:(screen.availLeft||0)+20,y:(screen.availTop||0)+20};
   const w=window.open('','pd_'+el.id,`popup,width=${g.w},height=${g.h},left=${g.x},top=${g.y}`);if(!w){msg('Ayrı pencere açılamadı (açılır pencere engellendi)',4000);return}
   w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+String(ad||el.id).replace(/</g,'')+'</title><style>html,body{margin:0;height:100%;background:#17191d;color:#ddd;font-family:Inter,system-ui,sans-serif;overflow:hidden}button,select,input{font:inherit;background:#22252b;color:#ddd;border:1px solid #3a3f47;border-radius:4px;padding:3px 8px}'
     +panelCss(el)+'#'+el.id+'{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;border:0!important;border-radius:0!important;resize:none!important;display:flex!important;min-width:0!important;min-height:0!important}'+(el.querySelector(':scope>header')?'':'#'+el.id+'{display:block!important;overflow:auto!important;padding:12px!important;box-sizing:border-box}')+'</style></head><body></body></html>');w.document.close();
@@ -4420,7 +4420,19 @@ async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[
     b.classList.remove('arac-cw');b.classList.toggle('arac-dock',!!DOCK[k]);ef.classList.toggle('k3dock',!!DOCK[k]);
     try{if(k.startsWith('sfx_'))sxAc(true,k.slice(4));else if(k==='kinetik')knAc(true);else if(k==='apoz')apAc(true);else if(k==='akilli')akAc(true);else if(k==='galeri'){const g=$('#galp');if(!g||g.style.display!=='flex')galDurum(true)}
       else if(k==='grad')grAc(true);else if(k==='skur')skAc(true);else if(k==='tasi')stAc(true)}catch(e){console.warn(e)}
-    setTimeout(yerlestir,30);setTimeout(yerlestir,250);setTimeout(()=>{try{const e=DOCK[k]&&DOCK[k]();if(e)panelDisariDugme(e)}catch(_){}},60)};
+    setTimeout(yerlestir,30);setTimeout(yerlestir,250);setTimeout(()=>{try{const e=DOCK[k]&&DOCK[k]();if(e)panelDisariDugme(e)}catch(_){}
+      /* sedat 5.12: soldan ne seçilirse kendi ayrı penceresinde, büyük açılır (2. ekrana taşınır); konsol Efekt yap'ta kalır */
+      try{if(k!=='efekt'&&k3Ayri()){const e=k3El(k);if(e){const ad=(nav.querySelector(`.ni[data-a="${k}"]`)||{}).textContent||k;
+        if(PDIS.has(e)){try{PDIS.get(e).w.focus()}catch(_){}}else panelDisari(e,ad.replace(/\s+/g,' ').trim());
+        if(PDIS.has(e)){ARAC='efekt';nav.querySelectorAll('.ni').forEach(x=>{const a=x.dataset.a,el=a==='efekt'?null:k3El(a);x.classList.toggle('sel',a==='efekt'||(!a.startsWith('sfx_')||a==='sfx_'+SFXW.tur)&&!!el&&PDIS.has(el))});
+          b.classList.remove('arac-dock');ef.classList.remove('k3dock');const kt=$('#ef_katmanlar');if(kt)kt.style.display=''}}}}catch(x){console.warn(x)}},60)};
+  /* aracın paneli: konsolda ya da ayrı pencerede (ayrı penceredeyken $('#id') bulamaz) */
+  const K3ID={kinetik:'knp',apoz:'app',akilli:'akp',galeri:'galp',tasi:'stp',grad:'ef_grad',skur:'ef_skur'};
+  window.k3El=a=>{const id=a.startsWith('sfx_')?'sxp':K3ID[a];if(!id)return null;for(const e of PDIS.keys())if(e.id===id)return e;try{const d=DOCK[a]&&DOCK[a]();if(d)return d}catch(_){}return document.getElementById(id)};
+  window.k3Ayri=()=>{try{return localStorage.getItem('k3_ayri')!=='0'}catch(_){return true}};
+  {const d=document.createElement('label');d.className='k3ayri';d.title='Açıkken soldan seçilen araç kendi penceresinde açılır: istediğin ekrana taşı, büyüt. Kapalıyken konsolun içinde açılır.';
+    d.style.cssText='display:flex;gap:6px;align-items:center;font-size:11.5px;color:#aab;padding:10px 8px 4px;cursor:pointer';d.innerHTML=`<input type="checkbox" ${k3Ayri()?'checked':''} style="width:auto;margin:0"> Araçlar ayrı pencerede`;
+    d.querySelector('input').onchange=e=>{try{localStorage.setItem('k3_ayri',e.target.checked?'1':'0')}catch(_){}};nav.appendChild(d)}
   nav.querySelectorAll('.ni').forEach(x=>x.onclick=()=>k3Arac(x.dataset.a===ARAC&&x.dataset.a!=='efekt'?'efekt':x.dataset.a));
   new ResizeObserver(()=>yerlestir()).observe(dock);addEventListener('resize',yerlestir);
   // panelin kendi ✕'i: menü Efekt yap'a döner
