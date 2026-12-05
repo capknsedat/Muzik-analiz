@@ -2483,6 +2483,9 @@ async function efGonder(){EF.bos=false;if(EF_GIDIYOR){EF_BEKLE=true;return}EF_GI
   try{do{EF_BEKLE=false;const {ok,j}=await efPost('efekt',{islem:'gonder',katmanlar:efKatmanlar().map(k=>({...k,adet:efAdet(k)})),bpm:D.bpm,speed_master:hizParam(),temel:progTemel()});
     if(!ok){efLog(j.hata||'gönderilemedi');break}if(j.uyari)msg('⚠ '+j.uyari,9000);efLog((j.uyari?'⚠ '+j.uyari+'\n':'')+j.adet+' komut → '+j.adres+'\n'+j.komutlar.join('\n'))}while(EF_BEKLE)}finally{EF_GIDIYOR=false}}
 $('#ef_gonder').onclick=efGonder;
+/* All preset'e kaydet'ten önce: LIVE kapalıysa efekt önce programmer'a gönderilir (sedat: LIVE seçili değilken kayıt boş / eski kalıyordu); LIVE açıksa süren gönderim bitene kadar beklenir */
+async function efKayitOncesi(){let n=0;while(EF_GIDIYOR&&n++<200)await new Promise(r=>setTimeout(r,100));
+  if(!($('#ef_live')&&$('#ef_live').checked)&&efKatmanlar().some(k=>k.acik!==false)){msg('LIVE kapalı: efekt önce programmer\'a gönderiliyor…',4000);await efGonder();n=0;while(EF_GIDIYOR&&n++<200)await new Promise(r=>setTimeout(r,100))}}
 /* LIVE açıkken MA3 ekranında '<kullanıcı> bağlı, konsola dokunmayın' çubuğu; LIVE kapanınca / ekran kapanınca / sayfa kapanınca kalkar */
 let UYARI_SON=false;/* efekt LIVE ya da timecode Live açıksa kutu durur, ikisi de kapanınca kalkar */
 const efUyari=()=>{const ac=!!(($('#ef_live')&&$('#ef_live').checked)||($('#canli')&&$('#canli').checked)||(typeof KN!=='undefined'&&KN&&KN.live));if(ac===UYARI_SON)return;UYARI_SON=ac;efPost('efekt',{islem:'uyari',ac}).catch(()=>{})};
@@ -4155,7 +4158,7 @@ async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[
         d.ondragend=()=>{KT.suruk=null;KT.hedef=null;try{draw()}catch(_){}};
         d.oncontextmenu=e=>{const no=+d.dataset.no,p=P.find(x=>+x.no===no)||{};const mod=async m=>{const {ok,j}=await efPost('efekt',{islem:'preset_mod',havuz:H,no,mod:m});msg(ok?`${H}.${no} ${m==='universal'?'Universal':'Global'} yapıldı`:'MA3: '+((j&&j.hata)||''),3500)};
           sagMenu(e,[[(p.ad||'')+' · '+H+'.'+no,null,'b'],['Universal yap (her cihazda çalışır)',()=>mod('universal')],['Global yap (aynı tip cihazda çalışır)',()=>mod('global')]])}});
-      $('#ap21_kay').onclick=async()=>{const no=Math.max(1,parseInt($('#ap21_no').value)||1),ad=$('#ap21_ad').value.trim();
+      $('#ap21_kay').onclick=async()=>{const no=Math.max(1,parseInt($('#ap21_no').value)||1),ad=$('#ap21_ad').value.trim();await efKayitOncesi();
         const H=EF.apH||21,{ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:H});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
         ktPresetKutu(no,ad,H);EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);apCiz21();try{efPresetCiz()}catch(_){}msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
       $('#ap21_yen').onclick=()=>{const o=$('#ef_oku');if(o)o.click()}};
@@ -4178,9 +4181,9 @@ async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[
     const mb=$('#ef_gonder')&&$('#ef_gonder').closest('.box');if(mb)mb.classList.add('k3gizle');
     // KAYDET kutusu: programmer'ın altında All preset'e kaydet
     const pr=$('#ef_a_prog');if(pr&&!$('#k3_kay')){const d=document.createElement('div');d.id='k3_kay';
-      d.innerHTML='<button class="main" id="k3_kaybt" title="MA3 programmer\'ındaki her şeyi All preset 21.x\'e kaydeder (varsa üstüne)">⤓ All preset\'e kaydet → <span id="k3_h">21</span>.</button><input id="k3_no" type="number" min="1" step="1"><input id="k3_ad" class="ad" placeholder="ad">';pr.appendChild(d);
+      d.innerHTML='<button class="main" id="k3_kaybt" title="MA3 programmer\'ındaki her şeyi All preset 21.x\'e kaydeder (varsa üstüne). LIVE kapalıysa önce efekt programmer\'a gönderilir.">⤓ All preset\'e kaydet → <span id="k3_h">21</span>.</button><input id="k3_no" type="number" min="1" step="1"><input id="k3_ad" class="ad" placeholder="ad">';pr.appendChild(d);
       const bosNo=()=>{let n=1;const v=new Set((EF.presetler||[]).filter(p=>+p.havuz===(EF.apH||21)).map(p=>+p.no));while(v.has(n))n++;return n};$('#k3_no').value=bosNo();
-      $('#k3_kaybt').onclick=async()=>{const no=Math.max(1,parseInt($('#k3_no').value)||1),ad=$('#k3_ad').value.trim();
+      $('#k3_kaybt').onclick=async()=>{const no=Math.max(1,parseInt($('#k3_no').value)||1),ad=$('#k3_ad').value.trim();await efKayitOncesi();
         const H=EF.apH||21,{ok,j}=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:H});if(!ok){msg('Kaydedilemedi: '+((j&&j.hata)||''),5000);return}
         ktPresetKutu(no,ad,H);EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===H&&+p.no===no)).concat([{havuz:H,no,ad:ad||('All '+no)}]);try{apCiz21()}catch(_){}$('#k3_no').value=bosNo();$('#k3_ad').value='';msg('All preset '+H+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi',3500)};
       const e=window.apCiz21;if(e)window.apCiz21=function(){e();const k=$('#ef_a_kt .apk');if(k){k.querySelectorAll('input,#ap21_kay').forEach(x=>x.style.display='none');k.querySelectorAll('span.mut').forEach(x=>x.style.display='none')}try{if(document.activeElement!==$('#k3_no'))$('#k3_no').value=bosNo();$('#k3_h').textContent=EF.apH||21}catch(_){}};apCiz21()}}
