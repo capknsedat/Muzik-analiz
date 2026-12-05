@@ -17,6 +17,9 @@ Her sürümde neyin eklendiğini, neyin çıktığını ve neyin bozulduğunu bu
 | v6.6 | `d7d097a` | [v6.6-gpu-20261129-2219-d7d097a](https://github.com/capknsedat/Muzik-analiz/releases/tag/v6.6-gpu-20261129-2219-d7d097a): MA3 müzik içe alma, MA3'ten TC al, yeniden analiz, kılavuz (G), dimmer 60 BPM, comet faz başı/sonu |
 | v7.0 | `a41c2de` | [v7.0-gpu-20261201-1819-a41c2de](https://github.com/capknsedat/Muzik-analiz/releases/tag/v7.0-gpu-20261201-1819-a41c2de) |
 | v7.0 iki | `274e3c2` | [v7.0-gpu-20261202-0356-274e3c2](https://github.com/capknsedat/Muzik-analiz/releases/tag/v7.0-gpu-20261202-0356-274e3c2): MIDI Map, cihaz tanıma + Store Default, Magic color, dolup boşalma strobe, kare grup/wings/Y faz, galeri varyasyonları |
+| v7.1 | `916a949` | [v7.1-gpu-20261204-2159-916a949](https://github.com/capknsedat/Muzik-analiz/releases/tag/v7.1-gpu-20261204-2159-916a949) |
+| v7.1 (gece derlemesi) | `29c32b6` | [v7.1-gpu-20261205-0027-29c32b6](https://github.com/capknsedat/Muzik-analiz/releases/tag/v7.1-gpu-20261205-0027-29c32b6): sürüm numarası artırılmadan derlendi; içeriği v7.2 ile aynı |
+| v7.2 | | Jolt / Strike kare kare efektler cihaz sınırında + Lua satırı (4156 → 88 komut), dolup boşalma bar başına, auto position Sıralar, önizleme bar bar + Büyüt, Efekt yap bölümsüz, uzun seçim bölme |
 
 ## İstek ve hata takibi (sedat'ın bildirdikleri, sürüm sürüm)
 
