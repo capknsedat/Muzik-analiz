@@ -3270,6 +3270,13 @@ async function ktPresetKutu(no,ad,H){try{const L=efKatmanlar().filter(k=>k.acik!
   k.grup_bilgi=Object.fromEntries(k.gruplar.map(g=>{const G=(EF.rig||[]).find(x=>String(x.no)===g||String(x.ad).toLowerCase()===g.toLowerCase())||{};const f=G.fikstur||[];
     return [g,{adet:f.length,tip:[...new Set(f.map(x=>x.tip).filter(Boolean))].slice(0,2).join(', '),ad:G.ad||g,no:G.no||''}]}));
   KT.liste=KT.liste.filter(x=>x!==es).concat([k]);await ktKaydet()}catch(e){console.warn('kutu',e)}}
+// sedat 5.12: Kinetik / SFX (Flame, CO2, Spark, Confetti) "All preset'e kaydet" de kutu olur (preset numarası + ayarın kendisi)
+async function ktOzelKutu(no,ad,H,tur,veri,grup){try{if(!KT.yuklendi){KT.yuklendi=true;try{const {ok,j}=await efPost('efekt',{islem:'kutu_liste'});if(ok)KT.liste=j.kutular||[]}catch(e){}}
+  const es=KT.liste.find(x=>+x.preset===+no&&(+x.havuz||21)===+H),gr=grup?[String(grup)]:[];
+  const k={id:es?es.id:Math.random().toString(16).slice(2,12),ad:(ad||tur+' '+no).slice(0,30),renk:es?es.renk:KT_RENK[KT.liste.length%KT_RENK.length],katmanlar:[],temel:null,tarih:Date.now(),preset:+no,havuz:+H,tur,
+    [tur==='Kinetik'?'kinetik':'sfx']:JSON.parse(JSON.stringify(veri)),gruplar:gr};
+  k.grup_bilgi=Object.fromEntries(gr.map(g=>{const G=(EF.rig||[]).find(x=>String(x.no)===g||String(x.ad).toLowerCase()===g.toLowerCase())||{};const f=G.fikstur||[];return [g,{adet:f.length,tip:[...new Set(f.map(x=>x.tip).filter(Boolean))].slice(0,2).join(', '),ad:G.ad||g,no:G.no||''}]}));
+  KT.liste=KT.liste.filter(x=>x!==es).concat([k]);await ktKaydet();try{EF.presetler=(EF.presetler||[]).filter(p=>!(+p.havuz===+H&&+p.no===+no)).concat([{havuz:+H,no:+no,ad:k.ad}]);apCiz21()}catch(_){}}catch(e){console.warn('kutu',e)}}
 $('#ktb').onclick=()=>ktAc(!KT.acik);
 if(KT.acik)setTimeout(()=>ktAc(true),0);
 
@@ -4060,7 +4067,7 @@ async function knPreset(){const no=Math.max(1,parseInt($('#kn_pno').value)||1),a
   {const h=knHazir();if(h||!(k.sira||[]).length){knDur('⚠ '+(h||'Group seç: fikstürler group\'tan gelir'),false);return}}
   try{if(dirty)await save();knDur('Kinetik → programmer → All preset '+(EF.apH||21)+'.'+no+'…');
     let r=await efPost('efekt',{islem:'kinetik_live',bolum:KN.sec,ayar:s,yaz:knYaz()});if(!r.ok){knDur('⚠ Kinetik: '+((r.j&&r.j.hata)||'gönderilemedi'),false);return}
-    r=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:EF.apH||21});knDur(r.ok?'✓ All preset '+(EF.apH||21)+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi (programmer\'da duruyor)':'⚠ Preset kaydedilemedi: '+((r.j&&r.j.hata)||''),r.ok);
+    r=await efPost('efekt',{islem:'preset',tur:'hazir',no,ad,havuz:EF.apH||21});knDur(r.ok?'✓ All preset '+(EF.apH||21)+'.'+no+(ad?' "'+ad+'"':'')+' kaydedildi · 📦 kutuya da eklendi (programmer\'da duruyor)':'⚠ Preset kaydedilemedi: '+((r.j&&r.j.hata)||''),r.ok);if(r.ok)ktOzelKutu(no,ad,EF.apH||21,'Kinetik',{kinetik:k,bolum:KN.sec,ayar:s},k.grup);
     if(r.ok)$('#kn_pno').value=KN.pno=no+1}catch(e){knDur('⚠ Kinetik preset: '+e,false)}}
 function knYaz(){const v=(D&&D.kinetik&&D.kinetik.yaz)||['yukseklik','hiz'];return Array.isArray(v)&&v.length?v:['yukseklik','hiz']}
 function knLive(hemen){clearTimeout(KN.lt);KN.lt=setTimeout(async()=>{if(!KN.live)return;const k=knVars(),s=knS();/* sedat 5.12: önceki gönderim bitmesin beklenmez, exe eskisini keser */
@@ -4186,7 +4193,7 @@ async function sxLive(elle){const k=sxVars(),h=sxHazir(k);if(h){if(elle)sxDur('�
 Object.defineProperty(SFXW,'live',{get:()=>!!($('#ef_live')&&$('#ef_live').checked),set:()=>{}});
 async function sxPreset(){const k=sxVars(),h=sxHazir(k);if(h){sxDur('⚠ '+h,false);return}const no=Math.max(1,parseInt(SFXW.el.querySelector('#sx_pno').value)||1),ad=SFXW.el.querySelector('#sx_pad').value.trim();
   try{if(dirty)await save();sxDur('→ All preset '+(EF.apH||21)+'.'+no+'…');const {ok,j}=await efPost('efekt',{islem:'sfx_preset',cfg:k,no,ad,havuz:EF.apH||21});
-    sxDur(ok?'✓ '+(j.ozet||'kaydedildi'):'⚠ '+((j&&j.hata)||'kaydedilemedi'),ok);if(ok){SFXW.pno[k.tur]=no+1;SFXW.el.querySelector('#sx_pno').value=no+1}}catch(e){sxDur('⚠ '+e,false)}}
+    sxDur(ok?'✓ '+(j.ozet||'kaydedildi')+' · 📦 kutuya da eklendi':'⚠ '+((j&&j.hata)||'kaydedilemedi'),ok);if(ok){ktOzelKutu(no,ad,EF.apH||21,SX_TUR[k.tur]||k.tur,k,k.grup);SFXW.pno[k.tur]=no+1;SFXW.el.querySelector('#sx_pno').value=no+1}}catch(e){sxDur('⚠ '+e,false)}}
 // önizleme: cihazlar soldan sağa (group'taki x sırası); slot sırasıyla atar
 function sxCiz(){if(!SFXW.acik||!SFXW.el)return;SFXW.raf=requestAnimationFrame(sxCiz);const cv=SFXW.el.querySelector('#sx_cv');if(!cv)return;const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;
   if(cv.width!==W*dp||cv.height!==H*dp){cv.width=W*dp;cv.height=H*dp}const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.fillStyle='#0d0f12';g.fillRect(0,0,W,H);
