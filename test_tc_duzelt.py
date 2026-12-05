@@ -75,3 +75,13 @@ def test_yapi_degisince_fazla_cueler_yedekli_silinir(monkeypatch, tmp_path):
     monkeypatch.setattr(serit, "ma3_spec", lambda d: copy.deepcopy(sp))
     k, _, _ = ma3_canli.canli_tc_komutlari(str(tmp_path), ["LEAD"], ilk_kez=False)
     assert yedek in k  # Update'te "Sil" denildi: ilk gönderim gibi yedek + fazlalar silinir
+
+
+def test_muzik_kutusu_kapaliysa_ses_gitmez(monkeypatch, tmp_path):
+    cagri = []
+    _kur(monkeypatch, tmp_path, 3.0)
+    monkeypatch.setattr(ma3_canli, "ses_komutlari", lambda *a, **k: (cagri.append(1), (["SES_KOMUTU"], "müzik eklendi"))[1])
+    k, oz, _ = ma3_canli.canli_tc_komutlari(str(tmp_path), None, ses=False)
+    assert not cagri and "SES_KOMUTU" not in k and "müzik gönderilmedi (kutu kapalı)" in oz
+    k, oz, _ = ma3_canli.canli_tc_komutlari(str(tmp_path), None)  # varsayılan: müzik gider
+    assert cagri and "SES_KOMUTU" in k

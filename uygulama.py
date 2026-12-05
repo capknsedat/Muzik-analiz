@@ -1128,12 +1128,13 @@ def ma3_efekt_post(h, kind, job, fp, j):
     if kind == "canli_tc":
         ad = j.get("seritler")
         uzak = not ma3_canli._yerel_mi(bg)
-        ses_var = ma3_canli.ses_uzakta_var(bg, job["outdir"], int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2)) if uzak else None
+        ses = j.get("ses", True) is not False  # "Müziği de gönder" kutusu: kapalıysa mp3 konsola gitmez, konsola sorulmaz da
+        ses_var = ma3_canli.ses_uzakta_var(bg, job["outdir"], int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2)) if (uzak and ses) else None
         kl, ozet, tc = ma3_canli.canli_tc_komutlari(job["outdir"], ad if isinstance(ad, list) else None,
                                                      c.get("tc_no") or None, int(c.get("ofset_kare") or 0),
                                                      numara=j.get("numara") if isinstance(j.get("numara"), dict) else None,
                                                      setlist_tc=_setlist_tc(job["id"]) if j.get("oto", True) else None, tc_slot=int(c.get("tc_slot") or 1), ilk_kez=j.get("ilk_kez", True) is not False,
-                                                     bolum=j.get("bolum", True) is not False, uzak=uzak, ses_var=ses_var)
+                                                     bolum=j.get("bolum", True) is not False, uzak=uzak, ses_var=ses_var, ses=ses)
         if kl and kl[0] != "ClearAll":
             kl = ["ClearAll"] + kl  # MA3'e gönder / Update / Live: programmer'da açık kalan değer (preset vb.) cue'lara yazılmasın
         _, gnot = ma3_canli.komutlar_onayli(bg, kl, int(c.get("dinle_port") or 8001), int(c.get("osc_satir") or 2), ara=0.03,

@@ -1012,7 +1012,7 @@ def gonderim_plani(outdir, tc_no=None):
 
 
 def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=None, parca=60, sinir=1400, numara=None,
-                       setlist_tc=None, tc_slot=1, ilk_kez=True, bolum=True, uzak=False, ses_var=None):
+                       setlist_tc=None, tc_slot=1, ilk_kez=True, bolum=True, uzak=False, ses_var=None, ses=True):
     """Seçili şeritler (ad listesi, None = hepsi) için konsola gidecek Lua komutları ve özet."""
     import os
     import serit
@@ -1188,7 +1188,9 @@ def canli_tc_komutlari(outdir, seritler=None, tc_no=None, ofset_kare=0, bitis=No
         _js.dump(olay_kayit, open(olay_yol, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError:
         pass
-    if True:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)
+    if not ses:  # "Müziği de gönder" kapalı: mp3 konsola gitmez
+        ozet.append("müzik gönderilmedi (kutu kapalı)")
+    else:  # müzik her gönderimde kontrol edilir: timecode'da yoksa eklenir, varsa dokunulmaz (eskiden yalnız bütün şeritler giderken)
         try:
             sk, notu = ses_komutlari(outdir, tc, data, spec, uzak=uzak, ses_var=ses_var)
         except Exception as e:
