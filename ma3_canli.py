@@ -842,9 +842,6 @@ def ses_komutlari(outdir, tc, data, spec, uzak=False, ses_var=None):
     return [_lua(kod1), _lua(kod), _lua(bas)], "müzik" + (f" ({ofs:+.2f} sn)" if ofs else "")
 
 
-AG_SES = True  # mp3'ü OSC Lua satırlarıyla uzak konsolun diskine yazma (v7.1 gibi; sedat 5.12 geri istedi)
-
-
 def _ses_uzak(tc, spec, yol, outdir=None, ses_var=None, sinir=1600):
     """Uzak konsol: ses dosyası konsolun diskine Lua satırlarıyla parça parça yazılır (io.open 'ab'), oradan geçici
     timecode'a içe alınır (yerel yolla aynı: Import(klasör, dosya) -> Sounds havuzu), sonra timecode'a bağlanır.
@@ -859,7 +856,7 @@ def _ses_uzak(tc, spec, yol, outdir=None, ses_var=None, sinir=1600):
     ad, tad = ma3.ses_ad(yol), ma3.muzik_track_ad(yol)
     g = SES_GECICI_TC
     out, notu = [], "müzik (konsolda vardı, bağlandı)" if ses_var else "⚠ müzik: konsoldan cevap gelmedi, gönderilmedi (Sounds havuzunda varsa bağlandı)"
-    if ses_var is False and AG_SES:  # sedat 5.12: kapalı (müzik yarıda kesik geliyordu, binlerce satır)  # yalnız konsol "yok" dediyse gider (cevap gelmezse her Live gönderiminde binlerce satır gitmesin)
+    if ses_var is False:  # yalnız konsol "yok" dediyse gider (cevap gelmezse her Live gönderiminde binlerce satır gitmesin)
         d = os.path.join(outdir or os.path.dirname(yol), ".onbellek")
         os.makedirs(d, exist_ok=True)
         dosya = "ma_ses4u_" + "".join(c if (c.isascii() and c.isalnum()) else "_" for c in ad)[:40] + ".xml"
@@ -901,7 +898,7 @@ def _ses_uzak(tc, spec, yol, outdir=None, ses_var=None, sinir=1600):
     return out, notu
 
 
-def ses_uzakta_var(baglanti, outdir, dinle_port=8001, osc_satir=2, sure=6.0):
+def ses_uzakta_var(baglanti, outdir, dinle_port=8001, osc_satir=2, sure=2.5):
     """Uzak konsolun Sounds havuzunda bu şarkının sesi var mı (SendOSC ile cevap). True / False, cevap yoksa None.
     Başka gönderim sürerken (8001 portu onda) sorulmaz: None."""
     import os
@@ -924,15 +921,11 @@ def ses_uzakta_var(baglanti, outdir, dinle_port=8001, osc_satir=2, sure=6.0):
         s.settimeout(0.25)
         osc_hazirla(baglanti, dinle_port)
         jeton = str(int(time.time() * 1000) % 1000000)
-        soru = _lua(f"local v='0' pcall(function() for _,x in ipairs(ShowData().MediaPools.Sounds:Children()) do "
+        baglanti.komut(_lua(f"local v='0' pcall(function() for _,x in ipairs(ShowData().MediaPools.Sounds:Children()) do "
                             f"if string.lower(x.name or '')==string.lower('{ad}') then v='1' end end end) "
-                            f"Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,s{jeton}'..v..'\\034')")
-        baglanti.komut(soru)
-        bitis, tekrar = time.monotonic() + sure, time.monotonic() + sure / 2  # sedat 5.12: 2.5 sn'de cevap gelmiyordu; yarıda bir kez daha sorulur
+                            f"Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,s{jeton}'..v..'\\034')"))
+        bitis = time.monotonic() + sure
         while time.monotonic() < bitis:
-            if tekrar and time.monotonic() > tekrar:
-                baglanti.komut(soru)
-                tekrar = None
             try:
                 p, _ = s.recvfrom(65535)
                 adres, args = osc_coz(p)
