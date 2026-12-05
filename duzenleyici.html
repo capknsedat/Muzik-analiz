@@ -2412,7 +2412,8 @@ function apAc(ac){const el=$('#ef_apoz');if(!el)return;if(ac&&$('#ef_grad')&&$('
 $('#ef_apoz_ac').onclick=()=>apAc($('#ef_apoz').style.display==='none');
 // ---- Sahne Kur: otomatik group + renk preset'leri (konsolda ilk boş numaraya; sequence / cue'ya yazmaz) ----
 const SK={gr:new Set(),v:new Set(['odd_even','odd_even_ayna']),rgb:true,teker:true,gno:101,pno:101};
-function skCiz(){const el=$('#ef_skur');if(!el||el.style.display==='none')return;const G=EF.rig||[];
+function skCiz(){try{skCiz0()}finally{const e=$('#ef_skur');if(e&&e.style.display!=='none')panelDisariDugme(e,'Sahne Kur')}}
+function skCiz0(){const el=$('#ef_skur');if(!el||el.style.display==='none')return;const G=EF.rig||[];
   const V={odd_even:'Odd / Even',odd_even_ayna:'Odd / Even aynalı',sol_sag:'Sol / Sağ yarı',dis_ic:'Dıştan içe / İçten dışa',simetri:'Simetrik çiftler',satir:'Satır satır',sutun:'Sütun sütun',merkez:'Merkezden dışa',tip:'Cihaz tipine göre'},LY=(EF.layoutlar||[]).filter(l=>(l.eleman||[]).length);SK.ly=SK.ly||new Set();
   const oz=g=>{const s=new Set(g.ozellik||[]);(g.fikstur||[]).forEach(f=>((EF.tipler||{})[f.tip]||{}).ozellik?.forEach(a=>s.add(a)));return s};
   const etk=g=>{const s=oz(g);return (s.has('ColorRGB_R')||s.has('ColorAdd_R')?'RGB':'')+(s.has('Color1')?(s.has('ColorRGB_R')||s.has('ColorAdd_R')?' + ':'')+'Renk çarkı':'')};
@@ -2470,7 +2471,8 @@ function grSvg(L){const W=420,H=150;let s=`<svg width="${W}" height="${H}" style
   L.forEach(o=>{s+=`<rect x="${ox+(o.x-x0)*hc+.5}" y="${oy+(o.y-y0)*hc+.5}" width="${hc-1}" height="${hc-1}" rx="${hc>8?2:0}" fill="${grCss(o)}"/>`});
   const C=[...Array(60)].map((_,i)=>{const c=grRenk(i/59,GR);return `<stop offset="${(i/59*100).toFixed(1)}%" stop-color="rgb(${c.map(v=>Math.round(v*255)).join(',')})"/>`}).join('');
   s+=`<defs><linearGradient id="grlg">${C}</linearGradient></defs><rect x="10" y="${H-26}" width="${W-20}" height="10" rx="3" fill="url(#grlg)"/><text x="10" y="${H-4}" fill="#c77dff" font-size="10">${L.length} fikstür · ${GR.uzay.toUpperCase()} · ${(GR_YON.find(y=>y[0]===GR.yon)||[,''])[1]}${GR.ayna?' · aynalı':''}</text></svg>`;return s}
-function grCiz(){const el=$('#ef_grad');if(!el||el.style.display==='none')return;const G=EF.rig||[],sec=grGruplar().map(g=>String(g.no));
+function grCiz(){try{grCiz0()}finally{const e=$('#ef_grad');if(e&&e.style.display!=='none')panelDisariDugme(e,'Magic color')}}
+function grCiz0(){const el=$('#ef_grad');if(!el||el.style.display==='none')return;const G=EF.rig||[],sec=grGruplar().map(g=>String(g.no));
   const n=GR.renk.length;
   el.innerHTML=`<h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:0">Magic color <span class="mut" style="font-weight:400;font-size:11.5px">grup:</span>${G.length?G.map(g=>`<span class="apc${sec.includes(String(g.no))?' on':''}" data-g="${esc(g.no)}">${sec.includes(String(g.no))?'✓ ':''}${esc(g.ad)}<small>${(g.fikstur||[]).length} fx</small></span>`).join(''):'<span class="mut">önce MA3\'ten al ile grupları çek</span>'}<button id="gr_x" type="button" style="margin-left:auto">Kapat</button></h4>
     <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
@@ -4224,7 +4226,7 @@ function panelCss(el){const id=el.id;let css='';const ok=t=>t&&t.includes('#'+id
 function panelDisari(el,ad){if(!el||PDIS.has(el))return;const g=(()=>{try{return JSON.parse(localStorage.getItem('pdis_'+el.id)||'null')}catch(_){return null}})()||{w:1200,h:700,x:60,y:60};
   const w=window.open('','pd_'+el.id,`popup,width=${g.w},height=${g.h},left=${g.x},top=${g.y}`);if(!w){msg('Ayrı pencere açılamadı (açılır pencere engellendi)',4000);return}
   w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+String(ad||el.id).replace(/</g,'')+'</title><style>html,body{margin:0;height:100%;background:#17191d;color:#ddd;font-family:Inter,system-ui,sans-serif;overflow:hidden}button,select,input{font:inherit;background:#22252b;color:#ddd;border:1px solid #3a3f47;border-radius:4px;padding:3px 8px}'
-    +panelCss(el)+'#'+el.id+'{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;border:0!important;border-radius:0!important;resize:none!important;display:flex!important;min-width:0!important;min-height:0!important}</style></head><body></body></html>');w.document.close();
+    +panelCss(el)+'#'+el.id+'{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;border:0!important;border-radius:0!important;resize:none!important;display:flex!important;min-width:0!important;min-height:0!important}'+(el.querySelector(':scope>header')?'':'#'+el.id+'{display:block!important;overflow:auto!important;padding:12px!important;box-sizing:border-box}')+'</style></head><body></body></html>');w.document.close();
   const yer={p:el.parentNode,n:el.nextSibling};PDIS.set(el,{w,yer});el.dataset.serbest='1';
   w.document.body.appendChild(w.document.adoptNode(el));
   {const bs=[...el.querySelectorAll(':scope>header button')].filter(x=>!x.classList.contains('pdis')),x=bs[bs.length-1];if(x&&!x._pdis){x._pdis=true;x.addEventListener('click',()=>{if(PDIS.has(el))panelIceri(el)},true)}}const b=el.querySelector('.pdis');if(b){b.textContent='⇲';b.title='Konsola geri al'}
@@ -4234,9 +4236,9 @@ function panelIceri(el,kapandi){const d=PDIS.get(el);if(!d)return;PDIS.delete(el
   const ev=document.adoptNode(el);try{d.yer.p.insertBefore(ev,d.yer.n&&d.yer.n.parentNode===d.yer.p?d.yer.n:null)}catch(_){(document.body).appendChild(ev)}
   delete el.dataset.serbest;const b=el.querySelector('.pdis');if(b){b.textContent='⧉';b.title='Ayrı pencereye al (2. ekran)'}if(!kapandi)try{d.w.close()}catch(_){}
   try{dispatchEvent(new Event('resize'))}catch(_){}}
-function panelDisariDugme(el,ad){if(!el)return;const h=el.querySelector(':scope>header');if(!h||h.querySelector('.pdis'))return;const k=h.querySelector('button');
+function panelDisariDugme(el,ad){if(!el)return;const h4=!el.querySelector(':scope>header'),h=el.querySelector(':scope>header')||el.querySelector(':scope>h4');if(!h||h.querySelector('.pdis'))return;if(h4){h.style.display='flex';h.style.alignItems='center';h.style.gap=h.style.gap||'8px'}const k=h4?null:h.querySelector('button');
   const b=document.createElement('button');b.type='button';b.className='pdis';b.textContent='⧉';b.title='Ayrı pencereye al (2. ekran)';b.style.cssText='margin-left:auto;padding:2px 9px';
-  if(k){k.style.marginLeft='4px';h.insertBefore(b,k)}else h.appendChild(b);b.onclick=e=>{e.stopPropagation();PDIS.has(el)?panelIceri(el):panelDisari(el,ad||h.textContent.split('·')[0].trim().slice(0,40))}}
+  if(k){k.style.marginLeft='4px';h.insertBefore(b,k)}else h.appendChild(b);if(PDIS.has(el)){b.textContent='⇲';b.title='Konsola geri al'}b.onclick=e=>{e.stopPropagation();PDIS.has(el)?panelIceri(el):panelDisari(el,ad||h.textContent.split('·')[0].trim().slice(0,40))}}
 {const b=$('#ef_kin_ac');if(b)b.onclick=()=>knAc(!KN.acik)}
 {const b=$('#ef_ekle_g');if(b)b.onclick=()=>{const ef=$('#ef');if(ef&&ef.classList.contains('tam')&&window.k3Arac)k3Arac('galeri');else{try{galDurum(true)}catch(_){}}}}
 // ---- 3D sahne (MVR): fikstürler gerçek yerinde, truss, ışınlar; efekt katmanlarının çıktısı canlı (grid önizlemesiyle aynı hesap) ----
@@ -4322,7 +4324,8 @@ function stGruplar(){const B=(ST.bilgi&&ST.bilgi.kutular)||[],m={};B.forEach(k=>
 function stOner(g){const R=EF.rig||[],a=String(g.ad).toLowerCase();let r=R.find(x=>String(x.no)===String(g.ad)||String(x.ad).toLowerCase()===a);if(r)return [r,'ok','✓ aynı ad'];
   if(g.tip){r=R.find(x=>(x.fikstur||[]).some(f=>f.tip&&g.tip.includes(f.tip)));if(r)return [r,'warn','≈ aynı cihaz tipi']}
   r=R.find(x=>String(x.ad).toLowerCase().includes(a)||a.includes(String(x.ad).toLowerCase()));if(r)return [r,'warn','≈ benzer ad'];return [null,'bad','eşi yok: bu grubun efektleri atlanır']}
-function stCiz(){const el=$('#stp');if(!el||el.style.display==='none')return;if(ST.tab==='cue')return stCizCue(el);const G=stGruplar(),R=EF.rig||[],B=(ST.bilgi&&ST.bilgi.kutular)||[],RS=(ST.bilgi&&ST.bilgi.recipe_seq)||[];
+function stCiz(){try{stCiz0()}finally{const e=$('#stp');if(e&&e.style.display!=='none')panelDisariDugme(e,'Show taşı')}}
+function stCiz0(){const el=$('#stp');if(!el||el.style.display==='none')return;if(ST.tab==='cue')return stCizCue(el);const G=stGruplar(),R=EF.rig||[],B=(ST.bilgi&&ST.bilgi.kutular)||[],RS=(ST.bilgi&&ST.bilgi.recipe_seq)||[];
   G.forEach(g=>{if(ST.es[g.ad]===undefined){const [r]=stOner(g);ST.es[g.ad]=r?String(r.no):''}});
   const satir=g=>{const sec=ST.es[g.ad]||'',r=R.find(x=>String(x.no)===sec),[,c,yazi]=r?(String(r.no)===String(g.ad)||String(r.ad).toLowerCase()===String(g.ad).toLowerCase()?[0,'ok','✓ aynı ad']:[0,'warn','≈ elle / tahmin']):[0,'bad','eşi yok: atlanır'];
     return `<tr><td><b>${esc(g.ad)}</b></td><td class="mut">${g.adet?g.adet+' × ':''}${esc(g.tip||'')} · ${g.kutu} kutu</td><td><select data-g="${esc(g.ad)}"><option value="">— seç —</option>${R.map(x=>`<option value="${esc(String(x.no))}"${String(x.no)===sec?' selected':''}>${esc(x.no+' · '+x.ad)} (${(x.fikstur||[]).length})</option>`).join('')}</select></td><td class="st_${c}">${yazi}</td></tr>`};
@@ -4401,7 +4404,7 @@ async function stKur(){if(ST.is)return;const G=stGruplar(),es=G.filter(g=>ST.es[
   nav.innerHTML=M.map(([k,a])=>k==='h'?`<div class="nh">${a}</div>`:`<button type="button" class="ni" data-a="${k}">${a}<small></small></button>`).join('');b.appendChild(nav);
   const dock=document.createElement('div');dock.id='ef_a_dock';b.appendChild(dock);
   let ARAC='efekt';
-  const kapat=k=>{try{const e0=DOCK[k]&&DOCK[k]();if(e0&&PDIS.has(e0))return}catch(_){}/* ayrı penceredeki araç başka araca geçince açık kalır (2. ekranda) */try{if(k.startsWith('sfx_'))sxAc(false);else if(k==='kinetik')knAc(false);else if(k==='apoz')apAc(false);else if(k==='akilli')akAc(false);else if(k==='galeri'){const g=$('#galp');if(g&&g.style.display==='flex')galDurum(true)}
+  const kapat=k=>{try{const e0=DOCK[k]&&DOCK[k]();if(e0&&PDIS.has(e0))return;const e1={grad:'#ef_grad',skur:'#ef_skur',tasi:'#stp'}[k];if(e1&&$(e1)&&PDIS.has($(e1)))return}catch(_){}/* ayrı penceredeki araç başka araca geçince açık kalır (2. ekranda) */try{if(k.startsWith('sfx_'))sxAc(false);else if(k==='kinetik')knAc(false);else if(k==='apoz')apAc(false);else if(k==='akilli')akAc(false);else if(k==='galeri'){const g=$('#galp');if(g&&g.style.display==='flex')galDurum(true)}
     else if(k==='grad')grAc(false);else if(k==='skur')skAc(false);else if(k==='tasi')stAc(false)}catch(_){}};
   const DOCK={kinetik:()=>KN.el,sfx_flame:()=>SFXW.el,sfx_co2:()=>SFXW.el,sfx_spark:()=>SFXW.el,sfx_confetti:()=>SFXW.el,apoz:()=>$('#app'),akilli:()=>$('#akp'),galeri:()=>$('#galp'),tasi:()=>$('#stp')};
   const yerlestir=()=>{const f=DOCK[ARAC];if(!f||!ef.classList.contains('tam'))return;const el=f();if(!el||el.style.display==='none'||el.dataset.serbest)return;const r=dock.getBoundingClientRect();
