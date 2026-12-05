@@ -3598,7 +3598,10 @@ const LNC={k:'',img:null,sat:[]};
   cc.innerHTML='<div class="rs" title="Sürükle: wing\'i büyüt / küçült"></div><h4>COMMAND WING <span class="bos"></span><button type="button" data-w="-" title="Küçült">−</button><button type="button" data-w="+" title="Büyüt">+</button><button type="button" data-w="d" title="Ayrı pencere (2. ekrana taşı)">⧉</button><button type="button" data-w="x" title="Kapat">✕</button></h4>';
   b.appendChild(cc);const cw=cwq('#cw'),cwEv=cw.parentNode;
   let cww=480;try{cww=+localStorage.getItem('ef_cww')||480}catch(_){}
-  /* fader bölümü açılınca gömülü wing genişler (sol yarı da sığsın), kapanınca eski genişliğine döner */CW.genisOlay=g=>{if(!cw.classList.contains('gomuk'))return;if(g){CW.eskiW=cww;genis(Math.max(cww,Math.round(genW()*.62)))}else if(CW.eskiW){genis(CW.eskiW);CW.eskiW=null}};
+  /* fader bölümü açılınca gömülü wing genişler (sol yarı da sığsın), kapanınca eski genişliğine döner */CW.genisOlay=g=>{if(cw.classList.contains('pop')&&CWP&&!CWP.closed){/* ayrı pencerede (sedat): fader bölümü aynı pencereye sıkışmasın, pencere sola doğru genişler; kapanınca eski boyuna döner */
+      const w=CWP;try{if(g){if(!CW.popEski)CW.popEski={w:w.outerWidth,h:w.outerHeight,x:w.screenX,y:w.screenY};const ek=Math.round(CW.popEski.w*.75),sl=(w.screen&&w.screen.availLeft)||0,x=Math.max(sl,CW.popEski.x-ek);w.resizeTo(CW.popEski.w+ek,CW.popEski.h);w.moveTo(x,CW.popEski.y)}
+        else if(CW.popEski){const e=CW.popEski;CW.popEski=null;w.resizeTo(e.w,e.h);w.moveTo(e.x,e.y)}}catch(_){}setTimeout(()=>{try{cwOlcek()}catch(_){}},80);return}
+    if(!cw.classList.contains('gomuk'))return;if(g){CW.eskiW=cww;genis(Math.max(cww,Math.round(genW()*.62)))}else if(CW.eskiW){genis(CW.eskiW);CW.eskiW=null}};
   const genW=()=>{try{if(frameElement)return frameElement.ownerDocument.defaultView.innerWidth}catch(_){}return innerWidth};/* gömülü modda konsol ana pencere genişliğinde */
   const genis=v=>{cww=Math.max(300,Math.min(Math.round(genW()*.62),v));ef.style.setProperty('--cww',cww+'px');try{localStorage.setItem('ef_cww',cww)}catch(_){}setTimeout(()=>{try{cwOlcek()}catch(_){}},30)};genis(cww);
   let disari=false;try{disari=localStorage.getItem('ef_cwd')==='1'}catch(_){}
@@ -3608,7 +3611,7 @@ const LNC={k:'',img:null,sat:[]};
     let css='';for(const sh of document.styleSheets){let R;try{R=sh.cssRules}catch(_){continue}for(const r of R)if(r.selectorText&&/#cw/.test(r.selectorText))css+=r.cssText+'\n'}
     try{const kok=ef.getRootNode();if(kok.host)for(const st of kok.querySelectorAll('style'))for(const r of (st.sheet&&st.sheet.cssRules)||[])if(r.selectorText&&/#cw/.test(r.selectorText))css+=r.cssText+'\n'}catch(_){}
     w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Command wing</title><style>html,body{margin:0;height:100%;background:#0b0b0c;color:#ddd;font-family:Inter,system-ui,sans-serif;overflow:hidden}'+css.replace(/:root/g,'html')+'#cw.pop{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;display:flex!important;flex-direction:column;border:0!important;border-radius:0!important;resize:none!important;min-width:0!important;min-height:0!important}#cw.pop>header{display:none}</style></head><body></body></html>');w.document.close();
-    w.addEventListener('resize',()=>{try{cwOlcek()}catch(_){}try{localStorage.setItem('ef_cwp',JSON.stringify({w:w.outerWidth,h:w.outerHeight,x:w.screenX,y:w.screenY}))}catch(_){}});
+    w.addEventListener('resize',()=>{try{cwOlcek()}catch(_){}if(CW.popEski)return;try{localStorage.setItem('ef_cwp',JSON.stringify({w:w.outerWidth,h:w.outerHeight,x:w.screenX,y:w.screenY}))}catch(_){}});
     w.addEventListener('pagehide',()=>{if(cw.ownerDocument===w.document||cw.parentNode&&cw.parentNode.ownerDocument===w.document){cw.classList.remove('pop');const ev=document.adoptNode?document.adoptNode(cw):cw;(ef.parentNode||cwEv).appendChild(ev)}CWP=null;disari=false;try{localStorage.setItem('ef_cwd','0')}catch(_){}setTimeout(wingYer,0)});
     CWP=w;return w};
   const wingYer=()=>{const ac=cw.classList.contains('ac'),ic=tam&&ac&&!disari;
