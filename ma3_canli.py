@@ -303,7 +303,7 @@ def _onayli_paketler(liste, grup=12, sinir=1100):
 # Kare kare satırlarında Cmd yerel olarak sarılır: Syntax / Illegal dönen ilk komut OSC /muzik/hata ile exe'ye gelir
 # (sedat 5.12: bounce / içinden geçen konsolda simsiyah, ama neden belli değildi; pcall hatayı yutuyordu).
 _HATA_BAS = ("local C0=Cmd local E='' local Cmd=function(x) local r=C0(x) local s=tostring(r):lower() "
-             "if E=='' and (s:find('syntax') or s:find('illegal')) then E=x..' = '..tostring(r) end return r end ")
+             "if E=='' and s~='ok' and s~='true' and s~='nil' then E=x..' = '..tostring(r) end return r end ")
 _HATA_SON = (" if E~='' then C0('SendOSC '..(MZO or 2)..' \\034/muzik/hata,s,'..(E:gsub('[,\\034]',' ')):sub(1,200)..'\\034') end")
 HATALAR = []  # son gönderimde konsolun reddettiği komutlar
 
