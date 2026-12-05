@@ -172,6 +172,16 @@ def tc_yazi(sn, fps=25):
     return ltc.tc_str(max(0.0, sn), int(round(fps)))
 
 
+def ana_sec_lua(tc):
+    """Auto play: timecode'daki track'lerden adı ANA olan ("<şarkı> ANA") sequence'i (yoksa ilk sequence'i) seçili sequence yapar.
+    Sequence Sheet'i 'seçili sequence'i izleyen pencereler o şarkının ANA'sını gösterir. Plugin yok, tek Lua satırı."""
+    return ('Lua "local ok,e=pcall(function() local tc=DataPool().Timecodes[%d] if not tc then return end local ilk,ana=nil,nil '
+            "for _,g in ipairs(tc:Children()) do for _,t in ipairs(g:Children()) do local ok2,s=pcall(function() return t.target end) "
+            "if ok2 and s and s:GetClass()=='Sequence' then ilk=ilk or s local n=string.upper(s.name or '') if ana==nil and (n=='ANA' or n:sub(-4)==' ANA') then ana=s end end end end "
+            "local s=ana or ilk if s then Cmd('Select Sequence '..s.no) end end) "
+            "if not ok then Printf('MuzikAnaliz auto play (ANA sec): '..tostring(e)) end\"" % int(tc))
+
+
 # ---------------- Art-Net ----------------
 
 def artnet_paket(sn, fps=25, akis=0):
@@ -1008,7 +1018,8 @@ class Motor:
         return " + ".join(p)
 
     def oto_play(self, onceki, yeni, hepsi=False):
-        """Auto play: parça değişince önceki parçanın timecode'unu Off yapar, yeni parçanın timecode'unu seçer.
+        """Auto play: parça değişince önceki parçanın timecode'unu Off yapar, yeni parçanın timecode'unu ve onun
+        ANA sequence'ini seçer (Sequence Sheet o şarkıya geçer).
         Sequence'lar timecode'un SwitchOff "Playbacks Off" ayarıyla kendiliğinden kapanır (ayrı Off Sequence yok).
         hepsi=True: setlistteki diğer bütün timecode'ları Off yapar (Auto play açılınca).
         Arka planda çalışır; MA3'e ulaşılamazsa müzik / setlist hiç etkilenmez."""
@@ -1036,6 +1047,7 @@ class Motor:
                     kl.append(f"Off Timecode {self._aralik(sorted(kap))}")
                 if yt is not None:
                     kl.append(f"Select Timecode {yt}")
+                    kl.append(ana_sec_lua(yt))  # sequence sheet de o şarkıya geçsin: timecode'daki ANA sequence'i (yoksa ilk sequence) seçilir
                 if kl:
                     import ma3_canli
                     ma3_canli.Baglanti(c["ip"], int(c.get("port") or 8000), c.get("prefix", "gma3")).komutlar(kl, ara=0.03)
