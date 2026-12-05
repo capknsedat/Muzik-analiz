@@ -141,14 +141,14 @@ def cocuk_hazirla(ad="cocuk"):
 
 def konsol_mp3(yol):
     """MA3 Sounds havuzuna gidecek dosya: HER ses (mp3 dahil) yanındaki 'ma3_ses' klasörüne temiz 44.1 kHz stereo
-    CBR mp3 yapılır (en çok ~9 MB: 256-96 kbps; ASCII ad, bir kez). mp4'ten çıkan 40-60 MB wav konsola girmiyordu; bazı mp3'ler de
+    CBR mp3 yapılır (en çok ~9 MB: 320-96 kbps, sığdığı en yüksek; ASCII ad, bir kez). mp4'ten çıkan 40-60 MB wav konsola girmiyordu; bazı mp3'ler de
     (kapak resmi / ID3 etiketi, 22 / 48 kHz, VBR) Sounds havuzuna girmiyordu: konsola hep aynı biçim gitsin."""
     if not os.path.isfile(yol) or os.path.basename(os.path.dirname(yol)) == "ma3_ses":
         return yol
     import re
-    # ad yalnız ASCII (MA3 Sounds havuzu Türkçe harfli / uzun dosya adında sorun çıkarabiliyor); "_k2": boyut sınırlı yeni biçim
+    # ad yalnız ASCII (MA3 Sounds havuzu Türkçe harfli / uzun dosya adında sorun çıkarabiliyor); "_k3": önce 320 kbps, ~9 MB sınırını aşan uzun şarkıda bit hızı düşer (_k2: eski 256 üst sınırlı biçim)
     temiz = re.sub(r"[^A-Za-z0-9 _\-]", "_", os.path.splitext(os.path.basename(yol))[0].translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")))[:48]
-    hedef = os.path.join(os.path.dirname(yol), "ma3_ses", temiz + "_k2.mp3")
+    hedef = os.path.join(os.path.dirname(yol), "ma3_ses", temiz + "_k3.mp3")
     if os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(yol):
         return hedef
     # ayrı süreçte (çözme / kodlama GIL'i tutuyor: setlist çalarken ses takılmasın); olmazsa burada
@@ -187,13 +187,13 @@ def konsol_mp3_uzak(yol):
     k = konsol_mp3(yol)
     if not os.path.isfile(k) or os.path.getsize(k) <= 4.2 * 2**20:
         return k
-    hedef = os.path.join(os.path.dirname(k), os.path.splitext(os.path.basename(k))[0].replace("_k2", "") + "_u128.mp3")
+    hedef = os.path.join(os.path.dirname(k), os.path.splitext(os.path.basename(k))[0].replace("_k3", "").replace("_k2", "") + "_u128.mp3")  # uzak ad eskisiyle aynı: konsolda varsa yeniden gitmez
     if not (os.path.isfile(hedef) and os.path.getmtime(hedef) >= os.path.getmtime(k)):
         _konsol_mp3_yaz(k, hedef, ust=128)
     return hedef
 
 
-def _konsol_mp3_yaz(yol, hedef, ust=256):
+def _konsol_mp3_yaz(yol, hedef, ust=320):
     import av
     sr = 44100
     y = oku(yol, sr)
@@ -205,7 +205,7 @@ def _konsol_mp3_yaz(yol, hedef, ust=256):
     # mp3 timecode XML'ine Base64 gömülüyor: uzun şarkıda (ör. 5:23) 320 kbps ile XML ~17 MB oluyor, konsol kütüphanede
     # bulamıyordu (Import Library: Object not found). mp3 en çok ~9 MB (XML ~12 MB) kalacak şekilde bit hızı seçilir.
     sure = y.shape[1] / sr
-    kbps = next((k for k in (256, 224, 192, 160, 128, 112, 96) if k <= ust and k * 1000 / 8 * sure <= 9 * 2**20), 96)
+    kbps = next((k for k in (320, 256, 224, 192, 160, 128, 112, 96) if k <= ust and k * 1000 / 8 * sure <= 9 * 2**20), 96)
     with av.open(gecici, "w", format="mp3") as c:
         st = c.add_stream("libmp3lame", rate=sr)
         st.layout = "stereo"
