@@ -508,9 +508,8 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
     <span class="mut">örn. "Drop (100) [Temp] &lt;4B&gt; {Go Exec 201}" → ad "Drop", cue 100, Temp, 4 vuruş fade</span></div>
   <div class="note">Ofset: tungsten gibi geç yanan ışıklar için o şeridi birkaç kare erken başlat (eksi). Başlangıç cue: Go+ şeridinde ilk vuruş o cue'ya Goto olur (boş: Go+ ile başlar). Off gecikme: Temp / Flash'ta Off, cue'dan bu kadar sonra (boş: çizilen uzunluk).</div>
   <div class="note" id="gd_not"></div>
-  <label style="display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--fg)"><input id="gd_hep" type="checkbox" style="width:auto;margin:0">Bütün şeritleri gönder (konsolda eksik olan varsa)</label>
   <div style="margin-top:10px;padding-top:8px;border-top:1px solid #333">
-  <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--fg)" title="İşaretsizse müzik (mp3) konsola gitmez: sequence / cue / timecode yine gider. Konsol bu bilgisayardaysa (127.0.0.1) mp3 içe alınır; başka bilgisayardaysa ağdan gitmez, Sounds havuzunda varsa bağlanır."><input id="gd_ses" type="checkbox" style="width:auto;margin:0">Sound: müziği de gönder (mp3 Sounds havuzuna, timecode'a ses track'i)</label>
+  <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--fg)" title="İşaretsizse müzik (mp3) konsola gitmez: sequence / cue / timecode yine gider. Konsol başka bilgisayardaysa mp3 ağdan parça parça gider (4 dk şarkı ~2-3 dk); konsolda zaten varsa yalnız bağlanır."><input id="gd_ses" type="checkbox" style="width:auto;margin:0">Sound: müziği de gönder (mp3 Sounds havuzuna, timecode'a ses track'i)</label>
   <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--fg)" title="Parça setlistteyse timecode'u setlistteki gibi ayarlar: TC slot, offset (saat), Auto Start / Auto Stop, Playbacks Off"><input id="gd_oto" type="checkbox" style="width:auto;margin:0">Auto play (timecode setlistteki gibi: slot, offset, auto start / stop)</label>
   </div>
   <div style="margin-top:10px;display:flex;gap:8px"><button id="gd_ok" class="main">Gönder</button><button id="gd_x">Vazgeç</button></div></div>
@@ -3114,7 +3113,7 @@ $('#ce_ok').onclick=()=>{if(!CE||!CE.Q){$('#ce').style.display='none';return}if(
   dirty=true;$('#ce').style.display='none';draw();if($('#gd').style.display==='block'){gdOku(true);gdTablo()}msg(`${CE.L.ad}: ${n} cue eşleşmesi değişti · konsola "MA3'e gönder" ile gider`,3500);CE=null};
 $('#gonder').onclick=()=>{if(!D)return;const m=D.ma3||{};$('#gd_tc').value=m.tc_no||101;$('#gd_seq').value=m.seq_base||101;$('#gd_app').value=m.app_base||901;$('#gd_gof').value=Number.isInteger(m.ofset_kare)?m.ofset_kare:'';gdTablo();GD_ILK=null;efPost('canli_tc',{plan:true}).then(({ok,j})=>{if(ok&&$('#gd').style.display==='block'){GD_ILK=new Set(j.ilk_kez||[]);gdOku(true);gdTablo()}}).catch(()=>{});$('#gd_kisa').querySelectorAll('[data-kk]').forEach(c=>c.checked=((m.kisa||{})[c.dataset.kk])!==false);
   const b=bekleyen();$('#gd_ust').textContent=b.length?`Değişen ${b.length} şerit gidecek: ${b.slice(0,6).join(', ')}${b.length>6?'…':''}`:'Bekleyen değişiklik yok: bütün şeritler (sequence + timecode track) gidecek.';
-  $('#gd_hep').checked=true;$('#gd_oto').checked=false;$('#gd_ses').checked=false;/* Auto play hep kapalı gelir, istenirse açılır */gdNot();$('#gd').style.display='block'};
+  $('#gd_oto').checked=false;$('#gd_ses').checked=false;/* Auto play hep kapalı gelir, istenirse açılır */gdNot();$('#gd').style.display='block'};
 $('#gd_x').onclick=()=>{$('#gd').style.display='none'};$('#gd_kont').onclick=gdHepsiKontrol;
 $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').checked?'1':'0');}catch(e){}SES_SEC=$('#gd_ses').checked;const m=D.ma3||{},yeni={tc_no:Math.max(1,parseInt($('#gd_tc').value)||101),seq_base:Math.max(1,parseInt($('#gd_seq').value)||101),app_base:Math.max(1,parseInt($('#gd_app').value)||901)};
   const gof=$('#gd_gof').value.trim()===''?'':parseInt($('#gd_gof').value)||0;yeni.ofset_kare=gof;
@@ -3122,7 +3121,7 @@ $('#gd_ok').onclick=async()=>{try{localStorage.setItem('ed_oto',$('#gd_oto').che
     if(JSON.stringify(ks)!==ek){D.ma3={...(D.ma3||{}),kisa:ks};if(!Object.keys(ks).length)delete D.ma3.kisa;dirty=true;yeni.kisa_degisti=true}}
   const degisti=yeni.tc_no!==(m.tc_no||101)||yeni.seq_base!==(m.seq_base||101)||yeni.app_base!==(m.app_base||901)||gof!==(Number.isInteger(m.ofset_kare)?m.ofset_kare:'')||!!yeni.kisa_degisti;delete yeni.kisa_degisti;
   $('#gd').style.display='none';if(degisti&&!KILIT){D.ma3={...(D.ma3||{}),...yeni};dirty=true}
-  const b=bekleyen();const ok=await ma3Gonder(b.length&&!degisti&&!$('#gd_hep').checked?b:null,yeni);if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}};
+  const b=bekleyen();const ok=await ma3Gonder(null,yeni);/* sedat 5.12: 'Bütün şeritleri gönder' kalktı: hep bütün şeritler (MA3'e giden'de tiki kapalı olanlar gitmez) */if(ok===false&&$('#canli').checked){$('#canli').checked=false;$('#canlil').classList.remove('on');efUyari()}};
 setInterval(async()=>{if(!D)return;if(!CANLI.mesgul)bekleyenCiz();if(!$('#canli').checked||CANLI.mesgul||drag)return;
   const b=bekleyen();if(!b.length)return;
   /* Live'da Update penceresi çıkmaz: silinen vuruşun cue'su (başka vuruş kullanmıyorsa) sequence'ten de silinir.
