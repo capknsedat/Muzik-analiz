@@ -238,3 +238,11 @@ def test_hiz_siniri_kapaliyken_sure_uzamaz():
     import kinetik as k
     kr = k.kurulum(4, 2, 0.5, 6)
     assert k.gecis_suresi([0.0], [1.0], kr, vmax=1e6, amax=1e6) < 0.01
+
+
+def test_hiz_kanali_yuzdesi_motor_hizini_belirler():
+    import kinetik
+    K = {"es": {"W": "winch", "S": "hiz"}, "hiz_deger": 25}
+    assert kinetik.hiz_orani(K) == 0.25
+    assert kinetik.hiz_orani(K, ["yukseklik"]) == 1.0
+    assert kinetik.hiz_orani({"es": {"W": "winch"}}) == 1.0

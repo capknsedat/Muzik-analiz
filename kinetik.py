@@ -833,7 +833,7 @@ def ma3_komutlari(data, tc, seq_no=190, sinir=1400):
         raise ValueError("kinetik kurulmadı: group ve kanallar seçilmeli")
     K["_bpm"] = float(data.get("bpm") or 120)
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
-    vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    vmax, amax = float(K.get("vmax") or 0.8) * hiz_orani(K), float(K.get("amax") or 0.5)
     if not K.get("sinir"):  # sedat 5.12: şimdilik hız sınırı kapalı (release'te açılacak): geçişler tempoda yazılır
         vmax, amax = 1e6, 1e6
     K["es"] = {a: r for a, r in K["es"].items() if r != "kontrol"}  # kontrol (enable) kanalı asla gönderilmez
@@ -971,6 +971,14 @@ def yaz_grubu(rol):
     return r
 
 
+def hiz_orani(K, yaz=None):
+    """Motorun gerçek hızı = vmax (hız kanalı %100) × hız kanalına yazılan % (hız kanalı eşli ve yazılıyorsa)."""
+    es = K.get("es") or {}
+    if "hiz" not in es.values() or (yaz is not None and "hiz" not in yaz):
+        return 1.0
+    return max(0.01, min(100.0, float(K.get("hiz_deger", 30)))) / 100.0
+
+
 def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     """Live: seçili bölümün şekli / hareketi MA3 programmer'ına phaser olarak (timecode ve sequence YOK).
     Hareket N adım (kanat / dalga / dön / nefes / step 4, kaydır / döndür 8, video her kare); her adımda fikstür başına
@@ -989,7 +997,7 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     K.setdefault("_bpm", 120)
     adlar = list(K["es"].keys())
     kr = kurulum(K.get("sutun", 10), K.get("satir", 10), K.get("aralik", 0.5), K.get("alt", 6), K.get("nesne", "top"), K.get("ayna_r", 0.2), dizilim=K.get("dizilim", "kare"))
-    vmax, amax = float(K.get("vmax") or 0.8), float(K.get("amax") or 0.5)
+    vmax, amax = float(K.get("vmax") or 0.8) * hiz_orani(K, yaz), float(K.get("amax") or 0.5)
     if not K.get("sinir"):  # sedat 5.12: şimdilik hız sınırı kapalı (release'te açılacak): geçişler tempoda yazılır
         vmax, amax = 1e6, 1e6
     hareket = s.get("hareket") not in (None, "yok") or _isik_oynar(s)
