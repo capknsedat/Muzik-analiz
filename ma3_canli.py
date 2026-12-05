@@ -1502,14 +1502,15 @@ def layout_oku_lua(osc_satir=2, osc_dene=True):
         "if tostring(r):lower():find('illegal') then OK=false end end end "
         "local function P(f) local ok,r=pcall(f) if ok then return r end return nil end local function F(o,a) return P(function() return o[a] end) end local function N(o) return F(o,'no') or F(o,'index') end "
         # layoutlar: her elemanın fikstürü (FID) ve yeri / boyu (efekt önizlemesi sahnedeki yerleşimle çizilsin)
-        "pcall(function() local m=0 for _,ly in ipairs(DataPool().Layouts:Children()) do m=m+1 if m>20 then break end "
+        # her layout kendi pcall'ında (birinde hata olursa sonrakiler düşmesin); hücre elemanlarında FID yoksa MZF (üst FID + sıra)
+        "pcall(function() local m=0 for _,ly in ipairs(DataPool().Layouts:Children()) do m=m+1 if m>40 then break end pcall(function() "
         "local lno=N(ly) if lno then S('l',lno..';'..T(ly.name)) local k=0 "
-        "for _,el in ipairs(ly:Children()) do k=k+1 if k>600 then break end "
+        "for _,el in ipairs(ly:Children()) do k=k+1 if k>2000 then break end pcall(function() "
         "local o=F(el,'object') or P(function() return el:Get('Object') end) "
-        "local fid=o and (F(o,'fid') or P(function() return o:Get('FID') end)) or nil "
+        "local fid=o and (F(o,'fid') or P(function() return o:Get('FID') end)) or nil if o and MZF then fid=MZF(o,fid) end "
         "local function V(a,b) return tonumber(F(el,a) or P(function() return el:Get(b) end)) or 0 end "
-        "if fid and tostring(fid)~='' then S('e',lno..';'..T(fid)..';'..V('posx','PosX')..';'..V('posy','PosY')..';'..V('positionw','PositionW')..';'..V('positionh','PositionH')) end "
-        "end end end end) "
+        "if fid and tostring(fid)~='' and tostring(fid)~='None' then S('e',lno..';'..T(fid)..';'..V('posx','PosX')..';'..V('posy','PosY')..';'..V('positionw','PositionW')..';'..V('positionh','PositionH')) end "
+        "end) end end end) end end) "
         "pcall(function() local f=io.open((os.getenv('TEMP') or '.')..'/muzik_lay.txt','w') f:write(table.concat(B,string.char(10))) f:close() end)")
 
 
@@ -1965,15 +1966,19 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
         s.bind(("0.0.0.0", int(dinle_port)))
     except OSError as e:
         return [], f"{dinle_port} portu dinlenemedi: {e}", []
+    try:  # büyük layoutlarda (640 piksel) yüzlerce mesaj art arda gelir: tampon taşmasın
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+    except OSError:
+        pass
     s.settimeout(0.5)
     # konsol bu bilgisayardaysa (onPC) geri bilgi dosyadan okunur, SendOSC hiç denenmez (bazı kurulumlar
     # "Illegal property: SendOSC" diye kırmızı satır basıyordu). Uzak konsolda OSC denenir.
     yerel = baglanti.hedef[0] in ("127.0.0.1", "localhost", "::1") or baglanti.hedef[0] in _yerel_ipler()
     osc_hazirla(baglanti, dinle_port)
+    baglanti.komut(hucre_fid_lua())  # MZF: layout'taki hücre elemanları da FID bulsun
     baglanti.komut(layout_oku_lua(osc_satir, osc_dene=not yerel))  # önce layoutlar (mesajları rig'in 'son'undan önce gelir)
     for k_ in tip_oku_lua(osc_satir, osc_dene=not yerel):  # fikstür tipleri (özellik / hücre / mod / ana master)
         baglanti.komut(k_)
-    baglanti.komut(hucre_fid_lua())
     time.sleep(0.05)
     baglanti.komut(rig_oku_lua(osc_satir, osc_dene=not yerel))
     import os
@@ -2046,6 +2051,7 @@ def rig_oku(baglanti, dinle_port, osc_satir=2, sure=6.0):
                     {"fid": p6[1].strip(), "x": float(p6[2]), "y": float(p6[3]), "w": float(p6[4] or 0), "h": float(p6[5] or 0)})
             except ValueError:
                 pass
+            bitis = max(bitis, time.monotonic() + 2)
         elif adres.endswith("/muzik/t"):
             ad_, bil = tip_coz(v)
             if ad_:
