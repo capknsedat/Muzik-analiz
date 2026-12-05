@@ -2760,7 +2760,10 @@ const GAL_YAY=['sag','sol','merkez','dis','rastgele'];
 const SERTLIK={soft:'Soft',mid:'Mid',hard:'Hard',bp:'Basepack'};const PKT={bp:'bp_'};
 function sertlik(a,f){const t=(f.s||[]).flatMap(st=>st.map(x=>x[2]));if(!t.length)return 'mid';return t.every(v=>v>=99)?'soft':t.every(v=>v<=1)?'hard':'mid'}
 function galeriCiz(){const el=$('#ef_galeri');if(!el)return;const k=efKatmanlar()[EF.aktif];
-  if(!k){el.innerHTML='<div class="note">Galeri için önce bir katman ekle.</div>';return}
+  if(!k){el.innerHTML='<div class="note">Galeri seçili katmanın türünü gösterir. Önce bir katman ekle:</div><div class="row" style="gap:6px;margin-top:6px">'+[['dimmer','+ Phaser'],['hazir','+ Hazır efekt'],['firework','+ Comet'],['piksel','+ Color shift']].map(([t,a])=>`<button data-gy="${t}">${a}</button>`).join('')+'</div>';
+    el.querySelectorAll('[data-gy]').forEach(b=>b.onclick=()=>{efYeni(b.dataset.gy);galeriCiz()});return}
+  if(!el.dataset.yukle){el.dataset.yukle='1';/* galeride seçilen efekt Efekt yap ekranında açılır: ayarları orada değiştirilir (sedat) */
+    el.addEventListener('click',e=>{if(!e.target.closest('.gt'))return;setTimeout(()=>{const ef=$('#ef');if(ef&&ef.classList.contains('tam')&&window.k3Arac)k3Arac('efekt');try{efVurgula(EF.aktif)}catch(_){}msg('Efekt yap\'ta açıldı: ayarlarını değiştirebilirsin',2500)},30)})}
   const t=k.tur||'dimmer',fil=EF.galFiltre&&SEK[t][EF.galFiltre]?EF.galFiltre:'';
   if(t==='hazir'){const kat=HKAT[EF.galKat]?EF.galKat:(HAZIR[k.sekil]||{}).kat||'dim',y=yayOf(k);
     const hepsi=Object.entries(HAZIR).filter(([,f])=>f.kat===kat),gruplar=Object.entries(SERTLIK).filter(([g])=>!PKT[g]?kat!=='mov'&&kat!=='mix':hepsi.some(([a])=>a.startsWith(PKT[g]))),
