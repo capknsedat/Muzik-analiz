@@ -332,7 +332,8 @@ def faz_kaymalari(k, ph):
         m = max(1, max(ad.values()))
         o = [ad[round(u, 6)] / m for u in o]
     y, f0 = float(ph.get("yayilma") or 0) / 360.0, float(ph.get("faz") or 0) / 360.0
-    return [-(y * u + f0) for u in o]
+    yy = float(ph.get("yayilma_y") or 0) / 360.0  # Y faz (önden arkaya, MAtricks Y gibi): yöne ek
+    return [-(y * u + f0 + yy * (1 + ks[i][1]) / 2) for i, u in enumerate(o)]
 
 
 def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0, ph=None):
@@ -342,7 +343,7 @@ def harita(k, sekil, p=None, t=0.0, hareket=None, bpm=128, tempo=1.0, genlik=1.0
     p = dict(p0)
     p.update(hareket_param(hareket, t, bpm, tempo, genlik))
     tur = 60.0 / bpm * max(0.25, tempo)
-    kay = faz_kaymalari(k, ph) if ph and (ph.get("yayilma") or ph.get("faz")) else None
+    kay = faz_kaymalari(k, ph) if ph and (ph.get("yayilma") or ph.get("faz") or ph.get("yayilma_y")) else None
     fn = SEKILLER[sekil]
     out = []
     for idx, (x0, y0) in enumerate(konumlar(k)):
@@ -1016,6 +1017,10 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     ozet = []
     dl = [_degerler(K, s, n * adim) for n in range(N)]
     secili = [g for g in (yaz or YAZ_GRUP) if g in YAZ_GRUP]
+    I = s.get("isik") or {}
+    dpr = I.get("dim_pr") if I.get("dimmer") == "preset" else None  # sedat 5.12: dimmer preset'ten gelir, exe dimmer yazmaz
+    if dpr and dpr.get("no"):
+        secili = [g for g in secili if g != "dimmer"]
     ix = [i for i, a in enumerate(adlar) if yaz_grubu(K["es"][a]) in secili]
     if not ix:
         raise ValueError("yazılacak bir şey seçilmedi (Yükseklik, Hız, Renk, Dimmer)")
@@ -1049,5 +1054,8 @@ def programmer_komutlari(K, s, sinir=1400, yaz=None, temiz=False):
     else:
         out.append(sec)
         ozet.insert(0, "programmer'da durağan şekil")
+    if dpr and dpr.get("no"):
+        out += [sec, f"At Preset {int(dpr.get('havuz') or 21)}.{int(dpr['no'])}", "ClearSelection"]
+        ozet.append(f"dimmer preset {int(dpr.get('havuz') or 21)}.{int(dpr['no'])}'ten")
     ozet.append("beğenince MA3'te istediğin yere Store et")
     return out, ozet

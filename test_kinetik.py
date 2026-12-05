@@ -246,3 +246,14 @@ def test_hiz_kanali_yuzdesi_motor_hizini_belirler():
     assert kinetik.hiz_orani(K) == 0.25
     assert kinetik.hiz_orani(K, ["yukseklik"]) == 1.0
     assert kinetik.hiz_orani({"es": {"W": "winch"}}) == 1.0
+
+
+def test_y_faz_ve_dimmer_preset():
+    import kinetik
+    k = {"sutun": 2, "satir": 2, "aralik": 1, "alt": 6, "nesne": "top"}
+    kr = kinetik.kurulum(2, 2, 1, 6, "top")
+    a = kinetik.faz_kaymalari(kr, {"yayilma_y": 180})
+    assert len(set(round(x, 4) for x in a)) == 2
+    K = {"grup": "7", "es": {"W": "winch", "Dim": "dimmer"}, "sira": ["1", "2", "3", "4"], "sutun": 2, "satir": 2, "aralik": 1, "alt": 6, "_bpm": 120}
+    kl, oz = kinetik.programmer_komutlari(K, {"sekil": "duz", "hareket": "dalga", "isik": {"dimmer": "preset", "dim_pr": {"havuz": 21, "no": 3}}})
+    assert "At Preset 21.3" in kl and not any("'Dim'" in x for x in kl)
