@@ -3356,9 +3356,17 @@ function cwKur(){const y=cwq('#cw_y');let h='';
     if(q<=1.05){e.preventDefault();e.stopPropagation();cwEnc(+d.dataset.enc,(e.deltaY<0?1:-1)*(q>=.8||e.altKey?.1:1));return}}},{passive:false,capture:true})}
   y.querySelectorAll('.t[data-push]').forEach(d=>d.onmousedown=e=>{e.preventDefault();cwPush(+d.dataset.push,e.shiftKey)});cwEncCiz();
   y.querySelectorAll('.t[data-i]').forEach(d=>{d.onmousedown=e=>{e.preventDefault();cwTus(CW_TUS[+d.dataset.i])};d.onmouseup=d.onmouseleave=()=>{const T=CW_TUS[+d.dataset.i];if(T[5]==='X')cwTus(T,false)}});cwSatir();cwOlcek()}
-function cwSatir(){const el=cwq('#cw_cl');if(!el)return;el.innerHTML=(CW.satir?CW.satir.replace(/</g,'&lt;'):'<s>'+(CW.son[0]?'son: '+CW.son[0]:'komut satırı')+'</s>')+'<span style="animation:none">_</span>';cwq('#cw').querySelectorAll('.t.ma').forEach(d=>d.classList.toggle('on',CW.ma))}
-function cwEkle(t){let s=CW.satir;if(/^[A-Za-z]/.test(t)&&s&&!/\s$/.test(s))s+=' ';CW.satir=(s+t).replace(/\s{2,}/g,' ');cwSatir()}
-async function cwGonder(k){k=String(k||'').trim();if(!k)return;CW.son.unshift(k);CW.son=CW.son.slice(0,20);
+function cwSatir(){const el=cwq('#cw_cl');if(!el)return;el.innerHTML=(CW.satir?CW.satir.replace(/</g,'&lt;'):'<s>'+(CW.son[0]?'son: '+CW.son[0]:'komut satırı')+'</s>')+'<span style="animation:none">_</span>'+`<b class="cwcanli${CW.canli?' on':''}" title="Açık: her tuş masanın komut satırına da yazılır, Please masada Enter (gerçek wing gibi). Kapalı: komut burada birikir, Please ile tek seferde gider." style="float:right;font:600 11px/1.6 system-ui;padding:0 7px;border-radius:3px;cursor:pointer;border:1px solid ${CW.canli?'#e9c46a;color:#111;background:#e9c46a':'#555;color:#aaa'}">${CW.canli?'● CANLI':'○ CANLI'}</b>`;{const c=el.querySelector('.cwcanli');if(c)c.onmousedown=e=>{e.preventDefault();e.stopPropagation();CW.canli=!CW.canli;try{localStorage.setItem('ed_cwcanli',CW.canli?'1':'0')}catch(_){}cwSatir()}}cwq('#cw').querySelectorAll('.t.ma').forEach(d=>d.classList.toggle('on',CW.ma))}
+// Canlı wing (sedat 5.12): her tuş masanın komut satırına da yazılır (Lua Keyboard char), Please = masada Enter. Gerçek wing gibi.
+CW.canli=(()=>{try{return localStorage.getItem('ed_cwcanli')!=='0'}catch(_){return true}})();
+CW.kq=Promise.resolve();function cwLua(k){CW.kq=CW.kq.then(()=>efPost('efekt',{islem:'komut',komut:'Lua "'+k+'"'})).catch(()=>{})}  // sırayla: tuşlar masaya karışık gitmesin
+function cwYaz(t){if(!CW.canli||!t)return;const L=[...t].map(c=>c.charCodeAt(0)).filter(n=>n>=32&&n<127).map(n=>"Keyboard(1,'char',string.char("+n+"))");for(let i=0;i<L.length;i+=40)cwLua(L.slice(i,i+40).join(' '))}
+function cwKey(k){if(CW.canli)cwLua("Keyboard(1,'press','"+k+"') Keyboard(1,'release','"+k+"')")}
+function cwTemizle(){if(CW.canli&&CW.satir)cwKey('Escape')}  // satırı yerelde tüketen tuşlardan önce masadaki satır da boşalsın
+function cwEkle(t){const once=CW.satir;let s=CW.satir;if(/^[A-Za-z]/.test(t)&&s&&!/\s$/.test(s))s+=' ';CW.satir=(s+t).replace(/\s{2,}/g,' ');
+  if(CW.satir.startsWith(once))cwYaz(CW.satir.slice(once.length));else{cwKey('Escape');cwYaz(CW.satir)}cwSatir()}
+function cwHam(t){CW.satir+=t;cwYaz(t);cwSatir()}  // klavyeden / yapıştırma: olduğu gibi (harf arasına boşluk koymadan)
+async function cwGonder(k){k=String(k||'').trim();if(!k)return;try{await CW.kq}catch(_){}CW.son.unshift(k);CW.son=CW.son.slice(0,20);
   CW.sonH=null;try{const {ok,j}=await efPost('efekt',{islem:'komut',komut:k});if(!ok)CW.sonH=j.hata||'gönderilemedi';msg(ok?'⌨ '+k:'Gönderilemedi: '+(j.hata||''),ok?1800:5000)}catch(e){CW.sonH=String(e);msg('Gönderilemedi: '+e,5000)}cwSatir()}
 function cwTus([l,,,,,t,v],bas=true){if(t==='x')return;
   /* X tuşları: satırda bir şey varsa (Store, Assign...) "Executor 291" satıra eklenir (Store'dan sonra X1'e basınca oraya kaydeder); boşsa tuşa basılmış gibi: Press / bırakınca Unpress */
@@ -3367,16 +3375,16 @@ function cwTus([l,,,,,t,v],bas=true){if(t==='x')return;
   if(t==='u'){cwGonder(`Lua "Keyboard(1,'press','${v}');Keyboard(1,'release','${v}')"`);return}  // ok tuşları: masadaki pencerede yukarı / aşağı (PC klavyesindeki ok gibi)
   if(t==='b'){cwGonder(v);return}
   if(t==='m'){CW.ma=!CW.ma;cwSatir();return}
-  if(t==='n'){if(v===' At '&&/(^|\s)At\s*$/.test(CW.satir)){const s=CW.satir.replace(/(^|\s)At\s*$/,'').trim();CW.satir='';cwGonder((s?s+' ':'')+'Normal');return}  // MA3: At'a iki kez = Normal (seçili fikstürler)
+  if(t==='n'){if(v===' At '&&/(^|\s)At\s*$/.test(CW.satir)){const s=CW.satir.replace(/(^|\s)At\s*$/,'').trim();cwTemizle();CW.satir='';cwGonder((s?s+' ':'')+'Normal');return}  // MA3: At'a iki kez = Normal (seçili fikstürler)
     cwEkle(v);return}
   if(t==='k'&&v==='Align'&&!CW.satir.trim()){CW.align=((CW.align|0)+1)%6;cwGonder('Align '+CW.align);cwAlignCiz();return}  // MA3'teki gibi: her basış sonraki align modu (Off, /, <, >, ><, <>), hemen gider
   if(t==='k'){cwEkle(v+' ');return}
-  if(t==='a'){const s=CW.satir.trim();CW.satir='';cwGonder(s?s+' '+v:v);return}
-  if(t==='p'){const s=CW.satir.trim();CW.satir='';s?cwGonder(s):cwSatir();return}
-  if(t==='f'){const s=CW.satir.trim();CW.satir='';cwGonder((s?s+' ':'')+'At Full');return}
-  if(t==='o'){CW.satir='';cwGonder('Oops');return}
-  if(t==='e'){CW.satir='';cwSatir();return}
-  if(t==='c'){if(CW.satir){CW.satir='';cwSatir()}else cwGonder('Clear');return}}
+  if(t==='a'){const s=CW.satir.trim();cwTemizle();CW.satir='';cwGonder(s?s+' '+v:v);return}
+  if(t==='p'){const s=CW.satir.trim();CW.satir='';if(CW.canli&&s){cwKey('Enter');CW.son.unshift(s+'  ⏎ masada');CW.son=CW.son.slice(0,20);cwSatir();return}s?cwGonder(s):cwSatir();return}
+  if(t==='f'){const s=CW.satir.trim();cwTemizle();CW.satir='';cwGonder((s?s+' ':'')+'At Full');return}
+  if(t==='o'){cwTemizle();CW.satir='';cwGonder('Oops');return}
+  if(t==='e'){cwTemizle();CW.satir='';cwSatir();return}
+  if(t==='c'){if(CW.satir){cwTemizle();CW.satir='';cwSatir()}else cwGonder('Clear');return}}
 const CW_ALIGN=['','/','<','>','><','<>'];function cwAlignCiz(){const i=CW_TUS.findIndex(x=>x[0]==='ALIGN'),e=i>=0&&cwq(`[data-i="${i}"]`);if(!e)return;const m=CW_ALIGN[CW.align|0];e.innerHTML=m?'ALIGN<br><small style="color:#e9c46a">'+m.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</small>':'ALIGN';e.classList.toggle('on',!!m)}
 function cwOlcek(){const a=cwq('#cw_a');if(!a)return;const s=Math.min(a.clientWidth/(CW.genis?2000:1240),a.clientHeight/960);cwq('#cw_y').style.transform=`scale(${s})`}
 function cwAc(v){const w=cwq('#cw');w.classList.toggle('ac',v);$('#cwb').classList.toggle('on',v);$('#ef_cwb').classList.toggle('on',v);if(v){if(!w.dataset.kur){w.dataset.kur=1;cwKur();
@@ -3393,10 +3401,12 @@ function cwKaydetYer(){const w=cwq('#cw');try{localStorage.setItem('ed_cw',JSON.
   $('#cw_x').onclick=()=>cwAc(false);$('#cwb').onclick=()=>cwAc(!w.classList.contains('ac'));$('#ef_cwb').onclick=()=>cwAc(!w.classList.contains('ac'));
   // klavye: pencere açıkken ve fare üstündeyken sayılar, Enter = Please, Esc, Backspace
   let ust=false;w.addEventListener('mouseenter',()=>ust=true);w.addEventListener('mouseleave',()=>ust=false);
-  addEventListener('keydown',e=>{if(!ust||!w.classList.contains('ac')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  CW.klavye=(e,pop)=>{const ae=(e.target&&e.target.ownerDocument||document).activeElement;if((!ust&&!pop)||!w.classList.contains('ac')||/INPUT|SELECT|TEXTAREA/.test(ae&&ae.tagName||''))return;
     if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();cwTus(['',0,0,0,0,'p'])}else if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cwTus(['',0,0,0,0,'e'])}
-    else if(e.key==='Backspace'){e.preventDefault();e.stopImmediatePropagation();CW.satir=CW.satir.slice(0,-1);cwSatir()}
-    else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();cwEkle(e.key)}},true);
+    else if(e.key==='Backspace'){e.preventDefault();e.stopImmediatePropagation();if(CW.satir)cwKey('Backspace');CW.satir=CW.satir.slice(0,-1);cwSatir()}
+    else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();cwHam(e.key)}};
+  addEventListener('keydown',e=>CW.klavye(e,false),true);
+  addEventListener('paste',e=>{if(!ust||!w.classList.contains('ac'))return;const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(t){e.preventDefault();cwHam(t.replace(/[\r\n]+/g,' '))}});  // Ctrl+V: komut yapıştır
   try{if(localStorage.getItem('ed_cw_ac')==='1')setTimeout(()=>cwAc(true),0)}catch(e){}})();
 
 // ---- v7.1 programmer düzeni: çoklu grup seçimi (Ctrl), preset satırları (tıkla: seçili gruplara), programmer listesi ----
@@ -3621,6 +3631,8 @@ const LNC={k:'',img:null,sat:[]};
     let css='';for(const sh of document.styleSheets){let R;try{R=sh.cssRules}catch(_){continue}for(const r of R)if(r.selectorText&&/#cw/.test(r.selectorText))css+=r.cssText+'\n'}
     try{const kok=ef.getRootNode();if(kok.host)for(const st of kok.querySelectorAll('style'))for(const r of (st.sheet&&st.sheet.cssRules)||[])if(r.selectorText&&/#cw/.test(r.selectorText))css+=r.cssText+'\n'}catch(_){}
     w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Command wing</title><style>html,body{margin:0;height:100%;background:#0b0b0c;color:#ddd;font-family:Inter,system-ui,sans-serif;overflow:hidden}'+css.replace(/:root/g,'html')+'#cw.pop{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;display:flex!important;flex-direction:column;border:0!important;border-radius:0!important;resize:none!important;min-width:0!important;min-height:0!important}#cw.pop>header{display:none}</style></head><body></body></html>');w.document.close();
+    w.addEventListener('keydown',e=>{try{CW.klavye(e,true)}catch(_){}},true);  // ayrı pencerede de klavye (sedat: komut yazamıyordu)
+    w.addEventListener('paste',e=>{const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(t){e.preventDefault();cwHam(t.replace(/[\r\n]+/g,' '))}});
     w.addEventListener('resize',()=>{try{cwOlcek()}catch(_){}if(CW.popEski)return;try{localStorage.setItem('ef_cwp',JSON.stringify({w:w.outerWidth,h:w.outerHeight,x:w.screenX,y:w.screenY}))}catch(_){}});
     w.addEventListener('pagehide',()=>{if(cw.ownerDocument===w.document||cw.parentNode&&cw.parentNode.ownerDocument===w.document){cw.classList.remove('pop');const ev=document.adoptNode?document.adoptNode(cw):cw;(ef.parentNode||cwEv).appendChild(ev)}CWP=null;disari=false;try{localStorage.setItem('ef_cwd','0')}catch(_){}setTimeout(wingYer,0)});
     CWP=w;return w};
