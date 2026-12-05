@@ -901,7 +901,7 @@ def _ses_uzak(tc, spec, yol, outdir=None, ses_var=None, sinir=1600):
     return out, notu
 
 
-def ses_uzakta_var(baglanti, outdir, dinle_port=8001, osc_satir=2, sure=2.5):
+def ses_uzakta_var(baglanti, outdir, dinle_port=8001, osc_satir=2, sure=6.0):
     """Uzak konsolun Sounds havuzunda bu şarkının sesi var mı (SendOSC ile cevap). True / False, cevap yoksa None.
     Başka gönderim sürerken (8001 portu onda) sorulmaz: None."""
     import os
@@ -924,11 +924,15 @@ def ses_uzakta_var(baglanti, outdir, dinle_port=8001, osc_satir=2, sure=2.5):
         s.settimeout(0.25)
         osc_hazirla(baglanti, dinle_port)
         jeton = str(int(time.time() * 1000) % 1000000)
-        baglanti.komut(_lua(f"local v='0' pcall(function() for _,x in ipairs(ShowData().MediaPools.Sounds:Children()) do "
+        soru = _lua(f"local v='0' pcall(function() for _,x in ipairs(ShowData().MediaPools.Sounds:Children()) do "
                             f"if string.lower(x.name or '')==string.lower('{ad}') then v='1' end end end) "
-                            f"Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,s{jeton}'..v..'\\034')"))
-        bitis = time.monotonic() + sure
+                            f"Cmd('SendOSC '..(MZO or {int(osc_satir)})..' \\034/muzik/ack,s,s{jeton}'..v..'\\034')")
+        baglanti.komut(soru)
+        bitis, tekrar = time.monotonic() + sure, time.monotonic() + sure / 2  # sedat 5.12: 2.5 sn'de cevap gelmiyordu; yarıda bir kez daha sorulur
         while time.monotonic() < bitis:
+            if tekrar and time.monotonic() > tekrar:
+                baglanti.komut(soru)
+                tekrar = None
             try:
                 p, _ = s.recvfrom(65535)
                 adres, args = osc_coz(p)
