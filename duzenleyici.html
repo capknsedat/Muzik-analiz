@@ -387,6 +387,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #sq .sqsag{margin-left:auto;display:flex;gap:6px;align-items:center;flex:none}#sq .sqok{color:#7fe08a;font-size:12px}
 #sq .sqay{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#8a8f99}#sq .sqay input,#sq .sqay select{margin-left:4px}#sq .sqay .f_seq{width:120px}#sq .sqay .f_cue{width:50px}
 #sq .sqkg{font-size:12px;color:#8a8f99;margin-top:8px}
+.dmod{display:inline-flex;margin-left:8px;border:1px solid #3a3f47;border-radius:5px;overflow:hidden;vertical-align:middle}.dmod b{font-weight:600;font-size:10.5px;padding:1px 6px;cursor:pointer;color:#8a929c;background:#1b1e23}.dmod b+b{border-left:1px solid #3a3f47}.dmod b.on{background:#f9c74f;color:#111}
 </style>
 <link rel="stylesheet" href="/ma3.css">
 </head><body>
@@ -831,8 +832,8 @@ function labels(){
   const LB=document.createElement('div');LB.id='lband';L.appendChild(LB);
   const fixed=[['Zaman',H.zc],['Ölçü',H.ruler],['Bölümler',H.sec],['Dalga',H.wave],['Enerji 1-10',H.en]];
   for(const [t,h] of fixed){if(!h)continue;const d=document.createElement('div');d.className='l';d.style.height=h+'px';
-    d.innerHTML=t==='Zaman'?'<span class="mut" title="Gösteri saati (sn). Yeşil tutamaç: müzik, turuncu: olaylar, kilit: ikisi birlikte">zaman cetveli</span>':t==='Ölçü'?'<span class="mut">ölçü</span>':t==='Bölümler'?`<b class="katb" title="Tıkla: Müzik bandını katla / aç (dalga, enerji) · başlıktan tutup yukarı / aşağı sürükle: Müzik katının sırası">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">bölümler</span><b class="brb" title="Bölüm renklerini değiştir">🎨</b>`:'<span class="mut">'+t+'</span>';
-    if(t==='Bölümler')d.querySelector('.brb').onclick=bolumRenkPanel;if(t==='Dalga')d.dataset.boy='wave';d.dataset.g=(t==='Zaman'||t==='Ölçü')?'ust':'muz';LB.appendChild(d)}
+    d.innerHTML=t==='Zaman'?'<span class="mut" title="Gösteri saati (sn). Yeşil tutamaç: müzik, turuncu: olaylar, kilit: ikisi birlikte">zaman cetveli</span>':t==='Ölçü'?'<span class="mut">ölçü</span>':t==='Bölümler'?`<b class="katb" title="Tıkla: Müzik bandını katla / aç (dalga, enerji) · başlıktan tutup yukarı / aşağı sürükle: Müzik katının sırası">${KAT.muz?'▸':'▾'} Müzik</b><span class="mut">bölümler</span><b class="brb" title="Bölüm renklerini değiştir">🎨</b>`:t==='Dalga'?`<span class="mut">Dalga</span><span class="dmod" title="Dalga rengi: Klasik (eski sürümlerdeki gibi tek renk) / RGB (bas kırmızı, orta yeşil, tiz mavi)"><b data-dm="klasik"${DALGA_MOD==='klasik'?' class="on"':''}>Klasik</b><b data-dm="rgb"${DALGA_MOD==='rgb'?' class="on"':''}>RGB</b></span>`:'<span class="mut">'+t+'</span>';
+    if(t==='Bölümler')d.querySelector('.brb').onclick=bolumRenkPanel;if(t==='Dalga'){d.dataset.boy='wave';d.querySelectorAll('[data-dm]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();DALGA_MOD=b.dataset.dm;try{localStorage.setItem('ed_dalga_mod',DALGA_MOD)}catch(_){}d.querySelectorAll('[data-dm]').forEach(x=>x.classList.toggle('on',x===b));draw()})}d.dataset.g=(t==='Zaman'||t==='Ölçü')?'ust':'muz';LB.appendChild(d)}
   LB.querySelector('.katb').onclick=()=>katDegis('muz');
   LB.querySelector('.katb').addEventListener('contextmenu',e=>sagMenu(e,[['Müzik',null,'b'],['Yukarı taşı',()=>katTasi('muz',-1)],['Aşağı taşı',()=>katTasi('muz',1)],siraDegisik()&&['Katları varsayılan sıraya al',()=>siraKoy([...SIRA0])]]));
   const bas=(t,alt,k)=>{const d=document.createElement('div');d.className='l hdr';d.style.height=H.hdr+'px';d.innerHTML=`<b class="katb" title="Tıkla: katla / aç">${k&&KAT[k]?'▸':'▾'} ${t}</b><span class="ty">${alt}</span>`;
@@ -1002,7 +1003,8 @@ async function dalgaYukle(url){DALGA=null;if(!url)return;try{const r=await fetch
   const tl=tavan(lo),tm=tavan(mi),th=tavan(hi);for(let j=0;j<nb;j++){lo[j]/=tl;mi[j]/=tm;hi[j]/=th}
   DALGA={v,sr,k:m?.98/m:1,B,lo,mi,hi,mx,mn};draw()}catch(e){console.warn('dalga çözülemedi',e)}}
 // bir aralığın rengi: bas / orta / tiz oranı (en güçlüsü tam parlak)
-function dalgaRenk(j0,j1){const d=DALGA;let r=0,g=0,b=0;j1=Math.min(d.lo.length,Math.max(j0+1,j1));for(let j=j0;j<j1;j++){r+=d.lo[j];g+=d.mi[j];b+=d.hi[j]}
+let DALGA_MOD='rgb';try{DALGA_MOD=localStorage.getItem('ed_dalga_mod')==='klasik'?'klasik':'rgb'}catch(_){}  // Dalga etiketindeki Klasik / RGB
+function dalgaRenk(j0,j1){if(DALGA_MOD==='klasik')return '#5c6b7a';const d=DALGA;let r=0,g=0,b=0;j1=Math.min(d.lo.length,Math.max(j0+1,j1));for(let j=j0;j<j1;j++){r+=d.lo[j];g+=d.mi[j];b+=d.hi[j]}
   const m=Math.max(r,g,b)||1,c=q=>Math.round(30+225*Math.pow(q/m,2.2));return `rgb(${c(r)},${c(g)},${c(b)})`}
 function bandCiz0(w,h,t0,t1){  // Müzik bandı: ölçü, bölümler, Reaper marker'ları, dalga, enerji (h: dikey çizgilerin boyu)
   // ölçü çizgileri + numara
@@ -1128,7 +1130,7 @@ function draw0(){
         if(lim>12){const tam=et,kisa=tam.split(' ')[0],kutuIc=!(s.tur==='go'||s.tur==='gop'||s.tur==='top'),bw=kutuIc?X(e.bit)-a:0;ctx.save();ctx.font='600 11px Inter,system-ui';
           const ic=kutuIc&&bw>40,xa=ic?a+6:kutuIc?X(e.bit)+4:x0+2,lm=ic?bw-10:lim-(xa-x0),tw=ctx.measureText(tam).width,yaz=tw<=lm?tam:ctx.measureText(kisa).width<=lm?kisa:'';
           if(yaz){ctx.globalAlpha=off?.4:1;ctx.fillStyle=ic?(renkKoyu(s.renk)?'#fff':'#111'):'#dfe3e8';ctx.textBaseline='middle';ctx.fillText(yaz,xa,ly+LH/2)}ctx.restore()}}
-      if(isSel||isSel2){ctx.strokeStyle=isSel2&&!isSel?'#4cc9f0':'#fff';ctx.lineWidth=2;const b=(s.tur==='go'||s.tur==='gop'||s.tur==='top'||ekNokta(e))?a+4:X(e.bit);ctx.strokeRect(a-2,ly+2,Math.max(6,b-a+4),LH-5)}
+      if(isSel||isSel2){ctx.strokeStyle=isSel2&&!isSel?'#4cc9f0':'#fff';ctx.lineWidth=2;const b=(s.tur==='go'||s.tur==='gop'||s.tur==='top'||ekNokta(e))?a+4:X(e.bit);ctx.strokeRect(a-1,ly+2,Math.max(5,b-a+3),LH-5)}  // sol kenar tam başlangıçta biter: kılavuz çizgisi çerçevenin içinden geçiyormuş gibi durmasın
       ctx.globalAlpha=1}});
   {const ny=yeniSatirY();if(ny!=null){ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=drag&&drag.hedef==='yeni'?'#f9c74f':'#f9c74f55';ctx.lineWidth=drag&&drag.hedef==='yeni'?2:1;ctx.strokeRect(1,ny+2,w-2,H.lane-4);ctx.setLineDash([]);
     if(drag&&drag.hedef==='yeni'){ctx.fillStyle='#f9c74f22';ctx.fillRect(1,ny+2,w-2,H.lane-4)}ctx.fillStyle='#f9c74f99';ctx.font='11.5px Inter,system-ui';ctx.textBaseline='middle';
