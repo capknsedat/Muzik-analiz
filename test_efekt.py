@@ -2,6 +2,11 @@
 import efekt as e
 
 
+
+def _secim_say(c):
+    """Hücre seçimleri: ayrı "Fixture ..." satırı ya da kare kare Lua satırının başında (hücrenin ilk satırı: B=0)."""
+    return sum(1 for x in c if x.startswith("Fixture ") or (x.startswith('Lua "Cmd(\'ClearSelection\') Cmd(\'Fixture ') and "local B=0 " in x))
+
 def _k(**o):
     k = e.temizle({"tur": "piksel", "sekil": "cift_kuyruklu", "grup": "pix", "renk1": "kirmizi", "renk2": "kirmizi",
                    "renk3": "mavi", "renk4": "mavi", "titreme_acik": False, "bas_u": 8, "govde_u": 10, "kuyruk_u": 20,
@@ -27,18 +32,18 @@ def test_gecis():
     # değerler 0-100
     assert all(0 <= v <= 100 for r in t for c in r for v in c)
     c = e.piksel_komutlari(k, 120)
-    assert sum(1 for x in c if x.startswith("Fixture ")) == 8  # 16 hücre, simetrik çiftler
+    assert _secim_say(c) == 8  # 16 hücre, simetrik çiftler
     assert c[-1] == "Step 1" and "At Phase 0" in c and "At Transition 100" in c
     assert not any('"Dimmer"' in x for x in c)  # dimmersiz grupta Dimmer yazılmaz
     e.DIMMERSIZ = set()
     assert any('"Dimmer" At 100' in x or 'Dimmer\\034 At 100' in x for x in e.piksel_komutlari(k, 120))  # kare kare Lua satırında
     # fikstür bilgisi yoksa ya da renk preset ise normal karşılıklı yazım
     e.GRUP_FIX = {}
-    assert not any(x.startswith("Fixture ") for x in e.piksel_komutlari(k, 120))
+    assert not _secim_say(e.piksel_komutlari(k, 120))
     e.GRUP_FIX = {"pix": [{"fid": f"101.{i + 1}", "x": i, "y": 0, "sira": i} for i in range(32)]}
     assert e.gecis_tablosu(_k(gecis=True, renk3="P4.12"), 16) is None
     # kapalıyken eskisi gibi
-    assert not any(x.startswith("Fixture ") for x in e.piksel_komutlari(_k(), 120))
+    assert not _secim_say(e.piksel_komutlari(_k(), 120))
 
 
 
@@ -48,7 +53,7 @@ def test_comet_gecis():
     k = e.temizle({"tur": "firework", "grup": "pix", "fw_hazir": "Uzun kuyruk", "gecis": True, "faz": 360})
     k["tohum"] = 7
     c = e.firework_komutlari(k)
-    assert sum(1 for x in c if x.startswith("Fixture ")) == 8 and c[-1] == "Step 1"
+    assert _secim_say(c) == 8 and c[-1] == "Step 1"
     assert sum(1 for x in c if x.startswith("Step ")) <= 8 * e.GECIS_KARE + 2
     # fw_deger: kıvılcım başta parlak, karanlıkta 0
     assert e.fw_deger(k, 0.001)[0] > 0.5 and e.fw_deger(k, 0.9)[0] == 0
@@ -61,7 +66,7 @@ def test_comet_gecis():
         assert t[i] == t[15 - i]
     # kapalıyken eski yazım (Fixture seçimi yok)
     k2 = dict(k, gecis=False)
-    assert not any(x.startswith("Fixture ") for x in e.firework_komutlari(k2))
+    assert not _secim_say(e.firework_komutlari(k2))
 
 
 
@@ -105,11 +110,11 @@ def test_dolma():
             break
     c = e.katman_komutlari(k, 120)
     # 40 fikstür, 5 blok: 10 eşit hücre (dörder), her blok iki hücre
-    assert sum(1 for x in c if x.startswith("Fixture ")) == 10 and c[-1] == "Step 1"
+    assert _secim_say(c) == 10 and c[-1] == "Step 1"
     # ayna (iki uçtan): simetrik çiftler birlikte
     k2 = e.temizle({"tur": "dimmer", "sekil": "dolma", "grup": "pix", "blok": 5, "yayilim": "dis"})
     c2 = e.katman_komutlari(k2, 120)
-    assert sum(1 for x in c2 if x.startswith("Fixture ")) == 5
+    assert _secim_say(c2) == 5
     assert all("ColorRGB" not in x for x in c2)
     # fikstür bilgisi yoksa dimmer dolma chase'e düşer, hata vermez
     e.GRUP_FIX = {}
@@ -165,7 +170,7 @@ def test_yeni_color_shift():
         k = e.temizle(dict(base, sekil=sk))
         k["tohum"] = 7
         c = e.katman_komutlari(k, 120)
-        assert sum(1 for x in c if x.startswith("Fixture ")) == 16 and c[-1] == "Step 1", sk
+        assert _secim_say(c) == 16 and c[-1] == "Step 1", sk
         F, t = e.kare_tablosu(k, 16, e.KARE_SEKIL[sk])
         assert all(0 <= v <= 100 for r in t for cc in r for v in cc)
     # dolup boşalma: 6 birim sağdan gelip solda birikir; dolunca geri (son gelen sağa döner) ya da ileri (en soldaki sola çıkar)
@@ -189,7 +194,7 @@ def test_yeni_color_shift():
     assert e.bloklar_deger(k, 0.1, 0) == e.bloklar_deger(k, 0.1, 1.0)
     for sk in ("gokkusagi", "zemin_parilti"):
         c = e.katman_komutlari(e.temizle(dict(base, sekil=sk)), 120)
-        assert not any(x.startswith("Fixture ") for x in c) and c[-1] == "Step 1"
+        assert not _secim_say(c) and c[-1] == "Step 1"
         assert sum(1 for x in c if x.startswith("Step ")) in (7, 9)
     assert any("Shuffle" in x and not x.endswith(" 0") for x in e.katman_komutlari(e.temizle(dict(base, sekil="zemin_parilti")), 120))
 
@@ -479,7 +484,7 @@ def test_kare_grup_wings_yfaz():
     e.GRUP_FIX = {"mx": [{"fid": str(100 * (r + 1) + c + 1), "x": c, "y": r, "sira": r * 10 + c} for r in range(3) for c in range(10)]}
     c0 = e.dolma_komutlari(dict(k, kwings=0), "Mx", dimmer=True)
     c1 = e.dolma_komutlari(dict(k, kwings=0, kyfaz=120), "Mx", dimmer=True)
-    assert c0 and c1 and sum(x.startswith("Fixture ") for x in c1) == 30 and sum(x.startswith("Fixture ") for x in c0) == 10
+    assert c0 and c1 and _secim_say(c1) == 30 and _secim_say(c0) == 10
 
 
 def _akilli_veri():

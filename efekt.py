@@ -279,7 +279,18 @@ def _fixture_komutu(fx):
     return "Fixture " + " + ".join(out)
 
 
-def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1350):
+def _kare_blok(fx, satir, dimmer=False, dimsiz=True):
+    """Bir hücre grubunun seçimi + kare kare adımları. Seçim kısa ise her Lua satırının içine konur (ClearSelection +
+    Fixture ... aynı satırda): Lua satırı konsolda öbür komutlardan ayrı paket olarak gidiyor; seçim ayrı pakette kalırsa
+    sıra karışıp adımlar yanlış / hiçbir hücreye yazılmayabiliyor (sedat: bounce / içinden geçen konsolda simsiyah)."""
+    sec = _fixture_komutu(fx)
+    if len(sec) <= 500:
+        on = "Cmd('ClearSelection') Cmd('" + sec.replace("\\", "\\\\").replace("'", "\\'").replace('"', "\\034") + "') "
+        return _kare_lua(satir, dimmer=dimmer, dimsiz=dimsiz, sinir=1350 - len(on), on=on)
+    return ["ClearSelection", sec] + _kare_lua(satir, dimmer=dimmer, dimsiz=dimsiz)
+
+
+def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1350, on=""):
     """Bir hücrenin kare kare değerleri tek tek komut yerine Lua satırlarına: her satır onlarca adımı Cmd() ile yazar
     (Jolt bounce 4000+ komut, 2 dk gönderim -> birkaç yüz satır). satir: dimmer ise [d...], değilse [(r,g,b)...]."""
     if dimmer:
@@ -293,7 +304,7 @@ def _kare_lua(satir, dimmer=False, dimsiz=True, sinir=1350):
     out, parca, bas = [], [], 0
     def yaz():
         if parca:
-            out.append(f'Lua "local B={bas} for s,v in ipairs({{{",".join(parca)}}}) do {govde} end"')
+            out.append(f'Lua "{on}local B={bas} for s,v in ipairs({{{",".join(parca)}}}) do {govde} end"')
     for n, v in enumerate(satir):
         o = oge(v)
         if parca and sum(len(x) + 1 for x in parca) + len(o) + len(govde) + 60 > sinir:
@@ -1649,7 +1660,7 @@ def _gecis_yaz(k, g, tablo_fn, faz_satiri):
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2):
         fx = hc[i] + (hc[K - 1 - i] if K - 1 - i != i else [])
-        out += ["ClearSelection", _fixture_komutu(fx)] + _kare_lua(tablo[i], dimsiz=dimsiz)
+        out += _kare_blok(fx, tablo[i], dimsiz=dimsiz)
     out += ["ClearSelection", gk] + MX_SIFIR + faz_satiri
     return out
 
@@ -2114,7 +2125,7 @@ def dolma_komutlari(k, g, dimmer=False, fn=None):
     out = ["ClearSelection", gk] + MX_SIFIR
     for i in range((K + 1) // 2 if ayna else K):
         fx = hc[i] + (hc[K - 1 - i] if ayna and K - 1 - i != i else [])
-        out += ["ClearSelection", _fixture_komutu(fx)] + _kare_lua(tablo[i][:F], dimmer=dimmer, dimsiz=dimsiz)
+        out += _kare_blok(fx, tablo[i][:F], dimmer=dimmer, dimsiz=dimsiz)
     gec = 100 if fn in (gidip_donen_deger, bounce_deger, fw_bounce_deger) else 0  # gidip dönen yumuşak kayar; bloklar / dolma sert
     out += ["ClearSelection", gk] + MX_SIFIR + ["At Phase 0"] + _hiz_satirlari(k, True) + [f"At Transition {gec}", _adim(1)]
     return out
