@@ -125,6 +125,7 @@ body.kat #ayarlar>.mawin{display:none;margin-bottom:10px}body.kat #ayarlar>.mawi
     <label class="cb"><input type="checkbox" id="a_artnet_hep"> Dururken de gönder</label>
     <label style="grid-column:1/-1">Ağ kartı (Art-Net bu karttan çıkar)<select id="a_artnet_kart" class="agk" data-bos="Otomatik (Windows seçer)"></select></label>
     <label style="grid-column:1/-1">Hedef IP (kart seçince o ağın yayın adresi gelir · tek cihaz: onun IP'si)<input id="a_artnet_ip"></label>
+    <label style="grid-column:1/-1">Stream ID (MA3 › DMX Protocols › Art-Net satırındaki Stream ID ile aynı)<input id="a_artnet_akis" type="number" min="0" max="255" step="1"></label>
   </div></div></div>
   <div class="mawin" data-k="tc"><div class="mt">MIDI Timecode (MTC) çıkışı</div><div class="mb"><div class="f">
     <label class="cb"><input type="checkbox" id="a_mtc_gonder"> Gönder</label>
@@ -203,7 +204,7 @@ async function api(yol,veri,ham){
   if(!r.ok)throw new Error(j.hata||r.status);return j;
 }
 const AYAR=['cihaz','sr','blok','muzik_sol','muzik_sag','ltc_kanal','fps','muzik_db','ltc_db','on_ltc','son_ltc','otomatik_devam','bosluk','hizli_ac'];
-const ALT={artnet:['gonder','hep','ip','kart'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],midi_kontrol:['port'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','lua_paket','osc_satir','dinle_port']};
+const ALT={artnet:['gonder','hep','ip','kart','akis'],mtc:['gonder','port','hep'],chase:['acik','kaynak','cihaz','kanal','artnet_ip','midi_port','kilit_kare','birak_ms'],midi_kontrol:['port'],ma3:['ip','port','prefix','test_seq','test_tc','bpm_master','tc_no','ofset_kare','tc_slot','oto_play','lua_paket','osc_satir','dinle_port']};
 let MIDI={c:[],g:[]},AG=[];
 const el=id=>document.getElementById('a_'+id);
 function deger(e){return e.type==='checkbox'?e.checked:(e.type==='number'||/^(sr|blok|muzik_sol|muzik_sag|ltc_kanal|fps)$/.test(e.id.slice(2))?Number(e.value):e.value)}

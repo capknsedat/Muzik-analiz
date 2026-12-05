@@ -40,7 +40,7 @@ VARSAYILAN = {
     "otomatik_devam": False,
     "hizli_ac": False,  # True: şarkı ilk 4 sn çözülünce çalar, kalanı çalarken arkada çözülür (geçiş hızlı). False (v3 gibi, varsayılan): önce tamamen çözülür
     "bosluk": 2.0,  # otomatik devamda şarkılar arası sessizlik (saniye, ön LTC dahil değil)
-    "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False, "kart": ""},  # kart: gönderilecek ağ kartının IP'si (boş = Windows seçer)
+    "artnet": {"gonder": False, "ip": "255.255.255.255", "hep": False, "kart": "", "akis": 0},  # akis: Art-Net Stream ID (MA3 DMX Protocols satırındaki Stream ID ile aynı olmalı) · kart: gönderilecek ağ kartının IP'si (boş = Windows seçer)
     "mtc": {"gonder": False, "port": "", "hep": False},  # MIDI Timecode çıkışı (5 pin DIN / USB MIDI)
     "chase": {"acik": False, "kaynak": "ltc", "cihaz": "", "kanal": 1, "kilit_kare": 3, "birak_ms": 600,
               "artnet_ip": "0.0.0.0", "midi_port": ""},
@@ -174,14 +174,15 @@ def tc_yazi(sn, fps=25):
 
 # ---------------- Art-Net ----------------
 
-def artnet_paket(sn, fps=25):
+def artnet_paket(sn, fps=25, akis=0):
+    """ArtTimeCode (OpCode 0x9700, 19 bayt). akis = Stream ID (Art-Net 4; eski Filler2 baytı)."""
     q = int(round(fps))
     k = int(sn * q + 1e-6)
     f = k % q
     s = (k // q) % 60
     m = (k // (q * 60)) % 60
     h = (k // (q * 3600)) % 24
-    return (b"Art-Net\x00" + struct.pack("<H", 0x9700) + bytes([0, 14, 0, 0, f, s, m, h, FPS_TIP.get(fps, 1)]))
+    return (b"Art-Net\x00" + struct.pack("<H", 0x9700) + bytes([0, 14, 0, int(akis) & 255, f, s, m, h, FPS_TIP.get(fps, 1)]))
 
 
 def artnet_coz(p):
@@ -538,6 +539,10 @@ class Motor:
             c["birak_ms"] = max(200, int(float(c.get("birak_ms") or 600)))
         except (TypeError, ValueError):
             c["birak_ms"] = 600
+        try:  # Stream ID 0-255 (boş / bozuk: 0)
+            self.ayar["artnet"]["akis"] = min(255, max(0, int(float(self.ayar["artnet"].get("akis") or 0))))
+        except (TypeError, ValueError):
+            self.ayar["artnet"]["akis"] = 0
         self.kaydet()
         if not oto0 and self.ayar["ma3"].get("oto_play"):  # Auto play açıldı: o anki şarkının timecode'u seçilir, diğerleri Off
             self.oto_play(None, self._oge(), hepsi=True)
@@ -1378,7 +1383,7 @@ class Motor:
             it = self._oge()
             if it is not None and (self.durum == "caliyor" or an["hep"]):
                 fps = int(a["fps"])
-                self._artnet_yolla(tc_saniye(it["tc"], fps) + self.duyulan_sn(), fps, an["ip"], an.get("kart") or "")
+                self._artnet_yolla(tc_saniye(it["tc"], fps) + self.duyulan_sn(), fps, an["ip"], an.get("kart") or "", an.get("akis") or 0)
         kare_zamanlayici(lambda: int(self.ayar["fps"]), gonder, lambda: not self._calis)
 
     def _mtc_dongu(self):
@@ -1414,7 +1419,7 @@ class Motor:
                 self.hata = f"MTC: {e}"
                 time.sleep(0.5)
 
-    def _artnet_yolla(self, sn, fps, ip, kart=""):
+    def _artnet_yolla(self, sn, fps, ip, kart="", akis=0):
         if self._artnet_sock is not None and getattr(self, "_artnet_kart", "") != kart:
             try:
                 self._artnet_sock.close()
@@ -1435,6 +1440,6 @@ class Motor:
                     return
             self._artnet_sock = s
         try:
-            self._artnet_sock.sendto(artnet_paket(max(0.0, sn), fps), (ip or "255.255.255.255", ARTNET_PORT))
+            self._artnet_sock.sendto(artnet_paket(max(0.0, sn), fps, akis), (ip or "255.255.255.255", ARTNET_PORT))
         except OSError as e:
             self.hata = f"Art-Net gönderilemedi: {e}"
