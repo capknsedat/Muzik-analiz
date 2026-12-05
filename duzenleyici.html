@@ -669,13 +669,30 @@ function kanalSirada(){if(KQB)return;const i=KQ.shift();if(i==null)return;const 
   const ac_=i=>{if(ac)kapat(true);const ilk=i.value||'#888888';const p=document.createElement('div');p.id='rsec';
     p.style.cssText='position:fixed;z-index:200;background:var(--panel,#1b1e22);border:1px solid var(--acc,#e2be3c);border-radius:8px;padding:10px;width:232px;box-shadow:0 8px 24px #000a;font:12px Inter,system-ui;color:#ddd';
     p.innerHTML='<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px">'+PAL.map(c=>`<span data-c="${c}" title="${c}" style="height:22px;border-radius:3px;cursor:pointer;background:${c};outline:1px solid #0006"></span>`).join('')+'</div>'+
+      '<div style="position:relative;margin-top:8px;height:120px;border-radius:4px;overflow:hidden;cursor:crosshair;touch-action:none" id="rs_sv"><canvas width="212" height="120" style="width:100%;height:100%;display:block"></canvas><i id="rs_svn" style="position:absolute;width:10px;height:10px;margin:-6px 0 0 -6px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 2px #000;pointer-events:none"></i></div>'+
+      '<div style="position:relative;margin-top:6px;height:14px;border-radius:4px;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)" id="rs_h"><i id="rs_hn" style="position:absolute;top:-2px;width:6px;height:18px;margin-left:-3px;background:#fff;border-radius:2px;box-shadow:0 0 2px #000;pointer-events:none"></i></div>'+
       '<div style="display:flex;align-items:center;gap:6px;margin-top:8px"><span id="rs_on" style="width:28px;height:22px;border-radius:3px;outline:1px solid #fff4"></span><input id="rs_hex" maxlength="7" spellcheck="false" style="width:70px;font:12px monospace"><label style="cursor:pointer;color:#9aa3ad;margin-left:auto">özel… <input id="rs_oz" type="color" style="width:22px;height:18px;padding:0;border:0;vertical-align:middle"></label></div>'+
       '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="rs_ok" class="main">Tamam</button><button id="rs_x">Kapat</button></div>';
     document.body.appendChild(p);const r=i.getBoundingClientRect();
     p.style.left=Math.max(4,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';p.style.top=(r.bottom+6+p.offsetHeight>innerHeight?Math.max(4,r.top-p.offsetHeight-6):r.bottom+6)+'px';
     const on=p.querySelector('#rs_on'),hx=p.querySelector('#rs_hex'),oz=p.querySelector('#rs_oz');
-    const sec=(c,yaz=true)=>{if(!/^#[0-9a-f]{6}$/i.test(c))return;c=c.toLowerCase();on.style.background=c;if(yaz)hx.value=c;oz.value=c;i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));
+    let sec=(c,yaz=true)=>{if(!/^#[0-9a-f]{6}$/i.test(c))return;c=c.toLowerCase();on.style.background=c;if(yaz)hx.value=c;oz.value=c;i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));
       p.querySelectorAll('[data-c]').forEach(x=>x.style.outline=x.dataset.c===c?'2px solid #fff':'1px solid #0006')};
+    // sürüklenen renk alanı (doygunluk / parlaklık) + ton çubuğu
+    const sv=p.querySelector('#rs_sv'),cv=sv.querySelector('canvas'),svn=p.querySelector('#rs_svn'),hb=p.querySelector('#rs_h'),hn=p.querySelector('#rs_hn');let H=0,S=1,V=1;
+    const hsv2hex=(h,s_,v)=>{const f=n=>{const k=(n+h/60)%6;return v-v*s_*Math.max(0,Math.min(k,4-k,1))};return '#'+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')};
+    const hex2hsv=c=>{const r=parseInt(c.slice(1,3),16)/255,g=parseInt(c.slice(3,5),16)/255,b=parseInt(c.slice(5,7),16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+      if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return [h,mx?d/mx:0,mx]};
+    const svCiz=()=>{const x=cv.getContext('2d'),w=cv.width,h=cv.height;x.fillStyle=hsv2hex(H,1,1);x.fillRect(0,0,w,h);let gr=x.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#fff0');x.fillStyle=gr;x.fillRect(0,0,w,h);
+      gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#000');x.fillStyle=gr;x.fillRect(0,0,w,h)};
+    const imlec=()=>{svn.style.left=(S*100)+'%';svn.style.top=((1-V)*100)+'%';hn.style.left=(H/360*100)+'%'};
+    const svAl=c=>{if(!/^#[0-9a-f]{6}$/i.test(c))return;[H,S,V]=hex2hsv(c.toLowerCase());svCiz();imlec()};
+    const surukle=(el,f)=>{el.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const m=ev=>{const r=el.getBoundingClientRect();f(Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)))};
+      m(e);const up=()=>{el.removeEventListener('pointermove',m);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};el.addEventListener('pointermove',m);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})};
+    surukle(sv,(fx,fy)=>{S=fx;V=1-fy;imlec();sec(hsv2hex(H,S,V),true,true)});
+    surukle(hb,fx=>{H=Math.min(359.9,fx*360);svCiz();imlec();sec(hsv2hex(H,S,V),true,true)});
+    {const s0=sec;sec=(c,yaz=true,ic=false)=>{s0(c,yaz);if(!ic)svAl(c)}}
+    svAl(/^#[0-9a-f]{6}$/i.test(ilk)?ilk:'#888888');
     on.style.background=ilk;hx.value=ilk;oz.value=/^#[0-9a-f]{6}$/i.test(ilk)?ilk:'#888888';p.querySelectorAll('[data-c]').forEach(x=>{if(x.dataset.c===ilk.toLowerCase())x.style.outline='2px solid #fff';x.onclick=()=>sec(x.dataset.c)});
     hx.oninput=()=>sec(hx.value.trim(),false);oz.dataset.rsIc='1';oz.oninput=()=>sec(oz.value);
     p.querySelector('#rs_ok').onclick=()=>kapat(true);p.querySelector('#rs_x').onclick=()=>kapat(false);
