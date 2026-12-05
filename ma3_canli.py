@@ -90,6 +90,28 @@ class Baglanti:
         return len(liste)
 
 
+SECIM_SINIR = 1500  # MA3 komut satırı: uzun "Fixture a + b + ..." satırı parçalanır
+
+
+def secim_bol(liste, sinir=SECIM_SINIR):
+    """Çok uzun fikstür seçimi (640 hücrenin tekleri: 3000+ karakter) MA3'te kesilmesin diye birkaç "Fixture ..." satırına
+    bölünür; MA3'te seçim birikir (ClearSelection'a kadar), sonuç aynı."""
+    out = []
+    for x in liste:
+        if isinstance(x, str) and x.startswith("Fixture ") and len(x) > sinir and " + " in x:
+            parca, cur = x[len("Fixture "):].split(" + "), []
+            for q in parca:
+                if cur and len(" + ".join(cur + [q])) + 8 > sinir:
+                    out.append("Fixture " + " + ".join(cur))
+                    cur = []
+                cur.append(q)
+            if cur:
+                out.append("Fixture " + " + ".join(cur))
+        else:
+            out.append(x)
+    return out
+
+
 def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, grup=12, bekle=15.0, log=None, ad=None):
     """Uzak konsola (başka bilgisayar / gerçek konsol) UDP komutları kaybolmadan gider: her `grup` komuttan sonra konsola
     'SendOSC ... /muzik/ack,s,N' yollanır, cevap gelmeden sonraki gruba geçilmez (konsol meşgulken, ör. müzik içe alırken,
@@ -99,7 +121,7 @@ def komutlar_onayli(baglanti, liste, dinle_port=8001, osc_satir=2, ara=0.03, gru
     if not _GONDERIM.acquire(blocking=False):
         raise Mesgul(f"önceki gönderim sürüyor ({ILERLEME.get('ad') or 'başka şarkı'}: {ILERLEME['n']}/{ILERLEME['top']}), bitince tekrar gönder")
     try:
-        return _komutlar_onayli_kilitli(baglanti, liste, dinle_port, osc_satir, ara, grup, bekle, log, ad)
+        return _komutlar_onayli_kilitli(baglanti, secim_bol(list(liste)), dinle_port, osc_satir, ara, grup, bekle, log, ad)
     finally:
         _GONDERIM.release()
 
@@ -245,7 +267,13 @@ def _lua_cmd(k):
 def lua_paketle(liste, sinir=1200):
     """Komut listesi -> en çok ~sinir karakterlik Lua "..." komutları."""
     out, cur = [], []
-    for k in liste:
+    for k in secim_bol(list(liste)):
+        if isinstance(k, str) and k.startswith('Lua "'):  # zaten Lua satırı (kare kare tablo): iç içe sarılmaz, kendi başına gider
+            if cur:
+                out.append(_lua(" ".join(cur)))
+                cur = []
+            out.append(k)
+            continue
         c = _lua_cmd(k)
         if cur and sum(len(x) + 1 for x in cur) + len(c) > sinir:
             out.append(_lua(" ".join(cur)))

@@ -587,3 +587,15 @@ def test_dolma_cihaz_siniri():
     fx = [{"fid": f"{3001 + b}.{c + 1}", "x": b * 32 + c, "y": 0} for b in range(20) for c in range(32)]
     assert e._cihaz_blok_K(fx, "x", 5) == 20 and e._cihaz_blok_K(fx, "x", 10) == 20 and e._cihaz_blok_K(fx, "x", 4) == 20
     assert e._cihaz_blok_K(fx, "x", 6) is None
+
+
+def test_uzun_secim_ve_lua_paket():
+    """3000+ karakterlik Fixture seçimi bölünür; zaten Lua olan satır pakete iç içe sarılmaz; paketler 1830'u geçmez."""
+    import ma3_canli as m
+    uzun = "Fixture " + " + ".join(f"{3001 + b}.{c}" for b in range(20) for c in range(1, 33, 2))
+    b = m.secim_bol([uzun, "At 100"])
+    assert len(b) > 2 and all(len(x) <= m.SECIM_SINIR for x in b) and b[-1] == "At 100"
+    assert sum(x.count("+") for x in b[:-1]) + len(b) - 2 == uzun.count("+")
+    lua = 'Lua "local B=0 for s,v in ipairs({1,2}) do Cmd(\'Step \'..(B+s)) end"'
+    pk = m.lua_paketle(["ClearSelection", uzun, lua, "At 0"])
+    assert lua in pk and all(len(x) < 1830 for x in pk)
