@@ -3815,7 +3815,8 @@ function knCizV(cv,v,k,s,hm,kucuk){const W=cv.clientWidth||cv.width,H=cv.clientH
     if(n==='top'){const rad=Math.max(1.2,cc[2]*r*.55);const gr=g.createRadialGradient(cc[0],cc[1],0,cc[0],cc[1],rad*3.5);gr.addColorStop(0,`rgba(${c},.45)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(cc[0],cc[1],rad*3.5,0,7);g.fill();
       const ic=g.createRadialGradient(cc[0]-rad*.3,cc[1]-rad*.3,0,cc[0],cc[1],rad);ic.addColorStop(0,'#fff');ic.addColorStop(.4,`rgb(${c})`);ic.addColorStop(1,`rgb(${c.map(x=>x*.55|0)})`);g.fillStyle=ic;g.beginPath();g.arc(cc[0],cc[1],rad,0,7);g.fill()}
     else{const pts=q.ciz.map(P);if(pts.every(Boolean))sekil(pts,c,Math.max(1,cc[2]*.03),n==='ayna')}}}
-function knPanel(){const el=KN.el.querySelector('.knb');const k=knVars(),s=knS(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function knPanel(){const el=KN.el.querySelector('.knb');const _sc=[...el.querySelectorAll('.knp')].map(x=>x.scrollTop);try{knPanel0(el)}finally{el.querySelectorAll('.knp').forEach((x,i)=>{if(_sc[i])x.scrollTop=_sc[i]})}}  // sedat: aşağıdan seçince panel en üste atıyordu
+function knPanel0(el){const k=knVars(),s=knS(),q=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const gr=(EF.rig||[]).map(g=>`<option value="${q(g.no)}"${String(k.grup)===String(g.no)?' selected':''}>${q(g.no)} ${q(g.ad)} (${(g.fikstur||[]).length})</option>`).join('');
   const tipler=Object.keys(EF.tipler||{});const tp=tipler.map(t=>`<option${k.tip===t?' selected':''}>${q(t)}</option>`).join('');
   const oz=((EF.tipler||{})[k.tip]||{}).ozellik||[];const ROL={'':'—',winch:'Winch (yükseklik)',winch2:'Winch 2',winch3:'Winch 3',winch4:'Winch 4',hiz:'Winch hızı',kontrol:'Kontrol / enable · exe yazmaz',r:'Kırmızı',g:'Yeşil',b:'Mavi',dimmer:'Dimmer'};
@@ -3975,6 +3976,8 @@ function knLive(hemen){clearTimeout(KN.lt);KN.lt=setTimeout(async()=>{if(!KN.liv
 async function knGonder(){if(!knVars().es||!Object.values(D.kinetik.es).includes('winch')&&!Object.values(D.kinetik.es).includes('winch2')){msg('Önce kanalları eşle: en az bir winch kanalı gerekli',5000);return}
   if(!(D.kinetik.sira||[]).length){msg('Group seç: fikstürler (FID) group\'tan gelir',5000);return}
   if(dirty)await save();msg('Kinetik MA3\'e gönderiliyor…',30000);const {ok,j}=await efPost('efekt',{islem:'kinetik'});msg(ok?'Kinetik ← '+(j.ozet||'gönderildi'):'Kinetik: '+((j&&j.hata)||'gönderilemedi'),6000)}
+// pencere ekranın altına taşmasın (sedat: aşağıdaki düğmelere inemiyordu): boy ekranın altında biter, içerik kendi içinde kayar
+function knSigdir(){const w=KN.el;if(!w)return;let VH=innerHeight;try{VH=frameElement.ownerDocument.defaultView.innerHeight}catch(_){}const t=w.getBoundingClientRect().top,mx=Math.max(300,VH-t-6);if(w.offsetHeight>mx)w.style.height=mx+'px'}
 function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().host?ef.getRootNode():document.body;const w=document.createElement('div');w.id='knp';
     w.innerHTML=`<style>#knp{position:fixed;z-index:46;display:none;flex-direction:column;background:#17191d;border:1px solid #e2be3c;border-radius:6px;box-shadow:0 10px 40px #000d;resize:both;overflow:hidden;min-width:700px;min-height:420px;pointer-events:auto;font-size:13px;color:#ddd}
 #knp>header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#2c2f35,#24272c);cursor:move;user-select:none;font-weight:600;color:#e2be3c}#knp>header .mut{font-weight:400;font-size:12.5px;color:#aab0b9}#knp>header button{margin-left:auto;padding:2px 9px}
@@ -3993,12 +3996,13 @@ function knAc(ac){const ef=$('#ef');if(!KN.el){const kok=ef&&ef.getRootNode().ho
 #knp .knsk{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}</style><header>🪽 Kinetik <span class="mut">winch'e asılı top, çubuk, üçgen, halka, ayna · şekil exe'de hesaplanır · başlıktan sürükle</span><button type="button" title="Kapat">✕</button></header><div class="knb"></div>`;
     kok.appendChild(w);KN.el=w;w.querySelector('header button').onclick=()=>knAc(false);
     w.querySelector('header').addEventListener('mousedown',e=>{if(e.target.closest('button'))return;e.preventDefault();const x0=e.clientX-w.offsetLeft,y0=e.clientY-w.offsetTop;
-      const mm=ev=>{w.style.left=(ev.clientX-x0)+'px';w.style.top=Math.max(0,ev.clientY-y0)+'px'},mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu)};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+      const mm=ev=>{w.style.left=(ev.clientX-x0)+'px';w.style.top=Math.max(0,ev.clientY-y0)+'px';knSigdir()},mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu)};addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+    addEventListener('resize',()=>{if(KN.acik)knSigdir()});
     if(ef)new MutationObserver(()=>{if(ef.style.display!=='flex'&&KN.acik)knAc(false)}).observe(ef,{attributes:true,attributeFilter:['style']})}
   KN.acik=!!ac;const b=$('#ef_kin_ac');if(b)b.classList.toggle('on',KN.acik);
   if(!ac){KN.el.style.display='none';cancelAnimationFrame(KN.raf);return}
   let VW=innerWidth,VH=innerHeight;try{const v=frameElement.ownerDocument.defaultView;VW=v.innerWidth;VH=v.innerHeight}catch(_){}
-  Object.assign(KN.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(640,VH*.9)+'px',left:Math.max(0,VW*.04)+'px',top:'30px',display:'flex'});if(!D)return;
+  Object.assign(KN.el.style,{width:Math.min(1300,VW*.92)+'px',height:Math.min(640,VH*.9)+'px',left:Math.max(0,VW*.04)+'px',top:'30px',display:'flex'});knSigdir();if(!D)return;
   {const k=knVars();if(!k.grup&&!(k.sira||[]).length&&EF.sec&&EF.sec.size===1){const G=(EF.rig||[])[[...EF.sec][0]];if(G&&(G.fikstur||[]).length){knGrupKur(k,G.no);dirty=true;msg('Kinetik: soldaki seçili group alındı ('+G.no+'. '+G.ad+')',4000)}}}  // soldan seçtiğin group Kinetik'e de gelsin (sedat: tip seçilmedi diye preset kaydetmiyordu)
   knPanel();if(!KN.kutular)knKutuYukle()}
 {const b=$('#ef_kin_ac');if(b)b.onclick=()=>knAc(!KN.acik)}
