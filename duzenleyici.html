@@ -279,7 +279,7 @@ label.canli{display:flex;gap:5px;align-items:center}label.canli.on{border-color:
 #krp b.t{color:#ffd166;display:block;margin-bottom:4px}#krp .r{display:flex;gap:8px;margin-top:9px;justify-content:flex-end}
 
 #ef_apoz .apc,#ef_grad .apc{display:inline-flex;gap:5px;align-items:center;border:1px solid #444;background:#161616;color:#bbb;border-radius:14px;padding:2px 10px;font-size:13px;cursor:pointer}#ef_apoz .apc.on,#ef_grad .apc.on{border-color:#e9c46a;background:#3a3110;color:#ffe08a}#ef_apoz .apc small,#ef_grad .apc small{color:#a8a8a8}
-#ef_kt.prhedef,#kt.prhedef{outline:2px dashed #e2be3c;outline-offset:-2px}#ef_apoz .aps{border:1px dashed #555;border-radius:4px;padding:2px 7px;background:#141414;font-size:12px;color:#b4b4b4;cursor:default}#ef_apoz .aps b{color:#666}#ef_apoz .aps.dolu{border-style:solid;border-color:#e9c46a;background:#2a2410}#ef_apoz .aps.dolu b{color:#e9c46a}#ef_apoz .aps.prhedef{outline:2px solid #4cc9f0}
+#ef_kt.prhedef,#kt.prhedef{outline:2px dashed #e2be3c;outline-offset:-2px}#ef_apoz .aps{border:1px dashed #555;border-radius:4px;padding:2px 7px;background:#141414;font-size:12px;color:#b4b4b4;cursor:default}#ef_apoz .aps b{color:#666}#ef_apoz .aps.dolu{border-style:solid;border-color:#e9c46a;background:#2a2410}#ef_apoz .aps.dolu b{color:#e9c46a}#ef_apoz .aps.prhedef{outline:2px solid #4cc9f0}#ef_apoz .kalc{display:inline-block;min-width:20px;padding:2px 3px;text-align:center;border:1px solid #3a3d44;border-radius:3px;background:#17191d;color:#bbb;cursor:pointer;margin:1px}#ef_apoz .kalc:hover{border-color:#e9c46a}#ef_apoz .kalc.on{background:#e9c46a;color:#111;border-color:#e9c46a}
 #ef_apoz .apfp,#ef_grad .apfp{border:1px solid #333;background:#151515;border-radius:3px;padding:2px 7px;font-size:12px;cursor:pointer;color:#bbb}#ef_apoz .apfp.on,#ef_grad .apfp.on{border-color:#e9c46a;background:#2a2410;color:#ffe08a}#ef_apoz .apa{display:grid;grid-template-columns:1fr 1fr;gap:4px}#ef_apoz .apa div{border:1px solid #333;background:#151515;border-radius:3px;padding:4px 7px;font-size:12.5px;cursor:pointer}#ef_apoz .apa div.on{border-color:#e9c46a;background:#2a2410}
 #ef_apoz .apl{display:grid;grid-template-columns:96px 1fr 40px;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}#ef_apoz .apl input{width:100%;margin:0}#ef_apoz .apv span{border:1px solid #444;border-radius:3px;padding:2px 8px;color:#c2c2c2;font-size:12.5px;cursor:pointer}#ef_apoz .apv span.on{border-color:#e9c46a;color:#ffe08a}
 #ef_gruplar .yet{display:block;white-space:normal;font-size:11.5px;color:var(--acc);opacity:.85;margin-top:1px}
@@ -2330,6 +2330,36 @@ function apSvg(L){const W=330,H=190;let s=`<svg width="${W}" height="${H}" style
   {const m=W/2,lo=Math.min(...PT.map(p=>p.tx)),hi=Math.max(...PT.map(p=>p.tx)),k=Math.min(1,lo<16?(m-16)/(m-lo):1,hi>W-16?(m-16)/(hi-m):1);PT.forEach(p=>p.tx=m+(p.tx-m)*k)}
   PT.forEach(({fx,fy,tx,ty,c})=>{s+=`<rect x="${fx-4}" y="${fy-6}" width="8" height="6" fill="#888"/><line x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" stroke="${c}" stroke-width="2" opacity=".6"/><circle cx="${tx}" cy="${ty}" r="3.5" fill="${c}"/>`});
   const ad=AP.aile==='fan'?fanKisa(AP):(AP_AILE.find(a=>a[0]===AP.aile)||[,''])[1];s+=`<text x="16" y="${H-4}" fill="#ffd166" font-size="10">${ad} ${AP.V} · genişlik ${AP.W} · tilt ${AP.T}${RR>1?' · '+RR+' sıra: '+(AP_SIRA.find(x=>x[0]===(AP.sr||'ayni'))||[,''])[1]:' · aynalı (sol ↔ sağ)'}</text></svg>`;return s}
+// ---- Kalibrasyon matrisi (sedat 5.12: "hep aynı pozlar"): masadaki gerçek Tilt seviyeleri × Pan durakları.
+// Her fikstürün kendi kalibre değeri (Position preset'ten okunur, mutlak yüzde) kullanılır; Tilt × Pan × dizilim = birbirinden gerçekten farklı preset'ler.
+const KAL_T=[['tn','Normal'],['tun','Üst normal'],['tul','Üst limit'],['tan','Alt normal'],['tal','Alt limit'],['td','Default']];
+const KAL_P=[['psl','Sol limit',-1],['psn','Sol normal',-.5],['po','Orta',0],['pgn','Sağ normal',.5],['pgl','Sağ limit',1]];
+const KAL_DZ=[['paralel','Paralel'],['ayna','Ayna'],['yelpaze','Yelpaze'],['capraz','Çapraz']],KAL_N=[3,5,9,15,30];
+AP.kal=AP.kal||{};AP.kv=AP.kv||{};AP.kpn=AP.kpn||9;AP.kdz=AP.kdz||['paralel','ayna'];AP.kts=AP.kts||null;
+const kalTsec=()=>KAL_T.filter(([k])=>AP.kal[k]&&(!AP.kts||AP.kts.includes(k)));
+function kalPan(fid,u){const P=[];for(const [k,,uu] of KAL_P){const no=AP.kal[k],v=no&&AP.kv[no]&&AP.kv[no][fid];if(v)P.push([uu,v[0]])}
+  if(!P.length)return null;const o=P.find(p=>p[0]===0);if(o)for(const [uu,v] of [...P])if(uu&&!P.some(p=>p[0]===-uu))P.push([-uu,2*o[1]-v]);  // tek taraf verildiyse Orta'nın etrafında aynası
+  P.sort((a,b)=>a[0]-b[0]);if(P.length===1)return P[0][1];u=Math.max(P[0][0],Math.min(P[P.length-1][0],u));
+  for(let i=1;i<P.length;i++)if(u<=P[i][0]){const [a,va]=P[i-1],[b,vb]=P[i];return va+(vb-va)*(b===a?0:(u-a)/(b-a))}return P[P.length-1][1]}
+function kalListe(tk,u0,dz){const out=[],tno=AP.kal[tk];for(const g of apGruplar())for(const o of apFix(g)){const fid=String(o.f.fid),tv=AP.kv[tno]&&AP.kv[tno][fid];if(!tv)continue;
+  const t=AP.fs?-o.t:o.t;let u=u0;if(dz==='ayna')u=t>0?-u0:u0;else if(dz==='yelpaze')u=u0+t*.5;else if(dz==='capraz')u=u0-t*.5;u=Math.max(-1,Math.min(1,u));
+  const pp=kalPan(fid,u);if(pp==null)continue;out.push({fid,pp:+pp.toFixed(2),tp:+tv[1].toFixed(2)})}return out}
+const kalU=()=>{const N=AP.kpn|0;return Array.from({length:N},(_,i)=>N>1?-1+2*i/(N-1):0)};
+const kalAd=(tk,i,dz)=>(KAL_T.find(x=>x[0]===tk)||[,''])[1]+' P'+(i+1)+'/'+AP.kpn+' '+(KAL_DZ.find(x=>x[0]===dz)||[,''])[1];
+async function kalOku(no){const fid=[];for(const g of apGruplar())for(const o of apFix(g))fid.push(o.f.fid);if(!fid.length){msg('Önce grup seç',2500);return false}
+  try{const r=await efPost('efekt',{islem:'poz_oku',preset:no,fidler:fid});if(r.ok&&r.j.deger){AP.kv[no]={...(AP.kv[no]||{}),...r.j.deger};apKaydet();return true}msg('2.'+no+' okunamadı: '+(r.j.hata||'cevap yok'),6000)}catch(e){msg('2.'+no+' okunamadı: '+e,6000)}return false}
+function kalHtml(){const ok=k=>AP.kal[k]&&AP.kv[AP.kal[k]]&&Object.keys(AP.kv[AP.kal[k]]).length;
+  const slot=([k,ad])=>`<span class="aps${AP.kal[k]?' dolu':''}" data-kal="${k}" title="${AP.kal[k]?'2.'+AP.kal[k]+(ok(k)?' · masadan okundu':' · okunamadı')+' · çift tık: boşalt':'Position preset bırak'}">${ad} <b>${AP.kal[k]?'2.'+AP.kal[k]+(ok(k)?' ✓':' ?'):'bırak'}</b></span>`;
+  const T=kalTsec(),U=kalU(),DZ=AP.kdz.filter(d=>KAL_DZ.some(x=>x[0]===d)),n=T.length*U.length*DZ.length,pOk=KAL_P.filter(([k])=>ok(k)).length,hz=AP.khz||'';
+  const dzAd=(KAL_DZ.find(x=>x[0]===(DZ[0]||'paralel'))||[,''])[1];
+  return `<div class="apkal" style="margin-top:8px;border-top:1px solid #2a2d33;padding-top:6px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px;color:#e9c46a">Kalibrasyon matrisi</b><span class="mut" style="font-size:11px">her ışığın masadaki gerçek değeri okunur · Tilt seviyesi × Pan durağı × dizilim = hepsi farklı poz</span></div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px"><i class="mut" style="font-size:11px;font-style:normal;width:34px">Tilt</i>${KAL_T.map(slot).join('')}</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:4px"><i class="mut" style="font-size:11px;font-style:normal;width:34px">Pan</i>${KAL_P.map(slot).join('')}${pOk<2?'<span class="mut" style="font-size:11px">(en az Orta + bir limit)</span>':''}</div>
+    <div class="apv" style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;align-items:center"><i style="color:#9aa0aa;padding:3px 2px;font-style:normal">Kullan</i>${KAL_T.filter(([k])=>AP.kal[k]).map(([k,a])=>`<span class="${T.some(x=>x[0]===k)?'on':''}" data-kts="${k}">${a}</span>`).join('')||'<i class="mut" style="font-size:11px;font-style:normal">önce Tilt preset bırak</i>'}
+      <i style="color:#9aa0aa;padding:3px 2px 3px 10px;font-style:normal">Pan durağı</i>${KAL_N.map(v=>`<span class="${v===AP.kpn?'on':''}" data-kpn="${v}">${v}</span>`).join('')}
+      <i style="color:#9aa0aa;padding:3px 2px 3px 10px;font-style:normal">Dizilim</i>${KAL_DZ.map(([k,a])=>`<span class="${DZ.includes(k)?'on':''}" data-kdz="${k}">${a}</span>`).join('')}</div>
+    ${T.length&&pOk?`<div style="margin-top:6px;overflow-x:auto"><table style="border-collapse:collapse;font-size:10.5px">${T.map(([tk,ta])=>`<tr><td class="mut" style="padding:1px 6px 1px 0;white-space:nowrap">${ta}</td>${U.map((u,i)=>`<td style="padding:0"><span class="kalc${hz===tk+':'+i?' on':''}" data-kc="${tk}:${i}" title="${kalAd(tk,i,DZ[0]||'paralel')} · tıkla: programmer'a">${i+1}</span></td>`).join('')}</tr>`).join('')}</table><div class="mut" style="font-size:10.5px;margin-top:2px">← sol limit · · · orta · · · sağ limit → &nbsp; hücreye tıkla: o poz ${esc(dzAd)} dizilimle programmer'a</div></div>`:''}
+    <div style="margin-top:6px"><button id="ap_kal" type="button" class="main"${n?'':' disabled'}>Matris yaz: ${T.length} tilt × ${U.length} pan × ${DZ.length} dizilim = ${n} preset</button>${n>200?' <span style="color:#f4a261;font-size:11px">çok fazla: pan durağını azalt</span>':''}</div></div>`}
 function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return;const G=EF.rig||[],sec=apGruplar().map(g=>String(g.no)),pr=EF.presetler.filter(p=>p.havuz===2);
   const prAd=v=>{const p=pr.find(p=>p.no===v);return p?`2.${v} ${esc(p.ad)}`:'2.'+v};
   const sl=(k,ad,mn,mx,birim)=>`<div class="apl"><span class="mut">${ad}</span><input type="range" data-ap="${k}" min="${mn}" max="${mx}" step="1" value="${AP[k]}"><span>${AP[k]}${birim||''}</span></div>`;
@@ -2346,6 +2376,7 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
     ${AP.aile==='fan'?`<div class="apfan" style="margin-top:8px;border-top:1px solid #2a2d33;padding-top:6px"><div class="mut" style="font-size:11px;margin-bottom:4px">Pan hizalama (thru) · Tilt (yükseklik) yukarıdaki Tilt / Odak'tan, üstüne:</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px">${FAN_PAN.map((f,i)=>`<span class="apfp${i===(AP.FP|0)?' on':''}" data-fp="${i}">${fanPanAd(f).replace(' (ayna)',' ⇋')}</span>`).join('')}</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">${FAN_TILT.map((f,i)=>`<span class="apfp${i===(AP.FT|0)?' on':''}" data-ft="${i}">Tilt: ${f[1]}</span>`).join('')}</div></div>`:''}
+    ${kalHtml()}
     <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><label style="font-size:12px">Kaydet: preset 2.<input id="ap_no" type="number" min="1" step="1" value="${AP.no}" style="width:60px;margin:0"></label><span class="mut" style="font-size:11px">(doluysa ilk boş numara, üstüne yazmaz)</span>
 <button id="ap_prog" type="button">Programmer'a</button><button id="ap_yaz" type="button" class="main">Bunu preset yaz</button><button id="ap_paket" type="button">Paket yaz: ${AP_PAKET.length} aile × A/B/C = ${AP_PAKET.length*3} preset</button><button id="ap_fpaket" type="button" title="Bütün pan hizalamaları × bütün tilt şekilleri, hepsi sağ-sol aynalı">Fan paketi: ${FAN_PAN.length} × ${FAN_TILT.length} = ${FAN_PAN.length*FAN_TILT.length} preset</button></div>`;
   const yenile=()=>{apKaydet();apCiz()};
@@ -2358,8 +2389,13 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   el.querySelectorAll('input[data-ap]').forEach(r=>{r.oninput=()=>{AP[r.dataset.ap]=+r.value;r.nextElementSibling.textContent=r.value+'°';const sv=el.querySelector('svg');if(sv)sv.outerHTML=apSvg(apListe(AP.aile,AP))};r.onchange=apKaydet});
   el.querySelectorAll('input[data-apt]').forEach(c=>c.onchange=()=>{AP[c.dataset.apt]=c.checked;apKaydet()});
   el.querySelectorAll('.aps').forEach(h=>{h.addEventListener('dragover',e=>{if(!PR_SURUK)return;e.preventDefault();h.classList.add('prhedef')});h.addEventListener('dragleave',()=>h.classList.remove('prhedef'));
-    h.addEventListener('drop',e=>{e.preventDefault();h.classList.remove('prhedef');const v=PR_SURUK||(e.dataTransfer&&e.dataTransfer.getData('text/plain'));const m=/^P2\.(\d+)$/.exec(v||'');PR_SURUK=null;if(!m){msg('Buraya Position (2.x) preset bırak',2500);return}AP.ref[h.dataset.ref]=+m[1];yenile();if(h.dataset.ref==='C')apCenterOku()});
-    h.ondblclick=()=>{delete AP.ref[h.dataset.ref];yenile()}});
+    h.addEventListener('drop',e=>{e.preventDefault();h.classList.remove('prhedef');const v=PR_SURUK||(e.dataTransfer&&e.dataTransfer.getData('text/plain'));const m=/^P2\.(\d+)$/.exec(v||'');PR_SURUK=null;if(!m){msg('Buraya Position (2.x) preset bırak',2500);return}
+      if(h.dataset.kal){const no=+m[1];AP.kal[h.dataset.kal]=no;yenile();msg('2.'+no+' masadan okunuyor…',2000);kalOku(no).then(ok=>{if(ok)msg('2.'+no+' okundu',2000);yenile()});return}
+      AP.ref[h.dataset.ref]=+m[1];yenile();if(h.dataset.ref==='C')apCenterOku()});
+    h.ondblclick=()=>{if(h.dataset.kal)delete AP.kal[h.dataset.kal];else delete AP.ref[h.dataset.ref];yenile()}});
+  el.querySelectorAll('.apv span[data-kts]').forEach(d=>d.onclick=()=>{const S=new Set(kalTsec().map(x=>x[0]));S.has(d.dataset.kts)?S.delete(d.dataset.kts):S.add(d.dataset.kts);AP.kts=[...S];yenile()});
+  el.querySelectorAll('.apv span[data-kpn]').forEach(d=>d.onclick=()=>{AP.kpn=+d.dataset.kpn;AP.khz='';yenile()});
+  el.querySelectorAll('.apv span[data-kdz]').forEach(d=>d.onclick=()=>{const S=new Set(AP.kdz);S.has(d.dataset.kdz)?S.delete(d.dataset.kdz):S.add(d.dataset.kdz);AP.kdz=KAL_DZ.map(x=>x[0]).filter(k=>S.has(k));yenile()});
   $('#ap_x').onclick=()=>apAc(false);
   {const b=el.querySelector('#ap_cv');if(b)b.onclick=apCenterOku}
   $('#ap_no').onchange=e=>{AP.no=Math.max(1,parseInt(e.target.value)||101);apKaydet()};
@@ -2368,6 +2404,8 @@ function apCiz(){const el=$('#ef_apoz');if(!el||el.style.display==='none')return
   $('#ap_prog').onclick=()=>yolla({liste:apMasa(AP.aile,AP)},'Programmer\'a yazıldı: '+ad0());
   $('#ap_yaz').onclick=()=>yolla({liste:apMasa(AP.aile,AP),kaydet:AP.no,ad:ad0()},'Preset yazıldı: '+ad0()+' (2.'+AP.no+'\'dan ilk boş)');
   $('#ap_paket').onclick=()=>{const P=[];for(const [a,ad] of AP_PAKET)for(const v of ['A','B','C'])P.push({liste:apMasa(a,{...AP,V:v}),kaydet:AP.no,ad:ad+' '+v});yolla({poz_paket:P,liste:P[0].liste},P.length+' preset gönderildi (2.'+AP.no+'\'dan başlayarak)')};
+  el.querySelectorAll('.kalc').forEach(c=>c.onclick=()=>{const [tk,i]=c.dataset.kc.split(':'),dz=AP.kdz[0]||'paralel',L=kalListe(tk,kalU()[+i],dz);if(!L.length){msg('Bu fikstürlerin kalibrasyon değeri yok (preset\'i yeniden bırak)',3500);return}AP.khz=c.dataset.kc;el.querySelectorAll('.kalc').forEach(x=>x.classList.toggle('on',x===c));yolla({liste:L},'Programmer\'a yazıldı: '+kalAd(tk,+i,dz))});
+  {const b=$('#ap_kal');if(b)b.onclick=()=>{const P=[],U=kalU();for(const [tk] of kalTsec())U.forEach((u,i)=>{for(const dz of AP.kdz){const L=kalListe(tk,u,dz);if(L.length)P.push({liste:L,kaydet:AP.no,ad:kalAd(tk,i,dz)})}});if(!P.length){msg('Kalibrasyon değeri yok',3000);return}yolla({poz_paket:P,liste:P[0].liste},P.length+' matris preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
   $('#ap_fpaket').onclick=()=>{const P=[];FAN_PAN.forEach((f,i)=>FAN_TILT.forEach((t,j)=>{const Q={...AP,aile:'fan',V:'A',FP:i,FT:j};P.push({liste:apMasa('fan',Q),kaydet:AP.no,ad:fanKisa(Q)})}));yolla({poz_paket:P,liste:P[0].liste},P.length+' fan preset gönderildi (2.'+AP.no+'\'dan başlayarak)')}}
 function apAc(ac){const el=$('#ef_apoz');if(!el)return;if(ac&&$('#ef_grad')&&$('#ef_grad').style.display!=='none'){$('#ef_grad').style.display='none';$('#ef_grad_ac').classList.remove('on')}el.style.display=ac?'block':'none';const k=$('#ef_katmanlar');if(k)k.style.display=ac?'none':'';$('#ef_apoz_ac').classList.toggle('on',ac);if(ac)apCiz()}
 $('#ef_apoz_ac').onclick=()=>apAc($('#ef_apoz').style.display==='none');

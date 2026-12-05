@@ -2300,6 +2300,12 @@ def oto_poz_komutlari(liste, kaydet=None, ad=""):
         fidler.append(fid)
         baz = x.get("baz")
         out.append(f"Fixture {fid}")
+        if x.get("pp") is not None or x.get("tp") is not None:  # kalibrasyon matrisi: masadan okunan mutlak yüzde
+            for at, k in (("Pan", "pp"), ("Tilt", "tp")):
+                if x.get(k) is not None:
+                    out.append(f'Attribute "{at}" At Absolute Percent {round(max(0.0, min(100.0, float(x[k]))), 2):g}')
+            out.append("ClearSelection")
+            continue
         if baz:
             out.append(f"At Preset 2.{int(baz)}")
         out.append(f'Attribute "Pan" {_poz_deger(x.get("pan"), bool(baz))}')
